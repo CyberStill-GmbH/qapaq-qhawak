@@ -18,6 +18,8 @@ internal object Marca {
     const val NINGUNA = 0
     const val CONTROL_REMOTO = 1
     const val ACCESIBILIDAD = 2
+    /** Unión de las marcas definidas. Cualquier otro bit indica un desacuerdo con el motor. */
+    const val CONOCIDAS = CONTROL_REMOTO or ACCESIBILIDAD
 }
 
 internal const val INSTALADOR_PLAY = "com.android.vending"
@@ -32,6 +34,17 @@ internal val APLICACIONES = Destino(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS
 internal val INSTALACION_DESCONOCIDA = Destino(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
 
 internal fun detallesDe(paquete: String) = Destino(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, paquete)
+
+/** NFN-04: el botón de cada hallazgo nombra la pantalla que abre. */
+internal fun nombreDestino(destino: Destino): String = when (destino.accion) {
+    Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS -> "Abrir Opciones de desarrollador"
+    Settings.ACTION_ACCESSIBILITY_SETTINGS -> "Abrir Accesibilidad"
+    Settings.ACTION_SECURITY_SETTINGS -> "Abrir Seguridad"
+    Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS -> "Abrir Aplicaciones"
+    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES -> "Revisar permiso de instalación"
+    Settings.ACTION_APPLICATION_DETAILS_SETTINGS -> "Abrir información de la app"
+    else -> "Abrir Ajustes"
+}
 
 /** FN-01: un cero solo es fiable cuando la versión de Android lo informa sin enmascarar. */
 internal fun ceroUsbFiable(sdk: Int) = sdk < API_ADB_ENMASCARADO

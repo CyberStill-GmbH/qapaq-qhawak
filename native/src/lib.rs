@@ -25,7 +25,8 @@ pub fn clasificar(paquete: &[u8]) -> u8 {
     }
 }
 
-/// Procesa el lote JNI. Kotlin separa los identificadores con un byte cero y nunca envía un lote vacío.
+/// Procesa el lote JNI. Kotlin separa los identificadores con un byte cero y omite la llamada sin paquetes.
+/// Un lote de cero bytes representa un único identificador vacío.
 /// Devuelve una marca por identificador, en el mismo orden.
 pub fn clasificar_lote(entrada: &[u8]) -> Vec<u8> {
     entrada.split(|&byte| byte == 0).map(clasificar).collect()

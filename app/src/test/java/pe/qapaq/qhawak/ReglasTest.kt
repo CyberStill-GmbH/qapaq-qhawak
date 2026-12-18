@@ -139,7 +139,7 @@ class ReglasTest {
     }
 
     @Test
-    fun todoPendienteOSinVerificarTieneDestino() {
+    fun fn07_todoPendienteOSinVerificarTieneDestino() {
         val muestras = listOf(
             interruptor("USB", "1", true), interruptor("USB", null, true),
             servicioAccesibilidad("S", "p", "c", Marca.NINGUNA), servicioAccesibilidad("S", "p", "c", null),
@@ -152,7 +152,7 @@ class ReglasTest {
     }
 
     @Test
-    fun elResumenCuentaPendientesYSinVerificar() {
+    fun nfn07_elResumenCuentaPendientesYSinVerificar() {
         val informe = listOf(
             Seccion("A", listOf(interruptor("USB", "1", true), interruptor("Wi-Fi", null, true))),
             Seccion("B", sinHallazgos("nada") + wifiNoDisponible()),
@@ -175,5 +175,16 @@ class ReglasTest {
         assertEquals(100, etiquetaVisible("a".repeat(150), "p").length)
         val conEmoji = "a".repeat(99) + "\uD83D\uDE00"
         assertEquals("a".repeat(99), etiquetaVisible(conEmoji, "p"))
+    }
+
+    @Test
+    fun nfn04_cadaBotonNombraSuDestino() {
+        assertEquals("Abrir Opciones de desarrollador", nombreDestino(DESARROLLO))
+        assertEquals("Abrir Accesibilidad", nombreDestino(ACCESIBILIDAD))
+        assertEquals("Abrir Seguridad", nombreDestino(SEGURIDAD))
+        assertEquals("Abrir Aplicaciones", nombreDestino(APLICACIONES))
+        assertEquals("Abrir información de la app", nombreDestino(detallesDe("pe.ejemplo")))
+        assertEquals("Revisar permiso de instalación", nombreDestino(INSTALACION_DESCONOCIDA))
+        assertEquals("Abrir Ajustes", nombreDestino(Destino(Settings.ACTION_SETTINGS)))
     }
 }

@@ -33,7 +33,11 @@ internal fun codificarLote(paquetes: List<String>): ByteArray {
 
 internal fun decodificarMarcas(esperadas: Int, marcas: ByteArray): IntArray {
     check(marcas.size == esperadas) { "El motor devolvió ${marcas.size} marcas para $esperadas paquetes" }
-    return IntArray(marcas.size) { marcas[it].toInt() and 0xFF }
+    return IntArray(marcas.size) { i ->
+        (marcas[i].toInt() and 0xFF).also { marca ->
+            check(marca and Marca.CONOCIDAS.inv() == 0) { "Marca fuera del contrato: $marca" }
+        }
+    }
 }
 
 internal fun asociarMarcas(paquetes: List<String>, marcas: IntArray): Map<String, Int> {

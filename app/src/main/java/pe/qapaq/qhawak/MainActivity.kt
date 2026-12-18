@@ -162,7 +162,7 @@ class MainActivity : Activity() {
         addView(texto("La app consulta los datos que Android expone en este perfil. Un programa malicioso podría pasar inadvertido. Tú decides qué cambiar en Ajustes.", 15, secundario))
         addView(titulo("Después de instalar la APK", 18).apply { setPadding(0, dp(14), 0, 0) })
         addView(texto("Si diste permiso al navegador o al gestor de archivos para instalar apps desconocidas, selecciona esa aplicación y desactiva el permiso.", 15, secundario))
-        addView(boton("Revisar permiso de instalación") { abrir(INSTALACION_DESCONOCIDA) })
+        addView(boton(nombreDestino(INSTALACION_DESCONOCIDA)) { abrir(INSTALACION_DESCONOCIDA) })
     }
 
     private fun abrir(destino: Destino) {
@@ -252,7 +252,8 @@ class MainActivity : Activity() {
             detalle.text = h.detalle
             destino = h.destino
             accion.visibility = if (destino == null) View.GONE else View.VISIBLE
-            accion.contentDescription = "Abrir ajustes de ${h.titulo}"
+            h.destino?.let { accion.text = nombreDestino(it) }
+            accion.contentDescription = h.destino?.let { "${nombreDestino(it)} · ${h.titulo}" }
         }
     }
 
