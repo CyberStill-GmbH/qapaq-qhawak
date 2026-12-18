@@ -32,6 +32,8 @@ internal val ACCESIBILIDAD = Destino(Settings.ACTION_ACCESSIBILITY_SETTINGS)
 internal val SEGURIDAD = Destino(Settings.ACTION_SECURITY_SETTINGS)
 internal val APLICACIONES = Destino(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)
 internal val INSTALACION_DESCONOCIDA = Destino(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+internal val NOTIFICACIONES = Destino(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+internal val VPN = Destino(Settings.ACTION_VPN_SETTINGS)
 
 internal fun detallesDe(paquete: String) = Destino(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, paquete)
 
@@ -43,6 +45,8 @@ internal fun nombreDestino(destino: Destino): String = when (destino.accion) {
     Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS -> "Abrir Aplicaciones"
     Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES -> "Revisar permiso de instalación"
     Settings.ACTION_APPLICATION_DETAILS_SETTINGS -> "Abrir información de la app"
+    Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS -> "Abrir Acceso a notificaciones"
+    Settings.ACTION_VPN_SETTINGS -> "Abrir VPN"
     else -> "Abrir Ajustes"
 }
 
@@ -57,6 +61,64 @@ internal fun interruptor(titulo: String, valor: String?, ceroVisible: Boolean): 
     else -> Hallazgo(titulo,
         "Android limita la lectura de este ajuste. Comprueba el interruptor en Opciones de desarrollador.",
         Estado.DESCONOCIDO, DESARROLLO)
+}
+
+/** FN-09: las Opciones de desarrollador habilitan la depuración. Comparte la regla de cero de ADB. */
+internal fun opcionesDesarrollador(valor: String?, ceroVisible: Boolean): Hallazgo {
+    val titulo = "Opciones de desarrollador"
+    return when {
+        valor == "1" -> Hallazgo(titulo,
+            "Activadas. Si no las usas, desactívalas con el interruptor superior de Opciones de desarrollador.",
+            Estado.REVISAR, DESARROLLO)
+        valor == "0" && ceroVisible -> Hallazgo(titulo, "Desactivadas según el ajuste del sistema.", Estado.CORRECTO)
+        else -> Hallazgo(titulo,
+            "Android limita la lectura de este ajuste. Comprueba en Ajustes si aparecen las Opciones de desarrollador.",
+            Estado.DESCONOCIDO, DESARROLLO)
+    }
+}
+
+/** FN-10: sin bloqueo de pantalla, quien tenga el teléfono en la mano puede instalar o autorizar apps. */
+internal fun bloqueoPantalla(seguro: Boolean?): Hallazgo = when (seguro) {
+    true -> Hallazgo("Bloqueo de pantalla",
+        "Android informa de que el teléfono está protegido con PIN, patrón o contraseña.", Estado.CORRECTO)
+    false -> Hallazgo("Bloqueo de pantalla",
+        "El teléfono se desbloquea sin PIN, patrón ni contraseña. Configura uno en Seguridad.",
+        Estado.REVISAR, SEGURIDAD)
+    null -> indeterminado(SEGURIDAD).single().copy(titulo = "Bloqueo de pantalla")
+}
+
+/**
+ * FN-11: interpreta `Settings.Secure.ENABLED_NOTIFICATION_LISTENERS`, una lista de componentes separados por
+ * `:`. Acepta la forma abreviada `paquete/.Clase`. Un valor ausente equivale a una lista vacía.
+ */
+internal fun componentesHabilitados(valor: String?): List<Pair<String, String>> =
+    valor.orEmpty().split(':').mapNotNull { entrada ->
+        val partes = entrada.trim().split('/')
+        if (partes.size != 2 || partes[0].isBlank() || partes[1].isBlank()) return@mapNotNull null
+        val (paquete, clase) = partes
+        paquete to if (clase.startsWith('.')) paquete + clase else clase
+    }.distinct()
+
+/** FN-11: una app con acceso a notificaciones lee su contenido, incluidos códigos de verificación. */
+internal fun oyenteNotificaciones(nombre: String, paquete: String, clase: String, delSistema: Boolean,
+                                  marca: Int?): Hallazgo {
+    val (estado, texto) = when {
+        marca != null && esControlRemoto(marca) ->
+            Estado.REVISAR to "Herramienta de control remoto del catálogo con acceso a tus notificaciones."
+        delSistema -> Estado.INFORMATIVO to "Componente preinstalado. Confirma que reconoces este acceso."
+        else -> Estado.REVISAR to "Puede leer tus notificaciones, incluidos los códigos de verificación. " +
+            "Revisa si lo autorizaste."
+    }
+    return Hallazgo(nombre, "$paquete/$clase\n$texto", estado, NOTIFICACIONES)
+}
+
+/** FN-12: una VPN activa puede observar el tráfico del teléfono. */
+internal fun vpn(activa: Boolean?): Hallazgo = when (activa) {
+    false -> Hallazgo("VPN", "La red activa no pasa por una VPN.", Estado.CORRECTO)
+    true -> Hallazgo("VPN",
+        "La red activa pasa por una VPN. Comprueba en Ajustes qué app la proporciona y si la reconoces.",
+        Estado.REVISAR, VPN)
+    null -> indeterminado(VPN).single().copy(titulo = "VPN")
 }
 
 /** FN-02: antes de Android 11 no existe la vinculación inalámbrica. */

@@ -1,10 +1,13 @@
 package pe.qapaq.qhawak
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.KeyguardManager
 import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Trace
 import android.provider.Settings
@@ -31,8 +34,12 @@ class Inspector(context: Context) {
             checkNotNull(contexto.getSystemService(AccessibilityManager::class.java))
                 .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
         }
+        val oyentes = consultar {
+            componentesHabilitados(Settings.Secure.getString(contexto.contentResolver, CLAVE_OYENTES))
+        }
         val paquetes = (inventario.orEmpty().map { it.packageName } +
-            servicios.orEmpty().map { it.resolveInfo.serviceInfo.packageName }).distinct()
+            servicios.orEmpty().map { it.resolveInfo.serviceInfo.packageName } +
+            oyentes.orEmpty().map { it.first }).distinct()
         val marcas = try {
             traza("qhawak:clasificar") { Motor.clasificarPorPaquete(paquetes) }
         } catch (_: LinkageError) {
@@ -43,8 +50,13 @@ class Inspector(context: Context) {
 
         return listOf(
             Seccion("Depuración", depuracion()),
+            Seccion("Bloqueo de pantalla", listOf(bloqueoPantalla(consultar {
+                checkNotNull(contexto.getSystemService(KeyguardManager::class.java)).isDeviceSecure
+            }))),
             Seccion("Servicios de accesibilidad", serviciosActivos(servicios, marcas)),
+            Seccion("Acceso a notificaciones", oyentesActivos(oyentes, marcas)),
             Seccion("Administración del dispositivo", administradores()),
+            Seccion("Red privada virtual", listOf(vpn(vpnActiva()))),
             Seccion("Control remoto", controlesRemotos(inventario, marcas)),
             Seccion("Origen de las aplicaciones", traza("qhawak:origen") { origenes(inventario) })
         )
@@ -59,7 +71,25 @@ class Inspector(context: Context) {
         } else {
             wifiNoDisponible()
         }
-        return listOf(usb, wifi)
+        val opciones = opcionesDesarrollador(leer(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED), ceroUsbFiable(sdk))
+        return listOf(opciones, usb, wifi)
+    }
+
+    private fun oyentesActivos(oyentes: List<Pair<String, String>>?, marcas: Map<String, Int>?): List<Hallazgo> {
+        if (oyentes == null) return indeterminado(NOTIFICACIONES)
+        return oyentes.map { (paquete, clase) ->
+            val app = consultar { pm.getApplicationInfo(paquete, 0) }
+            oyenteNotificaciones(app?.let(::etiqueta) ?: paquete, paquete, clase,
+                delSistema = app != null && app.flags and ApplicationInfo.FLAG_SYSTEM != 0, marca = marcas?.get(paquete))
+        }.sortedBy { it.detalle }
+            .ifEmpty { sinHallazgos("Android no informó apps con acceso a notificaciones en este perfil.") }
+    }
+
+    /** Requiere ACCESS_NETWORK_STATE, un permiso normal que no habilita la conexión a Internet (ADR 0008). */
+    private fun vpnActiva(): Boolean? = consultar {
+        val conectividad = checkNotNull(contexto.getSystemService(ConnectivityManager::class.java))
+        val red = conectividad.activeNetwork ?: return@consultar false
+        conectividad.getNetworkCapabilities(red)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ?: false
     }
 
     private fun serviciosActivos(servicios: List<AccessibilityServiceInfo>?, marcas: Map<String, Int>?): List<Hallazgo> {
@@ -104,6 +134,11 @@ class Inspector(context: Context) {
 
     private fun etiqueta(info: ApplicationInfo): String =
         consultar { etiquetaVisible(info.loadLabel(pm).toString(), info.packageName) } ?: info.packageName
+
+    private companion object {
+        /** Clave @Readable de AOSP; ver docs/fuentes-android.md. */
+        const val CLAVE_OYENTES = "enabled_notification_listeners"
+    }
 
     /** NFN-02: secciones visibles en el Profiler de Android Studio y en Perfetto. */
     private inline fun <T> traza(nombre: String, bloque: () -> T): T {

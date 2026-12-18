@@ -88,9 +88,16 @@ class RevisionInstrumentadaTest {
     fun consultaElPerfilYAsociaLosPendientesConAjustes() {
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
         val secciones = Inspector(contexto).revisar()
-        assertEquals(listOf("Depuración", "Servicios de accesibilidad", "Administración del dispositivo",
-            "Control remoto", "Origen de las aplicaciones"), secciones.map { it.titulo })
-        assertEquals(listOf("Depuración USB", "Depuración inalámbrica"), secciones.first().elementos.map { it.titulo })
+        assertEquals(listOf("Depuración", "Bloqueo de pantalla", "Servicios de accesibilidad",
+            "Acceso a notificaciones", "Administración del dispositivo", "Red privada virtual", "Control remoto",
+            "Origen de las aplicaciones"), secciones.map { it.titulo })
+        assertEquals(listOf("Opciones de desarrollador", "Depuración USB", "Depuración inalámbrica"),
+            secciones.first().elementos.map { it.titulo })
+        // El emulador de CI no tiene bloqueo de pantalla ni VPN: ambas lecturas deben ser concluyentes.
+        val keyguard = contexto.getSystemService(android.app.KeyguardManager::class.java)
+        assertEquals(if (keyguard.isDeviceSecure) Estado.CORRECTO else Estado.REVISAR,
+            secciones[1].elementos.single().estado)
+        assertTrue(secciones[5].elementos.single().estado in listOf(Estado.CORRECTO, Estado.REVISAR))
         for (seccion in secciones) {
             assertTrue(seccion.titulo, seccion.elementos.isNotEmpty())
             for (hallazgo in seccion.elementos) {

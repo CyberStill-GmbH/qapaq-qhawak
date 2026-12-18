@@ -187,4 +187,54 @@ class ReglasTest {
         assertEquals("Revisar permiso de instalación", nombreDestino(INSTALACION_DESCONOCIDA))
         assertEquals("Abrir Ajustes", nombreDestino(Destino(Settings.ACTION_SETTINGS)))
     }
+
+    @Test
+    fun fn09_opcionesDeDesarrolladorSiguenLaReglaDelCero() {
+        assertEquals(Estado.REVISAR, opcionesDesarrollador("1", true).estado)
+        assertEquals(Estado.CORRECTO, opcionesDesarrollador("0", true).estado)
+        assertEquals(Estado.DESCONOCIDO, opcionesDesarrollador("0", false).estado)
+        assertEquals(Estado.DESCONOCIDO, opcionesDesarrollador(null, true).estado)
+        assertEquals(DESARROLLO, opcionesDesarrollador("1", true).destino)
+    }
+
+    @Test
+    fun fn10_sinBloqueoDePantallaPideRevisionEnSeguridad() {
+        assertEquals(Estado.CORRECTO, bloqueoPantalla(true).estado)
+        assertNull(bloqueoPantalla(true).destino)
+        assertEquals(Estado.REVISAR, bloqueoPantalla(false).estado)
+        assertEquals(SEGURIDAD, bloqueoPantalla(false).destino)
+        assertEquals(Estado.DESCONOCIDO, bloqueoPantalla(null).estado)
+        assertEquals("Bloqueo de pantalla", bloqueoPantalla(null).titulo)
+    }
+
+    @Test
+    fun fn11_interpretaLaListaDeComponentesHabilitados() {
+        assertEquals(emptyList<Pair<String, String>>(), componentesHabilitados(null))
+        assertEquals(emptyList<Pair<String, String>>(), componentesHabilitados(""))
+        assertEquals(listOf("com.a" to "com.a.Oyente", "org.b" to "x.Y"),
+            componentesHabilitados("com.a/.Oyente:org.b/x.Y: :sinbarra:/vacio:com.a/com.a.Oyente"))
+    }
+
+    @Test
+    fun fn11_clasificaLosOyentesDeNotificaciones() {
+        val remoto = oyenteNotificaciones("AnyDesk", "com.anydesk.anydeskandroid", "c", false, Marca.CONTROL_REMOTO)
+        val sistema = oyenteNotificaciones("Sistema", "com.android.x", "c", true, Marca.NINGUNA)
+        val ajeno = oyenteNotificaciones("Ajeno", "pe.ejemplo", "pe.ejemplo.Oyente", false, null)
+        assertEquals(Estado.REVISAR, remoto.estado)
+        assertEquals(Estado.INFORMATIVO, sistema.estado)
+        assertEquals(Estado.REVISAR, ajeno.estado)
+        assertTrue(ajeno.detalle.startsWith("pe.ejemplo/pe.ejemplo.Oyente\n"))
+        for (h in listOf(remoto, sistema, ajeno)) assertEquals(NOTIFICACIONES, h.destino)
+        assertEquals("Abrir Acceso a notificaciones", nombreDestino(NOTIFICACIONES))
+    }
+
+    @Test
+    fun fn12_unaVpnActivaPideRevision() {
+        assertEquals(Estado.CORRECTO, vpn(false).estado)
+        assertEquals(Estado.REVISAR, vpn(true).estado)
+        assertEquals(VPN, vpn(true).destino)
+        assertEquals(Estado.DESCONOCIDO, vpn(null).estado)
+        assertEquals(VPN, vpn(null).destino)
+        assertEquals("Abrir VPN", nombreDestino(VPN))
+    }
 }
