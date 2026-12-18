@@ -18,6 +18,7 @@ import android.view.ViewGroup
 import android.widget.*
 import java.text.DateFormat
 import java.util.Date
+import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import kotlin.math.roundToInt
@@ -103,6 +104,8 @@ class MainActivity : Activity() {
         consulta = ejecutor.submit {
             val informe = try {
                 Inspector(applicationContext).revisar()
+            } catch (_: CancellationException) {
+                return@submit
             } catch (_: Exception) {
                 null
             } catch (_: UnsatisfiedLinkError) {
