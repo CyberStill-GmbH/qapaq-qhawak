@@ -21,10 +21,23 @@ jobs:
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
           rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
           cargo install cargo-ndk --version 4.1.2 --locked
-      - name: Probar el clasificador y compilar la aplicación
+      - name: Revisar formato, lints y pruebas del clasificador
         run: |
-          cargo test --manifest-path native/Cargo.toml
-          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+          cargo fmt --manifest-path native/Cargo.toml --check
+          cargo clippy --locked --manifest-path native/Cargo.toml --all-targets -- -D warnings
+          cargo clippy --locked --manifest-path native/Cargo.toml --target aarch64-linux-android -- -D warnings
+          cargo test --locked --manifest-path native/Cargo.toml
+      - name: Probar las reglas en la JVM, analizar y compilar la aplicación
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Guardar informes de pruebas y lint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informes-verificacion
+          path: |
+            app/build/reports/
+            app/build/test-results/
+          if-no-files-found: ignore
       - name: Verificar firma y bibliotecas
         run: |
           mkdir -p entregables
@@ -51,3 +64,12 @@ jobs:
           arch: x86_64
           target: google_apis
           script: ./gradlew :app:connectedDebugAndroidTest
+      - name: Guardar resultados instrumentados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informes-instrumentados
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+          if-no-files-found: ignore

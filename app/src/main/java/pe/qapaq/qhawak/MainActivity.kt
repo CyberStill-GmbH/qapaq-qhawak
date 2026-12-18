@@ -120,10 +120,8 @@ class MainActivity : Activity() {
                     "Revisión incompleta. Toca «Volver a revisar» para reintentar."
                 } else {
                     val hora = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())
-                    val estados = informe.flatMap { it.elementos }
-                    val pendientes = estados.count { it.estado == Estado.REVISAR }
-                    val sinVerificar = estados.count { it.estado == Estado.DESCONOCIDO }
-                    "Última revisión · $hora\nPara revisar: $pendientes  ·  Sin verificar: $sinVerificar"
+                    val resumen = resumir(informe)
+                    "Última revisión · $hora\nPara revisar: ${resumen.pendientes}  ·  Sin verificar: ${resumen.sinVerificar}"
                 }
             }
         }
@@ -164,9 +162,7 @@ class MainActivity : Activity() {
         addView(texto("La app consulta los datos que Android expone en este perfil. Un programa malicioso podría pasar inadvertido. Tú decides qué cambiar en Ajustes.", 15, secundario))
         addView(titulo("Después de instalar la APK", 18).apply { setPadding(0, dp(14), 0, 0) })
         addView(texto("Si diste permiso al navegador o al gestor de archivos para instalar apps desconocidas, selecciona esa aplicación y desactiva el permiso.", 15, secundario))
-        addView(boton("Revisar permiso de instalación") {
-            abrir(Destino(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))
-        })
+        addView(boton("Revisar permiso de instalación") { abrir(INSTALACION_DESCONOCIDA) })
     }
 
     private fun abrir(destino: Destino) {

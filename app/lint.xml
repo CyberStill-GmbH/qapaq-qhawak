@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- ADR 0001: la visibilidad amplia del inventario es la función principal de la app (FN-05, FN-06). -->
+    <issue id="QueryAllPackagesPermission" severity="ignore" />
+</lint>

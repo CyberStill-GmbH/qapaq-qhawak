@@ -1,4 +1,14 @@
+/// Sin coincidencia en el catálogo.
+pub const NINGUNA: u8 = 0;
+/// Herramienta de control remoto. Debe coincidir con `Marca.CONTROL_REMOTO` en Reglas.kt.
+pub const CONTROL_REMOTO: u8 = 1;
+/// Servicio de accesibilidad conocido. Debe coincidir con `Marca.ACCESIBILIDAD` en Reglas.kt.
+pub const ACCESIBILIDAD: u8 = 2;
+
 /// Devuelve la marca del catálogo para un identificador de paquete exacto.
+///
+/// La comparación es byte a byte y distingue mayúsculas. Una coincidencia identifica un nombre de
+/// paquete, no la firma del editor.
 pub fn clasificar(paquete: &[u8]) -> u8 {
     match paquete {
         b"com.anydesk.anydeskandroid"
@@ -7,17 +17,17 @@ pub fn clasificar(paquete: &[u8]) -> u8 {
         | b"com.teamviewer.host.market"
         | b"com.sand.airdroid"
         | b"com.sand.airdroidbiz"
-        | b"com.carriez.flutter_hbb" => 1,
+        | b"com.carriez.flutter_hbb" => CONTROL_REMOTO,
         b"com.google.android.marvin.talkback"
         | b"com.google.android.accessibility.switchaccess"
-        | b"com.google.android.apps.accessibility.voiceaccess" => 2,
-        _ => 0,
+        | b"com.google.android.apps.accessibility.voiceaccess" => ACCESIBILIDAD,
+        _ => NINGUNA,
     }
 }
 
-/// Procesa el lote JNI. Kotlin separa los identificadores con un byte cero.
-#[cfg(any(target_os = "android", test))]
-fn clasificar_lote(entrada: &[u8]) -> Vec<u8> {
+/// Procesa el lote JNI. Kotlin separa los identificadores con un byte cero y nunca envía un lote vacío.
+/// Devuelve una marca por identificador, en el mismo orden.
+pub fn clasificar_lote(entrada: &[u8]) -> Vec<u8> {
     entrada.split(|&byte| byte == 0).map(clasificar).collect()
 }
 
@@ -53,7 +63,7 @@ mod android {
 
 #[cfg(test)]
 mod tests {
-    use super::{clasificar, clasificar_lote};
+    use super::{clasificar, clasificar_lote, ACCESIBILIDAD, CONTROL_REMOTO, NINGUNA};
 
     #[test]
     fn identifica_todos_los_paquetes_de_control_remoto() {
@@ -66,7 +76,7 @@ mod tests {
             "com.sand.airdroidbiz",
             "com.carriez.flutter_hbb",
         ] {
-            assert_eq!(clasificar(paquete.as_bytes()), 1, "{paquete}");
+            assert_eq!(clasificar(paquete.as_bytes()), CONTROL_REMOTO, "{paquete}");
         }
     }
 
@@ -77,7 +87,7 @@ mod tests {
             "com.google.android.accessibility.switchaccess",
             "com.google.android.apps.accessibility.voiceaccess",
         ] {
-            assert_eq!(clasificar(paquete.as_bytes()), 2, "{paquete}");
+            assert_eq!(clasificar(paquete.as_bytes()), ACCESIBILIDAD, "{paquete}");
         }
     }
 
@@ -90,7 +100,7 @@ mod tests {
             "com.sand.AirDroid",
             "com.anydesk",
         ] {
-            assert_eq!(clasificar(paquete.as_bytes()), 0, "{paquete}");
+            assert_eq!(clasificar(paquete.as_bytes()), NINGUNA, "{paquete}");
         }
     }
 
@@ -98,5 +108,36 @@ mod tests {
     fn conserva_posiciones_duplicados_y_desconocidos_en_el_lote_jni() {
         let entrada = b"pe.ejemplo\0com.sand.airdroid\0com.google.android.marvin.talkback\0com.sand.airdroid\0org.otro";
         assert_eq!(clasificar_lote(entrada), [0, 1, 2, 1, 0]);
+    }
+
+    #[test]
+    fn las_marcas_son_bits_disjuntos() {
+        assert_eq!(NINGUNA, 0);
+        assert_eq!(CONTROL_REMOTO & ACCESIBILIDAD, 0);
+        assert!(CONTROL_REMOTO.is_power_of_two() && ACCESIBILIDAD.is_power_of_two());
+    }
+
+    #[test]
+    fn un_lote_de_un_elemento_devuelve_una_marca() {
+        assert_eq!(
+            clasificar_lote(b"com.teamviewer.host.market"),
+            [CONTROL_REMOTO]
+        );
+    }
+
+    #[test]
+    fn un_separador_final_produce_una_entrada_vacia_sin_coincidencia() {
+        assert_eq!(
+            clasificar_lote(b"com.sand.airdroid\0"),
+            [CONTROL_REMOTO, NINGUNA]
+        );
+    }
+
+    #[test]
+    fn acepta_bytes_no_ascii_sin_coincidir() {
+        assert_eq!(
+            clasificar_lote("com.sand.airdröid\0ñ".as_bytes()),
+            [NINGUNA, NINGUNA]
+        );
     }
 }

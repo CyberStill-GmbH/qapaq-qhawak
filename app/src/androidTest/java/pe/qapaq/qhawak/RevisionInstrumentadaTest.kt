@@ -119,6 +119,30 @@ class RevisionInstrumentadaTest {
     fun cargaLaBibliotecaNativaYConservaElOrdenDelLote() {
         val paquetes = listOf("com.sand.airdroid", "com.google.android.marvin.talkback",
             "com.sand.airdroid.auxiliar", "pe.qapaq.qhawak", "com.sand.airdroid")
-        assertArrayEquals(intArrayOf(1, 2, 0, 0, 1), Motor.clasificar(paquetes))
+        assertArrayEquals(intArrayOf(Marca.CONTROL_REMOTO, Marca.ACCESIBILIDAD, Marca.NINGUNA, Marca.NINGUNA,
+            Marca.CONTROL_REMOTO), Motor.clasificar(paquetes))
+        assertArrayEquals(IntArray(0), Motor.clasificar(emptyList()))
+        assertEquals(mapOf("com.sand.airdroid" to Marca.CONTROL_REMOTO, "pe.qapaq.qhawak" to Marca.NINGUNA),
+            Motor.clasificarPorPaquete(listOf("com.sand.airdroid", "pe.qapaq.qhawak", "com.sand.airdroid")))
+    }
+
+    @Test
+    fun laActividadPublicaUnaRevisionCompleta() {
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        val inicio = requireNotNull(contexto.packageManager.getLaunchIntentForPackage(contexto.packageName))
+        ActivityScenario.launch<MainActivity>(inicio).use { escenario ->
+            val limite = System.currentTimeMillis() + 20_000
+            var publicado = false
+            while (!publicado && System.currentTimeMillis() < limite) {
+                escenario.onActivity { actividad ->
+                    val textos = ArrayList<View>()
+                    actividad.window.decorView.findViewsWithText(textos, "Última revisión",
+                        View.FIND_VIEWS_WITH_TEXT)
+                    publicado = textos.any { it.isShown }
+                }
+                if (!publicado) Thread.sleep(200)
+            }
+            assertTrue("La revisión debe publicarse en la cabecera", publicado)
+        }
     }
 }

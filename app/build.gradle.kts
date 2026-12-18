@@ -7,6 +7,13 @@ android {
     namespace = "pe.qapaq.qhawak"
     compileSdk = 35
     ndkVersion = "28.2.13676358"
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
     defaultConfig {
         applicationId = "pe.qapaq.qhawak"
         minSdk = 26
@@ -16,11 +23,20 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/rustJni"))
+    lint {
+        // La configuración por problema y su justificación están en app/lint.xml.
+        lintConfig = file("lint.xml")
+        abortOnError = true
+        checkReleaseBuilds = false
+        htmlReport = true
+        xmlReport = true
+    }
 }
 
 apply(from = "native.gradle.kts")
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     androidTestImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

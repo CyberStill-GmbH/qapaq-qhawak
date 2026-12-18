@@ -5,31 +5,23 @@ import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.icu.lang.UCharacter
-import android.icu.lang.UProperty
 import android.os.Build
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import java.util.concurrent.CancellationException
 
-enum class Estado { CORRECTO, REVISAR, DESCONOCIDO, INFORMATIVO }
-
-data class Destino(val accion: String, val paquete: String? = null)
-data class Hallazgo(val titulo: String, val detalle: String, val estado: Estado, val destino: Destino? = null)
-data class Seccion(val titulo: String, val elementos: List<Hallazgo>)
-
+/**
+ * Lee el perfil actual y construye el informe. Las reglas de interpretación están en Reglas.kt.
+ * Las consultas a los servicios del sistema son síncronas: ejecutar [revisar] en un hilo de trabajo.
+ */
 class Inspector(context: Context) {
     private val contexto = context.applicationContext
     private val pm = contexto.packageManager
-    private val desarrollo = Destino(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
-    private val accesibilidad = Destino(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-    private val seguridad = Destino(Settings.ACTION_SECURITY_SETTINGS)
-    private val aplicaciones = Destino(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)
 
-    /** Las consultas a los servicios del sistema son síncronas. Ejecutar en un hilo de trabajo. */
     @Suppress("DEPRECATION")
     fun revisar(): List<Seccion> {
         val inventario = consultar { pm.getInstalledApplications(0) }?.takeIf { apps ->
+            // Si la propia app falta, la visibilidad de paquetes está restringida y el inventario es parcial.
             apps.any { it.packageName == contexto.packageName }
         }
         val servicios = consultar {
@@ -39,10 +31,9 @@ class Inspector(context: Context) {
         val paquetes = (inventario.orEmpty().map { it.packageName } +
             servicios.orEmpty().map { it.resolveInfo.serviceInfo.packageName }).distinct()
         val marcas = try {
-            val bits = Motor.clasificar(paquetes)
-            paquetes.indices.associate { paquetes[it] to bits[it] }
+            Motor.clasificarPorPaquete(paquetes)
         } catch (_: LinkageError) {
-            null
+            null // Biblioteca nativa ausente para esta ABI: las comprobaciones independientes continúan.
         } catch (_: RuntimeException) {
             null
         }
@@ -51,103 +42,65 @@ class Inspector(context: Context) {
             Seccion("Depuración", depuracion()),
             Seccion("Servicios de accesibilidad", serviciosActivos(servicios, marcas)),
             Seccion("Administración del dispositivo", administradores()),
-            Seccion("Control remoto", controlRemoto(inventario, marcas)),
-            Seccion("Origen de las aplicaciones", origen(inventario))
+            Seccion("Control remoto", controlesRemotos(inventario, marcas)),
+            Seccion("Origen de las aplicaciones", origenes(inventario))
         )
     }
 
     private fun depuracion(): List<Hallazgo> {
         fun leer(clave: String) = consultar { Settings.Global.getString(contexto.contentResolver, clave) }
-        val usb = interruptor("Depuración USB", leer(Settings.Global.ADB_ENABLED), Build.VERSION.SDK_INT < 37)
-        val wifi = if (Build.VERSION.SDK_INT >= 30) {
+        val sdk = Build.VERSION.SDK_INT
+        val usb = interruptor("Depuración USB", leer(Settings.Global.ADB_ENABLED), ceroUsbFiable(sdk))
+        val wifi = if (sdk >= Build.VERSION_CODES.R) {
             interruptor("Depuración inalámbrica", leer("adb_wifi_enabled"), true)
         } else {
-            Hallazgo("Depuración inalámbrica", "El ajuste de vinculación por Wi-Fi requiere Android 11 o posterior.",
-                Estado.INFORMATIVO)
+            wifiNoDisponible()
         }
         return listOf(usb, wifi)
     }
 
-    private fun interruptor(titulo: String, valor: String?, ceroVisible: Boolean): Hallazgo = when {
-        valor == "1" -> Hallazgo(titulo, "Activada. Puedes desactivarla en Opciones de desarrollador.",
-            Estado.REVISAR, desarrollo)
-        valor == "0" && ceroVisible -> Hallazgo(titulo, "Desactivada según el ajuste del sistema.", Estado.CORRECTO)
-        else -> Hallazgo(titulo, "Android limita la lectura de este ajuste. Comprueba el interruptor en Opciones de desarrollador.",
-            Estado.DESCONOCIDO, desarrollo)
-    }
-
     private fun serviciosActivos(servicios: List<AccessibilityServiceInfo>?, marcas: Map<String, Int>?): List<Hallazgo> {
-        if (servicios == null) return indeterminado(accesibilidad)
+        if (servicios == null) return indeterminado(ACCESIBILIDAD)
         return servicios.map { servicio ->
             val info = servicio.resolveInfo.serviceInfo
-            val marca = marcas?.get(info.packageName)
-            val estado = when {
-                marca == null -> Estado.DESCONOCIDO
-                marca and 2 != 0 -> Estado.INFORMATIVO
-                else -> Estado.REVISAR
-            }
-            val texto = when (estado) {
-                Estado.INFORMATIVO -> "Identificador incluido en el catálogo. Confirma que reconoces este servicio."
-                Estado.REVISAR -> "Identificador fuera del catálogo. Revisa si autorizaste este servicio."
-                else -> "Servicio activo. El catálogo local está indisponible."
-            }
-            Hallazgo(etiqueta(info.applicationInfo), "${info.packageName}/${info.name}\n$texto", estado, accesibilidad)
+            servicioAccesibilidad(etiqueta(info.applicationInfo), info.packageName, info.name, marcas?.get(info.packageName))
         }.sortedBy { it.detalle }.ifEmpty { sinHallazgos("Android no informó servicios activos en este perfil.") }
     }
 
     private fun administradores(): List<Hallazgo> {
         val activos = consultar {
             checkNotNull(contexto.getSystemService(DevicePolicyManager::class.java)).activeAdmins.orEmpty()
-        } ?: return indeterminado(seguridad)
+        } ?: return indeterminado(SEGURIDAD)
         return activos.sortedBy { it.flattenToString() }.map { componente ->
             val nombre = consultar { pm.getReceiverInfo(componente, 0).applicationInfo }?.let(::etiqueta)
-            Hallazgo(nombre ?: componente.packageName,
-                "${componente.flattenToShortString()}\nComprueba su autorización en Seguridad → Aplicaciones de administración.",
-                Estado.REVISAR, seguridad)
+            administrador(nombre ?: componente.packageName, componente.flattenToShortString())
         }.ifEmpty { sinHallazgos("Android no informó administradores activos en este perfil.") }
     }
 
-    private fun controlRemoto(inventario: List<ApplicationInfo>?, marcas: Map<String, Int>?): List<Hallazgo> {
-        if (inventario == null || marcas == null) return indeterminado(aplicaciones)
-        return inventario.filter { marcas.getValue(it.packageName) and 1 != 0 }.sortedBy { it.packageName }.map {
-            Hallazgo(etiqueta(it), "${it.packageName}\nAplicación de control remoto del catálogo. Comprueba si la instalaste.",
-                Estado.REVISAR, detalles(it.packageName))
-        }.ifEmpty { sinHallazgos("Ningún identificador visible coincide con el catálogo de control remoto.") }
+    private fun controlesRemotos(inventario: List<ApplicationInfo>?, marcas: Map<String, Int>?): List<Hallazgo> {
+        if (inventario == null || marcas == null) return indeterminado(APLICACIONES)
+        return inventario.filter { esControlRemoto(marcas[it.packageName] ?: Marca.NINGUNA) }
+            .sortedBy { it.packageName }
+            .map { controlRemoto(etiqueta(it), it.packageName) }
+            .ifEmpty { sinHallazgos("Ningún identificador visible coincide con el catálogo de control remoto.") }
+    }
+
+    private fun origenes(inventario: List<ApplicationInfo>?): List<Hallazgo> {
+        if (inventario == null) return indeterminado(APLICACIONES)
+        val deUsuario = inventario.filter { it.flags and ApplicationInfo.FLAG_SYSTEM == 0 }
+        return deUsuario.sortedBy { it.packageName }
+            .mapNotNull { app -> origen(etiqueta(app), app.packageName, instalador(app.packageName)) }
+            .ifEmpty { origenSinHallazgos(deUsuario.size) }
     }
 
     @Suppress("DEPRECATION")
-    private fun origen(inventario: List<ApplicationInfo>?): List<Hallazgo> {
-        if (inventario == null) return indeterminado(aplicaciones)
-        val hallazgos = mutableListOf<Hallazgo>()
-        val deUsuario = inventario.filter { it.flags and ApplicationInfo.FLAG_SYSTEM == 0 }
-        for (app in deUsuario.sortedBy { it.packageName }) {
-            val paquete = app.packageName
-            val instalador = consultar {
-                if (Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(paquete).installingPackageName
-                else pm.getInstallerPackageName(paquete)
-            }
-            if (instalador == "com.android.vending") continue
-            val (estado, detalle) = if (instalador == null) {
-                Estado.DESCONOCIDO to "Android no indica el instalador. El origen queda sin verificar."
-            } else {
-                Estado.REVISAR to "Android identifica a $instalador como instalador registrado, fuera de Google Play."
-            }
-            hallazgos += Hallazgo(etiqueta(app), "$paquete\n$detalle", estado, detalles(paquete))
-        }
-        return hallazgos.ifEmpty {
-            sinHallazgos("Aplicaciones de usuario visibles: ${deUsuario.size}. Todas las consultadas indican Google Play como instalador.")
-        }
+    private fun instalador(paquete: String): String? = consultar {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) pm.getInstallSourceInfo(paquete).installingPackageName
+        else pm.getInstallerPackageName(paquete)
     }
-
-    private fun detalles(paquete: String) = Destino(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, paquete)
 
     private fun etiqueta(info: ApplicationInfo): String =
         consultar { etiquetaVisible(info.loadLabel(pm).toString(), info.packageName) } ?: info.packageName
-
-    private fun indeterminado(destino: Destino) = listOf(Hallazgo("Lectura incompleta",
-        "No se pudo completar la comprobación. Puedes revisarla en Ajustes.", Estado.DESCONOCIDO, destino))
-
-    private fun sinHallazgos(detalle: String) = listOf(Hallazgo("Sin hallazgos", detalle, Estado.CORRECTO))
 
     private inline fun <T> consultar(lectura: () -> T): T? {
         // Las llamadas Binder en curso pueden terminar. Evita iniciar otra al salir de la pantalla.
@@ -161,7 +114,3 @@ class Inspector(context: Context) {
         }
     }
 }
-
-internal fun etiquetaVisible(etiqueta: String, paquete: String): String =
-    etiqueta.lineSequence().first().filterNot { UCharacter.hasBinaryProperty(it.code, UProperty.BIDI_CONTROL) }
-        .trim().take(100).ifBlank { paquete }
