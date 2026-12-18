@@ -16,4 +16,4 @@ Una lista cerrada de paquetes en `<queries>` cubriría productos conocidos de co
 
 ## Consecuencias
 
-Cada actualización del catálogo requiere distribuir otra versión. La revisión cubre el perfil actual y puede perder señales por restricciones del fabricante o del sistema. Publicar en Google Play exige justificar el uso del permiso amplio y someterlo a revisión. La matriz de aceptación incluye cambios de perfil, valores desconocidos y regreso desde Ajustes. [Límites de Android](../fuentes-android.md) · [Pruebas](../pruebas.md)
+Cada actualización del catálogo requiere distribuir otra versión. La revisión cubre el perfil actual y puede perder señales por restricciones del fabricante o del sistema. Publicar en Google Play exige justificar el uso del permiso amplio y someterlo a revisión. La matriz de aceptación contrasta perfiles con y sin administradores, valores desconocidos y el regreso desde Ajustes. [Visibilidad de paquetes en Android](https://developer.android.com/training/package-visibility/declaring?hl=es-419) · [Límites y política de distribución](../fuentes-android.md) · [Pruebas](../pruebas.md)

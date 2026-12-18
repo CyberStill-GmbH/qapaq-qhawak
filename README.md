@@ -1,6 +1,6 @@
 # Qapaq Qhawak
 
-Aplicación Android para revisar quién tiene acceso especial al teléfono y qué aplicaciones conviene comprobar. El informe se genera en el dispositivo, en español y para el perfil actual. Cada hallazgo incluye el paquete o ajuste observado y un botón para abrir la pantalla de Android correspondiente.
+Aplicación Android para revisar quién tiene acceso especial al teléfono y qué aplicaciones conviene comprobar. El informe se genera en el dispositivo, en español y para el perfil actual. Los elementos que requieren revisión identifican el paquete o ajuste observado y permiten abrir Ajustes.
 
 ## Cómo interpretar el informe
 
@@ -17,7 +17,7 @@ Los cambios se hacen en Ajustes. Al volver, la app consulta de nuevo el teléfon
 ## Obtener e instalar la APK de prueba
 
 1. Abre una ejecución correcta de **Verificación Android** en [GitHub Actions](https://github.com/CyberStill-GmbH/qapaq-qhawak/actions/workflows/android.yml). Descarga el artefacto **qapaq-qhawak-android** y extrae la APK y su archivo `SHA256SUMS`.
-2. Comprueba la suma del archivo con `Get-FileHash .\qapaq-qhawak-debug.apk -Algorithm SHA256` en PowerShell o `sha256sum -c SHA256SUMS` en Linux.
+2. Desde la carpeta extraída, ejecuta `Get-FileHash .\qapaq-qhawak-debug.apk -Algorithm SHA256` en PowerShell y compara el resultado con `SHA256SUMS`. En Linux, `sha256sum -c SHA256SUMS` hace la comparación.
 3. Abre la APK en un dispositivo con Android 8.0 o posterior. Si Android solicita autorización a la aplicación que abre el archivo, concédela para esta instalación. Después, entra en **Ajustes → Aplicaciones → Acceso especial → Instalar aplicaciones desconocidas**, elige esa aplicación y desactiva **Permitir desde esta fuente**. El nombre de la pantalla puede variar según el fabricante.
 
 El artefacto de CI usa una clave de depuración temporal. Una compilación posterior puede tener otra firma y requerir desinstalar la copia de prueba anterior. Para distribución estable, genera una variante de publicación con una clave de firma custodiada y revisa la política de visibilidad de paquetes de Google Play. [Firma de aplicaciones](https://developer.android.com/studio/publish/app-signing) · [Política de Google Play](https://support.google.com/googleplay/android-developer/answer/10158779?hl=es)
@@ -44,6 +44,7 @@ En Linux y macOS usa `./gradlew :app:assembleDebug`. Gradle compila Kotlin y lla
 | [ADR 0002](docs/adr/0002-motor.md) | Responsabilidades de Kotlin y Rust y coste del cruce JNI. |
 | [Plan de pruebas](docs/pruebas.md) | Pruebas instrumentadas y matriz de validación en el teléfono. |
 | [Motor y rendimiento](docs/motor.md) | Compilación, pruebas de catálogo y benchmark reproducible. |
+| [Guía de contribución](CONTRIBUTING.md) | Cómo cambiar una comprobación o el catálogo y aportar evidencia de verificación. |
 
 ## Privacidad
 
