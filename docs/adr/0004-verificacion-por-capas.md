@@ -17,8 +17,8 @@ El [flujo de integración](../../.github/workflows/android.yml) se ejecuta en ca
 | Pruebas Rust | `cargo test --locked` | Catálogo, lote y contrato de marcas. |
 | Pruebas JVM | `:app:testDebugUnitTest` | Reglas de interpretación y formato del lote. [ADR 0003](0003-reglas-en-la-jvm.md) |
 | Lint Android | `:app:lintDebug` con `abortOnError` | Problemas del manifiesto, recursos y uso del SDK. |
-| Ensamblado | `:app:assembleDebug :app:assembleDebugAndroidTest` | Compilación cruzada del motor y empaquetado. |
-| Comprobación de la APK | `apksigner verify`, búsqueda de `lib/<abi>/libqhawak.so` y `sha256sum` | Firma válida, bibliotecas en las cuatro ABI y suma publicada. |
+| Ensamblado | `:app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease` | Compilación cruzada del motor y empaquetado. La variante de publicación pasa por R8 sin firmar, lo que comprueba que las reglas de conservación mantienen el método nativo. |
+| Comprobación de la APK | `apksigner verify`, `aapt2 dump permissions`, `aapt2 dump badging`, búsqueda de `lib/<abi>/libqhawak.so` y `sha256sum` | Firma válida de la APK de depuración. En ambas variantes se comprueba la ausencia del permiso de Internet (NFN-01), el SDK mínimo 26 y las bibliotecas en las cuatro ABI (NFN-06). Se publica la suma. |
 | Instrumentación | `:app:connectedDebugAndroidTest` en emulador x86_64 API 35 | Lecturas reales de Android, carga de la biblioteca y publicación del informe. |
 
 El destino JVM es 17 tanto en `compileOptions` como en `kotlinOptions`, y coincide con el JDK del flujo. Fijarlo evita depender del valor por defecto de cada herramienta. [Módulo Android](../../app/build.gradle.kts)

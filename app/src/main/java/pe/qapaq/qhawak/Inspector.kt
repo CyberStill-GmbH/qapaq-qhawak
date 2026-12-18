@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Trace
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import java.util.concurrent.CancellationException
@@ -18,9 +19,11 @@ class Inspector(context: Context) {
     private val contexto = context.applicationContext
     private val pm = contexto.packageManager
 
+    fun revisar(): List<Seccion> = traza("qhawak:revisar") { revisarPerfil() }
+
     @Suppress("DEPRECATION")
-    fun revisar(): List<Seccion> {
-        val inventario = consultar { pm.getInstalledApplications(0) }?.takeIf { apps ->
+    private fun revisarPerfil(): List<Seccion> {
+        val inventario = traza("qhawak:inventario") { consultar { pm.getInstalledApplications(0) } }?.takeIf { apps ->
             // Si la propia app falta, la visibilidad de paquetes está restringida y el inventario es parcial.
             apps.any { it.packageName == contexto.packageName }
         }
@@ -31,7 +34,7 @@ class Inspector(context: Context) {
         val paquetes = (inventario.orEmpty().map { it.packageName } +
             servicios.orEmpty().map { it.resolveInfo.serviceInfo.packageName }).distinct()
         val marcas = try {
-            Motor.clasificarPorPaquete(paquetes)
+            traza("qhawak:clasificar") { Motor.clasificarPorPaquete(paquetes) }
         } catch (_: LinkageError) {
             null // Biblioteca nativa ausente para esta ABI: las comprobaciones independientes continúan.
         } catch (_: RuntimeException) {
@@ -43,7 +46,7 @@ class Inspector(context: Context) {
             Seccion("Servicios de accesibilidad", serviciosActivos(servicios, marcas)),
             Seccion("Administración del dispositivo", administradores()),
             Seccion("Control remoto", controlesRemotos(inventario, marcas)),
-            Seccion("Origen de las aplicaciones", origenes(inventario))
+            Seccion("Origen de las aplicaciones", traza("qhawak:origen") { origenes(inventario) })
         )
     }
 
@@ -101,6 +104,16 @@ class Inspector(context: Context) {
 
     private fun etiqueta(info: ApplicationInfo): String =
         consultar { etiquetaVisible(info.loadLabel(pm).toString(), info.packageName) } ?: info.packageName
+
+    /** NFN-02: secciones visibles en el Profiler de Android Studio y en Perfetto. */
+    private inline fun <T> traza(nombre: String, bloque: () -> T): T {
+        Trace.beginSection(nombre)
+        try {
+            return bloque()
+        } finally {
+            Trace.endSection()
+        }
+    }
 
     private inline fun <T> consultar(lectura: () -> T): T? {
         // Las llamadas Binder en curso pueden terminar. Evita iniciar otra al salir de la pantalla.

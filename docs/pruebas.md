@@ -73,8 +73,8 @@ El flujo se ejecuta en cada envío y solicitud de cambios. Las capas van de la m
 
 1. Formato y lints Rust: `cargo fmt --check`, y `cargo clippy -D warnings` en el anfitrión y para `aarch64-linux-android`.
 2. Pruebas Rust: `cargo test --locked`.
-3. Pruebas JVM, lint y ensamblado: `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest`.
-4. Comprobación de la APK: firma con `apksigner`, `libqhawak.so` en las cuatro ABI y suma SHA-256.
+3. Pruebas JVM, lint y ensamblado: `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease`. La variante de publicación se minifica con R8 y queda sin firmar.
+4. Comprobación de la APK: firma de depuración con `apksigner`. En las dos variantes, `aapt2` confirma la ausencia de `android.permission.INTERNET` (NFN-01) y el SDK mínimo 26, y se comprueba `libqhawak.so` en las cuatro ABI (NFN-06). Se publica la suma SHA-256 de la APK de depuración.
 5. Instrumentación en un emulador x86_64 con API 35.
 
 | Artefacto | Contenido | Se guarda |
