@@ -5,6 +5,8 @@ import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.icu.lang.UCharacter
+import android.icu.lang.UProperty
 import android.os.Build
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
@@ -139,8 +141,7 @@ class Inspector(context: Context) {
     private fun detalles(paquete: String) = Destino(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, paquete)
 
     private fun etiqueta(info: ApplicationInfo): String =
-        consultar { info.loadLabel(pm).toString().lineSequence().first().take(100) }
-            ?.takeIf { it.isNotBlank() } ?: info.packageName
+        consultar { etiquetaVisible(info.loadLabel(pm).toString(), info.packageName) } ?: info.packageName
 
     private fun indeterminado(destino: Destino) = listOf(Hallazgo("Lectura incompleta",
         "No se pudo completar la comprobación. Puedes revisarla en Ajustes.", Estado.DESCONOCIDO, destino))
@@ -155,3 +156,7 @@ class Inspector(context: Context) {
         null // Incluye acceso denegado y servicios del sistema temporalmente indisponibles.
     }
 }
+
+internal fun etiquetaVisible(etiqueta: String, paquete: String): String =
+    etiqueta.lineSequence().first().filterNot { UCharacter.hasBinaryProperty(it.code, UProperty.BIDI_CONTROL) }
+        .trim().take(100).ifBlank { paquete }
