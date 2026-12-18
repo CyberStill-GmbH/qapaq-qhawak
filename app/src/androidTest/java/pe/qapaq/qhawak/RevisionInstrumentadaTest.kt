@@ -1,6 +1,8 @@
 package pe.qapaq.qhawak
 
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.net.Uri
 import android.provider.Settings
 import android.view.View
 import androidx.test.core.app.ActivityScenario
@@ -9,12 +11,45 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class RevisionInstrumentadaTest {
+    @Test
+    @Suppress("DEPRECATION")
+    fun dirigeLaNavegacionSoloAComponentesExplicitosDeAjustes() {
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        val pm = contexto.packageManager
+        val inicioTercero = requireNotNull(pm.getLaunchIntentForPackage(contexto.packageName))
+        assertNull(resolverAjustes(pm, inicioTercero))
+
+        val ajustes = requireNotNull(resolverAjustes(pm, Intent(Settings.ACTION_SETTINGS)))
+        val componente = requireNotNull(ajustes.component)
+        assertTrue(pm.getActivityInfo(componente, 0).applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0)
+        assertNull(ajustes.data)
+
+        val uri = Uri.fromParts("package", contexto.packageName, null)
+        val detalles = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri)
+        assertNull(resolverAjustes(pm, Intent(detalles).setPackage(contexto.packageName)))
+        resolverAjustes(pm, detalles)?.let { directo ->
+            assertNotNull(directo.component)
+            assertEquals(uri, directo.data)
+            val principal = Intent(Settings.ACTION_SETTINGS).setPackage(requireNotNull(directo.component).packageName)
+            assertNotNull(resolverAjustes(pm, principal))
+        }
+    }
+
+    @Test
+    fun conservaLasLetrasOriginalesYQuitaLosControlesDeDireccion() {
+        val controles = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+        val paquete = "pe.qapaq.prueba"
+        assertEquals("Árbol العربية", etiquetaVisible("Árbol ${controles}العربية\nOtro título", paquete))
+        assertEquals(paquete, etiquetaVisible(controles, paquete))
+    }
+
     @Test
     fun abreDesdeElLanzadorYPresentaLaRevision() {
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext

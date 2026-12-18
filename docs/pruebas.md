@@ -8,7 +8,7 @@ En un dispositivo de pruebas o un emulador desbloqueado, ejecuta la tarea desde 
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-El informe HTML queda en `app/build/reports/androidTests/connected/debug/index.html` con Android Gradle Plugin 8. El conjunto abre la actividad desde el lanzador, realiza una consulta del perfil, contrasta el instalador de la propia app con Android y envía un lote a la biblioteca Rust mediante JNI. El lote contiene coincidencias exactas, identificadores ajenos y una entrada repetida para comprobar su posición en la respuesta.
+El informe HTML queda en `app/build/reports/androidTests/connected/debug/index.html` con Android Gradle Plugin 8. El conjunto abre la actividad desde el lanzador, realiza una consulta del perfil, contrasta el instalador de la propia app con Android y envía un lote a la biblioteca Rust mediante JNI. El lote contiene coincidencias exactas, identificadores ajenos y una entrada repetida para comprobar su posición en la respuesta. También se verifica la selección de componentes explícitos de Ajustes, el rechazo del propio paquete como destino y la limpieza de controles bidireccionales en etiquetas multilingües.
 
 ## Matriz de aceptación manual
 

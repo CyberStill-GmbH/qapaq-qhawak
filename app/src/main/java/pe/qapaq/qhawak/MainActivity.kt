@@ -2,7 +2,9 @@ package pe.qapaq.qhawak
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -177,13 +179,16 @@ class MainActivity : Activity() {
         Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show()
     }
 
-    private fun intentar(intent: Intent): Boolean = try {
-        startActivity(intent)
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    } catch (_: SecurityException) {
-        false
+    private fun intentar(intent: Intent): Boolean {
+        return try {
+            val destino = resolverAjustes(packageManager, intent) ?: return false
+            startActivity(destino)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     private sealed class Fila {
@@ -277,4 +282,18 @@ class MainActivity : Activity() {
             setOnClickListener { alPulsar() }
         }
     private fun dp(valor: Int) = (valor * resources.displayMetrics.density).roundToInt()
+}
+
+/** Solo se entrega la URI al componente de Ajustes que Android identifica en este dispositivo. */
+@Suppress("DEPRECATION")
+internal fun resolverAjustes(pm: PackageManager, solicitud: Intent): Intent? {
+    val filtros = PackageManager.MATCH_SYSTEM_ONLY or PackageManager.MATCH_DEFAULT_ONLY
+    val paquetesDeAjustes = pm.queryIntentActivities(Intent(Settings.ACTION_SETTINGS), filtros)
+        .map { it.activityInfo }
+        .filter { it.exported && it.packageName != "android" }
+        .map { it.packageName }.toSet()
+    val actividad = pm.queryIntentActivities(solicitud, filtros)
+        .map { it.activityInfo }
+        .firstOrNull { it.exported && it.packageName in paquetesDeAjustes } ?: return null
+    return Intent(solicitud).setComponent(ComponentName(actividad.packageName, actividad.name))
 }

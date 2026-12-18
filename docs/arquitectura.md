@@ -69,8 +69,8 @@ El clasificador recibe identificadores de paquete. Las etiquetas de las aplicaci
 | Límite | Información que lo cruza | Cómo se interpreta |
 | --- | --- | --- |
 | Android → APK | Ajustes expuestos, componentes, paquetes visibles e instalador registrado | Cada dato describe lo que el perfil permite observar en ese momento. Los estados desconocidos aparecen en el informe y tienen acceso a revisión manual cuando corresponde. |
-| Aplicaciones instaladas → informe | Etiquetas legibles e identificadores aportados por el inventario | La interfaz muestra el paquete o componente junto a la etiqueta. Una coincidencia de catálogo identifica un paquete registrado y requiere que la persona evalúe si autorizó su uso. |
+| Aplicaciones instaladas → informe | Etiquetas legibles e identificadores aportados por el inventario | Se quitan los controles bidireccionales de la etiqueta antes de mostrarla o leerla con TalkBack. Si queda vacía se usa el paquete. El identificador del componente o paquete figura en el detalle. |
 | Kotlin → biblioteca nativa | Lote UTF-8 delimitado por bytes cero | El puente comprueba la cardinalidad de la respuesta. Una marca corresponde al paquete de la misma posición. Este límite de representación comparte los permisos de la APK. |
-| Informe → Ajustes | Acción de Android y, para detalles de una aplicación, URI de su paquete | La pulsación abre una pantalla del sistema. La persona conserva la decisión de cambiar o mantener el ajuste. |
+| Informe → Ajustes | Acción de Android y, para detalles de una aplicación, URI de su paquete | Se consulta a Android qué paquetes del sistema ofrecen Ajustes generales y qué actividad exportada de esos paquetes atiende la acción. Se abre el componente explícito. Si el fabricante separó esa pantalla en otra app, se intenta Ajustes generales sin URI. |
 
 La cobertura y sus diferencias por versión están documentadas junto a las referencias del SDK. Los requisitos tienen criterios de aceptación independientes para distinguir clasificación, navegación y observación del dispositivo. [Fuentes de Android](fuentes-android.md) · [Requisitos y aceptación](requisitos.md)
