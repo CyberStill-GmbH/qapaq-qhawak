@@ -16,7 +16,7 @@ val compilarMotor = tasks.register<Exec>("compilarMotor") {
         ?: System.getenv("ANDROID_SDK_ROOT")
     if (sdk != null) environment("ANDROID_NDK_HOME", File(sdk, "ndk/28.2.13676358"))
     commandLine("cargo", "ndk", "-t", "arm64-v8a", "-t", "armeabi-v7a",
-        "-t", "x86", "-t", "x86_64", "-p", "26", "-o", destino.get().asFile,
-        "build", "--release")
+        "-t", "x86", "-t", "x86_64", "--platform", "26", "-o", destino.get().asFile,
+        "build", "--release", "--locked")
 }
 tasks.named("preBuild") { dependsOn(compilarMotor) }
