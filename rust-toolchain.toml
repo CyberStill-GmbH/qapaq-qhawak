@@ -1,0 +1,7 @@
+# Cadena de herramientas fija para el clasificador nativo (ADR 0007). rustup la instala al entrar en el
+# repositorio; Gradle, Android Studio y el CI usan así el mismo compilador y los mismos destinos.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+targets = ["aarch64-linux-android", "armv7-linux-androideabi", "i686-linux-android", "x86_64-linux-android"]
+profile = "minimal"

@@ -1,3 +1,6 @@
+//! Microbenchmark del cotejo de identificadores y del lote JNI, sin la copia de la frontera JNI.
+#![allow(clippy::print_stdout)] // El benchmark informa por la salida estándar.
+
 use std::{hint::black_box, time::Instant};
 
 /// Inventario sintético: un 10 % de control remoto, un 10 % de accesibilidad y el resto desconocido.
