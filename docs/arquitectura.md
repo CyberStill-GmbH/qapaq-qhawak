@@ -24,7 +24,7 @@ flowchart TB
         app["Aplicación Android · APK<br/>Proceso de la aplicación<br/>Kotlin en ART y biblioteca nativa Rust"]
     end
     subgraph movil["Plataforma Android"]
-        servicios["Servicios y proveedores del sistema<br/>Ajustes globales, accesibilidad, políticas y paquetes"]
+        servicios["Servicios y proveedores del sistema<br/>Ajustes globales y seguros, accesibilidad, políticas,<br/>bloqueo, conectividad y paquetes"]
         ajustes["Aplicación Ajustes<br/>Interfaz del sistema o del fabricante"]
     end
     persona -->|"Inicia una revisión"| app
@@ -44,7 +44,7 @@ flowchart LR
         inspector["Inspector · Kotlin<br/>Lecturas de Android y construcción de secciones"]
         reglas["Reglas · Kotlin puro<br/>Estado, texto y destino de cada hallazgo"]
         puente["Motor · Kotlin<br/>Codificación del lote y validación del tamaño"]
-        rust["libqhawak · Rust<br/>Clasificación exacta de identificadores"]
+        rust["libqhawak · Rust<br/>Catálogo con fuentes y clasificación exacta<br/>Pánicos contenidos en la frontera"]
         ui -->|"Ejecuta revisar en un hilo de trabajo"| inspector
         inspector -->|"Entrega paquetes únicos"| puente
         puente -->|"Una llamada JNI por lote no vacío"| rust
@@ -64,13 +64,28 @@ Dentro de Kotlin, el inspector lee Android y las reglas interpretan lo leído. L
 
 Las marcas del clasificador son bits disjuntos declarados con el mismo nombre en Rust y en Kotlin. Una prueba instrumentada compara la respuesta de la biblioteca real con las constantes de Kotlin. [Contrato de marcas](adr/0005-contrato-de-marcas.md)
 
+El catálogo se declara una sola vez en Rust con el producto y la fuente pública de cada identificador. La misma declaración genera la tabla y la búsqueda. [Endurecimiento del motor](adr/0007-endurecimiento-del-motor.md) · [Catálogo](motor.md#catálogo)
+
 La interfaz usa vistas del framework y el tema Material del sistema. La APK no incluye bibliotecas AndroidX. [Interfaz sin AndroidX](adr/0006-interfaz-sin-androidx.md)
 
 ## Recorrido de una revisión
 
 1. Al entrar, reanudar la actividad o tocar «Volver a revisar», la actividad inicia una generación de revisión y muestra el progreso. Un ejecutor de un solo hilo realiza las consultas.
-2. El inspector obtiene el inventario visible y los servicios de accesibilidad activos. Deduplica sus paquetes para clasificarlos en un lote y asocia cada marca a su identificador. Pasa cada lectura a la regla correspondiente.
-3. El inspector construye cinco secciones. Una lectura fallida produce un resultado sin verificar en la comprobación afectada. Si el motor nativo falla, las comprobaciones independientes, como administración y origen, pueden continuar.
+2. El inspector obtiene el inventario visible, los servicios de accesibilidad activos y los componentes con acceso a notificaciones. Deduplica sus paquetes para clasificarlos en un solo lote y asocia cada marca a su identificador. Pasa cada lectura a la regla correspondiente.
+3. El inspector construye ocho secciones, en este orden:
+
+   | Sección | Contenido | Requisitos |
+   | --- | --- | --- |
+   | Depuración | Opciones de desarrollador, depuración USB y depuración inalámbrica | FN-09, FN-01, FN-02 |
+   | Bloqueo de pantalla | Si el perfil exige PIN, patrón o contraseña | FN-10 |
+   | Servicios de accesibilidad | Servicios habilitados y su marca | FN-03 |
+   | Acceso a notificaciones | Componentes con acceso y su marca | FN-11 |
+   | Administración del dispositivo | Administradores activos | FN-04 |
+   | Red privada virtual | VPN en la red activa | FN-12 |
+   | Control remoto | Paquetes del catálogo instalados | FN-05 |
+   | Origen de las aplicaciones | Instalador registrado de las apps de usuario | FN-06 |
+
+   Una lectura fallida produce un resultado sin verificar en la comprobación afectada. Si el motor nativo falla, las secciones que dependen del catálogo quedan sin verificar y las independientes, como bloqueo, administración, VPN y origen, continúan.
 4. La actividad publica el informe en el hilo principal si corresponde a la generación vigente. Al detenerse, invalida la generación y solicita cancelar la tarea. La lista reutiliza las vistas de los elementos visibles.
 5. Cada acción usa el destino asociado al hallazgo. Si falta la pantalla específica o Android deniega su apertura, la actividad intenta abrir los ajustes generales y explica el cambio. Al regresar se vuelven a consultar los datos.
 
@@ -78,9 +93,9 @@ La interfaz usa vistas del framework y el tema Material del sistema. La APK no i
 
 | Límite | Información que lo cruza | Cómo se interpreta |
 | --- | --- | --- |
-| Android → APK | Ajustes expuestos, componentes, paquetes visibles e instalador registrado | Cada dato describe lo que el perfil permite observar en ese momento. Los estados desconocidos aparecen en el informe y tienen acceso a revisión manual cuando corresponde. |
+| Android → APK | Ajustes expuestos, componentes, paquetes visibles, instalador registrado, estado del bloqueo y capacidades de la red activa | Cada dato describe lo que el perfil permite observar en ese momento. Los estados desconocidos aparecen en el informe y tienen acceso a revisión manual cuando corresponde. |
 | Aplicaciones instaladas → informe | Etiquetas legibles e identificadores aportados por el inventario | Se quitan los controles bidireccionales de la etiqueta antes de mostrarla o leerla con TalkBack. Si queda vacía se usa el paquete. El identificador del componente o paquete figura en el detalle. |
-| Kotlin → biblioteca nativa | Lote UTF-8 delimitado por bytes cero | El puente comprueba la cardinalidad de la respuesta. Una marca corresponde al paquete de la misma posición. Este límite de representación comparte los permisos de la APK. |
+| Kotlin → biblioteca nativa | Lote UTF-8 delimitado por bytes cero | El puente comprueba la cardinalidad de la respuesta y que cada marca pertenece al contrato. Una marca corresponde al paquete de la misma posición. La función JNI contiene cualquier pánico con `catch_unwind` y lo convierte, igual que un error de la JVM, en una excepción Java. El inspector la captura y la revisión continúa con el catálogo «Sin verificar». Este límite de representación comparte proceso y permisos con la APK. [ADR 0007](adr/0007-endurecimiento-del-motor.md) |
 | Informe → Ajustes | Acción de Android y, para detalles de una aplicación, URI de su paquete | Se consulta a Android qué paquetes del sistema ofrecen Ajustes generales y qué actividad exportada de esos paquetes atiende la acción. Se abre el componente explícito. Si el fabricante separó esa pantalla en otra app, se intenta Ajustes generales sin URI. |
 
 La cobertura y sus diferencias por versión están documentadas junto a las referencias del SDK. Los requisitos tienen criterios de aceptación independientes para distinguir clasificación, navegación y observación del dispositivo. [Fuentes de Android](fuentes-android.md) · [Requisitos y aceptación](requisitos.md)

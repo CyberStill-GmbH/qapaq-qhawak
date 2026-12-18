@@ -4,8 +4,9 @@
 //!
 //! - [`CATALOGO`], los datos de cada entrada con el producto y la fuente pública que documenta el
 //!   identificador, como pide la guía de contribución.
-//! - [`buscar`], un `match` sobre patrones literales de bytes. El compilador lo optimiza como un árbol de
-//!   decisión por longitud y contenido, sin recorrer la tabla.
+//! - [`marca`], un `match` sobre patrones literales de bytes. El compilador lo optimiza como un árbol de
+//!   decisión por longitud y contenido, sin recorrer la tabla. Es la ruta que usa la clasificación.
+//! - [`buscar`], que devuelve la entrada completa para pruebas y documentación.
 //!
 //! Las pruebas comprueban el orden, la unicidad, la gramática de cada identificador, la fuente y que el
 //! `match` y la tabla coinciden.

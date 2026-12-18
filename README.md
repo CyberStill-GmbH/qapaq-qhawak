@@ -6,13 +6,17 @@ Aplicación Android para revisar quién tiene acceso especial al teléfono y qu�
 
 | Comprobación | Qué verás |
 | --- | --- |
+| Opciones de desarrollador | Rojo si el sistema informa que están activadas, verde si informa que están desactivadas y la lectura es fiable. Si Android oculta el valor, la app ofrece comprobarlo en Ajustes. |
 | Depuración USB e inalámbrica | Rojo si el sistema informa que está activada, verde si informa que está desactivada y la lectura es fiable. Si Android oculta el valor, la app ofrece comprobarlo en Opciones de desarrollador. |
+| Bloqueo de pantalla | Rojo si el teléfono se desbloquea sin PIN, patrón ni contraseña, con acceso a Seguridad. |
 | Accesibilidad | Servicios habilitados, nombre del componente y aviso para los paquetes fuera del catálogo local. |
+| Acceso a notificaciones | Apps que pueden leer tus notificaciones, con su componente. Las preinstaladas del sistema son informativas y el resto pide revisión. |
 | Administración | Administradores activos en el perfil y acceso a Seguridad para reconocerlos. |
-| Control remoto | Coincidencias exactas con paquetes de AnyDesk, TeamViewer, AirDroid y RustDesk. Una herramienta de soporte puede estar instalada con tu autorización. |
+| VPN | Rojo si la red activa pasa por una VPN, con acceso a Ajustes → VPN para ver qué app la proporciona. |
+| Control remoto | Coincidencias exactas con paquetes de AnyDesk, TeamViewer, AirDroid, RustDesk, LogMeIn Rescue, Splashtop y Zoho Assist. Cada paquete del catálogo tiene una fuente pública. [Catálogo](docs/motor.md#catálogo) Una herramienta de soporte puede estar instalada con tu autorización. |
 | Procedencia | Apps de usuario cuyo instalador registrado difiere de Google Play y apps cuyo origen Android deja sin identificar. Incluye la propia APK. |
 
-Los cambios se hacen en Ajustes. Al volver, la app consulta de nuevo el teléfono. El informe es una revisión básica. Un programa malicioso avanzado, una variante con otro identificador o una aplicación de otro perfil pueden pasar inadvertidos. La procedencia indica el instalador registrado y una coincidencia con el catálogo identifica un nombre de paquete. Ninguna de las dos comprueba la firma del editor. [Alcance por versión y fuentes](docs/fuentes-android.md)
+Los cambios se hacen en Ajustes. Al volver, la app consulta de nuevo el teléfono. El informe es una revisión básica. Un programa malicioso avanzado, una variante con otro identificador o una aplicación de otro perfil pueden pasar inadvertidos. La procedencia indica el instalador registrado y una coincidencia con el catálogo identifica un nombre de paquete. Ninguna de las dos comprueba la firma del editor. En algunas versiones de Android el estado de las Opciones de desarrollador puede aparecer como desactivado aunque no lo esté. [Alcance por versión y fuentes](docs/fuentes-android.md)
 
 ## Obtener e instalar la APK de prueba
 
@@ -54,11 +58,13 @@ Los informes quedan en `app/build/reports/`. Las pruebas en un emulador o teléf
 | [ADR 0004](docs/adr/0004-verificacion-por-capas.md) | Capas del flujo de integración, destino JVM 17, lint e informes conservados. |
 | [ADR 0005](docs/adr/0005-contrato-de-marcas.md) | Marcas del catálogo compartidas por Rust y Kotlin y cómo añadir una. |
 | [ADR 0006](docs/adr/0006-interfaz-sin-androidx.md) | Interfaz con vistas del framework, sin AndroidX en la APK. |
+| [ADR 0007](docs/adr/0007-endurecimiento-del-motor.md) | Contención de pánicos en JNI, catálogo con fuentes, cadena de Rust fija y lints del crate. |
+| [ADR 0008](docs/adr/0008-nuevas-comprobaciones.md) | Opciones de desarrollador, bloqueo de pantalla, acceso a notificaciones y VPN. |
 | [Índice de ADR](docs/adr/README.md) | Lista de decisiones y su estado. |
 | [Plan de pruebas](docs/pruebas.md) | Pruebas JVM, pruebas instrumentadas, flujo de integración y matriz de validación en el teléfono. |
-| [Motor y rendimiento](docs/motor.md) | Compilación, lints, pruebas de catálogo y benchmark reproducible. |
+| [Motor y rendimiento](docs/motor.md) | Compilación, cadena de Rust fija, catálogo con fuentes, pruebas y benchmark reproducible. |
 | [Guía de contribución](CONTRIBUTING.md) | Cómo cambiar una comprobación o el catálogo y aportar evidencia de verificación. |
 
 ## Privacidad
 
-El manifiesto declara visibilidad del inventario de paquetes. La aplicación procesa los datos en memoria, carece de permiso de Internet y prescinde de cuentas, telemetría y almacenamiento del informe. Tampoco necesita convertirse en servicio de accesibilidad ni administrador del teléfono. [Manifiesto](app/src/main/AndroidManifest.xml)
+El manifiesto declara visibilidad del inventario de paquetes y `ACCESS_NETWORK_STATE`, un permiso normal que permite saber si la red activa es una VPN sin abrir conexiones. La aplicación procesa los datos en memoria, carece de permiso de Internet y prescinde de cuentas, telemetría y almacenamiento del informe. Tampoco necesita convertirse en servicio de accesibilidad ni administrador del teléfono. [Manifiesto](app/src/main/AndroidManifest.xml)
