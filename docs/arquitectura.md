@@ -41,14 +41,18 @@ Kotlin y Rust comparten proceso, identidad de aplicación y ciclo de vida. La AP
 flowchart LR
     subgraph app["Proceso de Qapaq Qhawak"]
         ui["MainActivity · Kotlin<br/>Presentación, ciclo de vida y acciones"]
-        inspector["Inspector · Kotlin<br/>Lectura y construcción de secciones"]
+        inspector["Inspector · Kotlin<br/>Lecturas de Android y construcción de secciones"]
+        reglas["Reglas · Kotlin puro<br/>Estado, texto y destino de cada hallazgo"]
         puente["Motor · Kotlin<br/>Codificación del lote y validación del tamaño"]
         rust["libqhawak · Rust<br/>Clasificación exacta de identificadores"]
         ui -->|"Ejecuta revisar en un hilo de trabajo"| inspector
         inspector -->|"Entrega paquetes únicos"| puente
         puente -->|"Una llamada JNI por lote no vacío"| rust
         rust -->|"Una marca por identificador, en orden"| puente
+        inspector -->|"Valores leídos y marcas"| reglas
+        reglas -->|"Hallazgos"| inspector
         inspector -->|"Secciones, hallazgos y destinos"| ui
+        ui -->|"Resumen y nombre de cada destino"| reglas
     end
     inspector -->|"Consulta"| sdk["Servicios de Android"]
     ui -->|"Abre"| ajustes["Ajustes"]
@@ -56,10 +60,16 @@ flowchart LR
 
 El clasificador recibe identificadores de paquete. Las etiquetas de las aplicaciones, los nombres de los componentes, el instalador, la representación visual de un hallazgo y las decisiones sobre cada ajuste permanecen en Kotlin. Este reparto mantiene el código que depende del fabricante y del nivel de API junto a las consultas que lo producen. [Decisión sobre el motor nativo](adr/0002-motor.md)
 
+Dentro de Kotlin, el inspector lee Android y las reglas interpretan lo leído. Las reglas son funciones puras: reciben la cadena de un ajuste, el nivel de API, un paquete con su marca o el instalador registrado, y devuelven un hallazgo. No llaman a Android en tiempo de ejecución, de modo que se prueban en la JVM sin dispositivo. La actividad usa también las reglas para el resumen de la cabecera, el destino del pie y el nombre que muestra cada botón. [Separación de reglas y lecturas](adr/0003-reglas-en-la-jvm.md)
+
+Las marcas del clasificador son bits disjuntos declarados con el mismo nombre en Rust y en Kotlin. Una prueba instrumentada compara la respuesta de la biblioteca real con las constantes de Kotlin. [Contrato de marcas](adr/0005-contrato-de-marcas.md)
+
+La interfaz usa vistas del framework y el tema Material del sistema. La APK no incluye bibliotecas AndroidX. [Interfaz sin AndroidX](adr/0006-interfaz-sin-androidx.md)
+
 ## Recorrido de una revisión
 
 1. Al entrar, reanudar la actividad o tocar «Volver a revisar», la actividad inicia una generación de revisión y muestra el progreso. Un ejecutor de un solo hilo realiza las consultas.
-2. El inspector obtiene el inventario visible y los servicios de accesibilidad activos. Deduplica sus paquetes para clasificarlos en un lote y asocia cada marca a su identificador.
+2. El inspector obtiene el inventario visible y los servicios de accesibilidad activos. Deduplica sus paquetes para clasificarlos en un lote y asocia cada marca a su identificador. Pasa cada lectura a la regla correspondiente.
 3. El inspector construye cinco secciones. Una lectura fallida produce un resultado sin verificar en la comprobación afectada. Si el motor nativo falla, las comprobaciones independientes, como administración y origen, pueden continuar.
 4. La actividad publica el informe en el hilo principal si corresponde a la generación vigente. Al detenerse, invalida la generación y solicita cancelar la tarea. La lista reutiliza las vistas de los elementos visibles.
 5. Cada acción usa el destino asociado al hallazgo. Si falta la pantalla específica o Android deniega su apertura, la actividad intenta abrir los ajustes generales y explica el cambio. Al regresar se vuelven a consultar los datos.

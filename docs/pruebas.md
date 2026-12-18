@@ -1,5 +1,50 @@
 # Verificación en Android
 
+La verificación tiene tres niveles automáticos y una matriz manual. Las pruebas Rust cubren el catálogo y el lote. Las pruebas JVM cubren las reglas que convierten una lectura en un hallazgo. Las pruebas instrumentadas cubren las lecturas reales de Android, la biblioteca nativa cargada y la actividad. La matriz manual cubre lo que depende del teléfono. [ADR 0003](adr/0003-reglas-en-la-jvm.md) · [ADR 0004](adr/0004-verificacion-por-capas.md)
+
+## Pruebas JVM
+
+Se ejecutan en el equipo, sin dispositivo ni emulador. Gradle compila antes el motor Rust en `preBuild`, así que requieren la misma cadena de Rust que el ensamblado. [Guía del motor](motor.md)
+
+```sh
+./gradlew :app:testDebugUnitTest
+```
+
+El informe HTML queda en `app/build/reports/tests/testDebugUnitTest/` y los resultados XML en `app/build/test-results/testDebugUnitTest/`. Cada prueba de reglas lleva como prefijo el requisito que verifica.
+
+| Requisitos | Prueba | Qué comprueba |
+| --- | --- | --- |
+| FN-01 | `ReglasTest.fn01_unoEsActivoYRequiereRevisionEnOpcionesDeDesarrollador` | Un valor `1` se marca «Revisar» y abre Opciones de desarrollador. |
+| FN-01 | `ReglasTest.fn01_ceroFiableEsCorrectoYSinAccion` | Un `0` fiable es correcto y no ofrece acción. |
+| FN-01 | `ReglasTest.fn01_ceroEnmascaradoAusenteOImprevistoQuedaSinVerificar` | Un cero no fiable, un valor ausente y valores imprevistos quedan «Sin verificar» con acceso a Opciones de desarrollador. |
+| FN-01 | `ReglasTest.fn01_elCeroDejaDeSerFiableDesdeLaApi37` | El cero es fiable de API 26 a 36 y deja de serlo desde API 37. |
+| FN-02 | `ReglasTest.fn02_antesDeAndroid11SeExplicaElRequisitoDeVersion` | En Android 8–10 se explica el requisito de versión, sin acción. |
+| FN-03 | `ReglasTest.fn03_servicioDelCatalogoEsInformativoYElAjenoPideRevision` | Un servicio del catálogo es informativo, uno ajeno pide revisión y ambos muestran el componente y abren Accesibilidad. |
+| FN-03 | `ReglasTest.fn03_unServicioDeControlRemotoPideRevision` | Un servicio con marca de control remoto pide revisión. |
+| FN-03 | `ReglasTest.fn03_sinCatalogoElServicioQuedaSinVerificar` | Sin marca del motor, el servicio queda «Sin verificar» y abre Accesibilidad. |
+| FN-04 | `ReglasTest.fn04_administradorMuestraComponenteYAbreSeguridad` | Cada administrador muestra su componente y abre Seguridad. |
+| FN-05 | `ReglasTest.fn05_soloLaMarcaDeControlRemotoCuenta` | El bit de control remoto identifica la herramienta, también combinado con otra marca. La marca de accesibilidad sola no cuenta. |
+| FN-05 | `ReglasTest.fn05_controlRemotoAbreLaFichaDeLaApp` | El hallazgo abre la ficha del paquete. |
+| FN-06 | `ReglasTest.fn06_googlePlayQuedaFueraDeLosHallazgos` | El instalador Google Play no produce hallazgo. |
+| FN-06 | `ReglasTest.fn06_otraTiendaSeIdentificaPorNombre` | Otro instalador figura por nombre y pide revisión. |
+| FN-06 | `ReglasTest.fn06_instaladorAusenteQuedaSinVerificar` | Un instalador ausente o vacío queda «Sin verificar». |
+| FN-06 | `ReglasTest.fn06_sinHallazgosIndicaCuantasAppsSeConsultaron` | El estado vacío indica cuántas apps se consultaron. |
+| FN-08 | `ReglasTest.fn08_elPieAbreElPermisoDeInstalacionDesconocida` | El destino del pie es el permiso de instalación de apps desconocidas, sin paquete asociado. |
+| NFN-05 | `ReglasTest.nfn05_lecturaIncompletaQuedaSinVerificarConAcceso` | Una lectura fallida deja la sección «Sin verificar» con acceso a Ajustes. |
+| FN-07 | `ReglasTest.fn07_todoPendienteOSinVerificarTieneDestino` | Todo hallazgo «Revisar» o «Sin verificar» tiene un destino de Ajustes. |
+| NFN-07 | `ReglasTest.nfn07_elResumenCuentaPendientesYSinVerificar` | La cabecera cuenta pendientes y sin verificar en todas las secciones. |
+| NFN-04, NFN-07 | `ReglasTest.nfn04_etiquetaQuitaControlesBidiYConservaLetras` | Se quitan los doce controles bidireccionales, se conservan las letras, se usa la primera línea y el paquete si la etiqueta queda vacía. |
+| NFN-04 | `ReglasTest.nfn04_etiquetaLargaSeRecortaSinPartirUnSurrogado` | La etiqueta se recorta a 100 caracteres sin partir un par sustituto. |
+| NFN-04 | `ReglasTest.nfn04_cadaBotonNombraSuDestino` | El botón de cada destino nombra la pantalla de Ajustes que abre. Un destino sin nombre propio usa «Abrir Ajustes». |
+| NFN-03 | `LoteTest.nfn03_separaLosIdentificadoresConUnByteCero` | El lote se codifica en UTF-8 con un byte cero entre identificadores. |
+| NFN-03 | `LoteTest.nfn03_rechazaUnIdentificadorQueContieneElSeparador` | Un identificador con un byte cero se rechaza antes de cruzar JNI. |
+| NFN-03 | `LoteTest.nfn03_exigeUnaMarcaPorPaquete` | Una respuesta con otra cardinalidad es un error. |
+| NFN-03 | `LoteTest.nfn03_conservaElOrdenYAceptaLasMarcasDelContrato` | Las marcas conservan el orden. |
+| NFN-03 | `LoteTest.nfn03_rechazaBitsFueraDelContratoLeidosSinSigno` | Un byte con bits fuera del contrato se rechaza. |
+| FN-03, FN-05, NFN-03 | `LoteTest.nfn03_asociaCadaPaqueteConLaMarcaDeSuPosicion` | Cada paquete recibe la marca de su misma posición. |
+
+Estas pruebas no cargan la biblioteca nativa ni consultan Android. [Reglas](../app/src/main/java/pe/qapaq/qhawak/Reglas.kt) · [Pruebas de reglas](../app/src/test/java/pe/qapaq/qhawak/ReglasTest.kt) · [Pruebas del lote](../app/src/test/java/pe/qapaq/qhawak/LoteTest.kt)
+
 ## Pruebas instrumentadas
 
 En un dispositivo de pruebas o un emulador desbloqueado, ejecuta la tarea desde la raíz. En Windows usa `gradlew.bat` y en Linux o macOS usa `./gradlew`.
@@ -15,13 +60,30 @@ Gradle guarda el informe HTML bajo `app/build/reports/androidTests/connected/` y
 | Requisitos | Prueba | Qué comprueba |
 | --- | --- | --- |
 | FN-01 a FN-07 | `consultaElPerfilYAsociaLosPendientesConAjustes` | Consulta el perfil actual, valida secciones y destinos de los pendientes y contrasta el instalador de la propia APK con una segunda lectura de Android. |
-| FN-03, FN-05, NFN-03 | `cargaLaBibliotecaNativaYConservaElOrdenDelLote` | Carga la biblioteca en Android y compara las marcas de un lote con coincidencias, nombres desconocidos y un duplicado. |
+| FN-03, FN-05, NFN-03 | `cargaLaBibliotecaNativaYConservaElOrdenDelLote` | Carga la biblioteca en Android y compara las marcas de un lote con coincidencias, nombres desconocidos y un duplicado. Usa las constantes de Kotlin como valores esperados, de modo que también verifica que coinciden con las de Rust. Comprueba el lote vacío y la asociación por paquete único. [ADR 0005](adr/0005-contrato-de-marcas.md) |
 | FN-07 | `dirigeLaNavegacionSoloAComponentesExplicitosDeAjustes` | Resuelve una actividad del sistema, descarta el paquete de la aplicación y comprueba la URI cuando hay una ficha específica. |
 | NFN-04, NFN-07 | `conservaLasLetrasOriginalesYQuitaLosControlesDeDireccion` | Comprueba texto con escritura de derecha a izquierda, controles bidireccionales, saltos de línea y el identificador usado cuando la etiqueta queda vacía. |
 | NFN-06 | `abreDesdeElLanzadorYPresentaLaRevision` | Abre la actividad principal y busca su cabecera visible. |
+| FN-01 a FN-06, NFN-05, NFN-06 | `laActividadPublicaUnaRevisionCompleta` | Abre la actividad y espera hasta 20 segundos a que la cabecera muestre «Última revisión», es decir, a que el informe se publique en el hilo principal. |
 | NFN-02, NFN-05 | `unaRevisionCanceladaLiberaElHiloDeConsulta` | Ejecuta el inspector en un hilo ya interrumpido y comprueba que termina por cancelación antes de consultar el perfil. |
 
-El flujo de integración prueba el clasificador en el equipo de compilación, ensambla las APK de aplicación y de pruebas, verifica la firma de la aplicación y busca `libqhawak.so` en las cuatro ABI. La instrumentación se ejecuta en un emulador x86_64 con API 35. Para asociar un resultado con una APK, comprueba la revisión Git de la ejecución, el resultado del paso **Probar en Android 35** y la suma del artefacto. [Flujo de integración](../.github/workflows/android.yml) · [Pruebas instrumentadas](../app/src/androidTest/java/pe/qapaq/qhawak/RevisionInstrumentadaTest.kt) · [Pruebas de catálogo](../native/src/lib.rs)
+## Flujo de integración
+
+El flujo se ejecuta en cada envío y solicitud de cambios. Las capas van de la más barata a la más costosa y cada una detiene el flujo si falla.
+
+1. Formato y lints Rust: `cargo fmt --check`, y `cargo clippy -D warnings` en el anfitrión y para `aarch64-linux-android`.
+2. Pruebas Rust: `cargo test --locked`.
+3. Pruebas JVM, lint y ensamblado: `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest`.
+4. Comprobación de la APK: firma con `apksigner`, `libqhawak.so` en las cuatro ABI y suma SHA-256.
+5. Instrumentación en un emulador x86_64 con API 35.
+
+| Artefacto | Contenido | Se guarda |
+| --- | --- | --- |
+| `informes-verificacion` | Informes de pruebas JVM y de lint (`app/build/reports/`, `app/build/test-results/`) | Siempre, aunque falle un paso anterior |
+| `qapaq-qhawak-android` | APK de depuración y `SHA256SUMS` | Si la APK pasa la comprobación |
+| `informes-instrumentados` | Informe HTML y resultados XML de la instrumentación | Siempre, aunque falle un paso anterior |
+
+El informe de lint queda dentro de `app/build/reports/` como `lint-results-debug.html`. Para asociar un resultado con una APK, comprueba la revisión Git de la ejecución, el resultado del paso **Probar en Android 35** y la suma del artefacto. [Flujo de integración](../.github/workflows/android.yml) · [Pruebas instrumentadas](../app/src/androidTest/java/pe/qapaq/qhawak/RevisionInstrumentadaTest.kt) · [Pruebas de catálogo](../native/src/lib.rs)
 
 La matriz siguiente cubre lo que requiere una configuración controlada o un dispositivo real, como contrastar interruptores con Ajustes, navegar con TalkBack y verificar las pantallas de distintos fabricantes. Los tiempos de revisión y desplazamiento se miden en el teléfono. [Criterios FN y NFN](requisitos.md)
 

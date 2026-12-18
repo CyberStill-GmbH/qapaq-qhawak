@@ -34,6 +34,14 @@ En Android Studio, selecciona el módulo **app**, la variante **debug** y la acc
 
 En Linux y macOS usa `./gradlew :app:assembleDebug`. Gradle compila Kotlin y llama a Cargo para empaquetar Rust en las cuatro ABI. La APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
 
+Para ejecutar las pruebas de las reglas en la JVM, sin dispositivo, y el análisis de lint usa
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest :app:lintDebug
+```
+
+Los informes quedan en `app/build/reports/`. Las pruebas en un emulador o teléfono y el resto de capas del flujo de integración se describen en el [plan de pruebas](docs/pruebas.md).
+
 ## Diseño, decisiones y pruebas
 
 | Documento | Contenido |
@@ -42,8 +50,13 @@ En Linux y macOS usa `./gradlew :app:assembleDebug`. Gradle compila Kotlin y lla
 | [Requisitos y aceptación](docs/requisitos.md) | Requisitos funcionales (FN) y no funcionales (NFN) con trazabilidad al código. |
 | [ADR 0001](docs/adr/0001-inspeccion-local.md) | Inspección local, acceso al inventario y tratamiento de datos incompletos. |
 | [ADR 0002](docs/adr/0002-motor.md) | Responsabilidades de Kotlin y Rust y coste del cruce JNI. |
-| [Plan de pruebas](docs/pruebas.md) | Pruebas instrumentadas y matriz de validación en el teléfono. |
-| [Motor y rendimiento](docs/motor.md) | Compilación, pruebas de catálogo y benchmark reproducible. |
+| [ADR 0003](docs/adr/0003-reglas-en-la-jvm.md) | Reglas de interpretación separadas de las lecturas de Android y probadas en la JVM. |
+| [ADR 0004](docs/adr/0004-verificacion-por-capas.md) | Capas del flujo de integración, destino JVM 17, lint e informes conservados. |
+| [ADR 0005](docs/adr/0005-contrato-de-marcas.md) | Marcas del catálogo compartidas por Rust y Kotlin y cómo añadir una. |
+| [ADR 0006](docs/adr/0006-interfaz-sin-androidx.md) | Interfaz con vistas del framework, sin AndroidX en la APK. |
+| [Índice de ADR](docs/adr/README.md) | Lista de decisiones y su estado. |
+| [Plan de pruebas](docs/pruebas.md) | Pruebas JVM, pruebas instrumentadas, flujo de integración y matriz de validación en el teléfono. |
+| [Motor y rendimiento](docs/motor.md) | Compilación, lints, pruebas de catálogo y benchmark reproducible. |
 | [Guía de contribución](CONTRIBUTING.md) | Cómo cambiar una comprobación o el catálogo y aportar evidencia de verificación. |
 
 ## Privacidad
