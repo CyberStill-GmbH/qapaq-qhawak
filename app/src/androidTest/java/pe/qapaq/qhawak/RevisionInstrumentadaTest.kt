@@ -15,9 +15,29 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CancellationException
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class RevisionInstrumentadaTest {
+    @Test
+    fun unaRevisionCanceladaLiberaElHiloDeConsulta() {
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        val inspector = Inspector(contexto)
+        val tarea = FutureTask {
+            Thread.currentThread().interrupt()
+            try {
+                inspector.revisar()
+                false
+            } catch (_: CancellationException) {
+                true
+            }
+        }
+        Thread(tarea).start()
+        assertTrue("La revisión debe detenerse antes de consultar el perfil", tarea.get(5, TimeUnit.SECONDS))
+    }
+
     @Test
     @Suppress("DEPRECATION")
     fun dirigeLaNavegacionSoloAComponentesExplicitosDeAjustes() {

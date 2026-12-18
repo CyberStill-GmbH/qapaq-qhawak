@@ -1,4 +1,4 @@
-/// Cada posición del resultado corresponde al paquete en la misma posición de entrada.
+/// Devuelve la marca del catálogo para un identificador de paquete exacto.
 pub fn clasificar(paquete: &[u8]) -> u8 {
     match paquete {
         b"com.anydesk.anydeskandroid"
@@ -15,6 +15,12 @@ pub fn clasificar(paquete: &[u8]) -> u8 {
     }
 }
 
+/// Procesa el lote JNI. Kotlin separa los identificadores con un byte cero.
+#[cfg(any(target_os = "android", test))]
+fn clasificar_lote(entrada: &[u8]) -> Vec<u8> {
+    entrada.split(|&byte| byte == 0).map(clasificar).collect()
+}
+
 #[cfg(target_os = "android")]
 mod android {
     use jni::objects::{JByteArray, JObject};
@@ -29,7 +35,7 @@ mod android {
         entrada: JByteArray,
     ) -> jbyteArray {
         let resultado = env.convert_byte_array(&entrada).and_then(|bytes| {
-            let marcas: Vec<_> = bytes.split(|&b| b == 0).map(super::clasificar).collect();
+            let marcas = super::clasificar_lote(&bytes);
             env.byte_array_from_slice(&marcas)
         });
         match resultado {
@@ -47,20 +53,50 @@ mod android {
 
 #[cfg(test)]
 mod tests {
-    use super::clasificar;
+    use super::{clasificar, clasificar_lote};
 
     #[test]
-    fn identifica_familias_por_id_exacto() {
+    fn identifica_todos_los_paquetes_de_control_remoto() {
         for paquete in [
             "com.anydesk.anydeskandroid",
+            "com.teamviewer.teamviewer.market.mobile",
+            "com.teamviewer.quicksupport.market",
             "com.teamviewer.host.market",
             "com.sand.airdroid",
+            "com.sand.airdroidbiz",
             "com.carriez.flutter_hbb",
         ] {
-            assert_eq!(clasificar(paquete.as_bytes()), 1);
+            assert_eq!(clasificar(paquete.as_bytes()), 1, "{paquete}");
         }
-        assert_eq!(clasificar(b"com.google.android.marvin.talkback"), 2);
-        assert_eq!(clasificar(b"com.google.android.marvin.talkback.extra"), 0);
-        assert_eq!(clasificar(b""), 0);
+    }
+
+    #[test]
+    fn reconoce_los_identificadores_de_accesibilidad_catalogados() {
+        for paquete in [
+            "com.google.android.marvin.talkback",
+            "com.google.android.accessibility.switchaccess",
+            "com.google.android.apps.accessibility.voiceaccess",
+        ] {
+            assert_eq!(clasificar(paquete.as_bytes()), 2, "{paquete}");
+        }
+    }
+
+    #[test]
+    fn exige_coincidencia_completa_y_respeta_mayusculas() {
+        for paquete in [
+            "",
+            "com.google.android.marvin.talkback.extra",
+            "net.com.sand.airdroid",
+            "com.sand.AirDroid",
+            "com.anydesk",
+        ] {
+            assert_eq!(clasificar(paquete.as_bytes()), 0, "{paquete}");
+        }
+    }
+
+    #[test]
+    fn conserva_posiciones_duplicados_y_desconocidos_en_el_lote_jni() {
+        let entrada = b"pe.ejemplo\0com.sand.airdroid\0com.google.android.marvin.talkback\0com.sand.airdroid\0org.otro";
+        assert_eq!(clasificar_lote(entrada), [0, 1, 2, 1, 0]);
     }
 }

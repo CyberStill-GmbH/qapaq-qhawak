@@ -10,6 +10,7 @@ import android.icu.lang.UProperty
 import android.os.Build
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import java.util.concurrent.CancellationException
 
 enum class Estado { CORRECTO, REVISAR, DESCONOCIDO, INFORMATIVO }
 
@@ -148,12 +149,16 @@ class Inspector(context: Context) {
 
     private fun sinHallazgos(detalle: String) = listOf(Hallazgo("Sin hallazgos", detalle, Estado.CORRECTO))
 
-    private inline fun <T> consultar(lectura: () -> T): T? = try {
-        lectura()
-    } catch (_: PackageManager.NameNotFoundException) {
-        null // La app puede desaparecer mientras se revisa el inventario.
-    } catch (_: RuntimeException) {
-        null // Incluye acceso denegado y servicios del sistema temporalmente indisponibles.
+    private inline fun <T> consultar(lectura: () -> T): T? {
+        // Las llamadas Binder en curso pueden terminar. Evita iniciar otra al salir de la pantalla.
+        if (Thread.currentThread().isInterrupted) throw CancellationException()
+        return try {
+            lectura()
+        } catch (_: PackageManager.NameNotFoundException) {
+            null // La app puede desaparecer mientras se revisa el inventario.
+        } catch (_: RuntimeException) {
+            null // Incluye acceso denegado y servicios del sistema temporalmente indisponibles.
+        }
     }
 }
 
