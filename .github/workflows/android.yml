@@ -79,27 +79,50 @@ jobs:
         with:
           name: qapaq-qhawak-android
           path: entregables/
+      - name: Preparar las dos APK para el emulador
+        run: |
+          mkdir -p apks-instrumentacion
+          cp app/build/outputs/apk/debug/app-debug.apk apks-instrumentacion/app.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks-instrumentacion/pruebas.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qapaq-qhawak-instrumentacion
+          path: apks-instrumentacion/
+          if-no-files-found: error
+
+  android-instrumentado:
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: qapaq-qhawak-instrumentacion
+          path: apks-instrumentacion
       - name: Habilitar aceleración del emulador
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Probar en Android 35
+      - name: Probar en Android 35 sin reconstruir
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
           target: google_apis
-          # El AVD no empezaba: el tamaño por defecto de userdata excedía el disco libre.
-          disk-size: 2048M
-          pre-emulator-launch-script: df -h "$HOME/.android/avd"
-          script: ./gradlew :app:connectedDebugAndroidTest
+          pre-emulator-launch-script: |
+            df -h "$HOME/.android/avd"
+            libre=$(df -Pk "$HOME/.android/avd" | awk 'NR == 2 { print $4 }')
+            if [ "${libre:-0}" -lt 8000000 ]; then
+              echo "::error::Menos de 8 GB libres para inicializar userdata del AVD."
+              exit 1
+            fi
+          script: bash ci/probar-apks-android.sh apks-instrumentacion/app.apk apks-instrumentacion/pruebas.apk informes-instrumentados/resultado.txt
       - name: Guardar resultados instrumentados
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: informes-instrumentados
-          path: |
-            app/build/reports/androidTests/
-            app/build/outputs/androidTest-results/
+          path: informes-instrumentados/
           if-no-files-found: ignore
