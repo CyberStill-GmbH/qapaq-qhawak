@@ -31,6 +31,17 @@ jobs:
           cargo clippy --locked --manifest-path native/Cargo.toml --all-targets -- -D warnings
           cargo clippy --locked --manifest-path native/Cargo.toml --target aarch64-linux-android -- -D warnings
           cargo test --locked --manifest-path native/Cargo.toml
+      - name: Verificar y exportar el catálogo para herramientas internas
+        run: |
+          mkdir -p catalogo-exportado
+          cargo run --quiet --locked --manifest-path native/Cargo.toml --example exportar_catalogo > catalogo-exportado/catalogo.tsv
+          python3 -m unittest discover -s backend -v
+          python3 backend/catalogo.py exportar --tsv catalogo-exportado/catalogo.tsv > catalogo-exportado/catalogo.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qapaq-qhawak-catalogo
+          path: catalogo-exportado/
+          if-no-files-found: error
       - name: Probar las reglas en la JVM, analizar y compilar la aplicación
         run: |
           ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest \
@@ -79,6 +90,9 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
+          # El AVD no empezaba: el tamaño por defecto de userdata excedía el disco libre.
+          disk-size: 2048M
+          pre-emulator-launch-script: df -h "$HOME/.android/avd"
           script: ./gradlew :app:connectedDebugAndroidTest
       - name: Guardar resultados instrumentados
         if: always()

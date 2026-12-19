@@ -68,3 +68,10 @@ Los informes quedan en `app/build/reports/`. Las pruebas en un emulador o teléf
 ## Privacidad
 
 El manifiesto declara visibilidad del inventario de paquetes y `ACCESS_NETWORK_STATE`, un permiso normal que permite saber si la red activa es una VPN sin abrir conexiones. La aplicación procesa los datos en memoria, carece de permiso de Internet y prescinde de cuentas, telemetría y almacenamiento del informe. Tampoco necesita convertirse en servicio de accesibilidad ni administrador del teléfono. [Manifiesto](app/src/main/AndroidManifest.xml)
+
+## Catálogo para herramientas internas
+
+El backend de solo lectura exporta el mismo catálogo que usa el clasificador Rust
+a JSON versionado. Sirve para consultar y revisar las reglas fuera de Android sin
+recibir inventarios. La APK conserva su catálogo integrado y sigue sin permiso de
+Internet. [Uso local y límites](docs/backend-catalogo.md).

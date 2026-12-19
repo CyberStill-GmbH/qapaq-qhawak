@@ -9,3 +9,6 @@ native/target/
 *.jks
 *.keystore
 entregables/
+
+# Herramientas Python del catálogo.
+__pycache__/
