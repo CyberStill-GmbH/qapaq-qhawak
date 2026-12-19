@@ -111,13 +111,7 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
-          pre-emulator-launch-script: |
-            df -h "$HOME/.android/avd"
-            libre=$(df -Pk "$HOME/.android/avd" | awk 'NR == 2 { print $4 }')
-            if [ "${libre:-0}" -lt 8000000 ]; then
-              echo "::error::Menos de 8 GB libres para inicializar userdata del AVD."
-              exit 1
-            fi
+          pre-emulator-launch-script: df -h "$HOME/.android/avd"
           script: bash ci/probar-apks-android.sh apks-instrumentacion/app.apk apks-instrumentacion/pruebas.apk informes-instrumentados/resultado.txt
       - name: Guardar resultados instrumentados
         if: always()
