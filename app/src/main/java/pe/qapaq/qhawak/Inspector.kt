@@ -22,10 +22,10 @@ class Inspector(context: Context) {
     private val contexto = context.applicationContext
     private val pm = contexto.packageManager
 
-    fun revisar(): List<Seccion> = traza("qhawak:revisar") { revisarPerfil() }
+    fun revisar(): Revision = traza("qhawak:revisar") { revisarPerfil() }
 
     @Suppress("DEPRECATION")
-    private fun revisarPerfil(): List<Seccion> {
+    private fun revisarPerfil(): Revision {
         val inventario = traza("qhawak:inventario") { consultar { pm.getInstalledApplications(0) } }?.takeIf { apps ->
             // Si la propia app falta, la visibilidad de paquetes está restringida y el inventario es parcial.
             apps.any { it.packageName == contexto.packageName }
@@ -48,7 +48,7 @@ class Inspector(context: Context) {
             null
         }
 
-        return listOf(
+        val secciones = listOf(
             Seccion("Depuración", depuracion()),
             Seccion("Bloqueo de pantalla", listOf(bloqueoPantalla(consultar {
                 checkNotNull(contexto.getSystemService(KeyguardManager::class.java)).isDeviceSecure
@@ -60,6 +60,10 @@ class Inspector(context: Context) {
             Seccion("Control remoto", controlesRemotos(inventario, marcas)),
             Seccion("Origen de las aplicaciones", traza("qhawak:origen") { origenes(inventario) })
         )
+        val visibles = inventario?.map { it.packageName }?.toSet()
+        return Revision(secciones, Cobertura(visibles?.size,
+            if (visibles == null || marcas == null) null else visibles.count { it in marcas },
+            catalogoConsultado = marcas != null && paquetes.isNotEmpty()))
     }
 
     private fun depuracion(): List<Hallazgo> {
@@ -106,7 +110,7 @@ class Inspector(context: Context) {
         } ?: return indeterminado(SEGURIDAD)
         return activos.sortedBy { it.flattenToString() }.map { componente ->
             val nombre = consultar { pm.getReceiverInfo(componente, 0).applicationInfo }?.let(::etiqueta)
-            administrador(nombre ?: componente.packageName, componente.flattenToShortString())
+            administrador(nombre ?: componente.packageName, componente.flattenToShortString(), componente.packageName)
         }.ifEmpty { sinHallazgos("Android no informó administradores activos en este perfil.") }
     }
 

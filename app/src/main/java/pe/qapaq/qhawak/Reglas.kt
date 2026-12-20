@@ -10,7 +10,13 @@ import android.provider.Settings
 enum class Estado { CORRECTO, REVISAR, DESCONOCIDO, INFORMATIVO }
 
 data class Destino(val accion: String, val paquete: String? = null)
-data class Hallazgo(val titulo: String, val detalle: String, val estado: Estado, val destino: Destino? = null)
+data class Hallazgo(
+    val titulo: String,
+    val detalle: String,
+    val estado: Estado,
+    val destino: Destino? = null,
+    val alertaApp: AlertaApp? = null
+)
 data class Seccion(val titulo: String, val elementos: List<Hallazgo>)
 
 /** Marcas que devuelve el clasificador nativo. Deben coincidir con las constantes de native/src/lib.rs. */
@@ -109,7 +115,8 @@ internal fun oyenteNotificaciones(nombre: String, paquete: String, clase: String
         else -> Estado.REVISAR to "Puede leer tus notificaciones, incluidos los códigos de verificación. " +
             "Revisa si lo autorizaste."
     }
-    return Hallazgo(nombre, "$paquete/$clase\n$texto", estado, NOTIFICACIONES)
+    return Hallazgo(nombre, "$paquete/$clase\n$texto", estado, NOTIFICACIONES,
+        if (estado == Estado.REVISAR) AlertaApp(paquete, MotivoAlerta.NOTIFICACIONES) else null)
 }
 
 /** FN-12: una VPN activa puede observar el tráfico del teléfono. */
@@ -131,22 +138,23 @@ internal fun servicioAccesibilidad(nombre: String, paquete: String, componente: 
         marca == null -> Estado.DESCONOCIDO to "Servicio activo. El catálogo local está indisponible."
         marca and Marca.ACCESIBILIDAD != 0 ->
             Estado.INFORMATIVO to "Identificador incluido en el catálogo. Confirma que reconoces este servicio."
-        else -> Estado.REVISAR to "Identificador fuera del catálogo. Revisa si autorizaste este servicio."
+        else -> Estado.REVISAR to "Servicio activo fuera del catálogo. Puede leer o interactuar con la pantalla."
     }
-    return Hallazgo(nombre, "$paquete/$componente\n$texto", estado, ACCESIBILIDAD)
+    return Hallazgo(nombre, "$paquete/$componente\n$texto", estado, ACCESIBILIDAD,
+        if (estado == Estado.REVISAR) AlertaApp(paquete, MotivoAlerta.ACCESIBILIDAD) else null)
 }
 
 /** FN-04: cada administrador activo se revisa en Seguridad. */
-internal fun administrador(nombre: String, componente: String) = Hallazgo(nombre,
-    "$componente\nComprueba su autorización en Seguridad → Aplicaciones de administración.",
-    Estado.REVISAR, SEGURIDAD)
+internal fun administrador(nombre: String, componente: String, paquete: String = componente.substringBefore('/')) =
+    Hallazgo(nombre, "$componente\nTiene capacidades de administración del dispositivo.",
+        Estado.REVISAR, SEGURIDAD, AlertaApp(paquete, MotivoAlerta.ADMINISTRACION))
 
 /** FN-05: la instalación de un paquete del catálogo de control remoto requiere revisión. */
 internal fun esControlRemoto(marca: Int) = marca and Marca.CONTROL_REMOTO != 0
 
 internal fun controlRemoto(nombre: String, paquete: String) = Hallazgo(nombre,
-    "$paquete\nAplicación de control remoto del catálogo. Comprueba si la instalaste.",
-    Estado.REVISAR, detallesDe(paquete))
+    "$paquete\nSu identificador coincide con una herramienta de control remoto del catálogo. No indica que esté en uso.",
+    Estado.REVISAR, detallesDe(paquete), AlertaApp(paquete, MotivoAlerta.CONTROL_REMOTO))
 
 /** FN-06: devuelve null si el instalador registrado es Google Play. */
 internal fun origen(nombre: String, paquete: String, instalador: String?): Hallazgo? {
@@ -156,7 +164,8 @@ internal fun origen(nombre: String, paquete: String, instalador: String?): Halla
     } else {
         Estado.REVISAR to "Android identifica a $instalador como instalador registrado, fuera de Google Play."
     }
-    return Hallazgo(nombre, "$paquete\n$detalle", estado, detallesDe(paquete))
+    return Hallazgo(nombre, "$paquete\n$detalle", estado, detallesDe(paquete),
+        if (estado == Estado.REVISAR) AlertaApp(paquete, MotivoAlerta.ORIGEN) else null)
 }
 
 internal fun origenSinHallazgos(consultadas: Int) = sinHallazgos(

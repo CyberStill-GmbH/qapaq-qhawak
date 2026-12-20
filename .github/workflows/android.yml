@@ -37,6 +37,13 @@ jobs:
           cargo run --quiet --locked --manifest-path native/Cargo.toml --example exportar_catalogo > catalogo-exportado/catalogo.tsv
           python3 -m unittest discover -s backend -v
           python3 backend/catalogo.py exportar --tsv catalogo-exportado/catalogo.tsv > catalogo-exportado/catalogo.json
+          python3 - <<'PYCI' > catalogo-exportado/version-fuente.txt
+          from hashlib import sha256
+          from pathlib import Path
+
+          fuente = Path("native/src/catalogo.rs").read_bytes().replace(b"\r\n", b"\n")
+          print(sha256(fuente).hexdigest()[:16])
+          PYCI
       - uses: actions/upload-artifact@v4
         with:
           name: qapaq-qhawak-catalogo
@@ -63,6 +70,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose qapaq-qhawak-debug.apk
           # NFN-01 y NFN-06: permisos y SDK mínimo leídos de la APK, en ambas variantes.
           aapt2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
+          version_catalogo=$(cat ../catalogo-exportado/version-fuente.txt)
           for apk in qapaq-qhawak-debug.apk ../app/build/outputs/apk/release/app-release-unsigned.apk; do
             permisos=$("$aapt2" dump permissions "$apk")
             echo "$permisos"
@@ -70,6 +78,7 @@ jobs:
               echo "::error::$apk declara el permiso de Internet"; exit 1
             fi
             "$aapt2" dump badging "$apk" | grep -Ex "(sdkVersion|minSdkVersion):'26'"
+            "$aapt2" dump resources "$apk" | grep -F "\"$version_catalogo\""
             for abi in arm64-v8a armeabi-v7a x86 x86_64; do
               unzip -Z1 "$apk" | grep -Fx "lib/$abi/libqhawak.so"
             done

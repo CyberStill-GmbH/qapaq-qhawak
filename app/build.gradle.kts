@@ -1,7 +1,15 @@
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// Versión de la fuente embebida, no del inventario ni del JSON del backend. Gradle registra la lectura.
+val fuenteCatalogo = rootProject.layout.projectDirectory.file("native/src/catalogo.rs")
+val versionCatalogo = MessageDigest.getInstance("SHA-256")
+    .digest(providers.fileContents(fuenteCatalogo).asText.get().replace("\r\n", "\n").toByteArray(Charsets.UTF_8))
+    .take(8).joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
 android {
     namespace = "pe.qapaq.qhawak"
@@ -20,6 +28,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        resValue("string", "version_catalogo", versionCatalogo)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {

@@ -12,5 +12,6 @@ Cada ADR registra una decisión, su contexto, las alternativas descartadas y sus
 | [0006](0006-interfaz-sin-androidx.md) | Interfaz con vistas del framework, sin AndroidX en ejecución | Aceptada |
 | [0007](0007-endurecimiento-del-motor.md) | Endurecimiento del motor nativo | Aceptada |
 | [0008](0008-nuevas-comprobaciones.md) | Opciones de desarrollador, bloqueo de pantalla, acceso a notificaciones y VPN | Aceptada |
+| [0009](0009-alertas-cobertura-y-reporte.md) | Alertas accionables, cobertura y reporte voluntario | Aceptada |
 
 Para una decisión nueva, copia la estructura de un ADR existente: título con número, estado, contexto, decisión, opciones consideradas y consecuencias. Si la decisión se apoya en fuentes externas, añade una sección de referencias que diga qué se tomó de cada una. Enlaza el código y los documentos afectados con rutas relativas. [Guía de contribución](../../CONTRIBUTING.md)

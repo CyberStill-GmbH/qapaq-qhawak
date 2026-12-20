@@ -140,3 +140,16 @@ Usa un teléfono de pruebas con el que puedas cambiar las opciones y anota fabri
 | Ciclo de vida y accesibilidad | Gira el teléfono durante una revisión, cambia de aplicación, regresa y pulsa «Volver a revisar». Aumenta el tamaño del texto y recorre las tarjetas con TalkBack. | La revisión vigente finaliza y los botones corresponden al hallazgo visible. Los estados tienen texto distinguible con el lector de pantalla y al prescindir del color. |
 
 Para probar USB desconectado sin perder el informe al desactivar ADB, abre la aplicación desde el lanzador del propio teléfono. Al terminar, devuelve cada ajuste a su valor anterior. Para registrar resultados utiliza datos ficticios o una descripción anonimizada del perfil.
+
+## Alertas, cobertura y reporte (FN-13 a FN-15)
+
+- JVM: `RevisionYReporteTest` contrasta los cinco motivos de app, inventario no disponible, cotejo incompleto, estados no reportables y filtrado de los campos que salen de la app. Valida el texto exacto y el rechazo de identificadores malformados.
+- Android: `RevisionInstrumentadaTest` verifica los contadores frente al inventario real del perfil, el resultado publicado en pantalla y el flujo de vista previa. Un monitor intercepta el selector: cancelar no lo abre y confirmar sí. Otra prueba inspecciona el intent de texto y descarta destinatario y adjuntos. No se comparte nada con una app externa durante estas pruebas.
+- CI: `version-fuente.txt` permite cotejar la versión incluida en los recursos de las APK de depuración y publicación. Sigue vigente la comprobación de ausencia del permiso de Internet.
+
+### Piloto manual (perfil de prueba, sin datos reales)
+
+1. Activa el modo avión y abre Qhawak. Comprueba los recuentos, la advertencia de alcance y que la revisión sigue funcionando. Repite con un perfil de trabajo si el equipo lo permite; no se combina el inventario de perfiles distintos.
+2. Usa una app de prueba instalada desde una fuente autorizada fuera de Google Play. Revisa la razón, el siguiente paso y la advertencia de que el hallazgo no confirma malware. Verifica que la acción de Ajustes no modifica por sí sola el dispositivo.
+3. Abre «Previsualizar reporte» desde la fila. Comprueba que solo identifica el paquete elegido, el motivo y la versión del catálogo. Cancela y verifica que no aparece el selector. Vuelve a abrirlo y confirma: solo entonces aparece el selector de Android. Para un envío de demostración, usa un destino de pruebas autorizado y datos sintéticos.
+4. Con TalkBack y fuente ampliada, verifica la lectura del alcance, las acciones identificadas por fila y la vista previa desplazable. Repite con una política administrada que bloquee compartir entre perfiles. Registra el nivel de API, el modelo y el resultado; el CI no sustituye estas comprobaciones.

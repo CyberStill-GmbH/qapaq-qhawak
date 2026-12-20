@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alerta_orientacion">Qué hacer: %1$s\n%2$s</string>
+    <string name="reporte_vista_previa">Previsualizar reporte</string>
+    <string name="reporte_aviso">%1$s\n\nNo se ha enviado nada. Si decides compartirlo, elige solo el canal autorizado por Seguridad.</string>
+    <string name="reporte_elegir_app">Elegir app para compartir</string>
+    <string name="reporte_sin_app">No se pudo abrir una app para compartir el reporte.</string>
+    <string name="reporte_descripcion">Previsualizar reporte de %1$s</string>
+</resources>

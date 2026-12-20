@@ -1,15 +1,20 @@
 package pe.qapaq.qhawak
 
+import android.app.Activity
+import android.app.Instrumentation
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.provider.Settings
 import android.view.View
+import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -87,7 +92,14 @@ class RevisionInstrumentadaTest {
     @Test
     fun consultaElPerfilYAsociaLosPendientesConAjustes() {
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
-        val secciones = Inspector(contexto).revisar()
+        val informe = Inspector(contexto).revisar()
+        val secciones = informe.secciones
+        @Suppress("DEPRECATION")
+        val visibles = contexto.packageManager.getInstalledApplications(0).map { it.packageName }.toSet()
+        assertTrue(contexto.packageName in visibles)
+        assertEquals(visibles.size, informe.cobertura.appsVisibles)
+        assertEquals(visibles.size, informe.cobertura.appsCotejadas)
+        assertTrue(informe.cobertura.catalogoConsultado)
         assertEquals(listOf("Depuración", "Bloqueo de pantalla", "Servicios de accesibilidad",
             "Acceso a notificaciones", "Administración del dispositivo", "Red privada virtual", "Control remoto",
             "Origen de las aplicaciones"), secciones.map { it.titulo })
@@ -145,11 +157,67 @@ class RevisionInstrumentadaTest {
                     val textos = ArrayList<View>()
                     actividad.window.decorView.findViewsWithText(textos, "Última revisión",
                         View.FIND_VIEWS_WITH_TEXT)
-                    publicado = textos.any { it.isShown }
+                    val cobertura = ArrayList<View>()
+                    actividad.window.decorView.findViewsWithText(cobertura, "Apps visibles consultadas",
+                        View.FIND_VIEWS_WITH_TEXT)
+                    publicado = textos.any { it.isShown } && cobertura.any { it.isShown }
                 }
                 if (!publicado) Thread.sleep(200)
             }
-            assertTrue("La revisión debe publicarse en la cabecera", publicado)
+            assertTrue("La revisión y su cobertura deben publicarse en la cabecera", publicado)
         }
+    }
+
+    @Test
+    fun confirmaAntesDeAbrirElSelectorYCancelarNoComparteNada() {
+        val instrumentacion = InstrumentationRegistry.getInstrumentation()
+        val contexto = instrumentacion.targetContext
+        val reporte = requireNotNull(ReporteSeguridad.crear(controlRemoto("App de prueba", "pe.ejemplo.app"),
+            contexto.getString(R.string.version_catalogo), true))
+        val monitor = instrumentacion.addMonitor(IntentFilter(Intent.ACTION_CHOOSER),
+            Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { escenario ->
+                escenario.onActivity { actividad ->
+                    val vista = actividad.previsualizar(reporte)
+                    assertTrue(vista.isShowing)
+                    val mensaje = requireNotNull(vista.findViewById<TextView>(android.R.id.message)).text
+                    assertTrue(mensaje.toString().startsWith(reporte.texto))
+                    assertTrue(mensaje.contains("No se ha enviado nada"))
+                    assertEquals(0, monitor.hits)
+                    vista.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick()
+                }
+                instrumentacion.waitForIdleSync()
+                assertEquals(0, monitor.hits)
+                escenario.onActivity { actividad ->
+                    val vista = actividad.previsualizar(reporte)
+                    vista.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+                }
+                instrumentacion.waitForIdleSync()
+                assertEquals(1, monitor.hits)
+            }
+        } finally {
+            instrumentacion.removeMonitor(monitor)
+        }
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun elSelectorSoloIncluyeElTextoMostradoSinDestinatariosNiAdjuntos() {
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        val reporte = requireNotNull(ReporteSeguridad.crear(controlRemoto("Nombre no compartido", "pe.ejemplo.app"),
+            contexto.getString(R.string.version_catalogo), true))
+        val chooser = selectorDeReporte(reporte)
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        val envio = requireNotNull(chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
+        assertEquals(Intent.ACTION_SEND, envio.action)
+        assertEquals("text/plain", envio.type)
+        assertEquals(setOf(Intent.EXTRA_TEXT), envio.extras?.keySet())
+        assertEquals(reporte.texto, envio.getStringExtra(Intent.EXTRA_TEXT))
+        assertNull(envio.component)
+        assertNull(envio.getPackage())
+        assertNull(envio.data)
+        assertNull(envio.clipData)
+        assertFalse(envio.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
     }
 }

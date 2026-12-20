@@ -1,6 +1,7 @@
 package pe.qapaq.qhawak
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
@@ -36,6 +37,8 @@ class MainActivity : Activity() {
     private lateinit var progreso: ProgressBar
     private lateinit var lista: ListView
     private val resultados = Resultados()
+    private lateinit var alcanceRevision: TextView
+    private var vistaPrevia: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(android.R.style.Theme_Material_Light_NoActionBar)
@@ -87,6 +90,7 @@ class MainActivity : Activity() {
     override fun onStop() {
         generacion++
         consulta?.cancel(true)
+        vistaPrevia?.dismiss()
         super.onStop()
     }
 
@@ -98,6 +102,10 @@ class MainActivity : Activity() {
     private fun revisar() {
         val actual = ++generacion
         consulta?.cancel(true)
+        vistaPrevia?.dismiss()
+        resultados.mostrar(null)
+        alcanceRevision.text = ""
+        alcanceRevision.visibility = View.GONE
         botonRevisar.isEnabled = false
         progreso.visibility = View.VISIBLE
         estadoRevision.text = "Consultando el dispositivo…"
@@ -113,15 +121,17 @@ class MainActivity : Activity() {
             }
             runOnUiThread {
                 if (actual != generacion || isDestroyed) return@runOnUiThread
-                resultados.mostrar(informe.orEmpty())
+                resultados.mostrar(informe)
+                alcanceRevision.text = informe?.let { describirCobertura(it.cobertura) }.orEmpty()
+                alcanceRevision.visibility = if (informe == null) View.GONE else View.VISIBLE
                 progreso.visibility = View.GONE
                 botonRevisar.isEnabled = true
                 estadoRevision.text = if (informe == null) {
                     "Revisión incompleta. Toca «Volver a revisar» para reintentar."
                 } else {
                     val hora = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())
-                    val resumen = resumir(informe)
-                    "Última revisión · $hora\nPara revisar: ${resumen.pendientes}  ·  Sin verificar: ${resumen.sinVerificar}"
+                    val resumen = resumir(informe.secciones)
+                    "Última revisión · $hora\n${estadoDeRevision(resumen, informe.cobertura)}"
                 }
             }
         }
@@ -154,15 +164,42 @@ class MainActivity : Activity() {
             }
             addView(botonRevisar)
         })
+        alcanceRevision = texto("", 15, secundario).apply {
+            setPadding(dp(4), dp(12), dp(4), dp(4))
+            visibility = View.GONE
+        }
+        addView(alcanceRevision)
     }
 
     private fun pie() = columna().apply {
         setPadding(dp(20), dp(18), dp(20), dp(24))
         addView(titulo("Alcance de la revisión", 18))
-        addView(texto("La app consulta los datos que Android expone en este perfil. Un programa malicioso podría pasar inadvertido. Tú decides qué cambiar en Ajustes.", 15, secundario))
+        addView(texto("La app revisa señales e identificadores expuestos por Android; no analiza el contenido de las APK. Un programa malicioso podría pasar inadvertido. Tú decides qué cambiar en Ajustes.", 15, secundario))
         addView(titulo("Después de instalar la APK", 18).apply { setPadding(0, dp(14), 0, 0) })
         addView(texto("Si diste permiso al navegador o al gestor de archivos para instalar apps desconocidas, selecciona esa aplicación y desactiva el permiso.", 15, secundario))
         addView(boton(nombreDestino(INSTALACION_DESCONOCIDA)) { abrir(INSTALACION_DESCONOCIDA) })
+    }
+
+    internal fun previsualizar(reporte: ReporteSeguridad): AlertDialog {
+        vistaPrevia?.dismiss()
+        val compartir = AlertDialog.Builder(this)
+            .setTitle(R.string.reporte_vista_previa)
+            .setMessage(getString(R.string.reporte_aviso, reporte.texto))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.reporte_elegir_app) { _, _ ->
+                try {
+                    startActivity(selectorDeReporte(reporte))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(this, R.string.reporte_sin_app, Toast.LENGTH_LONG).show()
+                } catch (_: SecurityException) {
+                    // Un perfil administrado puede impedir compartir hacia otras apps.
+                    Toast.makeText(this, R.string.reporte_sin_app, Toast.LENGTH_LONG).show()
+                }
+            }.create()
+        vistaPrevia = compartir
+        compartir.setOnDismissListener { if (vistaPrevia === compartir) vistaPrevia = null }
+        compartir.show()
+        return compartir
     }
 
     private fun abrir(destino: Destino) {
@@ -197,8 +234,10 @@ class MainActivity : Activity() {
 
     private inner class Resultados : BaseAdapter() {
         private var filas = emptyList<Fila>()
-        fun mostrar(secciones: List<Seccion>) {
-            filas = secciones.flatMap { seccion ->
+        private var catalogoConsultado = false
+        fun mostrar(revision: Revision?) {
+            catalogoConsultado = revision?.cobertura?.catalogoConsultado == true
+            filas = revision?.secciones.orEmpty().flatMap { seccion ->
                 listOf(Fila.Titulo(seccion.titulo)) + seccion.elementos.map { Fila.Elemento(it) }
             }
             notifyDataSetChanged()
@@ -216,7 +255,9 @@ class MainActivity : Activity() {
                 is Fila.Titulo -> (convertView as? TextView ?: titulo("", 21).apply {
                     setPadding(dp(20), dp(18), dp(20), dp(8))
                 }).apply { text = fila.nombre }
-                is Fila.Elemento -> (convertView as? Tarjeta ?: Tarjeta()).apply { mostrar(fila.hallazgo) }
+                is Fila.Elemento -> (convertView as? Tarjeta ?: Tarjeta()).apply {
+                    mostrar(fila.hallazgo, catalogoConsultado)
+                }
             }
     }
 
@@ -224,8 +265,14 @@ class MainActivity : Activity() {
         private val indicador = texto("", 14, tinta, true)
         private val nombre = texto("", 18, tinta, true)
         private val detalle = texto("", 15, secundario)
+        private val orientacion = texto("", 15, tinta).apply { setPadding(0, dp(6), 0, 0) }
         private var destino: Destino? = null
+        private var reporte: ReporteSeguridad? = null
         private val accion = boton("Abrir ajustes") { destino?.let { abrir(it) } }
+        private val compartir = boton(getString(R.string.reporte_vista_previa)) {
+            // No compartir un resultado anterior mientras se reemplaza la lista.
+            if (progreso.visibility != View.VISIBLE) reporte?.let { previsualizar(it) }
+        }
 
         init {
             orientation = VERTICAL
@@ -236,10 +283,12 @@ class MainActivity : Activity() {
                 addView(indicador)
                 addView(nombre)
                 addView(detalle)
+                addView(orientacion)
                 addView(accion)
+                addView(compartir)
             })
         }
-        fun mostrar(h: Hallazgo) {
+        fun mostrar(h: Hallazgo, catalogoConsultado: Boolean) {
             val (etiqueta, color) = when (h.estado) {
                 Estado.CORRECTO -> "Correcto" to Color.rgb(24, 100, 60)
                 Estado.REVISAR -> "Revisar" to Color.rgb(163, 44, 36)
@@ -250,6 +299,12 @@ class MainActivity : Activity() {
             indicador.setTextColor(color)
             nombre.text = h.titulo
             detalle.text = h.detalle
+            val alerta = h.alertaApp?.takeIf { h.estado == Estado.REVISAR }
+            orientacion.text = alerta?.let { getString(R.string.alerta_orientacion, it.motivo.paso, AVISO_SENAL) }
+            orientacion.visibility = if (alerta == null) View.GONE else View.VISIBLE
+            reporte = ReporteSeguridad.crear(h, getString(R.string.version_catalogo), catalogoConsultado)
+            compartir.visibility = if (reporte == null) View.GONE else View.VISIBLE
+            compartir.contentDescription = reporte?.let { getString(R.string.reporte_descripcion, h.titulo) }
             destino = h.destino
             accion.visibility = if (destino == null) View.GONE else View.VISIBLE
             h.destino?.let { accion.text = nombreDestino(it) }
@@ -297,3 +352,12 @@ internal fun resolverAjustes(pm: PackageManager, solicitud: Intent): Intent? {
         .firstOrNull { it.exported && it.packageName in paquetesDeAjustes } ?: return null
     return Intent(solicitud).setComponent(ComponentName(actividad.packageName, actividad.name))
 }
+
+/** Entrega solo el texto confirmado al selector del sistema, sin archivos, URI ni destinatario. */
+internal fun selectorDeReporte(reporte: ReporteSeguridad): Intent = Intent.createChooser(
+    Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, reporte.texto)
+    },
+    null
+)
