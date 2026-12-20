@@ -41,3 +41,18 @@ loopback y no es un servidor de producción. Para ofrecerlo fuera de ese entorno
 hacen falta HTTPS, autenticación corporativa y una revisión de su exposición. No
 habilitar el envío de inventario ni integrar proveedores de reputación desde la
 app sin una decisión separada sobre datos, autorizaciones y seguridad.
+
+## Revisar cambios entre dos compilaciones
+
+Guarda el `catalogo.tsv` de cada artefacto de GitHub Actions que quieras revisar.
+No apunta implícitamente a `main`, no descarga nada y no usa inventarios:
+
+```sh
+python3 -m backend.comparar_catalogos --anterior version-anterior/catalogo.tsv --nuevo version-nueva/catalogo.tsv
+```
+
+Compara por paquete exacto y muestra ambas revisiones, altas, bajas y los campos
+editados. El JSON es determinista; no cambia la APK ni su catálogo. Con
+`--fallar-si-cambia`, el comando imprime el mismo informe y sale con 1 si detecta
+diferencias; una entrada inválida da 2 sin informe. Sin esa opción, toda
+comparación válida sale con 0.
