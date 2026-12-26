@@ -30,7 +30,7 @@ El resultado de la revisión, el inventario de apps, la línea base y las reglas
 | Divulgación | Nombres de apps en registros | Los errores indican campo y posición, nunca el valor. El núcleo no escribe registros ni usa la red | Existe |
 | Divulgación | Copia de seguridad con la línea base | Se guarda en `noBackupFilesDir`, que Android excluye de copias y transferencias | Existe |
 | Divulgación | La exportación de mediciones sale del laboratorio | App aparte, `testOnly`, por ADB, a su almacenamiento privado, sin el inventario y con un máximo de apps. El CI comprueba que la biblioteca no la incluye | Existe |
-| Denegación | Una app hace fallar la lectura de todas | Cada dato se lee por separado y su fallo, incluida la falta de memoria, queda `no_comprobable`. La etiqueta se lee al final. El CI lo prueba con APK sin código | Existe |
+| Denegación | Una app hace fallar la lectura de todas | Cada dato se lee por separado y su fallo, incluida la falta de memoria, queda `no_comprobable`. La etiqueta se lee al final. El CI lo prueba con APK sin código. Si aun así una etiqueta cerrara el proceso, la app debe repetir la revisión sin etiquetas | Recolector: existe. App: *pendiente*. La etiqueta enorme no se probó en un dispositivo |
 | Denegación | Una app hace que Android entregue cortada la lista de las demás | Se cruza con una segunda lista | Existe |
 | Denegación | JSON enorme, anidado o con miles de elementos | Límite de bytes antes de analizar, límites por lista, condiciones de profundidad 6 y 64 nodos | Existe |
 | Denegación | Una observación rechazada deja una app sin revisar | El error es explícito. La interfaz debe mostrarla como no comprobada | Núcleo: existe. Interfaz: *pendiente* |
@@ -50,6 +50,7 @@ El resultado de la revisión, el inventario de apps, la línea base y las reglas
 - **No declarar la superposición.** Evita TRO-01 y ACC-01. Un servicio de accesibilidad puede dibujar encima sin ese permiso.
 - **Venir preinstalada.** Descarta ESP-02 y TRO-01. El informe lo muestra en `reglas_excluidas`.
 - **Usar un nombre de paquete raro.** El contrato admite todo lo que Android instala. Los catálogos propios siguen exigiendo la forma habitual.
+- **Declararse biblioteca desde Android 13.** Android niega su ficha a las demás apps. El recolector la detecta por sus accesos y componentes, y la observa con lo que se pueda leer.
 - **Superar el máximo de 2000 apps.** La revisión devuelve error, no un resultado parcial.
 
 ## Fuera de alcance

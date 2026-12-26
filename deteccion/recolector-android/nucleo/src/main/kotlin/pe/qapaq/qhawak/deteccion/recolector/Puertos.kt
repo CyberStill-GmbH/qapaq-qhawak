@@ -21,6 +21,12 @@ public interface VistaDeApps {
     /** Apps instaladas cuyo nombre no se puede enviar al motor. Hay que avisar: puede ser deliberado. */
     public val sinDescribir: Int
 
+    /**
+     * Paquetes instalados que Android no describe y sin accesos a la vista. Suelen ser bibliotecas compartidas, y casi
+     * siempre hay alguna. También las apps que oculta la administración.
+     */
+    public val sinFicha: Int
+
     /** `false` si Android pudo ocultar alguna app. Con una lista parcial no se borra nada de la línea base. */
     public val completa: Boolean
 

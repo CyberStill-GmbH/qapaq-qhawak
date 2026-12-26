@@ -24,7 +24,7 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.esPaquete
 import pe.qapaq.qhawak.deteccion.recolector.modelo.paquetesDeAjuste
 
 /** Lee las apps del perfil en el que se ejecuta. */
-public class FuenteDeAppsAndroid(context: Context) : FuenteDeApps {
+public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolean) : FuenteDeApps {
     private val contexto = context.applicationContext
     private val paquetes = contexto.packageManager
 
@@ -33,9 +33,6 @@ public class FuenteDeAppsAndroid(context: Context) : FuenteDeApps {
     override fun abrir(cancelacion: Cancelacion, solo: Set<String>?): VistaDeApps {
         val veTodas = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
             contexto.checkSelfPermission(Manifest.permission.QUERY_ALL_PACKAGES) == PackageManager.PERMISSION_GRANTED
-        val lista = if (solo != null) Lista(solo, completa = false) else listar(cancelacion)
-        val validos = lista.nombres.filterTo(mutableSetOf(), ::esPaquete)
-        val sinDescribir = lista.nombres.size - validos.size
         val estado = EstadoGlobal(
             veTodas = veTodas,
             conIcono = conIcono(),
@@ -45,22 +42,33 @@ public class FuenteDeAppsAndroid(context: Context) : FuenteDeApps {
             administradores = administradores(),
             administradoras = administradoras(),
         )
-        return Vista(validos, sinDescribir, veTodas && lista.completa && sinDescribir == 0, estado)
+        val lector = LectorDeApp(
+            paquetes,
+            contexto.getSystemService(AppOpsManager::class.java),
+            contexto.getSystemService(PowerManager::class.java),
+            estado,
+            etiquetas,
+        )
+        val lista = if (solo != null) Lista(solo, sinFicha = 0, completa = false) else listar(cancelacion, lector)
+        val validos = lista.nombres.filterTo(mutableSetOf(), ::esPaquete)
+        val sinDescribir = lista.nombres.size - validos.size
+        val completa = veTodas && lista.completa && sinDescribir == 0
+        return Vista(validos, sinDescribir, lista.sinFicha, completa, lector)
     }
 
-    private class Lista(val nombres: Set<String>, val completa: Boolean)
+    private class Lista(val nombres: Set<String>, val sinFicha: Int, val completa: Boolean)
 
     /** Cruza la lista de Android con una segunda. Si no trae todo lo que hay en la otra, llegó cortada. */
     @SuppressLint("QueryPermissionsNeeded")
-    private fun listar(cancelacion: Cancelacion): Lista {
+    private fun listar(cancelacion: Cancelacion, lector: LectorDeApp): Lista {
         val lista = leer {
             paquetes.getInstalledApplications(CON_DESACTIVADOS).mapTo(mutableSetOf<String>()) { it.packageName }
         }.nombres()
         val segunda = leer { porIdentificador(cancelacion) }.nombres()
-        val ausentes = (segunda - lista).filterNotTo(mutableSetOf(), paquetes::noEsApp)
+        val (ausentes, sinFicha) = (segunda - lista).partition(lector::esApp)
         val nombres = lista + ausentes
-        if (nombres.isEmpty()) throw InventarioIlegible()
-        return Lista(nombres, segunda.isNotEmpty() && ausentes.isEmpty())
+        if (nombres.isEmpty() && !cancelacion.cancelada()) throw InventarioIlegible()
+        return Lista(nombres, sinFicha.size, segunda.isNotEmpty() && ausentes.isEmpty())
     }
 
     /**
@@ -111,19 +119,13 @@ public class FuenteDeAppsAndroid(context: Context) : FuenteDeApps {
             .filterTo(mutableSetOf()) { politicas.isDeviceOwnerApp(it) || politicas.isProfileOwnerApp(it) }
     }
 
-    private inner class Vista(
+    private class Vista(
         override val paquetes: Set<String>,
         override val sinDescribir: Int,
+        override val sinFicha: Int,
         override val completa: Boolean,
-        estado: EstadoGlobal,
+        private val lector: LectorDeApp,
     ) : VistaDeApps {
-        private val lector = LectorDeApp(
-            this@FuenteDeAppsAndroid.paquetes,
-            contexto.getSystemService(AppOpsManager::class.java),
-            contexto.getSystemService(PowerManager::class.java),
-            estado,
-        )
-
         override fun observar(paquete: String) = lector.leer(paquete)
     }
 
@@ -138,19 +140,6 @@ public class FuenteDeAppsAndroid(context: Context) : FuenteDeApps {
 /** Una app puede desactivar un componente y activarlo después: cuenta como declarado. */
 internal const val CON_DESACTIVADOS =
     PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS
-
-/**
- * Si Android afirma que no hay una app con ese nombre. Pasa cuando se desinstaló y también con las bibliotecas
- * compartidas, que no tienen pantallas ni servicios. Cualquier otro fallo no la hace desaparecer.
- */
-internal fun PackageManager.noEsApp(paquete: String): Boolean = try {
-    getPackageInfo(paquete, 0)
-    false
-} catch (_: PackageManager.NameNotFoundException) {
-    true
-} catch (_: RuntimeException) {
-    false
-}
 
 /** Lo que Android entrega para todas las apps a la vez. Se lee una sola vez por recolección. */
 internal class EstadoGlobal(

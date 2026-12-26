@@ -24,16 +24,18 @@ MANIFIESTO = """<manifest xmlns:android="http://schemas.android.com/apk/res/andr
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
         </service>
+        {extra}
     </application>
 </manifest>
 """
 
 
-def crear(salida, clave, nombre, paquete, permisos=(), etiqueta="Hostil", paquete_final=None):
+def crear(salida, clave, nombre, paquete, permisos=(), etiqueta="Hostil", extra="", paquete_final=None):
     manifiesto = salida / f"{nombre}.xml"
     crudo, alineado = salida / f"{nombre}.crudo", salida / f"{nombre}.alineado"
     pedidos = "\n".join(f'<uses-permission android:name="{p}" />' for p in permisos)
-    manifiesto.write_text(MANIFIESTO.format(paquete=paquete, permisos=pedidos, etiqueta=etiqueta), encoding="utf-8")
+    texto = MANIFIESTO.format(paquete=paquete, permisos=pedidos, etiqueta=etiqueta, extra=extra)
+    manifiesto.write_text(texto, encoding="utf-8")
     plataforma = SDK / "platforms" / "android-35" / "android.jar"
     ejecutar(HERRAMIENTAS / "aapt2", "link", "--manifest", manifiesto, "-I", plataforma, "-o", crudo)
     if paquete_final:
@@ -80,4 +82,7 @@ crear(salida, clave, "hostil-nombre", "pe.qapaq.xraro", paquete_final="pe.qapaq.
 permisos = [f"p{i}." + "x" * 490 for i in range(3000)] + ["android.permission.READ_SMS"]
 crear(salida, clave, "hostil-permisos", "pe.qapaq.permisos", permisos=permisos)
 crear(salida, clave, "hostil-ficha", "pe.qapaq.ficha", etiqueta="x" * 1_200_000)
+# Android 13 y posteriores no describen las bibliotecas a las demás apps.
+biblioteca = '<sdk-library android:name="pe.qapaq.sdk" android:versionMajor="1" />'
+crear(salida, clave, "hostil-biblioteca", "pe.qapaq.biblioteca", extra=biblioteca)
 clave.unlink()

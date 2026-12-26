@@ -26,7 +26,9 @@ Está en `recolector-android`, en los módulos `nucleo` y `android`. Usa las ver
 3. Llamar a `recolectorAndroid(contexto).recolectar(...)` fuera del hilo principal. Pasar cada observación por `escribirObservacionApp` o `escribirObservacionDispositivo` y enviarla al núcleo.
 4. Pasar `Resumen.inventario` como inventario y mostrar `pendientes` como no revisadas. Con `solo`, el inventario siempre es `null`. Avisar si `sinDescribir` no es cero. Con `InventarioIlegible` ya se entregó el estado del teléfono, pero ninguna app.
 5. Conectar `almacenLineaBaseAndroid(contexto)` con el puerto `AlmacenLineaBase` de Rust. Un `null` es `NoCreada` y una `IOException` es error de lectura o escritura. Si el contenido está dañado, lo decide el núcleo.
-6. No activar `android:hasFragileUserData`: permitiría conservar la línea base al desinstalar.
+6. Anotar en disco cuándo empieza y termina una revisión. Si el proceso murió a mitad, repetirla con `recolectorAndroid(contexto, etiquetas = false)`: una app con una etiqueta enorme podría cerrarlo siempre en el mismo punto.
+7. Permitir cancelar siempre. El límite de tiempo no cubre la lista de apps.
+8. No activar `android:hasFragileUserData`: permitiría conservar la línea base al desinstalar.
 
 **Conviene revisar `RecolectorObservacion.kt` de esa rama.** Lee la accesibilidad solo de `AccessibilityManager`, así que en Android 8 a 13 no ve los servicios que no declaran su tipo de respuesta. Además convierte los fallos de lectura en listas vacías y toma solo el primer firmante.
 

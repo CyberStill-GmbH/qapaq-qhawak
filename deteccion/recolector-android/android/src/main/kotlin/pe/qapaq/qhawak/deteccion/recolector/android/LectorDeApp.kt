@@ -1,16 +1,20 @@
 package pe.qapaq.qhawak.deteccion.recolector.android
 
 import android.Manifest.permission
+import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.annotation.TargetApi
 import android.app.AppOpsManager
+import android.app.admin.DeviceAdminReceiver
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.SigningInfo
+import android.net.VpnService
 import android.os.Build
 import android.os.PowerManager
+import android.service.notification.NotificationListenerService
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Capacidad
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Certificados
 import pe.qapaq.qhawak.deteccion.recolector.modelo.EstadoCapacidad
@@ -33,6 +37,7 @@ internal class LectorDeApp(
     private val operaciones: AppOpsManager,
     private val energia: PowerManager,
     private val estado: EstadoGlobal,
+    private val etiquetas: Boolean,
 ) {
     /** Un usuario compartido puede tener cien apps del sistema: se lee una vez. */
     private val pedidosPorUsuario = mutableMapOf<Int, Lectura<Set<String>>>()
@@ -42,7 +47,7 @@ internal class LectorDeApp(
      * faltar esa. Lo que se sabe por las listas globales se conserva siempre.
      */
     fun leer(paquete: String): ObservacionApp? {
-        if (paquetes.noEsApp(paquete)) return null
+        if (!esApp(paquete)) return null
         val info = leer { paquetes.getPackageInfo(paquete, 0) }
         val app = info.dato { it.applicationInfo }
         val uid = leer { paquetes.getPackageUid(paquete, 0) }
@@ -60,8 +65,49 @@ internal class LectorDeApp(
             capacidades = capacidades(paquete, uid, pedidos, servicios, receptores),
             rasgos = rasgos(paquete, app, pedidos, servicios, origen),
             // Al final, porque es lo único que carga recursos de la otra app.
-            etiqueta = app.dato { recortarEtiqueta(paquetes.getApplicationLabel(it).toString()) },
+            etiqueta = if (etiquetas) {
+                app.dato { recortarEtiqueta(paquetes.getApplicationLabel(it).toString()) }
+            } else {
+                Lectura.NoComprobable(Motivo.ERROR_LECTURA)
+            },
         )
+    }
+
+    /**
+     * `false` si se desinstaló o no parece una app. Un fallo de lectura no la hace desaparecer.
+     *
+     * Android niega la ficha de las bibliotecas compartidas, que en su mayoría no hacen nada por sí mismas. Pero desde
+     * Android 13 una app con servicios puede declararse biblioteca, así que se busca cualquier rastro de que lo sea.
+     */
+    fun esApp(paquete: String): Boolean = !desconocido { paquetes.getPackageInfo(paquete, 0) } ||
+        !desconocido { paquetes.getPackageUid(paquete, 0) } && tieneAccesos(paquete)
+
+    private inline fun desconocido(consulta: () -> Unit): Boolean = try {
+        consulta()
+        false
+    } catch (_: PackageManager.NameNotFoundException) {
+        true
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    /** Lo que no se puede comprobar cuenta como rastro. */
+    @SuppressLint("QueryPermissionsNeeded")
+    private fun tieneAccesos(paquete: String): Boolean {
+        val listas = with(estado) {
+            listOf(conIcono, accesibilidadAutorizada, accesibilidadEnMarcha, notificaciones, administradores)
+        }
+        if (listas.any { it is Lectura.Presente && paquete in it.valor }) return true
+        fun buscar(accion: String) = Intent(accion).setPackage(paquete)
+        val componentes = leerLectura {
+            valor(
+                SERVICIOS.any { paquetes.queryIntentServices(buscar(it), CON_DESACTIVADOS).isNotEmpty() } ||
+                    RECEPTORES.any { paquetes.queryBroadcastReceivers(buscar(it), CON_DESACTIVADOS).isNotEmpty() } ||
+                    paquetes.queryIntentActivities(buscar(Intent.ACTION_MAIN), CON_DESACTIVADOS).isNotEmpty(),
+            )
+        }
+        val permisos = leerLectura { valor(PERMISOS.values.any { grupo -> grupo.any { tiene(paquete, it) } }) }
+        return componentes !is Lectura.Ausente || permisos !is Lectura.Ausente
     }
 
     private fun version(info: PackageInfo): Long? {
@@ -280,5 +326,11 @@ internal class LectorDeApp(
     private companion object {
         /** Existe desde Android 9. En versiones anteriores una app ya puede declararlo. */
         const val PERMISO_PRIMER_PLANO = "android.permission.FOREGROUND_SERVICE"
+
+        val SERVICIOS = listOf(
+            AccessibilityService.SERVICE_INTERFACE, NotificationListenerService.SERVICE_INTERFACE,
+            VpnService.SERVICE_INTERFACE,
+        )
+        val RECEPTORES = listOf(DeviceAdminReceiver.ACTION_DEVICE_ADMIN_ENABLED, Intent.ACTION_BOOT_COMPLETED)
     }
 }

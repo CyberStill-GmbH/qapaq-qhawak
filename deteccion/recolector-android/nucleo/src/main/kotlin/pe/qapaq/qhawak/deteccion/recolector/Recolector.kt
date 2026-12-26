@@ -12,6 +12,8 @@ public data class Resumen(
     val pendientes: Set<String>,
     /** Apps instaladas cuyo nombre no se puede enviar al motor. La interfaz debe avisar si no es cero. */
     val sinDescribir: Int,
+    /** Paquetes que Android no describe y sin accesos a la vista, como las bibliotecas. No están en el inventario. */
+    val sinFicha: Int,
 )
 
 /**
@@ -49,9 +51,10 @@ public class Recolector(
         fun resumen(final: Final) =
             Resumen(
                 final, (vista.paquetes - desinstaladas).takeIf { vista.completa }, pendientes.toSet(),
-                vista.sinDescribir,
+                vista.sinDescribir, vista.sinFicha,
             )
 
+        if (cancelacion.cancelada()) return resumen(Final.CANCELADA)
         elegidas.forEachIndexed { indice, paquete ->
             if (cancelacion.cancelada()) return resumen(Final.CANCELADA)
             if (reloj() - inicio >= limiteMs) return resumen(Final.TIEMPO_AGOTADO)

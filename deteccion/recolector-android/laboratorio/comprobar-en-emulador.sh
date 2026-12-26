@@ -19,7 +19,7 @@ fi
 api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 
 exportar() {
-    adb shell am instrument -w -e paquetes "$app,com.android.settings,pe.qapaq..raro,pe.qapaq.permisos,pe.qapaq.ficha" "$lab/.ExportarMedicion" > "$resultados/salida.txt"
+    adb shell am instrument -w -e paquetes "$app,com.android.settings,pe.qapaq..raro,pe.qapaq.permisos,pe.qapaq.ficha,pe.qapaq.biblioteca,pe.qapaq.biblioteca_1" "$lab/.ExportarMedicion" > "$resultados/salida.txt"
     adb exec-out run-as "$lab" cat files/medicion.jsonl > "$medicion"
 }
 medida() { # campo de la primera línea
@@ -121,7 +121,8 @@ espera opciones_desarrollador "$(senal dispositivo dispositivo.opciones_desarrol
 indicios=$(adb shell 'getprop ro.build.tags; ls /system/bin/su /system/xbin/su 2> /dev/null; true')
 if [[ $indicios == *test-keys* || $indicios == */su* ]]; then root=presente; else root=$restringido; fi
 # La consola ve más que una app: desde Android 13 el «su» del emulador no es visible para el recolector.
-espera root "$(senal dispositivo dispositivo.indicios_root)" "$root" $restringido
+if ((api >= 33)); then root=$restringido; fi
+espera root "$(senal dispositivo dispositivo.indicios_root)" "$root"
 exportadas=$(medida exportadas)
 espera 'líneas exportadas' "$(wc -l < "$medicion")" $((exportadas + 2))
 cp "$medicion" "$resultados/medicion-sin-accesos.jsonl"
@@ -213,6 +214,22 @@ fi
 if hostil hostil-ficha pe.qapaq.ficha 35; then
     espera 'ficha: la lista cortada se detecta' "$(medida inventario_completo)" false
     adb uninstall pe.qapaq.ficha
+fi
+echo '-- hostil-biblioteca'
+if adb install -t -r "$apks/hostil-biblioteca.apk"; then
+    # Desde Android 13, el sistema le añade la versión al nombre.
+    nombre=$(adb shell dumpsys package | tr -d '\r' | grep -oE 'pe\.qapaq\.biblioteca(_1)?' | sort -u | tail -n 1)
+    echo "nota   Android la llama $nombre"
+    sleep 3
+    adb shell settings put secure enabled_accessibility_services "$nombre/pe.qapaq.biblioteca.Nada"
+    exportar
+    adb shell settings get secure enabled_accessibility_services
+    espera 'biblioteca: no desaparece' "$(jq -r 'select(.paquete // "" | startswith("pe.qapaq.biblioteca")) | .paquete' "$medicion")" "$nombre"
+    adb shell settings delete secure enabled_accessibility_services
+    sleep 3
+    exportar
+    espera 'biblioteca: tampoco sin accesos' "$(medida apps)" $((apps + 1))
+    adb uninstall "$nombre" || adb uninstall pe.qapaq.biblioteca
 fi
 adb shell settings delete secure enabled_accessibility_services
 exportar
