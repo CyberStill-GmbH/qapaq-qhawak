@@ -83,7 +83,7 @@ sequenceDiagram
     VM->>Main: actualiza StateFlow
 ```
 
-El núcleo se llama fuera del hilo principal. La recolección Android (`RecolectorObservacion.recolectar`) se invoca desde `viewModelScope.launch` sin `Dispatchers.IO` (`android/funcionalidades/inicio/src/main/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioViewModel.kt`, `android/app/src/main/java/pe/qapaq/qhawak/InicioFactory.kt`).
+El núcleo se llama fuera del hilo principal. `RecolectorObservacion.recolectar` es `suspend` y consulta Android en `Dispatchers.IO` (`android/adaptadores/sistema-android/src/main/java/pe/qapaq/qhawak/adaptadores/sistema/RecolectorObservacion.kt`).
 
 Una revisión a la vez: `enCurso` ignora un segundo toque mientras la corrutina sigue viva. El botón «Revisar ahora» sigue visible durante la carga.
 
