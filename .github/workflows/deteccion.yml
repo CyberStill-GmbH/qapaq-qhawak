@@ -1,0 +1,95 @@
+name: Motor de detección
+on:
+  push:
+    paths:
+      - 'deteccion/**'
+      - '.github/workflows/deteccion.yml'
+  workflow_dispatch:
+    inputs:
+      segundos:
+        description: 'Segundos de fuzzing por objetivo (máximo 5400)'
+        required: true
+        default: '1800'
+permissions:
+  contents: read
+concurrency:
+  group: deteccion-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+    working-directory: deteccion/nucleo-rust
+jobs:
+  calidad:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instalar la cadena fijada en rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Formato
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - name: Pruebas
+        run: cargo test --locked --workspace --all-features
+      - name: El motor del teléfono no incluye el lector de YAML
+        run: |
+          cargo tree --locked -p reglas -e normal --prefix none > arbol.txt
+          cat arbol.txt
+          ! grep -iE 'yaml|saphyr' arbol.txt
+      - name: Compila para Android arm64
+        run: |
+          rustup target add aarch64-linux-android
+          cargo check --locked -p reglas --target aarch64-linux-android
+      - name: El catálogo de reglas está al día
+        run: cargo run --quiet --locked -p cli -- catalogo ../reglas | diff - ../docs/catalogo-de-reglas.md
+      - name: Mediciones
+        run: cargo bench --locked -p reglas
+  dependencias:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: cargo install cargo-deny --version 0.22.3 --locked
+      - run: cargo deny --locked check
+  fuzzing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        objetivo: [observaciones, linea_base, paquete_reglas, reglas_yaml]
+    env:
+      NIGHTLY: nightly-2026-12-20
+      # En cada push, fuzzing corto. El largo solo se lanza a mano.
+      SEGUNDOS: ${{ github.event_name == 'workflow_dispatch' && inputs.segundos || '60' }}
+      OBJETIVO: ${{ matrix.objetivo }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar
+        run: |
+          if ! [[ "$SEGUNDOS" =~ ^[1-9][0-9]{0,3}$ ]] || (( SEGUNDOS > 5400 )); then
+            echo 'Los segundos deben estar entre 1 y 5400'
+            exit 1
+          fi
+          rustup toolchain install
+          rustup toolchain install "$NIGHTLY" --profile minimal
+          cargo install cargo-fuzz --version 0.13.2 --locked
+          bash fuzz/preparar-semillas.sh
+      - name: Fuzzing
+        run: |
+          cargo "+$NIGHTLY" fuzz run "$OBJETIVO" -- \
+            -max_total_time="$SEGUNDOS" -max_len=65536 -rss_limit_mb=1024 -timeout=10 -print_final_stats=1
+      - name: Mostrar el caso que falló
+        if: failure()
+        run: |
+          shopt -s nullglob
+          for caso in fuzz/artifacts/"$OBJETIVO"/*; do echo "$caso"; base64 -w0 "$caso"; echo; done
