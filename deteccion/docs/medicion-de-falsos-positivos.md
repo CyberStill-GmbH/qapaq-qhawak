@@ -1,6 +1,6 @@
 # Medición de falsos positivos
 
-**Sin hacer.** Necesita el recolector de la fase C y un teléfono. ESP-02, TRO-01 y ACC-01 seguirán experimentales hasta completarla.
+**Sin hacer.** La herramienta existe y funciona en emulador. Falta medir en teléfonos. ESP-02, TRO-01 y ACC-01 siguen experimentales hasta completarla.
 
 ## Para activar una regla
 
@@ -10,25 +10,81 @@
 
 El umbral se propondrá después de medir, no antes.
 
-## Categorías
+## Qué instalar en el teléfono
 
-Gestores de contraseñas, lectores de pantalla, asistencia remota, bloqueadores de llamadas, automatización, control parental y MDM.
+Categorías: gestores de contraseñas, lectores de pantalla, asistencia remota, bloqueadores de llamadas, automatización, control parental y MDM.
 
-## Cómo medir
+- Elegir cada app por su ficha oficial. **Nunca malware real.**
+- Concederle los accesos que pide para su uso normal. Una app sin accesibilidad activa no cuenta para ninguna de las tres reglas.
+- Repetir con cada origen disponible: Play, tienda del fabricante y archivo de la web oficial.
+- Incluir varias versiones de Android y al menos dos fabricantes.
 
-1. Elegir las apps de cada categoría por su ficha oficial. Anotar nombre, paquete, versión y fecha.
-2. Instalarlas en un teléfono de prueba, sin datos personales. **Nunca malware real.**
-3. Conceder los accesos que cada app pide para su uso normal. Medir también sin conceder ninguno.
-4. Repetir con cada origen disponible: Play, tienda del fabricante y archivo descargado de la web oficial.
-5. Evaluar con el paquete de `laboratorio` y guardar regla, señales, origen y versión de Android.
+## Pasos
 
-La muestra debe incluir varias versiones de Android y al menos dos fabricantes.
+Hacen falta `adb`, `gh` y Rust en el ordenador, y la depuración USB activada en el teléfono. Los comandos son de PowerShell, desde `deteccion/nucleo-rust`.
+
+1. Descargar la herramienta de la última ejecución correcta del CI y comprobarla. Sustituir `ID` por el número de la ejecución.
+
+   ```powershell
+   gh run download ID -n laboratorio -D ../medicion
+   ```
+
+   ```powershell
+   Get-FileHash ../medicion/laboratorio-debug.apk; Select-String laboratorio-debug ../medicion/SHA256SUMS
+   ```
+
+2. Instalarla. No tiene icono, no usa la red y solo se instala con `-t`.
+
+   ```powershell
+   adb install -t -r ../medicion/laboratorio-debug.apk
+   ```
+
+3. Exportar. Muestra cuántas apps vio y cuántas exportó.
+
+   ```powershell
+   adb shell am instrument -w pe.qapaq.qhawak.laboratorio/.ExportarMedicion
+   ```
+
+4. Traer el archivo. Con `cmd /c`, porque PowerShell cambiaría su codificación.
+
+   ```powershell
+   cmd /c "adb exec-out run-as pe.qapaq.qhawak.laboratorio cat files/medicion.jsonl > ..\medicion\medicion.jsonl"
+   ```
+
+5. Evaluarlo con las reglas de laboratorio, que incluyen las experimentales.
+
+   ```powershell
+   cargo run -q -p cli -- medir ../medicion/reglas.json ../medicion/indicadores.json 2026-12-26 ../medicion/medicion.jsonl
+   ```
+
+6. Anotar cada línea en la tabla de abajo. `hallazgo` en una app legítima es un falso positivo. `pendiente` indica que faltó un dato.
+
+7. Al acabar, borrar todo del teléfono.
+
+   ```powershell
+   adb uninstall pe.qapaq.qhawak.laboratorio
+   ```
+
+   Después, desactivar la depuración USB y borrar `../medicion/medicion.jsonl` cuando ya no haga falta.
+
+## Qué contiene el archivo
+
+Las observaciones de las apps con accesibilidad, lectura de notificaciones o administración sin descartar, y las que instalaron a otras. De las demás, solo cuántas son. También el nivel de API, el parche de seguridad, tiempos y memoria. No incluye modelo, número de serie, cuentas ni otro identificador. **Sí muestra nombres de apps de la persona**: no debe salir del equipo ni subirse al repositorio.
+
+Se puede pedir una app concreta con `-e paquetes nombre.del.paquete`.
+
+## Otros datos pendientes de un teléfono
+
+- **Tienda de Samsung.** Instalar una app desde la Galaxy Store y exportar. La tienda aparece como `instalador` e `iniciador` de esa app y tiene su propia línea, con sus certificados. Hay que contrastarlos con otra fuente antes de añadirla a `firmas/tiendas.yaml`.
+- **Traccar.** Instalarlo desde Google Play y exportar con `-e paquetes org.traccar.client`. Su `certificados_sha1` debe coincidir con el de `firmas/reclasificacion.yaml`.
+- **Google Play.** En cualquier app instalada desde Play, comprobar que `iniciador` es `com.android.vending` y que `app.iniciador_del_sistema` está `presente`.
+- **Firmas de supervisión.** Lo mismo que en Traccar, con las apps de supervisión que se instalen para medir ESP-08.
 
 ## Qué anotar
 
-| App | Versión | Categoría | Origen | Regla | ¿Correcto? | Causa |
-| --- | --- | --- | --- | --- | --- | --- |
-| *Sin datos* | | | | | | |
+| App | Versión | Categoría | Origen | Android y fabricante | Regla | ¿Correcto? | Causa |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| *Sin datos* | | | | | | | |
 
 ## Dónde se esperan
 

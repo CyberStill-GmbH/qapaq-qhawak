@@ -1,6 +1,6 @@
 # 0001 · Línea base persistente y mínima
 
-**Estado** Aceptada el 2026-12-26. El núcleo está implementado. El almacén de Android se implementa en la fase C.
+**Estado** Aceptada el 2026-12-26. El núcleo está implementado. El almacén de Android existe desde la fase C: `AlmacenEnArchivo` en `noBackupFilesDir`.
 
 ## Contexto
 
@@ -39,4 +39,4 @@ Almacenamiento interno privado, excluido de copias y de transferencias entre dis
 - Tras un daño, las apps que no se observaron en esa revisión se tratan después como recién instaladas. Conviene una revisión completa.
 - Si una app se desinstala y se reinstala con otra firma, y hubo una revisión en medio, su registro ya se borró y el cambio no se detecta.
 - El archivo no está autenticado. Quien tenga root o acceso al almacenamiento privado puede alterarlo.
-- Una rotación legítima de certificado aparece como cambio. La fase C estudiará el historial de firmas de Android para distinguirla.
+- Una rotación legítima de certificado aparece como cambio. El historial de firmas de Android permitiría distinguirla y no se usa todavía.

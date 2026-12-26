@@ -1,6 +1,6 @@
 # Arquitectura del motor de detección
 
-Estado: fase B. Existen el núcleo en Rust, los indicadores y diez reglas, sin conexión con la app. Lo planeado se indica como tal.
+Estado: fase C. Existen el núcleo en Rust, los indicadores, diez reglas y el recolector de Android, sin conexión con la app. Lo planeado se indica como tal.
 
 ## C4 · Contenedores
 
@@ -9,9 +9,9 @@ flowchart LR
     persona["Persona"]
     subgraph app["Qapaq Qhawak"]
         ui["Interfaz · otra rama"]
-        rec["Recolector Kotlin<br/>PLANEADO · fase C"]
+        rec["Recolector Kotlin<br/>EXISTE · sin enlazar"]
         motor["Núcleo Rust<br/>EXISTE · sin enlazar"]
-        almacen[("Línea base privada<br/>PLANEADO · fase C")]
+        almacen[("Línea base privada<br/>EXISTE · sin enlazar")]
     end
     subgraph compilacion["Equipo de compilación"]
         yaml["Reglas e indicadores YAML"]
@@ -56,13 +56,24 @@ flowchart TB
 | `firmas` | Implementa `CatalogoIndicadores`: compara cada app con los indicadores y las tiendas | Las mismas que `reglas` |
 | `cli` | Laboratorio: compilar, importar, verificar, evaluar y generar el catálogo | Ninguna más |
 
+### Recolector de Android
+
+| Módulo | Responsabilidad | Llega al teléfono |
+| --- | --- | --- |
+| `nucleo` | Modelo de tres estados, puertos, caso de uso `Recolector`, escritura del contrato y almacén en archivo. Kotlin puro | Sí |
+| `android` | Implementa los puertos con las API de Android. No declara permisos | Sí |
+| `laboratorio` | App aparte que exporta mediciones por ADB. `testOnly`, sin variante de publicación | No |
+| `app-sintetica` | Declara accesos y no hace nada. Para las pruebas en emulador | No |
+
+`Recolector.recolectar` entrega cada app en cuanto la lee. Entre una app y la siguiente comprueba la cancelación y el límite de tiempo. Lo que falta queda en `pendientes` y se puede pedir en otra llamada. Una llamada a Android que ya empezó no se puede interrumpir. No depende de corrutinas: la app lo envuelve como prefiera.
+
 `analisis-apk` (fase D) está planeado y no se ha creado, para no dejar un crate vacío. La firma de los paquetes es de la fase E.
 
 ## Flujo de una revisión
 
 ```mermaid
 sequenceDiagram
-    participant R as Recolector (planeado)
+    participant R as Recolector
     participant C as contrato
     participant V as revisar
     participant A as AlmacenLineaBase

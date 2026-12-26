@@ -17,6 +17,19 @@ UniFFI puede intercambiar los documentos JSON como bytes, lo que evita duplicar 
 
 La versión del contrato se lee siempre del campo `contrato`, un entero en la raíz. Es lo único que ninguna versión futura puede cambiar.
 
+## Recolector de Android
+
+Está en `recolector-android`, en los módulos `nucleo` y `android`. Usa las versiones de `cursor/fase-2-base-android-7999`.
+
+1. Incluir los dos módulos en la compilación. No incluir `laboratorio` ni `app-sintetica`.
+2. Declarar en la app `QUERY_ALL_PACKAGES`, ya aprobado en el ADR 0001, y `ACCESS_NETWORK_STATE` para saber si hay VPN. Ninguno da acceso a Internet. Sin ellos funciona y lo dice.
+3. Llamar a `recolectorAndroid(contexto).recolectar(...)` fuera del hilo principal. Pasar cada observación por `escribirObservacionApp` o `escribirObservacionDispositivo` y enviarla al núcleo.
+4. Pasar `Resumen.inventario` como inventario y mostrar `pendientes` como no revisadas.
+5. Conectar `almacenLineaBaseAndroid(contexto)` con el puerto `AlmacenLineaBase` de Rust. Un `null` es `NoCreada` y una `IOException` es error de lectura o escritura. Si el contenido está dañado, lo decide el núcleo.
+6. No activar `android:hasFragileUserData`: permitiría conservar la línea base al desinstalar.
+
+**Conviene revisar `RecolectorObservacion.kt` de esa rama.** Lee la accesibilidad solo de `AccessibilityManager`, así que en Android 8 a 13 no ve los servicios que no declaran su tipo de respuesta. Además convierte los fallos de lectura en listas vacías y toma solo el primer firmante.
+
 ## Qué debe enviar el recolector
 
 - **`app.app_del_sistema` y `app.gestionada_por_mdm`** descartan ESP-02, TRO-01 y ACC-01. Deben salir de Android, nunca del nombre del paquete. Si no se pueden leer, `no_comprobable`.
@@ -24,7 +37,7 @@ La versión del contrato se lee siempre del campo `contrato`, un entero en la ra
 - **Los certificados en SHA-1 y SHA-256.** El SHA-1 solo sirve para comparar con la fuente pública.
 - **`<queries>`** o el permiso equivalente para ver Google Play y las tiendas. Si no se ven, Android devuelve un iniciador nulo. Incluir también `com.android.shell`, para reconocer las instalaciones por ADB.
 - **`app.iniciador_del_sistema`**, necesario para confirmar Google Play y las tiendas.
-- **`superposicion.declarado`**, no `concedido`, mientras Android no permita comprobar lo segundo.
+- **`superposicion.declarado`** es lo que usan las reglas. `concedido` solo se puede leer desde Android 11.
 
 ## Qué debe cumplir la interfaz
 
@@ -54,7 +67,8 @@ La versión del contrato se lee siempre del campo `contrato`, un entero en la ra
 | `README.md`, Privacidad | «Procesa los datos en memoria» dejará de ser exacto. El informe sigue sin guardarse, pero habrá una línea base privada |
 | ADR 0001 y ADR 0009, catálogo | Exigen distribuir otra versión de la app para actualizarlo. El paquete firmado de la fase E lo contradice y necesitará su propia decisión |
 | ADR 0007 | Aquel motor declara `rust-version` 1.85 y este exige 1.89 |
-| Manifiesto | Reglas de exclusión de copias y transferencias para la línea base |
+| ADR 0008 | La superposición concedida sí se puede leer desde Android 11. Ver [límites](limites-de-android.md) |
+| Manifiesto | La línea base no necesita reglas propias: `noBackupFilesDir` se excluye siempre |
 
 Los ADR 0003 a 0009 no están en `main`. La serie completa está en `dotcita/qhawak-backend-ci`, que es la referencia usada aquí.
 

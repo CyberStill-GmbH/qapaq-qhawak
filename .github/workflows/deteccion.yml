@@ -155,6 +155,7 @@ jobs:
           - { api: 33, imagen: 'system-images;android-33;google_apis;x86_64' }
           - { api: 35, imagen: 'system-images;android-35;google_apis;x86_64' }
           - { api: 36, imagen: 'system-images;android-36;google_apis;x86_64' }
+          - { api: 37, imagen: 'system-images;android-37.0;google_apis;x86_64' }
     defaults:
       run:
         working-directory: deteccion/recolector-android

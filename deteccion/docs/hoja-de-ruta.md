@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | A | Contrato, motor de reglas, línea base, laboratorio | Implementada. Ver [arquitectura](arquitectura.md) |
 | B | Indicadores, primeras reglas y crate `firmas` | Implementada. Suplantación y NFC, pospuestas |
-| C | Recolector Kotlin y almacén de la línea base. Requiere JDK 17 y SDK de Android | Planeada |
+| C | Recolector Kotlin, almacén de la línea base y herramienta para medir | Implementada y probada en emulador. Falta en teléfonos y sin conectar a la app |
 | D | Análisis de APK. YARA-X se decide con cifras de un arm64 real | Planeada |
 | E | Paquete firmado y flujo de desinstalación segura | Planeada |
 

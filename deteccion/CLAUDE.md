@@ -27,3 +27,13 @@ cargo run -p cli -- compilar ../reglas 1 laboratorio target/reglas.json
 cargo run -p cli -- indicadores ../firmas 1 target/indicadores.json
 cargo run -p cli -- catalogo ../reglas > ../docs/catalogo-de-reglas.md
 ```
+
+El recolector se compila desde `recolector-android/` con JDK 17 y el SDK 35. Sin SDK local, lo hace el CI, que también lo prueba en emuladores:
+
+```sh
+./gradlew :nucleo:test :android:lintRelease :laboratorio:assembleDebug
+```
+
+- El recolector no declara permisos, no usa la red y no escribe registros. Un dato que no se pudo leer es `no_comprobable`, nunca una lista vacía.
+- `laboratorio` y `app-sintetica` no se incluyen en la app.
+- No aceptes licencias del SDK en nombre de nadie, tampoco en el CI.

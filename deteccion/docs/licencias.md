@@ -15,9 +15,20 @@
 | `jsonschema` | 0.67.0 | MIT | Pruebas | No |
 | `libfuzzer-sys` | 0.4.13 | (MIT o Apache-2.0) y NCSA | Fuzzing | No |
 
+### Android
+
+| Dependencia | Versión | Licencia | Llega al teléfono |
+| --- | --- | --- | --- |
+| Biblioteca estándar de Kotlin | 2.0.21 | Apache-2.0 | Sí |
+| Android Gradle Plugin y Gradle | 8.7.3 y 8.9 | Apache-2.0 | No |
+| JUnit | 4.13.2 | EPL-1.0 | No, pruebas |
+| `androidx.test` runner y ext:junit | 1.6.2 y 1.2.1 | Apache-2.0 | No, pruebas |
+
+Gradle comprueba el SHA-256 de cada pieza con `gradle/verification-metadata.xml`. Las sumas se contrastaron el 2026-12-26 con los repositorios oficiales y con las de `cursor/fase-2-base-android-7999`. El CI usa el SDK de la imagen de GitHub y no acepta licencias: si falta una pieza, falla.
+
 `fuzz/` es un workspace aparte y `cargo deny` no lo revisa. Además de `libfuzzer-sys` incluye `r-efi`, que ofrece MIT, Apache-2.0 o LGPL-2.1 a elección. Solo se ejecuta en el CI y no se distribuye.
 
-Herramientas: `cargo-deny` 0.22.3 y `cargo-fuzz` 0.13.2, ambas MIT o Apache-2.0. Acción de CI: `actions/checkout` 7.0.1, fijada por hash.
+Herramientas: `cargo-deny` 0.22.3 y `cargo-fuzz` 0.13.2, ambas MIT o Apache-2.0. Acciones de CI, fijadas por hash: `actions/checkout` 7.0.1, `actions/upload-artifact` 7.0.2 y `actions/download-artifact` 8.0.2, las tres MIT.
 
 ## Fuentes de datos
 

@@ -2,7 +2,7 @@
 
 ## Detección
 
-**Nada de esto se ha probado en un teléfono.** Falta el recolector, de la fase C. Las pruebas usan apps sintéticas y, para las reglas de identidad, los indicadores reales importados.
+**Nada de esto se ha probado en un teléfono.** ESP-02 y TRO-01 se han probado de principio a fin en emulador, con el recolector. Las demás pruebas usan apps sintéticas y, para las reglas de identidad, los indicadores reales importados.
 
 | Amenaza | Regla | Estado | Prueba | Límite |
 | --- | --- | --- | --- | --- |
@@ -30,6 +30,7 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | ESP-08 en una app legítima con una firma que la fuente no recoge | Contrastado con Exodus Privacy el 2026-12-26: de los paquetes de supervisión con certificado, coinciden 13, difiere `com.wisemo.wsmguest.v18` y no hay dato de `com.life360.android.safetymapd`, `org.findmykids.app` ni otros tres | Leer las firmas vigentes en un teléfono y decidir si la guía prudente es excesiva |
 | Dispositivo: USB, root, VPN, bloqueo, parche | Las señales existen, las reglas no | Aprobar reglas |
 | Cambios tras una actualización | La línea base los anota, ninguna regla los usa | Aprobar reglas |
+| Apps instaladas por ADB en Android 11 a 13 | El sistema no guarda el iniciador. ESP-02 y TRO-01 quedan pendientes en lugar de avisar | Sin solución conocida desde una app |
 | Origen en Android 10 o anterior | No existe el iniciador, así que Play nunca se confirma y las reglas que dependen de él quedan sin comprobar | Sin solución conocida desde una app |
 | Troyano que no declara la superposición | Un servicio de accesibilidad puede dibujar encima sin ese permiso | Medir si conviene otra combinación |
 

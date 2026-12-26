@@ -1,6 +1,6 @@
 # Modelo de amenazas del motor y del paquete de reglas
 
-Alcance: lo que existe en la fase B. Las filas marcadas *planeado* no protegen todavía.
+Alcance: lo que existe en la fase C. Las filas marcadas *planeado* no protegen todavía.
 
 ## Qué se protege
 
@@ -28,7 +28,9 @@ El resultado de la revisión, el inventario de apps, la línea base y las reglas
 | Manipulación | Línea base truncada o editada | Un archivo no canónico cuenta como dañado. Una edición canónica no se detecta | Parcial |
 | Repudio | No se sabe qué regla causó un aviso | Cada hallazgo incluye regla, versión, versión del conjunto y señales | Existe |
 | Divulgación | Nombres de apps en registros | Los errores indican campo y posición, nunca el valor. El núcleo no escribe registros ni usa la red | Existe |
-| Divulgación | Copia de seguridad con la línea base | Exclusión de copias y transferencias | *Planeado, fase C* |
+| Divulgación | Copia de seguridad con la línea base | Se guarda en `noBackupFilesDir`, que Android excluye de copias y transferencias | Existe |
+| Divulgación | La exportación de mediciones sale del laboratorio | App aparte, `testOnly`, solo por ADB y sin el inventario. El CI comprueba que la biblioteca no la incluye | Existe |
+| Denegación | Una app hace fallar la lectura de todas | Cada dato se lee por separado y su fallo queda `no_comprobable` | Existe |
 | Denegación | JSON enorme, anidado o con miles de elementos | Límite de bytes antes de analizar, límites por lista, condiciones de profundidad 6 y 64 nodos | Existe |
 | Denegación | Una observación rechazada deja una app sin revisar | El error es explícito. La interfaz debe mostrarla como no comprobada | Núcleo: existe. Interfaz: *pendiente* |
 | Elevación | Fallo de memoria al leer datos hostiles | Crates propios con `forbid(unsafe_code)`. Fuzzing de contrato, línea base, ambos paquetes y YAML | Existe |
@@ -36,8 +38,10 @@ El resultado de la revisión, el inventario de apps, la línea base y las reglas
 ## Evasión
 
 - **Provocar lecturas fallidas.** No reduce la gravedad: la regla queda sin comprobar con su gravedad completa.
-- **Provocar un rechazo del contrato.** Un nombre visible de más de 200 caracteres invalida la observación. El recolector debe recortarlo; si no, una app podría evitar su revisión.
-- **Hacerse pasar por app del sistema o gestionada.** `salvo` confía en esas señales. La fase C debe leerlas de fuentes que la app no controle.
+- **Provocar un rechazo del contrato.** Un nombre visible de más de 200 caracteres invalida la observación. El recolector lo recorta y sustituye los caracteres rotos. También descarta instaladores con un nombre inválido.
+- **Hacerse pasar por app del sistema o gestionada.** `salvo` confía en esas señales. El recolector las toma de `FLAG_SYSTEM` y del dueño del dispositivo, que la app no controla. Quien pueda nombrar una app dueña del dispositivo, por ejemplo con ADB y sin cuentas, sí la excluye.
+- **Ocultar el servicio de accesibilidad.** En Android 8 a 13 basta con no declarar su tipo de respuesta para salir de la lista pública. El recolector lo cruza con Ajustes.
+- **Instalarse por ADB en Android 11 a 13.** No queda iniciador, así que ESP-02 y TRO-01 quedan pendientes en lugar de avisar.
 - **Declarar Google Play como instalador.** `adb install -i` lo permite. Desde Android 11 el iniciador lo delata y el origen pasa a ser «otro». Si no hay iniciador, el origen queda sin comprobar. Ver [0005](decisiones/0005-origen-y-tiendas.md).
 - **Volver a firmar o renombrar la app.** Cambiar el certificado o el paquete evita ESP-01. Con solo uno de los dos queda ESP-03, ESP-06, ESP-07 o ESP-08; con ambos, las reglas de comportamiento, que aún son experimentales.
 - **Usar una app de doble uso para vigilar.** No abre P11: da DOB-01, que pide decir si la reconoce. ESP-02 y TRO-01 siguen aplicando.
