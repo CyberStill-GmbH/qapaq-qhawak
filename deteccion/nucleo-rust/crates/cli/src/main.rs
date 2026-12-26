@@ -119,16 +119,18 @@ fn abrir_indicadores(ruta: &Path) -> Resultado<Indicadores> {
 fn importar_carpeta(carpeta: &Path, version: u64) -> Resultado<Indicadores> {
     let abrir = |ruta: PathBuf| leer(&ruta, firmas::compilador::ARCHIVO_BYTES);
     let fuente = carpeta.join("stalkerware-indicators");
-    let (espionaje, supervision, procedencia, tiendas) = (
+    let (espionaje, supervision, procedencia, reclasificacion, tiendas) = (
         abrir(fuente.join("ioc.yaml"))?,
         abrir(fuente.join("watchware.yaml"))?,
         abrir(fuente.join("fuente.yaml"))?,
+        abrir(carpeta.join("reclasificacion.yaml"))?,
         abrir(carpeta.join("tiendas.yaml"))?,
     );
     let fuentes = Fuentes {
         espionaje: &espionaje,
         supervision: &supervision,
         fuente: &procedencia,
+        reclasificacion: &reclasificacion,
         tiendas: &tiendas,
     };
     for (nombre, t) in ["Espionaje", "Supervisión"]

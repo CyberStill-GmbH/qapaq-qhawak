@@ -17,8 +17,8 @@ use crate::publicos::{es_publico, es_publico_sha256};
 pub enum Tipo {
     /// Espionaje.
     Espionaje,
-    /// Figura en las dos listas: cuenta como supervisión y nunca confirma un espionaje.
-    EspionajeYSupervision,
+    /// Puede compartir ubicación o actividad, con un uso legítimo revisado. No confirma un espionaje.
+    DobleUso,
     /// Supervisión.
     Supervision,
 }
@@ -28,23 +28,16 @@ impl Tipo {
     pub const fn nombre(self) -> &'static str {
         match self {
             Self::Espionaje => "espionaje",
-            Self::EspionajeYSupervision => "espionaje_y_supervision",
+            Self::DobleUso => "doble_uso",
             Self::Supervision => "supervision",
         }
     }
 
     /// Busca por nombre exacto.
     pub fn desde_nombre(nombre: &str) -> Option<Self> {
-        let todos = [
-            Self::Espionaje,
-            Self::EspionajeYSupervision,
-            Self::Supervision,
-        ];
-        todos.into_iter().find(|t| t.nombre() == nombre)
-    }
-
-    const fn es_espionaje(self) -> bool {
-        matches!(self, Self::Espionaje | Self::EspionajeYSupervision)
+        [Self::Espionaje, Self::DobleUso, Self::Supervision]
+            .into_iter()
+            .find(|t| t.nombre() == nombre)
     }
 }
 
@@ -110,11 +103,16 @@ impl Indicadores {
                 por_paquete.entry(paquete.clone()).or_default().push(i);
             }
         }
-        let certificados_de_espionaje = familias
-            .iter()
-            .filter(|f| f.tipo.es_espionaje())
-            .flat_map(|f| f.certificados.iter().copied())
-            .collect();
+        let certificados_de = |tipo| {
+            familias
+                .iter()
+                .filter(move |f| f.tipo == tipo)
+                .flat_map(|f| f.certificados.iter().copied())
+                .collect::<BTreeSet<_>>()
+        };
+        // El mismo autor puede firmar una app de doble uso y su variante oculta. Ahí el certificado solo no basta.
+        let certificados_de_espionaje =
+            &certificados_de(Tipo::Espionaje) - &certificados_de(Tipo::DobleUso);
         Ok(Self {
             version,
             atribucion,
@@ -148,12 +146,12 @@ impl Indicadores {
             .filter_map(|&i| self.familias.get(i))
     }
 
-    /// Una familia de supervisión sin certificado publicado no se confirma ni se descarta por el paquete.
-    fn confirmar_supervision(&self, app: &ObservacionApp) -> Valor {
+    /// Una app de supervisión o de doble uso. Sin certificado publicado, el paquete no la confirma ni la descarta.
+    fn confirmar_no_espia(&self, app: &ObservacionApp, tipo: Tipo) -> Valor {
         let sin_certificado = self
             .familias_de(&app.paquete)
-            .any(|f| f.tipo == Tipo::Supervision && f.certificados.is_empty());
-        match self.confirmar(app, Tipo::Supervision) {
+            .any(|f| f.tipo == tipo && f.certificados.is_empty());
+        match self.confirmar(app, tipo) {
             Lectura::Ausente if sin_certificado => {
                 Lectura::NoComprobable(Motivo::CertificadoSinPublicar)
             }
@@ -228,14 +226,24 @@ impl CatalogoIndicadores for Indicadores {
     fn comparar(&self, app: &ObservacionApp) -> Coincidencias {
         const SI: Valor = Lectura::Presente(());
         let espionaje = self.confirmar(app, Tipo::Espionaje);
-        let supervision = self.confirmar_supervision(app);
-        let confirmada = espionaje == SI || supervision == SI;
-        let paquete_conocido = self
-            .familias_de(&app.paquete)
-            .any(|f| f.tipo.es_espionaje());
+        let supervision = self.confirmar_no_espia(app, Tipo::Supervision);
+        let doble_uso = self.confirmar_no_espia(app, Tipo::DobleUso);
+        let confirmada = [espionaje, supervision, doble_uso].contains(&SI);
+        // Si el certificado no coincide o no se pudo leer, el paquete coincide igualmente y se informa.
+        let solo_paquete = |de_espionaje: bool| {
+            let conocido = self
+                .familias_de(&app.paquete)
+                .any(|f| (f.tipo == Tipo::Espionaje) == de_espionaje);
+            if conocido && !confirmada {
+                SI
+            } else {
+                Lectura::Ausente
+            }
+        };
         Coincidencias {
             espionaje,
             supervision,
+            doble_uso,
             solo_certificado: if confirmada {
                 Lectura::Ausente
             } else {
@@ -243,12 +251,8 @@ impl CatalogoIndicadores for Indicadores {
                     self.certificados_de_espionaje.contains(c)
                 })
             },
-            // Si el certificado no se pudo leer, el paquete coincide igualmente y se informa.
-            solo_paquete: if paquete_conocido && !confirmada {
-                SI
-            } else {
-                Lectura::Ausente
-            },
+            solo_paquete: solo_paquete(true),
+            solo_paquete_no_espia: solo_paquete(false),
             tienda_verificada: self.verificar_tienda(app),
         }
     }
@@ -258,11 +262,11 @@ fn validar_familias(familias: &[Familia]) -> Result<(), ErrorIndicador> {
     if familias.len() > limites::FAMILIAS {
         return Err(ErrorIndicador::Campo("familias"));
     }
-    if !familias.iter().any(|f| f.tipo.es_espionaje()) {
+    if !familias.iter().any(|f| f.tipo == Tipo::Espionaje) {
         return Err(ErrorIndicador::SinFamilias);
     }
     let mut usos: BTreeMap<HuellaSha1, usize> = BTreeMap::new();
-    let mut de_supervision: BTreeSet<&Paquete> = BTreeSet::new();
+    let mut tipos: BTreeMap<&Paquete, Tipo> = BTreeMap::new();
     for familia in familias {
         if familia.paquetes.is_empty() && familia.certificados.is_empty() {
             return Err(ErrorIndicador::Familia);
@@ -273,22 +277,22 @@ fn validar_familias(familias: &[Familia]) -> Result<(), ErrorIndicador> {
         if familia.certificados.iter().any(es_publico) {
             return Err(ErrorIndicador::CertificadoPublico);
         }
-        for &certificado in &familia.certificados {
-            *usos.entry(certificado).or_default() += 1;
+        // Una app de doble uso puede compartir autor con su variante oculta: el paquete las distingue.
+        if familia.tipo != Tipo::DobleUso {
+            for &certificado in &familia.certificados {
+                *usos.entry(certificado).or_default() += 1;
+            }
         }
-        if familia.tipo == Tipo::Supervision {
-            de_supervision.extend(&familia.paquetes);
+        for paquete in &familia.paquetes {
+            if *tipos.entry(paquete).or_insert(familia.tipo) != familia.tipo {
+                return Err(ErrorIndicador::PaqueteEnVariosTipos);
+            }
         }
     }
-    for familia in familias.iter().filter(|f| f.tipo.es_espionaje()) {
+    for familia in familias.iter().filter(|f| f.tipo == Tipo::Espionaje) {
         let compartido = |c| usos.get(c).is_some_and(|n| *n > 1);
         if familia.certificados.iter().any(compartido) {
             return Err(ErrorIndicador::CertificadoCompartido);
-        }
-        if familia.tipo == Tipo::Espionaje
-            && familia.paquetes.iter().any(|p| de_supervision.contains(p))
-        {
-            return Err(ErrorIndicador::SupervisionSinMarcar);
         }
     }
     let repetida = |par: &[Familia]| matches!(par, [a, b] if a == b);

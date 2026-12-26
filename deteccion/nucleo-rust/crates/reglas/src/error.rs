@@ -27,6 +27,8 @@ pub enum ErrorRegla {
     Rebaja,
     /// Una regla experimental en un conjunto de publicación.
     ExperimentalEnPublicacion,
+    /// Una detección sin activar mal declarada.
+    SinActivar,
     /// Dos reglas comparten identificador.
     IdRepetido,
     /// `sustituye` apunta a una regla que no existe o de otro ámbito.
@@ -55,6 +57,7 @@ impl fmt::Display for ErrorRegla {
             Self::IdentidadReservada => "usa una evidencia de identidad reservada a otra regla",
             Self::Rebaja => "la rebaja por tienda verificada no corresponde a la regla",
             Self::ExperimentalEnPublicacion => "una regla experimental no puede publicarse",
+            Self::SinActivar => "detección sin activar mal declarada",
             Self::IdRepetido => "identificador de regla repetido",
             Self::SustituyeDesconocida => "sustituye a una regla inexistente o de otro ámbito",
             Self::SustitucionInsegura => "oculta una regla más grave, más prudente o de espionaje",

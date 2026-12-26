@@ -8,7 +8,8 @@ confianza: media
 guia: prudente
 explicacion: >-
   Esta app está firmada con el mismo certificado que una app de espionaje conocida, así que puede ser del mismo
-  autor. No demuestra que espíe. Revísala con ayuda antes de quitarla.
+  autor. No demuestra que espíe. Pide
+  ayuda desde otro teléfono antes de quitarla.
 falsos_positivos:
   - Otra app legítima del mismo desarrollador.
   - Un error en la lista pública de apps de espionaje.

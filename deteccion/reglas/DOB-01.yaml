@@ -1,0 +1,33 @@
+id: DOB-01
+version: 1
+estado: activa
+titulo: App que puede compartir tu ubicación o actividad
+clasificacion: doble_uso
+gravedad: media
+confianza: alta
+guia: confirmar_si_la_reconoces
+explicacion: >-
+  Esta app puede compartir tu ubicación o actividad. ¿La reconoces? Si no la instalaste tú, pide ayuda desde otro
+  teléfono antes de quitarla.
+falsos_positivos:
+  - Un localizador o un antirrobo que la persona instaló para sí misma.
+  - Un reenvío o un seguimiento acordado con la familia o con el trabajo.
+condicion:
+  senal: identidad.doble_uso_confirmado
+pruebas:
+  - nombre: paquete y certificado de una app de doble uso revisada
+    caso: detecta
+    senales:
+      - { senal: identidad.doble_uso_confirmado, estado: presente }
+  - nombre: app sin relación con la lista
+    caso: legitimo
+    senales:
+      - { senal: identidad.doble_uso_confirmado, estado: ausente }
+  - nombre: el paquete coincide y el certificado no se pudo leer
+    caso: incompleto
+    senales:
+      - { senal: identidad.doble_uso_confirmado, estado: no_comprobable }
+escenarios:
+  espia_y_troyano: no_aplica
+  tienda_fabricante: no_aplica
+  supervision_con_accesos: no_aplica

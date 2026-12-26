@@ -23,6 +23,28 @@ Falsos positivos conocidos:
 
 - Gestores de contraseñas, lectores de pantalla, automatización, asistencia remota y controles parentales.
 
+## DOB-01 · App que puede compartir tu ubicación o actividad
+
+Esta app puede compartir tu ubicación o actividad. ¿La reconoces? Si no la instalaste tú, pide ayuda desde otro teléfono antes de quitarla.
+
+| Campo | Valor |
+| --- | --- |
+| Versión | 1 |
+| Estado | activa |
+| Clasificación | App de doble uso |
+| Gravedad | Media |
+| Confianza | Alta |
+| Primer paso | Confirmar si la reconoces. Si no la instalaste, pedir ayuda desde otro teléfono antes de desinstalar |
+| MITRE ATT&CK Mobile | ninguna |
+| Condición | `identidad.doble_uso_confirmado` |
+| Salvo | ninguna |
+| Sustituye a | ninguna |
+
+Falsos positivos conocidos:
+
+- Un localizador o un antirrobo que la persona instaló para sí misma.
+- Un reenvío o un seguimiento acordado con la familia o con el trabajo.
+
 ## ESP-01 · Posible software espía
 
 Esta app coincide con una app de espionaje conocida: tiene su mismo paquete y su mismo certificado. No la desinstales todavía, porque hacerlo puede avisar a quien la instaló. Pide ayuda desde otro teléfono.
@@ -34,7 +56,7 @@ Esta app coincide con una app de espionaje conocida: tiene su mismo paquete y su
 | Clasificación | Posible software espía |
 | Gravedad | Crítica |
 | Confianza | Alta |
-| Primer paso | Pedir ayuda antes de desinstalar: hacerlo puede alertar a quien la instaló |
+| Primer paso | Pedir ayuda desde otro teléfono antes de desinstalar: hacerlo puede alertar a quien la instaló |
 | MITRE ATT&CK Mobile | T1430, T1636 |
 | Condición | `identidad.espionaje_confirmado` |
 | Salvo | ninguna |
@@ -56,7 +78,7 @@ Esta app no muestra un icono, no consta que venga de Google Play y usa un servic
 | Clasificación | Posible app de vigilancia o control remoto |
 | Gravedad | Alta |
 | Confianza | Media |
-| Primer paso | No usar el banco en este teléfono, revisar las cuentas desde otro, pedir ayuda y no desinstalar todavía |
+| Primer paso | No usar el banco en este teléfono, revisar las cuentas y pedir ayuda desde otro, y no desinstalar todavía |
 | MITRE ATT&CK Mobile | T1453, T1517, T1628.001 |
 | Condición | (`accesibilidad.activo` y `app.sin_icono_visible` y `app.instalador_fuera_de_play` y (`notificaciones.activo` o `sms.concedido` o `administrador.activo`)) |
 | Salvo | `app.app_del_sistema`, `app.gestionada_por_mdm` |
@@ -71,7 +93,7 @@ Falsos positivos conocidos:
 
 ## ESP-03 · Su certificado coincide con el de una app de espionaje
 
-Esta app está firmada con el mismo certificado que una app de espionaje conocida, así que puede ser del mismo autor. No demuestra que espíe. Revísala con ayuda antes de quitarla.
+Esta app está firmada con el mismo certificado que una app de espionaje conocida, así que puede ser del mismo autor. No demuestra que espíe. Pide ayuda desde otro teléfono antes de quitarla.
 
 | Campo | Valor |
 | --- | --- |
@@ -80,7 +102,7 @@ Esta app está firmada con el mismo certificado que una app de espionaje conocid
 | Clasificación | App por revisar |
 | Gravedad | Media |
 | Confianza | Media |
-| Primer paso | No usar el banco en este teléfono, revisar las cuentas desde otro, pedir ayuda y no desinstalar todavía |
+| Primer paso | No usar el banco en este teléfono, revisar las cuentas y pedir ayuda desde otro, y no desinstalar todavía |
 | MITRE ATT&CK Mobile | ninguna |
 | Condición | `identidad.solo_certificado` |
 | Salvo | ninguna |
@@ -93,7 +115,7 @@ Falsos positivos conocidos:
 
 ## ESP-04 · App de supervisión
 
-Esta app permite que otra persona supervise o controle el teléfono. Puede ser un control parental o un soporte acordado. Si no la reconoces, pide ayuda antes de quitarla.
+Esta app permite que otra persona supervise o controle el teléfono. Puede ser un control parental o un soporte acordado. Si no la reconoces, pide ayuda desde otro teléfono antes de quitarla.
 
 | Campo | Valor |
 | --- | --- |
@@ -102,7 +124,7 @@ Esta app permite que otra persona supervise o controle el teléfono. Puede ser u
 | Clasificación | App de supervisión |
 | Gravedad | Alta |
 | Confianza | Alta |
-| Primer paso | Pedir ayuda antes de desinstalar: hacerlo puede alertar a quien la instaló |
+| Primer paso | Pedir ayuda desde otro teléfono antes de desinstalar: hacerlo puede alertar a quien la instaló |
 | MITRE ATT&CK Mobile | ninguna |
 | Condición | `identidad.supervision_confirmada` |
 | Salvo | ninguna |
@@ -114,7 +136,7 @@ Falsos positivos conocidos:
 
 ## ESP-06 · Su nombre de paquete coincide con el de una app de espionaje
 
-Esta app usa el mismo nombre de paquete que una app de espionaje conocida, pero no se pudo confirmar que sea ella. Cualquiera puede elegir ese nombre. Revísala con ayuda antes de quitarla.
+Esta app usa el mismo nombre de paquete que una app de espionaje conocida, pero no se pudo confirmar que sea ella. Cualquiera puede elegir ese nombre. Pide ayuda desde otro teléfono antes de quitarla.
 
 | Campo | Valor |
 | --- | --- |
@@ -123,7 +145,7 @@ Esta app usa el mismo nombre de paquete que una app de espionaje conocida, pero 
 | Clasificación | App por revisar |
 | Gravedad | Media |
 | Confianza | Baja |
-| Primer paso | No usar el banco en este teléfono, revisar las cuentas desde otro, pedir ayuda y no desinstalar todavía |
+| Primer paso | No usar el banco en este teléfono, revisar las cuentas y pedir ayuda desde otro, y no desinstalar todavía |
 | MITRE ATT&CK Mobile | ninguna |
 | Condición | `identidad.solo_paquete` |
 | Salvo | ninguna |
@@ -131,6 +153,28 @@ Esta app usa el mismo nombre de paquete que una app de espionaje conocida, pero 
 
 Falsos positivos conocidos:
 
+- Otra app que eligió el mismo nombre de paquete.
+
+## ESP-07 · Su nombre de paquete coincide con el de una app de supervisión o de doble uso
+
+Esta app usa el mismo nombre de paquete que una app conocida que permite supervisar el teléfono o compartir la ubicación, pero no se pudo confirmar que sea ella. ¿La reconoces? Si no la instalaste tú, pide ayuda desde otro teléfono antes de quitarla.
+
+| Campo | Valor |
+| --- | --- |
+| Versión | 1 |
+| Estado | activa |
+| Clasificación | App por revisar |
+| Gravedad | Media |
+| Confianza | Baja |
+| Primer paso | Confirmar si la reconoces. Si no la instalaste, pedir ayuda desde otro teléfono antes de desinstalar |
+| MITRE ATT&CK Mobile | ninguna |
+| Condición | `identidad.solo_paquete_no_espia` |
+| Salvo | ninguna |
+| Sustituye a | ninguna |
+
+Falsos positivos conocidos:
+
+- Un control parental o un localizador que la persona conoce y acepta.
 - Otra app que eligió el mismo nombre de paquete.
 
 ## TRO-01 · Posible troyano bancario

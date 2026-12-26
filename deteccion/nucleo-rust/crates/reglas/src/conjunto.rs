@@ -5,14 +5,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use aplicacion::EvaluadorReglas;
 use dominio::{
-    Ambito, Clasificacion, Guia, Hallazgo, IdRegla, IdSenal, Lectura, Rasgo, ReferenciaRegla,
-    ReglaExcluida, ReglaSinComprobar, ResultadoReglas, SenalSinComprobar, Senales,
+    Ambito, Clasificacion, DeteccionSinActivar, Guia, Hallazgo, IdRegla, IdSenal, Lectura, Rasgo,
+    ReferenciaRegla, ReglaExcluida, ReglaSinComprobar, ResultadoReglas, SenalSinComprobar, Senales,
 };
 
 use crate::error::ErrorRegla;
 use crate::evaluacion::{Evidencia, Ternario, evaluar_condicion, reunir};
 use crate::limites;
-use crate::regla::{Estado, Regla};
+use crate::regla::{Estado, Regla, titulo_valido};
 
 /// A qué compilación de la app se destina un conjunto.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +46,7 @@ pub struct ConjuntoReglas {
     version: u64,
     canal: Canal,
     reglas: Vec<Regla>,
+    sin_activar: Vec<DeteccionSinActivar>,
 }
 
 impl ConjuntoReglas {
@@ -75,7 +76,32 @@ impl ConjuntoReglas {
             version,
             canal,
             reglas,
+            sin_activar: Vec::new(),
         })
+    }
+
+    /// Declara las detecciones que se dejaron fuera. Solo tiene sentido en publicación y para reglas que no están.
+    pub fn declarar_sin_activar(
+        mut self,
+        mut sin_activar: Vec<DeteccionSinActivar>,
+    ) -> Result<Self, ErrorRegla> {
+        sin_activar.sort();
+        let repetida =
+            |par: &[DeteccionSinActivar]| matches!(par, [a, b] if a.regla.id == b.regla.id);
+        let invalida = |d: &DeteccionSinActivar| {
+            d.regla.version == 0
+                || !titulo_valido(&d.titulo)
+                || self.reglas.iter().any(|r| r.id == d.regla.id)
+        };
+        if self.canal != Canal::Publicacion && !sin_activar.is_empty()
+            || sin_activar.len() > limites::REGLAS
+            || sin_activar.windows(2).any(repetida)
+            || sin_activar.iter().any(invalida)
+        {
+            return Err(ErrorRegla::SinActivar);
+        }
+        self.sin_activar = sin_activar;
+        Ok(self)
     }
 
     /// Versión del conjunto.
@@ -143,6 +169,10 @@ fn comprobar_sustituciones(reglas: &[Regla]) -> Result<(), ErrorRegla> {
 }
 
 impl EvaluadorReglas for ConjuntoReglas {
+    fn sin_activar(&self) -> &[DeteccionSinActivar] {
+        &self.sin_activar
+    }
+
     fn evaluar(&self, ambito: Ambito, senales: &Senales) -> ResultadoReglas {
         let mut resultado = ResultadoReglas {
             version_reglas: self.version,

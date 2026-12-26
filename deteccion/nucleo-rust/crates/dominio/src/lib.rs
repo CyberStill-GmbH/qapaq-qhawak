@@ -15,8 +15,9 @@ mod senal;
 
 pub use coincidencia::{Coincidencias, Origen};
 pub use hallazgo::{
-    Clasificacion, Confianza, Gravedad, Guia, Hallazgo, IdRegla, ReferenciaRegla, ReglaExcluida,
-    ReglaSinComprobar, ResultadoReglas, SenalSinComprobar, Veredicto,
+    Clasificacion, Confianza, DeteccionSinActivar, Gravedad, Guia, Hallazgo, IdRegla,
+    ReferenciaRegla, ReglaExcluida, ReglaSinComprobar, ResultadoReglas, SenalSinComprobar,
+    Veredicto,
 };
 pub use identidad::{DatoInvalido, Fecha, Huella, HuellaSha1, HuellaSha256, Paquete};
 pub use lectura::{Lectura, Motivo, Valor};

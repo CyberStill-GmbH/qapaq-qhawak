@@ -1,6 +1,10 @@
 //! Paquete compilado: JSON con una única representación posible para cada conjunto de reglas.
 
-use dominio::{Clasificacion, Confianza, Gravedad, Guia, IdRegla, IdSenal};
+use aplicacion::EvaluadorReglas;
+use dominio::{
+    Clasificacion, Confianza, DeteccionSinActivar, Gravedad, Guia, IdRegla, IdSenal,
+    ReferenciaRegla,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::conjunto::{Canal, ConjuntoReglas};
@@ -9,7 +13,7 @@ use crate::limites;
 use crate::regla::{Condicion, Estado, Rebaja, Regla};
 
 /// Versión del formato compilado.
-pub const FORMATO: u64 = 2;
+pub const FORMATO: u64 = 3;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -97,12 +101,22 @@ struct Cabecera {
     formato: u64,
 }
 
+/// Regla que se dejó fuera. No incluye su condición.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SinActivarTexto {
+    id: String,
+    version: u32,
+    titulo: String,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PaqueteTexto {
     formato: u64,
     version: u64,
     canal: String,
+    sin_activar: Vec<SinActivarTexto>,
     reglas: Vec<ReglaTexto>,
 }
 
@@ -228,6 +242,15 @@ pub fn escribir_paquete(conjunto: &ConjuntoReglas) -> Result<Vec<u8>, ErrorPaque
         formato: FORMATO,
         version: conjunto.version(),
         canal: conjunto.canal().nombre().to_owned(),
+        sin_activar: conjunto
+            .sin_activar()
+            .iter()
+            .map(|d| SinActivarTexto {
+                id: d.regla.id.texto().to_owned(),
+                version: d.regla.version,
+                titulo: d.titulo.clone(),
+            })
+            .collect(),
         reglas: conjunto.reglas().iter().map(ReglaTexto::from).collect(),
     };
     let mut bytes = serde_json::to_vec(&paquete).map_err(|_| ErrorPaquete::Escritura)?;
@@ -253,7 +276,7 @@ pub fn leer_paquete(bytes: &[u8], canal: Canal) -> Result<ConjuntoReglas, ErrorP
     if paquete.canal != canal.nombre() {
         return Err(ErrorPaquete::CanalDistinto);
     }
-    if paquete.reglas.len() > limites::REGLAS {
+    if paquete.reglas.len().max(paquete.sin_activar.len()) > limites::REGLAS {
         return Err(ErrorRegla::Conjunto.into());
     }
     if paquete
@@ -268,7 +291,21 @@ pub fn leer_paquete(bytes: &[u8], canal: Canal) -> Result<ConjuntoReglas, ErrorP
         .into_iter()
         .map(ReglaTexto::convertir)
         .collect::<Result<Vec<_>, _>>()?;
-    let conjunto = ConjuntoReglas::nuevo(paquete.version, canal, reglas)?;
+    let sin_activar = paquete
+        .sin_activar
+        .into_iter()
+        .map(|d| {
+            Ok(DeteccionSinActivar {
+                regla: ReferenciaRegla {
+                    id: id(&d.id)?,
+                    version: d.version,
+                },
+                titulo: d.titulo,
+            })
+        })
+        .collect::<Result<Vec<_>, ErrorRegla>>()?;
+    let conjunto =
+        ConjuntoReglas::nuevo(paquete.version, canal, reglas)?.declarar_sin_activar(sin_activar)?;
     if escribir_paquete(&conjunto)? != bytes {
         return Err(ErrorPaquete::NoCanonico);
     }

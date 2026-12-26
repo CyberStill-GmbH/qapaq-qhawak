@@ -11,7 +11,7 @@ use crate::indicadores::{Familia, Indicadores, Tienda, Tipo};
 use crate::limites;
 
 /// Versión del formato compilado.
-pub const FORMATO: u64 = 1;
+pub const FORMATO: u64 = 2;
 
 #[derive(Deserialize)]
 struct Cabecera {

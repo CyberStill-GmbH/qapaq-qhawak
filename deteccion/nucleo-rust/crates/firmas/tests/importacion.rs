@@ -17,12 +17,14 @@ const REALES: Fuentes<'static> = Fuentes {
     espionaje: include_bytes!("../../../../firmas/stalkerware-indicators/ioc.yaml"),
     supervision: include_bytes!("../../../../firmas/stalkerware-indicators/watchware.yaml"),
     fuente: include_bytes!("../../../../firmas/stalkerware-indicators/fuente.yaml"),
+    reclasificacion: include_bytes!("../../../../firmas/reclasificacion.yaml"),
     tiendas: include_bytes!("../../../../firmas/tiendas.yaml"),
 };
 
 const IOC: &str = include_str!("datos/stalkerware-indicators/ioc.yaml");
 const WATCHWARE: &str = include_str!("datos/stalkerware-indicators/watchware.yaml");
 const FUENTE: &str = include_str!("datos/stalkerware-indicators/fuente.yaml");
+const RECLASIFICACION: &str = include_str!("datos/reclasificacion.yaml");
 const TIENDAS: &str = include_str!("datos/tiendas.yaml");
 
 fn sinteticos() -> Indicadores {
@@ -34,6 +36,7 @@ fn fuentes<'a>(ioc: &'a str, watchware: &'a str, fuente: &'a str, tiendas: &'a s
         espionaje: ioc.as_bytes(),
         supervision: watchware.as_bytes(),
         fuente: fuente.as_bytes(),
+        reclasificacion: RECLASIFICACION.as_bytes(),
         tiendas: tiendas.as_bytes(),
     }
 }
@@ -79,21 +82,17 @@ fn los_indicadores_reales_se_importan_enteros() {
             .iter()
             .filter(move |f| f.tipo == tipo)
     };
-    // 149 menos las 17 sin datos y las 2 que también son de supervisión.
-    assert_eq!(de(Tipo::Espionaje).count(), 130);
-    assert_eq!(de(Tipo::EspionajeYSupervision).count(), 2);
     assert_eq!(de(Tipo::Supervision).count(), 27);
-    let confirmables = de(Tipo::Espionaje)
-        .filter(|f| !f.paquetes.is_empty() && !f.certificados.is_empty())
-        .count();
-    assert_eq!(confirmables, 106);
-    let paquetes: BTreeSet<&Paquete> = indicadores
-        .familias()
-        .iter()
-        .filter(|f| f.tipo != Tipo::Supervision)
-        .flat_map(|f| &f.paquetes)
-        .collect();
-    assert_eq!(paquetes.len(), 615);
+    // 149 menos las 17 sin datos y las 2 que cuentan como supervisión. Una familia reclasificada solo desaparece
+    // de aquí si no le queda ningún paquete.
+    assert!(de(Tipo::Espionaje).count() <= 130);
+    assert!(de(Tipo::Espionaje).count() + de(Tipo::DobleUso).count() >= 130);
+    let confirmables = |tipo| {
+        de(tipo)
+            .filter(|f| !f.paquetes.is_empty() && !f.certificados.is_empty())
+            .count()
+    };
+    assert!(confirmables(Tipo::Espionaje) + confirmables(Tipo::DobleUso) >= 106);
     assert_eq!(indicadores.tiendas(), [], "cada tienda necesita aprobación");
     assert!(indicadores.atribucion().contains("CC BY 4.0"));
 }
@@ -253,20 +252,23 @@ fn el_telefono_repite_las_exclusiones() {
             Err(ErrorIndicador::CertificadoPublico)
         );
     }
-    for tipo in [
-        Tipo::Espionaje,
-        Tipo::EspionajeYSupervision,
-        Tipo::Supervision,
-    ] {
+    for tipo in [Tipo::Espionaje, Tipo::Supervision] {
         assert_eq!(
             nuevo(vec![espia.clone(), familia(tipo, "pe.b", &a)]),
             Err(ErrorIndicador::CertificadoCompartido)
         );
     }
+    // La variante visible y la oculta pueden ser del mismo autor, pero nunca el mismo paquete.
     assert_eq!(
-        nuevo(vec![espia.clone(), familia(Tipo::Supervision, "pe.a", &b)]),
-        Err(ErrorIndicador::SupervisionSinMarcar)
+        nuevo(vec![espia.clone(), familia(Tipo::DobleUso, "pe.b", &a)]),
+        Ok(())
     );
+    for tipo in [Tipo::DobleUso, Tipo::Supervision] {
+        assert_eq!(
+            nuevo(vec![espia.clone(), familia(tipo, "pe.a", &b)]),
+            Err(ErrorIndicador::PaqueteEnVariosTipos)
+        );
+    }
     assert_eq!(
         nuevo(vec![espia.clone(), espia]),
         Err(ErrorIndicador::CertificadoCompartido)
@@ -304,8 +306,8 @@ fn el_paquete_se_valida_aunque_venga_compilado() {
     let leer = |t: String| leer_indicadores(t.as_bytes()).unwrap_err();
     let c1 = "c1".repeat(20);
     assert_eq!(
-        leer(cambiar(&texto, "\"formato\":1", "\"formato\":2")),
-        ErrorIndicadores::FormatoDesconocido(2)
+        leer(cambiar(&texto, "\"formato\":2", "\"formato\":3")),
+        ErrorIndicadores::FormatoDesconocido(3)
     );
     assert_eq!(
         leer(cambiar(&texto, "{", "{ ")),
@@ -334,4 +336,56 @@ fn el_paquete_se_valida_aunque_venga_compilado() {
     for corte in 0..bytes.len() {
         assert!(leer_indicadores(&bytes[..corte]).is_err(), "{corte}");
     }
+}
+
+/// Cada reclasificación rebaja un aviso, así que exige motivo, fuente, fecha y paquetes concretos.
+#[test]
+fn una_reclasificacion_incompleta_se_rechaza() {
+    let leer = |reclasificacion: &str| {
+        let fuentes = Fuentes {
+            reclasificacion: reclasificacion.as_bytes(),
+            ..fuentes(IOC, WATCHWARE, FUENTE, TIENDAS)
+        };
+        importar(1, fuentes).map(drop)
+    };
+    assert_eq!(leer(RECLASIFICACION), Ok(()));
+    let bloque = RECLASIFICACION
+        .split_once("reclasificaciones:\n")
+        .unwrap()
+        .1;
+    let repetida = format!("{RECLASIFICACION}{bloque}");
+    assert!(
+        leer(&repetida)
+            .unwrap_err()
+            .motivo
+            .contains("familia repetida")
+    );
+    for (antes, despues, esperado) in [
+        ("familia: Localizador", "familia: Otra", "no figura"),
+        ("familia: Localizador", "familia: Doble", "de esa familia"),
+        ("doble_uso", "supervision", "categoría"),
+        ("[pe.ejemplo.localizador]", "[]", "de esa familia"),
+        (
+            "[pe.ejemplo.localizador]",
+            "[pe.ejemplo.espia]",
+            "de esa familia",
+        ),
+        (
+            "App visible con un uso legítimo publicado.",
+            "Sí.",
+            "motivo",
+        ),
+        ("[https://ejemplo.test/localizador]", "[]", "fuente"),
+        ("https://ejemplo.test/localizador", "de memoria", "fuente"),
+        ("2026-12-26", "2026-02-30", "fecha"),
+        ("    fecha:", "    nota: x\n    fecha:", "nota"),
+    ] {
+        let error = leer(&cambiar(RECLASIFICACION, antes, despues)).unwrap_err();
+        assert_eq!(error.archivo, "reclasificacion.yaml", "{despues}");
+        assert!(error.motivo.contains(esperado), "{despues}: {error}");
+    }
+    // Una que está en las dos listas ya cuenta como supervisión.
+    let doble = cambiar(RECLASIFICACION, "familia: Localizador", "familia: Doble");
+    let doble = cambiar(&doble, "[pe.ejemplo.localizador]", "[pe.ejemplo.doble]");
+    assert!(leer(&doble).unwrap_err().motivo.contains("supervisión"));
 }

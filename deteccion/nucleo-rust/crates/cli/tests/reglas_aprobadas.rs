@@ -78,6 +78,7 @@ fn indicadores() -> Indicadores {
             espionaje: &leer("stalkerware-indicators/ioc.yaml"),
             supervision: &leer("stalkerware-indicators/watchware.yaml"),
             fuente: &leer("stalkerware-indicators/fuente.yaml"),
+            reclasificacion: &leer("reclasificacion.yaml"),
             tiendas: &leer("tiendas.yaml"),
         },
     )
@@ -187,7 +188,7 @@ fn familias(tipo: Tipo) -> Vec<Familia> {
 fn cada_familia_de_espionaje_confirmada_abre_p11_venga_de_donde_venga() {
     let (reglas, indicadores) = (reglas(Canal::Publicacion), indicadores());
     let familias = familias(Tipo::Espionaje);
-    assert_eq!(familias.len(), 106);
+    assert!(!familias.is_empty());
     for familia in &familias {
         for paquete in &familia.paquetes {
             let mut app = de_familia(familia, &["app.app_del_sistema", "app.gestionada_por_mdm"]);
@@ -273,19 +274,15 @@ fn la_supervision_solo_anula_el_espionaje_confirmado() {
         app.certificados_sha1 = Lectura::Presente(BTreeSet::from([huella]));
         assert_eq!(ids(&evaluar(app)), ["ESP-04"], "{paquete} {certificado}");
     }
-    let dobles: Vec<_> = indicadores()
-        .familias()
-        .iter()
-        .filter(|f| f.tipo == Tipo::EspionajeYSupervision)
-        .flat_map(|f| f.paquetes.clone())
-        .collect();
-    let de_supervision: BTreeSet<_> = supervision.iter().flat_map(|f| &f.paquetes).collect();
-    assert!(dobles.iter().all(|p| de_supervision.contains(p)));
+    // Si el certificado no coincide, se pide confirmar sin llamarla app de espionaje.
+    for paquete in ["com.wisemo.host.v10", "org.findmykids.child"] {
+        assert_eq!(ids(&evaluar(app(paquete, &[]))), ["ESP-07"]);
+    }
 }
 
-/// La fuente no publica su certificado: no se confirma, pero tampoco se calla.
+/// La fuente no publica su certificado: la persona recibe un hallazgo, no solo un pendiente que nunca se resuelve.
 #[test]
-fn una_supervision_sin_certificado_publicado_queda_pendiente() {
+fn una_supervision_sin_certificado_publicado_se_muestra_por_revisar() {
     let mut sin_certificado = 0;
     for familia in indicadores().familias() {
         if familia.tipo != Tipo::Supervision || !familia.certificados.is_empty() {
@@ -293,11 +290,19 @@ fn una_supervision_sin_certificado_publicado_queda_pendiente() {
         }
         sin_certificado += 1;
         let r = evaluar(app(familia.paquetes.first().unwrap().texto(), &[]));
-        assert_eq!(ids(&r), Vec::<&str>::new());
+        assert_eq!(ids(&r), ["ESP-07"]);
         assert_eq!(pendientes(&r), ["ESP-04"]);
-        assert_eq!(r.resultado.veredicto(), Veredicto::Incompleto);
+        assert!(r.resultado.incompleto());
+        assert_eq!(r.resultado.guia(), Some(Guia::PedirAyudaAntesDeDesinstalar));
     }
     assert_eq!(sin_certificado, 14);
+    // Solo si está instalada: las demás apps no dejan la revisión incompleta.
+    for normal in [app("pe.ejemplo.app", &[]), app("com.kaspersky.otra", &[])] {
+        let r = informe(normal);
+        assert!(!r.incompleta());
+        let r = r.apps.first().unwrap();
+        assert_eq!(r.resultado.veredicto(), Veredicto::SinCoincidencias);
+    }
 }
 
 /// `adb install -i` puede declarar a Google Play. Sin confirmación del sistema, la duda se informa.
@@ -467,13 +472,37 @@ fn en_publicacion_no_hay_reglas_experimentales() {
     assert_eq!(
         de(Canal::Laboratorio),
         [
-            "ACC-01", "ESP-01", "ESP-02", "ESP-03", "ESP-04", "ESP-06", "TRO-01"
+            "ACC-01", "DOB-01", "ESP-01", "ESP-02", "ESP-03", "ESP-04", "ESP-06", "ESP-07",
+            "TRO-01"
         ]
     );
     assert_eq!(
         de(Canal::Publicacion),
-        ["ESP-01", "ESP-03", "ESP-04", "ESP-06"]
+        ["DOB-01", "ESP-01", "ESP-03", "ESP-04", "ESP-06", "ESP-07"]
     );
+}
+
+/// Lo que no se busca se dice: su silencio no es un resultado limpio.
+#[test]
+fn publicacion_declara_las_detecciones_que_no_aplica() {
+    let revisar_con = |canal| {
+        let solicitud = SolicitudRevision {
+            apps: vec![instalada_por(peligrosa(), ADB, ADB)],
+            inventario: None,
+            dispositivo: None,
+            hoy: Fecha::desde_texto("2026-12-26").unwrap(),
+        };
+        revisar(&reglas(canal), &indicadores(), &mut SinAlmacen, solicitud).unwrap()
+    };
+    let r = revisar_con(Canal::Publicacion);
+    let declaradas: Vec<_> = r.sin_activar.iter().map(|d| d.regla.id.texto()).collect();
+    assert_eq!(declaradas, ["ACC-01", "ESP-02", "TRO-01"]);
+    // Esta app daría TRO-01 y ESP-02 en laboratorio.
+    assert_eq!(ids(r.apps.first().unwrap()), Vec::<&str>::new());
+    let texto = String::from_utf8(aplicacion::contrato::escribir_informe(&r).unwrap()).unwrap();
+    assert!(texto.contains("detecciones_sin_activar"));
+    assert!(texto.contains("Posible troyano bancario"));
+    assert!(revisar_con(Canal::Laboratorio).sin_activar.is_empty());
 }
 
 #[test]

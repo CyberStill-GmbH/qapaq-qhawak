@@ -15,6 +15,7 @@ fuzz_target!(|bytes: &[u8]| {
         espionaje: bytes,
         supervision: SUPERVISION,
         fuente: FUENTE,
+        reclasificacion: b"reclasificaciones: []",
         tiendas: b"tiendas: []",
     };
     if let Ok(indicadores) = importar(1, fuentes) {

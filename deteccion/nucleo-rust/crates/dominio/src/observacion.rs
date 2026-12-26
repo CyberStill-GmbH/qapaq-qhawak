@@ -109,6 +109,14 @@ impl ObservacionApp {
                 coincidencias.supervision,
             ),
             (
+                IdSenal::Identidad(Identidad::DobleUsoConfirmado),
+                coincidencias.doble_uso,
+            ),
+            (
+                IdSenal::Identidad(Identidad::SoloPaqueteNoEspia),
+                coincidencias.solo_paquete_no_espia,
+            ),
+            (
                 IdSenal::Identidad(Identidad::SoloCertificado),
                 coincidencias.solo_certificado,
             ),

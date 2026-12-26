@@ -9,7 +9,8 @@
 
 use aplicacion::EvaluadorReglas;
 use dominio::{
-    Ambito, Clasificacion, Gravedad, Guia, IdRegla, IdSenal, Lectura, Senales, Veredicto,
+    Ambito, Clasificacion, DeteccionSinActivar, Gravedad, Guia, IdRegla, IdSenal, Lectura,
+    ReferenciaRegla, Senales, Veredicto,
 };
 use reglas::compilador::{ARCHIVO_BYTES, Causa, catalogo, compilar};
 use reglas::{
@@ -484,8 +485,8 @@ fn el_paquete_se_valida_aunque_se_haya_compilado() {
     let leer = |t: String| leer_paquete(t.as_bytes(), Canal::Laboratorio).unwrap_err();
 
     assert_eq!(
-        leer(texto.replacen("\"formato\":2", "\"formato\":3", 1)),
-        ErrorPaquete::FormatoDesconocido(3)
+        leer(texto.replacen("\"formato\":3", "\"formato\":4", 1)),
+        ErrorPaquete::FormatoDesconocido(4)
     );
     assert_eq!(
         leer(texto.replacen("\"version\":5", "\"version\":0", 1)),
@@ -752,4 +753,79 @@ fn cada_regla_declara_los_tres_escenarios() {
         alterada("  tienda_fabricante: detecta\n", ""),
         Causa::Yaml(_)
     ));
+}
+
+/// «Doble uso» rebaja un aviso, así que solo puede decirlo la evidencia que lo demuestra.
+#[test]
+fn el_doble_uso_exige_su_propia_evidencia() {
+    const EVIDENCIA: &str = "identidad.doble_uso_confirmado";
+    let reservada = Err(ErrorRegla::IdentidadReservada);
+    let mut buena = regla(
+        "DOB-01",
+        Clasificacion::DobleUso,
+        Guia::ConfirmarSiLaReconoces,
+        Gravedad::Media,
+    );
+    buena.condicion = senal(EVIDENCIA);
+    assert_eq!(validar(buena.clone()), Ok(()));
+    for condicion in [
+        senal("accesibilidad.activo"),
+        senal("identidad.solo_paquete_no_espia"),
+        Condicion::Alguna(vec![senal(EVIDENCIA), senal("sms.activo")]),
+    ] {
+        let mut mala = buena.clone();
+        mala.condicion = condicion;
+        assert_eq!(validar(mala), reservada);
+    }
+    let mut otra_clase = buena.clone();
+    otra_clase.clasificacion = Clasificacion::Revisar;
+    assert_eq!(validar(otra_clase), reservada);
+
+    // No oculta un posible espionaje ni un posible troyano.
+    let mut encubre = buena;
+    encubre.gravedad = Gravedad::Critica;
+    encubre.sustituye = vec![IdRegla::nuevo("PRU-10").unwrap()];
+    assert_eq!(
+        ConjuntoReglas::nuevo(1, Canal::Laboratorio, vec![encubre, espia("PRU-10")]),
+        Err(ErrorRegla::SustitucionInsegura)
+    );
+}
+
+#[test]
+fn lo_que_no_se_activa_viaja_en_el_paquete_y_se_valida() {
+    let declarada = |id: &str, version, titulo: &str| DeteccionSinActivar {
+        regla: ReferenciaRegla {
+            id: IdRegla::nuevo(id).unwrap(),
+            version,
+        },
+        titulo: titulo.to_owned(),
+    };
+    let base = |canal| ConjuntoReglas::nuevo(1, canal, vec![esp_01_activa()]).unwrap();
+    let buena = declarada("TRO-01", 1, "Posible troyano");
+    let publicado = base(Canal::Publicacion)
+        .declarar_sin_activar(vec![buena.clone()])
+        .unwrap();
+    let bytes = escribir_paquete(&publicado).unwrap();
+    let leido = leer_paquete(&bytes, Canal::Publicacion).unwrap();
+    assert_eq!(leido.sin_activar(), std::slice::from_ref(&buena));
+
+    let mal = Err(ErrorRegla::SinActivar);
+    for lista in [
+        vec![buena.clone(), declarada("TRO-01", 2, "Otra")],
+        vec![declarada("TRO-01", 0, "Posible troyano")],
+        vec![declarada("TRO-01", 1, "")],
+        vec![declarada(REGLA_DE_IDENTIDAD, 1, "Ya está activa")],
+    ] {
+        assert_eq!(base(Canal::Publicacion).declarar_sin_activar(lista), mal);
+    }
+    assert_eq!(
+        base(Canal::Laboratorio).declarar_sin_activar(vec![buena]),
+        mal
+    );
+}
+
+fn esp_01_activa() -> Regla {
+    let mut regla = esp_01();
+    regla.estado = Estado::Activa;
+    regla
 }

@@ -1,0 +1,4 @@
+# Apps de ioc.yaml con un uso legítimo revisado: cuentan como «doble uso» y no abren P11. ioc.yaml no se edita.
+# Cada entrada rebaja un aviso, así que exige motivo, fuente, fecha y los paquetes concretos. Los demás paquetes de la
+# familia siguen como espionaje. Criterio y proceso: docs/decisiones/0007-doble-uso.md.
+reclasificaciones: []

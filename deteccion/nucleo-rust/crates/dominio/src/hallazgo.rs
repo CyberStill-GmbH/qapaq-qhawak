@@ -31,6 +31,7 @@ enumeracion! {
         SoftwareEspia => "software_espia", "Posible software espía";
         VigilanciaOControlRemoto => "vigilancia_o_control_remoto", "Posible app de vigilancia o control remoto";
         AppDeSupervision => "app_de_supervision", "App de supervisión";
+        DobleUso => "doble_uso", "App de doble uso";
         TroyanoBancario => "troyano_bancario", "Posible troyano bancario";
         Suplantacion => "suplantacion", "Posible suplantación";
         Revisar => "revisar", "App por revisar";
@@ -42,9 +43,10 @@ enumeracion! {
     /// Primer paso recomendado.
     Guia {
         RevisarEnAjustes => "revisar_en_ajustes", "Comprobar en Ajustes si se reconoce y se autorizó";
-        PedirAyudaAntesDeDesinstalar => "pedir_ayuda_antes_de_desinstalar", "Pedir ayuda antes de desinstalar: hacerlo puede alertar a quien la instaló";
+        PedirAyudaAntesDeDesinstalar => "pedir_ayuda_antes_de_desinstalar", "Pedir ayuda desde otro teléfono antes de desinstalar: hacerlo puede alertar a quien la instaló";
+        ConfirmarSiLaReconoces => "confirmar_si_la_reconoces", "Confirmar si la reconoces. Si no la instalaste, pedir ayuda desde otro teléfono antes de desinstalar";
         CortarConexionYLlamarAlBanco => "cortar_conexion_y_llamar_al_banco", "Cortar la conexión y llamar al banco desde otro teléfono";
-        Prudente => "prudente", "No usar el banco en este teléfono, revisar las cuentas desde otro, pedir ayuda y no desinstalar todavía";
+        Prudente => "prudente", "No usar el banco en este teléfono, revisar las cuentas y pedir ayuda desde otro, y no desinstalar todavía";
     }
 }
 
@@ -55,9 +57,14 @@ impl Clasificacion {
             Self::SoftwareEspia | Self::AppDeSupervision => {
                 matches!(guia, Guia::PedirAyudaAntesDeDesinstalar)
             }
+            Self::DobleUso => matches!(guia, Guia::ConfirmarSiLaReconoces),
             Self::VigilanciaOControlRemoto => matches!(guia, Guia::Prudente),
             Self::TroyanoBancario => matches!(guia, Guia::CortarConexionYLlamarAlBanco),
-            Self::Suplantacion | Self::Revisar | Self::ConfiguracionDeRiesgo => {
+            Self::Revisar => !matches!(
+                guia,
+                Guia::PedirAyudaAntesDeDesinstalar | Guia::CortarConexionYLlamarAlBanco
+            ),
+            Self::Suplantacion | Self::ConfiguracionDeRiesgo => {
                 matches!(guia, Guia::RevisarEnAjustes | Guia::Prudente)
             }
         }
@@ -71,6 +78,7 @@ impl Guia {
         match (self, otra) {
             (a, b) if a == b => a,
             (Self::RevisarEnAjustes, guia) | (guia, Self::RevisarEnAjustes) => guia,
+            (Self::ConfirmarSiLaReconoces, guia) | (guia, Self::ConfirmarSiLaReconoces) => guia,
             _ => Self::Prudente,
         }
     }
@@ -81,7 +89,12 @@ impl Guia {
             Self::RevisarEnAjustes => &["Comprueba en Ajustes si lo reconoces y si lo necesitas."],
             Self::PedirAyudaAntesDeDesinstalar => &[
                 "No desinstales la app todavía: hacerlo puede avisar a quien la instaló.",
-                "Pide ayuda desde otro teléfono.",
+                "Pide ayuda a Seguridad desde otro teléfono.",
+            ],
+            Self::ConfirmarSiLaReconoces => &[
+                "¿La reconoces? Si la instalaste tú y la necesitas, puedes conservarla.",
+                "Si no la instalaste tú, no la desinstales todavía: hacerlo puede avisar a quien la instaló.",
+                "En ese caso, pide ayuda a Seguridad desde otro teléfono.",
             ],
             Self::CortarConexionYLlamarAlBanco => &[
                 "Corta la conexión: activa el modo avión y apaga el wifi.",
@@ -91,7 +104,7 @@ impl Guia {
             Self::Prudente => &[
                 "No uses apps bancarias ni escribas claves en este teléfono.",
                 "Desde otro teléfono, revisa tus cuentas y llama al banco si ves algo raro.",
-                "Pide ayuda a Seguridad.",
+                "Pide ayuda a Seguridad desde otro teléfono.",
                 "No desinstales la app todavía.",
             ],
         }
@@ -211,6 +224,16 @@ pub struct ReglaExcluida {
     pub por: Vec<IdSenal>,
 }
 
+/// Detección que existe, pero que esta versión todavía no aplica. Se declara para que su silencio no parezca un
+/// resultado limpio.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct DeteccionSinActivar {
+    /// Regla.
+    pub regla: ReferenciaRegla,
+    /// Qué buscaría.
+    pub titulo: String,
+}
+
 /// Resumen. No existe un valor «seguro»: el motor no puede garantizarlo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Veredicto {
@@ -322,6 +345,15 @@ mod tests {
         assert_eq!(pasos.len(), claves.len());
         for (paso, clave) in pasos.iter().zip(claves) {
             assert!(paso.contains(clave), "{paso}");
+        }
+    }
+
+    #[test]
+    fn toda_ayuda_se_pide_desde_otro_telefono() {
+        for guia in Guia::TODOS {
+            for paso in guia.pasos().iter().filter(|p| p.contains("ide ayuda")) {
+                assert!(paso.contains("a Seguridad desde otro teléfono"), "{paso}");
+            }
         }
     }
 

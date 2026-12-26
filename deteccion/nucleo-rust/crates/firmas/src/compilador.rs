@@ -26,6 +26,8 @@ pub struct Fuentes<'a> {
     pub supervision: &'a [u8],
     /// `fuente.yaml`, procedencia y rarezas admitidas.
     pub fuente: &'a [u8],
+    /// `reclasificacion.yaml`, las apps de doble uso que se revisaron.
+    pub reclasificacion: &'a [u8],
     /// `tiendas.yaml`.
     pub tiendas: &'a [u8],
 }
@@ -65,6 +67,7 @@ pub struct Totales {
 const IOC: &str = "ioc.yaml";
 const WATCHWARE: &str = "watchware.yaml";
 const FUENTE: &str = "fuente.yaml";
+const RECLASIFICACION: &str = "reclasificacion.yaml";
 const TIENDAS: &str = "tiendas.yaml";
 
 #[derive(Deserialize, Default)]
@@ -132,6 +135,24 @@ struct TiendasYaml {
     tiendas: Vec<TiendaYaml>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReclasificacionesYaml {
+    reclasificaciones: Vec<ReclasificacionYaml>,
+}
+
+/// La decisión es por paquete: una familia puede tener una app visible y una variante oculta.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReclasificacionYaml {
+    familia: String,
+    categoria: String,
+    paquetes: Vec<String>,
+    motivo: String,
+    fuentes: Vec<String>,
+    fecha: String,
+}
+
 struct FamiliaLeida {
     nombre: String,
     sitios: BTreeSet<String>,
@@ -155,10 +176,7 @@ pub fn importar(version: u64, fuentes: Fuentes<'_>) -> Result<Indicadores, Error
 
     let de_supervision: BTreeSet<String> = supervision.iter().map(FamiliaLeida::clave).collect();
     let compartidos = validar_rarezas(&espionaje, &supervision, &de_supervision, &fuente)?;
-    let paquetes_de_supervision: BTreeSet<Paquete> = supervision
-        .iter()
-        .flat_map(|f| f.paquetes.iter().cloned())
-        .collect();
+    let mut de_doble_uso = leer_reclasificaciones(fuentes.reclasificacion, &espionaje)?;
 
     let mut familias = Vec::new();
     for mut familia in espionaje {
@@ -169,19 +187,34 @@ pub fn importar(version: u64, fuentes: Fuentes<'_>) -> Result<Indicadores, Error
         {
             misma.paquetes.extend(familia.paquetes.iter().cloned());
             misma.certificados.append(&mut familia.certificados);
-            familias.push((Tipo::EspionajeYSupervision, familia));
+            if de_doble_uso.contains_key(&familia.nombre) {
+                let motivo = format!("{}: ya cuenta como supervisión", familia.nombre);
+                return Err(fallo(RECLASIFICACION, motivo));
+            }
             continue;
         }
-        let tambien_supervision = !familia.paquetes.is_disjoint(&paquetes_de_supervision);
-        let tipo = if tambien_supervision {
-            Tipo::EspionajeYSupervision
-        } else {
-            Tipo::Espionaje
-        };
         familia
             .certificados
             .retain(|c| !compartidos.contains(c) && !es_publico(c));
-        familias.push((tipo, familia));
+        if let Some(paquetes) = de_doble_uso.remove(&familia.nombre) {
+            if familia.certificados.is_empty() {
+                let motivo = format!("{}: sin certificado propio que la confirme", familia.nombre);
+                return Err(fallo(RECLASIFICACION, motivo));
+            }
+            familia.paquetes.retain(|p| !paquetes.contains(p));
+            let revisada = FamiliaLeida {
+                nombre: familia.nombre.clone(),
+                sitios: BTreeSet::new(),
+                paquetes,
+                certificados: familia.certificados.clone(),
+            };
+            familias.push((Tipo::DobleUso, revisada));
+            // Sin otros paquetes, no queda nada que siga siendo espionaje.
+            if familia.paquetes.is_empty() {
+                continue;
+            }
+        }
+        familias.push((Tipo::Espionaje, familia));
     }
     // En supervisión el paquete ya distingue a la familia y no se abre P11: solo se excluyen los públicos.
     familias.extend(supervision.into_iter().map(|mut familia| {
@@ -465,6 +498,52 @@ fn validar_procedencia(fuente: &FuenteYaml) -> Result<(), ErrorImportacion> {
     }
 }
 
+/// Paquetes de doble uso por familia. Cada decisión debe explicarse y citar su fuente.
+fn leer_reclasificaciones(
+    bytes: &[u8],
+    espionaje: &[FamiliaLeida],
+) -> Result<BTreeMap<String, BTreeSet<Paquete>>, ErrorImportacion> {
+    let yaml: ReclasificacionesYaml = leer_yaml(RECLASIFICACION, bytes)?;
+    let mut revisadas = BTreeMap::new();
+    for r in yaml.reclasificaciones {
+        let mal = |motivo: &str| fallo(RECLASIFICACION, format!("{}: {motivo}", r.familia));
+        let familia = espionaje
+            .iter()
+            .find(|f| f.nombre == r.familia)
+            .ok_or_else(|| mal("no figura en ioc.yaml"))?;
+        if r.categoria != Tipo::DobleUso.nombre() {
+            return Err(mal("categoría desconocida"));
+        }
+        if r.motivo.trim() != r.motivo || r.motivo.chars().count() < 20 {
+            return Err(mal("falta el motivo"));
+        }
+        if r.fuentes.is_empty() || !r.fuentes.iter().all(|f| enlace_seguro(f)) {
+            return Err(mal("falta la fuente"));
+        }
+        if Fecha::desde_texto(&r.fecha).is_err() {
+            return Err(mal("fecha inválida"));
+        }
+        sin_repetir("paquetes", &r.paquetes).map_err(|m| mal(&m))?;
+        let paquetes = r
+            .paquetes
+            .iter()
+            .map(|t| Paquete::nuevo(t).map_err(|_| mal("paquete inválido")))
+            .collect::<Result<BTreeSet<_>, _>>()?;
+        if paquetes.is_empty() || !paquetes.is_subset(&familia.paquetes) {
+            return Err(mal("los paquetes deben ser de esa familia"));
+        }
+        if revisadas.insert(r.familia.clone(), paquetes).is_some() {
+            return Err(mal("familia repetida"));
+        }
+    }
+    Ok(revisadas)
+}
+
+/// Enlace https a un dominio.
+fn enlace_seguro(texto: &str) -> bool {
+    texto.starts_with("https://") && texto.contains('.') && enlace_o_sitio(texto)
+}
+
 fn leer_tiendas(bytes: &[u8]) -> Result<Vec<Tienda>, ErrorImportacion> {
     let yaml: TiendasYaml = leer_yaml(TIENDAS, bytes)?;
     yaml.tiendas.iter().map(leer_tienda).collect()
@@ -472,8 +551,7 @@ fn leer_tiendas(bytes: &[u8]) -> Result<Vec<Tienda>, ErrorImportacion> {
 
 fn leer_tienda(tienda: &TiendaYaml) -> Result<Tienda, ErrorImportacion> {
     let mal = |motivo: &str| fallo(TIENDAS, format!("{}: {motivo}", tienda.paquete));
-    let con_dominio = |t: &str| t.starts_with("https://") && t.contains('.') && enlace_o_sitio(t);
-    if !con_dominio(&tienda.fuente) {
+    if !enlace_seguro(&tienda.fuente) {
         return Err(mal("falta la fuente oficial"));
     }
     sin_repetir("certificados_sha256", &tienda.certificados_sha256).map_err(|m| mal(&m))?;

@@ -3,7 +3,7 @@
 use std::fmt;
 
 use aplicacion::EvaluadorReglas;
-use dominio::{Ambito, IdSenal, Lectura, Motivo, Senales};
+use dominio::{Ambito, DeteccionSinActivar, IdSenal, Lectura, Motivo, ReferenciaRegla, Senales};
 
 use crate::conjunto::{Canal, ConjuntoReglas};
 use crate::error::ErrorRegla;
@@ -90,11 +90,22 @@ pub fn compilar<'a>(
     if canal == Canal::Laboratorio {
         return Ok(completo);
     }
-    let activas = completo
+    let (activas, experimentales): (Vec<_>, Vec<_>) = completo
         .reglas()
         .iter()
-        .filter(|r| r.estado == Estado::Activa);
-    ConjuntoReglas::nuevo(version, canal, activas.cloned().collect()).map_err(del_conjunto)
+        .cloned()
+        .partition(|r| r.estado == Estado::Activa);
+    // Lo que se deja fuera se declara, para que el informe no parezca más completo de lo que es.
+    let sin_activar = experimentales.into_iter().map(|r| DeteccionSinActivar {
+        regla: ReferenciaRegla {
+            id: r.id,
+            version: r.version,
+        },
+        titulo: r.titulo,
+    });
+    ConjuntoReglas::nuevo(version, canal, activas)
+        .and_then(|c| c.declarar_sin_activar(sin_activar.collect()))
+        .map_err(del_conjunto)
 }
 
 fn compilar_archivo(archivo: &str, bytes: &[u8]) -> Result<Regla, Causa> {

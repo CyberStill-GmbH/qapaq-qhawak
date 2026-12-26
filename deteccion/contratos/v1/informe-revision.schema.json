@@ -4,7 +4,7 @@
   "description": "Salida del motor. Ningún valor significa «seguro». Los nombres de señal y de motivo pueden ampliarse con nuevas señales derivadas: la interfaz debe mostrar la descripción que acompaña a cada uno.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["contrato", "tipo", "aviso", "fecha", "linea_base", "linea_base_guardada", "version_indicadores", "incompleta", "apps", "dispositivo"],
+  "required": ["contrato", "tipo", "aviso", "fecha", "linea_base", "linea_base_guardada", "version_indicadores", "incompleta", "detecciones_sin_activar", "apps", "dispositivo"],
   "properties": {
     "contrato": { "const": 1 },
     "tipo": { "const": "informe_revision" },
@@ -16,6 +16,19 @@
     "incompleta": {
       "description": "Alguna regla no pudo comprobarse. «reglas_sin_comprobar» indica qué señal faltó.",
       "type": "boolean"
+    },
+    "detecciones_sin_activar": {
+      "description": "Detecciones que esta versión todavía no aplica. La interfaz debe mostrarlas: que no haya hallazgos de ese tipo no significa que se haya comprobado.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["regla", "titulo"],
+        "properties": {
+          "regla": { "$ref": "#/$defs/regla" },
+          "titulo": { "type": "string", "minLength": 1, "maxLength": 120 }
+        }
+      }
     },
     "apps": {
       "type": "array",
@@ -32,7 +45,7 @@
   "$defs": {
     "clasificacion": {
       "description": "Solo un hallazgo «software_espia» abre la pantalla P11. Una regla sin comprobar no la abre.",
-      "enum": ["software_espia", "vigilancia_o_control_remoto", "app_de_supervision", "troyano_bancario", "suplantacion", "revisar", "configuracion_de_riesgo"]
+      "enum": ["software_espia", "vigilancia_o_control_remoto", "app_de_supervision", "doble_uso", "troyano_bancario", "suplantacion", "revisar", "configuracion_de_riesgo"]
     },
     "experimental": {
       "description": "La regla aún no se ha medido con apps reales. Nunca aparece en una app publicada.",
@@ -43,7 +56,7 @@
       "type": "boolean"
     },
     "gravedad": { "enum": ["informativa", "baja", "media", "alta", "critica"] },
-    "guia": { "enum": ["revisar_en_ajustes", "pedir_ayuda_antes_de_desinstalar", "cortar_conexion_y_llamar_al_banco", "prudente"] },
+    "guia": { "enum": ["revisar_en_ajustes", "pedir_ayuda_antes_de_desinstalar", "confirmar_si_la_reconoces", "cortar_conexion_y_llamar_al_banco", "prudente"] },
     "senal": {
       "type": "object",
       "additionalProperties": false,

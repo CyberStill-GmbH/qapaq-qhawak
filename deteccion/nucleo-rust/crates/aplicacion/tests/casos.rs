@@ -19,6 +19,10 @@ const SI: Valor = Lectura::Presente(());
 struct Espia(RefCell<Vec<Senales>>);
 
 impl EvaluadorReglas for Espia {
+    fn sin_activar(&self) -> &[dominio::DeteccionSinActivar] {
+        &[]
+    }
+
     fn evaluar(&self, _: Ambito, senales: &Senales) -> ResultadoReglas {
         self.0.borrow_mut().push(senales.clone());
         ResultadoReglas::default()

@@ -15,8 +15,8 @@ pub enum ErrorIndicador {
     CertificadoPublico,
     /// Un certificado de espionaje que también es de otra familia.
     CertificadoCompartido,
-    /// Una familia de espionaje comparte paquete con una de supervisión y no lo indica.
-    SupervisionSinMarcar,
+    /// Un paquete figura en familias de distinto tipo: no se sabría qué decir.
+    PaqueteEnVariosTipos,
     /// Una tienda repetida, sin forma de verificarla o que es Google Play.
     Tienda,
 }
@@ -29,7 +29,7 @@ impl fmt::Display for ErrorIndicador {
             Self::SinFamilias => "no hay familias de espionaje",
             Self::CertificadoPublico => "un certificado de prueba no identifica a nadie",
             Self::CertificadoCompartido => "un certificado de espionaje es de varias familias",
-            Self::SupervisionSinMarcar => "una familia de supervisión figura solo como espionaje",
+            Self::PaqueteEnVariosTipos => "un paquete figura en familias de distinto tipo",
             Self::Tienda => "tienda repetida, sin verificación posible o que es Google Play",
         })
     }

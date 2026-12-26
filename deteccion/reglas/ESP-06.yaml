@@ -8,7 +8,8 @@ confianza: baja
 guia: prudente
 explicacion: >-
   Esta app usa el mismo nombre de paquete que una app de espionaje conocida, pero no se pudo confirmar que sea
-  ella. Cualquiera puede elegir ese nombre. Revísala con ayuda antes de quitarla.
+  ella. Cualquiera puede elegir ese nombre. Pide
+  ayuda desde otro teléfono antes de quitarla.
 falsos_positivos:
   - Otra app que eligió el mismo nombre de paquete.
 condicion:

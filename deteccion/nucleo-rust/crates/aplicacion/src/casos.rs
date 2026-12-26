@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use dominio::{
-    Ambito, CambiosApp, Fecha, LineaBase, Motivo, ObservacionApp, ObservacionDispositivo, Origen,
-    Paquete, RegistroApp, ResultadoReglas,
+    Ambito, CambiosApp, DeteccionSinActivar, Fecha, LineaBase, Motivo, ObservacionApp,
+    ObservacionDispositivo, Origen, Paquete, RegistroApp, ResultadoReglas,
 };
 
 use crate::MAXIMO_APPS;
@@ -79,6 +79,8 @@ pub struct InformeRevision {
     pub linea_base_guardada: bool,
     /// Versión de los indicadores usados.
     pub version_indicadores: u64,
+    /// Detecciones que esta versión todavía no aplica. No equivalen a un resultado limpio.
+    pub sin_activar: Vec<DeteccionSinActivar>,
     /// Apps ordenadas por paquete.
     pub apps: Vec<InformeApp>,
     /// Resultado del dispositivo, si se observó.
@@ -194,6 +196,7 @@ pub fn revisar(
         linea_base: referencia,
         linea_base_guardada,
         version_indicadores: indicadores.version(),
+        sin_activar: evaluador.sin_activar().to_vec(),
         apps: informes,
         dispositivo: dispositivo.map(|d| evaluador.evaluar(Ambito::Dispositivo, &d.senales)),
     })

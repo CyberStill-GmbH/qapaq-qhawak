@@ -83,6 +83,7 @@ pub const REGLA_DE_IDENTIDAD: &str = "ESP-01";
 
 const ESPIONAJE: IdSenal = IdSenal::Identidad(Identidad::EspionajeConfirmado);
 const SUPERVISION: IdSenal = IdSenal::Identidad(Identidad::SupervisionConfirmada);
+const DOBLE_USO: IdSenal = IdSenal::Identidad(Identidad::DobleUsoConfirmado);
 const FUERA_DE_PLAY: IdSenal = IdSenal::Rasgo(Rasgo::InstaladorFueraDePlay);
 
 /// Madurez de una regla.
@@ -192,6 +193,7 @@ impl Regla {
         let es_amenaza = !matches!(
             self.clasificacion,
             Clasificacion::AppDeSupervision
+                | Clasificacion::DobleUso
                 | Clasificacion::Revisar
                 | Clasificacion::ConfiguracionDeRiesgo
         );
@@ -226,9 +228,16 @@ impl Regla {
         {
             return Err(ErrorRegla::IdentidadReservada);
         }
+        // La categoría y su evidencia van siempre juntas: ninguna otra regla puede llamar «doble uso» a una app.
+        let de_doble_uso = self.clasificacion == Clasificacion::DobleUso;
+        if (de_doble_uso || senales.contains(&DOBLE_USO))
+            && !(de_doble_uso && self.condicion == Condicion::Senal(DOBLE_USO))
+        {
+            return Err(ErrorRegla::IdentidadReservada);
+        }
         let parcial = senales
             .iter()
-            .any(|s| es_identidad(s) && ![ESPIONAJE, SUPERVISION].contains(s));
+            .any(|s| es_identidad(s) && ![ESPIONAJE, SUPERVISION, DOBLE_USO].contains(s));
         if parcial && self.clasificacion != Clasificacion::Revisar {
             return Err(ErrorRegla::IdentidadReservada);
         }
@@ -318,7 +327,9 @@ impl Regla {
     pub(crate) fn puede_sustituir(&self, otra: &Self) -> bool {
         let delicada = matches!(
             otra.clasificacion,
-            Clasificacion::SoftwareEspia | Clasificacion::AppDeSupervision
+            Clasificacion::SoftwareEspia
+                | Clasificacion::AppDeSupervision
+                | Clasificacion::DobleUso
         );
         let respaldada = self.clasificacion == Clasificacion::AppDeSupervision
             && !self.basta_un_acceso(&self.condicion.senales());
@@ -327,6 +338,10 @@ impl Regla {
             && self.guia.combinar(otra.guia) == self.guia
             && (!delicada || respaldada)
     }
+}
+
+pub(crate) fn titulo_valido(texto: &str) -> bool {
+    texto_valido(texto, limites::TITULO)
 }
 
 fn sin_repetir<T: Ord>(lista: &[T]) -> bool {

@@ -21,10 +21,14 @@ pub struct Coincidencias {
     pub espionaje: Valor,
     /// Paquete y certificado son de la misma familia de supervisión.
     pub supervision: Valor,
+    /// Paquete y certificado son de una misma app de doble uso.
+    pub doble_uso: Valor,
     /// El certificado es de una familia de espionaje, sin identidad confirmada.
     pub solo_certificado: Valor,
     /// El paquete es de una familia de espionaje, sin identidad confirmada.
     pub solo_paquete: Valor,
+    /// El paquete es de una app de supervisión o de doble uso, sin identidad confirmada.
+    pub solo_paquete_no_espia: Valor,
     /// La instaló una tienda conocida cuya identidad se comprobó.
     pub tienda_verificada: Valor,
 }
@@ -35,8 +39,10 @@ impl Coincidencias {
         Self {
             espionaje: Lectura::NoComprobable(motivo),
             supervision: Lectura::NoComprobable(motivo),
+            doble_uso: Lectura::NoComprobable(motivo),
             solo_certificado: Lectura::NoComprobable(motivo),
             solo_paquete: Lectura::NoComprobable(motivo),
+            solo_paquete_no_espia: Lectura::NoComprobable(motivo),
             tienda_verificada: Lectura::NoComprobable(motivo),
         }
     }

@@ -1,0 +1,8 @@
+# Datos sintéticos. La variante oculta sigue como espionaje.
+reclasificaciones:
+  - familia: Localizador
+    categoria: doble_uso
+    paquetes: [pe.ejemplo.localizador]
+    motivo: App visible con un uso legítimo publicado.
+    fuentes: [https://ejemplo.test/localizador]
+    fecha: 2026-12-26

@@ -11,8 +11,8 @@ atribucion: >-
 # Están en ioc.yaml y en watchware.yaml. Cuentan como supervisión.
 en_las_dos_listas: [FindMyKids, WiseMo]
 
-# WebWatcher (espionaje) y ScreenTime (supervisión) publican el mismo sitio. No comparten paquetes ni certificados en
-# Android, así que siguen separadas hasta que alguien confirme si son la misma.
+# WebWatcher (espionaje) y ScreenTime (supervisión) publican el mismo sitio. Compartirlo no prueba que sean la misma app:
+# siguen separadas mientras no compartan certificado ni lo confirme el fabricante.
 sitios_en_las_dos_listas: [screentimelabs.com]
 
 # Los publican dos familias de espionaje.

@@ -2,12 +2,16 @@
 
 use std::fmt;
 
-use dominio::{Ambito, Coincidencias, LineaBase, ObservacionApp, ResultadoReglas, Senales};
+use dominio::{
+    Ambito, Coincidencias, DeteccionSinActivar, LineaBase, ObservacionApp, ResultadoReglas, Senales,
+};
 
 /// Evalúa reglas. Debe ser determinista: las mismas señales producen el mismo resultado.
 pub trait EvaluadorReglas {
     /// Evalúa las reglas de un ámbito.
     fn evaluar(&self, ambito: Ambito, senales: &Senales) -> ResultadoReglas;
+    /// Detecciones que este conjunto no aplica todavía.
+    fn sin_activar(&self) -> &[DeteccionSinActivar];
 }
 
 /// Compara una app con los indicadores conocidos y comprueba la tienda que la instaló.

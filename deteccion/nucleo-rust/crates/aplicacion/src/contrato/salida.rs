@@ -93,6 +93,12 @@ struct ResultadoSalida<'a> {
 }
 
 #[derive(Serialize)]
+struct SinActivarSalida<'a> {
+    regla: ReglaSalida<'a>,
+    titulo: &'a str,
+}
+
+#[derive(Serialize)]
 struct InformeSalida<'a> {
     contrato: u64,
     tipo: &'static str,
@@ -102,6 +108,7 @@ struct InformeSalida<'a> {
     linea_base_guardada: bool,
     version_indicadores: u64,
     incompleta: bool,
+    detecciones_sin_activar: Vec<SinActivarSalida<'a>>,
     apps: Vec<ResultadoSalida<'a>>,
     dispositivo: Option<ResultadoSalida<'a>>,
 }
@@ -117,6 +124,14 @@ pub fn escribir_informe(informe: &InformeRevision) -> Result<Vec<u8>, ErrorContr
         linea_base_guardada: informe.linea_base_guardada,
         version_indicadores: informe.version_indicadores,
         incompleta: informe.incompleta(),
+        detecciones_sin_activar: informe
+            .sin_activar
+            .iter()
+            .map(|d| SinActivarSalida {
+                regla: regla(&d.regla),
+                titulo: &d.titulo,
+            })
+            .collect(),
         apps: informe.apps.iter().map(informe_app).collect(),
         dispositivo: informe.dispositivo.as_ref().map(resultado),
     })
