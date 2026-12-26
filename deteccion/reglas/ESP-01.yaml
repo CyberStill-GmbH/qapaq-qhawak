@@ -1,0 +1,34 @@
+id: ESP-01
+version: 1
+estado: activa
+titulo: Posible software espía
+clasificacion: software_espia
+gravedad: critica
+confianza: alta
+guia: pedir_ayuda_antes_de_desinstalar
+tecnicas: [T1430, T1636]
+explicacion: >-
+  Esta app coincide con una app de espionaje conocida: tiene su mismo paquete y su mismo certificado. No la
+  desinstales todavía, porque hacerlo puede avisar a quien la instaló. Pide ayuda desde otro teléfono.
+falsos_positivos:
+  - Un error en la lista pública de apps de espionaje.
+  - Una app que la persona instaló a sabiendas.
+condicion:
+  senal: identidad.espionaje_confirmado
+pruebas:
+  - nombre: paquete y certificado de la misma familia
+    caso: detecta
+    senales:
+      - { senal: identidad.espionaje_confirmado, estado: presente }
+  - nombre: app sin relación con la lista
+    caso: legitimo
+    senales:
+      - { senal: identidad.espionaje_confirmado, estado: ausente }
+  - nombre: el paquete coincide y el certificado no se pudo leer
+    caso: incompleto
+    senales:
+      - { senal: identidad.espionaje_confirmado, estado: no_comprobable }
+escenarios:
+  espia_y_troyano: no_aplica
+  tienda_fabricante: no_aplica
+  supervision_con_accesos: no_aplica

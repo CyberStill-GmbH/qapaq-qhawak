@@ -1,0 +1,32 @@
+id: ESP-06
+version: 1
+estado: activa
+titulo: Su nombre de paquete coincide con el de una app de espionaje
+clasificacion: revisar
+gravedad: media
+confianza: baja
+guia: prudente
+explicacion: >-
+  Esta app usa el mismo nombre de paquete que una app de espionaje conocida, pero no se pudo confirmar que sea
+  ella. Cualquiera puede elegir ese nombre. Revísala con ayuda antes de quitarla.
+falsos_positivos:
+  - Otra app que eligió el mismo nombre de paquete.
+condicion:
+  senal: identidad.solo_paquete
+pruebas:
+  - nombre: paquete conocido con otro certificado
+    caso: detecta
+    senales:
+      - { senal: identidad.solo_paquete, estado: presente }
+  - nombre: app sin relación con la lista
+    caso: legitimo
+    senales:
+      - { senal: identidad.solo_paquete, estado: ausente }
+  - nombre: sin indicadores con los que comparar
+    caso: incompleto
+    senales:
+      - { senal: identidad.solo_paquete, estado: no_comprobable }
+escenarios:
+  espia_y_troyano: no_aplica
+  tienda_fabricante: no_aplica
+  supervision_con_accesos: no_aplica

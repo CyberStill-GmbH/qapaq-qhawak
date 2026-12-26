@@ -1,0 +1,48 @@
+id: ACC-01
+version: 1
+estado: experimental
+titulo: App con accesos potentes
+clasificacion: revisar
+gravedad: informativa
+confianza: media
+guia: revisar_en_ajustes
+explicacion: >-
+  Esta app consta como instalada desde Google Play, usa un servicio de accesibilidad, pide mostrarse sobre otras
+  apps y puede leer los códigos que llegan por SMS o notificación. Muchas apps útiles lo necesitan, pero venir de
+  Google Play no garantiza que sea segura. Confirma que la reconoces y que necesitas esos accesos.
+falsos_positivos:
+  - Gestores de contraseñas, lectores de pantalla, automatización, asistencia remota y controles parentales.
+condicion:
+  todas:
+    - senal: accesibilidad.activo
+    - senal: superposicion.declarado
+    - senal: app.origen_play
+    - alguna:
+        - senal: sms.concedido
+        - senal: notificaciones.activo
+salvo: [app.app_del_sistema, app.gestionada_por_mdm]
+pruebas:
+  - nombre: app de Play con accesibilidad, superposición y notificaciones
+    caso: detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: superposicion.declarado, estado: presente }
+      - { senal: app.origen_play, estado: presente }
+      - { senal: notificaciones.activo, estado: presente }
+  - nombre: gestor de contraseñas que no lee códigos
+    caso: legitimo
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: superposicion.declarado, estado: presente }
+      - { senal: app.origen_play, estado: presente }
+  - nombre: no se sabe si la lectura de notificaciones está activa
+    caso: incompleto
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: superposicion.declarado, estado: presente }
+      - { senal: app.origen_play, estado: presente }
+      - { senal: notificaciones.activo, estado: no_comprobable }
+escenarios:
+  espia_y_troyano: no_aplica
+  tienda_fabricante: no_aplica
+  supervision_con_accesos: no_aplica

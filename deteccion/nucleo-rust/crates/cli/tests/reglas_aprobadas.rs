@@ -1,0 +1,502 @@
+//! Las reglas de `deteccion/reglas` con los indicadores reales, de la observación al resultado.
+#![allow(missing_docs, clippy::unwrap_used, clippy::panic)]
+
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+use aplicacion::{
+    AlmacenLineaBase, ErrorAlmacen, EstadoLineaBase, InformeApp, InformeRevision,
+    SolicitudRevision, revisar,
+};
+use dominio::*;
+use firmas::compilador::{Fuentes, importar};
+use firmas::{Familia, Indicadores, Tienda, Tipo};
+use reglas::{Canal, ConjuntoReglas, compilador::compilar};
+
+const SI: Valor = Lectura::Presente(());
+const NO: Valor = Lectura::Ausente;
+const DUDA: Valor = Lectura::NoComprobable(Motivo::ErrorLectura);
+const PLAY: &str = "com.android.vending";
+const ADB: &str = "com.android.shell";
+const TIENDA: &str = "pe.ejemplo.tienda";
+
+/// Los accesos que comparten ESP-02 y TRO-01, más la ausencia de icono.
+const PELIGROSOS: [&str; 5] = [
+    "accesibilidad.activo",
+    "superposicion.declarado",
+    "notificaciones.activo",
+    "sms.concedido",
+    "app.sin_icono_visible",
+];
+
+struct SinAlmacen;
+
+impl AlmacenLineaBase for SinAlmacen {
+    fn leer(&self) -> Result<EstadoLineaBase, ErrorAlmacen> {
+        Ok(EstadoLineaBase::NoCreada)
+    }
+    fn guardar(&mut self, _: &LineaBase) -> Result<(), ErrorAlmacen> {
+        Ok(())
+    }
+    fn borrar(&mut self) -> Result<(), ErrorAlmacen> {
+        Ok(())
+    }
+}
+
+fn deteccion() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+fn reglas(canal: Canal) -> ConjuntoReglas {
+    let archivos: Vec<_> = std::fs::read_dir(deteccion().join("reglas"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|r| r.extension().is_some_and(|e| e == "yaml"))
+        .map(|r| {
+            let nombre = r.file_name().unwrap().to_str().unwrap().to_owned();
+            (nombre, std::fs::read(r).unwrap())
+        })
+        .collect();
+    compilar(
+        1,
+        canal,
+        archivos.iter().map(|(n, b)| (n.as_str(), b.as_slice())),
+    )
+    .unwrap()
+}
+
+fn huella<const N: usize>(par: &str) -> Huella<N> {
+    Huella::desde_hex(&par.repeat(N)).unwrap()
+}
+
+/// Los indicadores reales más una tienda inventada, porque todavía no hay ninguna aprobada.
+fn indicadores() -> Indicadores {
+    let leer = |ruta: &str| std::fs::read(deteccion().join("firmas").join(ruta)).unwrap();
+    let reales = importar(
+        1,
+        Fuentes {
+            espionaje: &leer("stalkerware-indicators/ioc.yaml"),
+            supervision: &leer("stalkerware-indicators/watchware.yaml"),
+            fuente: &leer("stalkerware-indicators/fuente.yaml"),
+            tiendas: &leer("tiendas.yaml"),
+        },
+    )
+    .unwrap();
+    let tienda = Tienda {
+        paquete: Paquete::nuevo(TIENDA).unwrap(),
+        certificados: BTreeSet::from([huella("d1")]),
+        admite_app_del_sistema: true,
+    };
+    Indicadores::nuevo(
+        1,
+        reales.atribucion().to_owned(),
+        reales.familias().to_vec(),
+        vec![tienda],
+    )
+    .unwrap()
+}
+
+/// App sin ningún acceso, instalada desde Play, con todas las señales leídas.
+fn app(paquete: &str, presentes: &[&str]) -> ObservacionApp {
+    let mut senales = Senales::default();
+    for id in IdSenal::todas().filter(|s| s.ambito() == Ambito::App && !s.es_derivada()) {
+        let presente = presentes.contains(&id.nombre().as_str())
+            || id == IdSenal::Rasgo(Rasgo::IniciadorDelSistema);
+        senales.fijar(id, if presente { SI } else { NO });
+    }
+    let play = Lectura::Presente(Paquete::nuevo(PLAY).unwrap());
+    ObservacionApp {
+        paquete: Paquete::nuevo(paquete).unwrap(),
+        version_codigo: Lectura::Presente(1),
+        etiqueta: Lectura::Ausente,
+        instalador: play.clone(),
+        iniciador: play,
+        iniciador_certificados_sha256: Lectura::Presente(BTreeSet::from([huella("e1")])),
+        certificados_sha256: Lectura::Presente(BTreeSet::from([huella("e2")])),
+        certificados_sha1: Lectura::Presente(BTreeSet::from([huella("e3")])),
+        senales,
+    }
+}
+
+fn peligrosa() -> ObservacionApp {
+    app("pe.ejemplo.app", &PELIGROSOS)
+}
+
+fn instalada_por(mut app: ObservacionApp, instalador: &str, iniciador: &str) -> ObservacionApp {
+    app.instalador = Lectura::Presente(Paquete::nuevo(instalador).unwrap());
+    app.iniciador = Lectura::Presente(Paquete::nuevo(iniciador).unwrap());
+    app
+}
+
+fn fijar(app: &mut ObservacionApp, senal: &str, valor: Valor) {
+    app.senales
+        .fijar(IdSenal::desde_nombre(senal).unwrap(), valor);
+}
+
+fn informe(app: ObservacionApp) -> InformeRevision {
+    let solicitud = SolicitudRevision {
+        apps: vec![app],
+        inventario: None,
+        dispositivo: None,
+        hoy: Fecha::desde_texto("2026-12-26").unwrap(),
+    };
+    revisar(
+        &reglas(Canal::Laboratorio),
+        &indicadores(),
+        &mut SinAlmacen,
+        solicitud,
+    )
+    .unwrap()
+}
+
+fn evaluar(app: ObservacionApp) -> InformeApp {
+    informe(app).apps.remove(0)
+}
+
+fn ids(informe: &InformeApp) -> Vec<&str> {
+    let hallazgos = informe.resultado.hallazgos.iter();
+    hallazgos.map(|h| h.regla.id.texto()).collect()
+}
+
+fn pendientes(informe: &InformeApp) -> Vec<&str> {
+    let reglas = informe.resultado.sin_comprobar.iter();
+    reglas.map(|r| r.regla.id.texto()).collect()
+}
+
+fn abre_p11(informe: &InformeApp) -> bool {
+    let mut hallazgos = informe.resultado.hallazgos.iter();
+    hallazgos.any(|h| h.clasificacion == Clasificacion::SoftwareEspia)
+}
+
+/// App con un paquete y un certificado de la familia.
+fn de_familia(familia: &Familia, accesos: &[&str]) -> ObservacionApp {
+    let paquete = familia.paquetes.first().unwrap();
+    let mut app = app(paquete.texto(), accesos);
+    app.certificados_sha1 =
+        Lectura::Presente(familia.certificados.iter().take(1).copied().collect());
+    app
+}
+
+fn familias(tipo: Tipo) -> Vec<Familia> {
+    let mut familias = indicadores().familias().to_vec();
+    familias.retain(|f| f.tipo == tipo && !f.paquetes.is_empty() && !f.certificados.is_empty());
+    familias
+}
+
+#[test]
+fn cada_familia_de_espionaje_confirmada_abre_p11_venga_de_donde_venga() {
+    let (reglas, indicadores) = (reglas(Canal::Publicacion), indicadores());
+    let familias = familias(Tipo::Espionaje);
+    assert_eq!(familias.len(), 106);
+    for familia in &familias {
+        for paquete in &familia.paquetes {
+            let mut app = de_familia(familia, &["app.app_del_sistema", "app.gestionada_por_mdm"]);
+            app.paquete = paquete.clone();
+            let solicitud = SolicitudRevision {
+                apps: vec![app],
+                inventario: None,
+                dispositivo: None,
+                hoy: Fecha::desde_texto("2026-12-26").unwrap(),
+            };
+            let r = revisar(&reglas, &indicadores, &mut SinAlmacen, solicitud).unwrap();
+            // Ser del sistema o del MDM no la descarta.
+            assert_eq!(ids(r.apps.first().unwrap()), ["ESP-01"]);
+        }
+    }
+}
+
+#[test]
+fn una_coincidencia_parcial_no_abre_p11() {
+    let familia = familias(Tipo::Espionaje).remove(0);
+    let mut solo_paquete = de_familia(&familia, &[]);
+    solo_paquete.certificados_sha1 = Lectura::Presente(BTreeSet::from([huella("e3")]));
+    let mut solo_certificado = de_familia(&familia, &[]);
+    solo_certificado.paquete = Paquete::nuevo("pe.ejemplo.app").unwrap();
+    for (app, esperado) in [(solo_paquete, "ESP-06"), (solo_certificado, "ESP-03")] {
+        let r = evaluar(app);
+        assert_eq!(ids(&r), [esperado]);
+        assert!(!abre_p11(&r));
+        assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
+    }
+}
+
+#[test]
+fn un_certificado_ilegible_deja_la_revision_incompleta() {
+    let familia = familias(Tipo::Espionaje).remove(0);
+    let mut app = de_familia(&familia, &[]);
+    app.certificados_sha1 = Lectura::NoComprobable(Motivo::ErrorLectura);
+    let r = informe(app);
+    assert!(r.incompleta());
+    let r = r.apps.first().unwrap();
+    assert_eq!(ids(r), ["ESP-06"]);
+    assert_eq!(pendientes(r), ["ESP-01", "ESP-03"]);
+    let falta = r.resultado.sin_comprobar.first().unwrap().faltan.first();
+    assert_eq!(
+        falta.unwrap().senal,
+        IdSenal::Identidad(Identidad::EspionajeConfirmado)
+    );
+}
+
+/// `WiseMo` y `FindMyKids` figuran en las dos listas: cuentan como supervisión.
+#[test]
+fn la_supervision_solo_anula_el_espionaje_confirmado() {
+    let supervision = familias(Tipo::Supervision);
+    assert_eq!(supervision.len(), 13);
+    for familia in &supervision {
+        let r = evaluar(de_familia(familia, &[]));
+        assert_eq!(ids(&r), ["ESP-04"]);
+        assert!(!abre_p11(&r));
+
+        // Con accesos peligrosos se mantienen los demás hallazgos.
+        let peligrosa = instalada_por(de_familia(familia, &PELIGROSOS), ADB, ADB);
+        let r = evaluar(peligrosa);
+        assert_eq!(ids(&r), ["TRO-01", "ESP-04", "ESP-02"]);
+        assert!(!abre_p11(&r));
+        assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
+    }
+    // Valen los datos de las dos listas, también los paquetes que solo publica la de espionaje.
+    let compartido = "9b48840cbf93379410172b4b85989624d2b33d59";
+    let find_my_kids = "2a57";
+    for (paquete, certificado) in [
+        ("com.wisemo.host.v10", compartido),
+        ("com.wisemo.wsmguest.v18", compartido),
+        ("org.findmykids.app", compartido),
+        ("org.findmykids.child", compartido),
+        ("org.findmykids.child", find_my_kids),
+    ] {
+        let mut app = app(paquete, &[]);
+        let huella = supervision
+            .iter()
+            .flat_map(|f| f.certificados.iter().copied())
+            .find(|c| c.to_string().starts_with(certificado))
+            .unwrap();
+        app.certificados_sha1 = Lectura::Presente(BTreeSet::from([huella]));
+        assert_eq!(ids(&evaluar(app)), ["ESP-04"], "{paquete} {certificado}");
+    }
+    let dobles: Vec<_> = indicadores()
+        .familias()
+        .iter()
+        .filter(|f| f.tipo == Tipo::EspionajeYSupervision)
+        .flat_map(|f| f.paquetes.clone())
+        .collect();
+    let de_supervision: BTreeSet<_> = supervision.iter().flat_map(|f| &f.paquetes).collect();
+    assert!(dobles.iter().all(|p| de_supervision.contains(p)));
+}
+
+/// La fuente no publica su certificado: no se confirma, pero tampoco se calla.
+#[test]
+fn una_supervision_sin_certificado_publicado_queda_pendiente() {
+    let mut sin_certificado = 0;
+    for familia in indicadores().familias() {
+        if familia.tipo != Tipo::Supervision || !familia.certificados.is_empty() {
+            continue;
+        }
+        sin_certificado += 1;
+        let r = evaluar(app(familia.paquetes.first().unwrap().texto(), &[]));
+        assert_eq!(ids(&r), Vec::<&str>::new());
+        assert_eq!(pendientes(&r), ["ESP-04"]);
+        assert_eq!(r.resultado.veredicto(), Veredicto::Incompleto);
+    }
+    assert_eq!(sin_certificado, 14);
+}
+
+/// `adb install -i` puede declarar a Google Play. Sin confirmación del sistema, la duda se informa.
+#[test]
+fn un_play_sin_confirmar_deja_pendientes_las_reglas() {
+    for iniciador in [
+        Lectura::Ausente,
+        Lectura::NoComprobable(Motivo::VersionAndroid),
+    ] {
+        let mut app = peligrosa();
+        app.iniciador = iniciador;
+        let r = evaluar(app);
+        assert_eq!(r.origen, Origen::NoComprobable);
+        assert_eq!(pendientes(&r), ["ACC-01", "ESP-02", "TRO-01"]);
+        assert!(r.resultado.incompleto());
+    }
+    let mut suplantada = peligrosa();
+    fijar(&mut suplantada, "app.iniciador_del_sistema", NO);
+    assert_eq!(ids(&evaluar(suplantada)), ["TRO-01", "ESP-02"]);
+}
+
+#[test]
+fn espionaje_y_troyano_a_la_vez_dan_la_guia_prudente() {
+    for (instalador, iniciador) in [
+        (ADB, ADB),
+        (PLAY, ADB),
+        ("pe.otra.tienda", "pe.otra.tienda"),
+    ] {
+        let r = evaluar(instalada_por(peligrosa(), instalador, iniciador));
+        assert_eq!(r.origen, Origen::Otro, "{instalador} {iniciador}");
+        assert_eq!(ids(&r), ["TRO-01", "ESP-02"]);
+        assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
+        assert!(!abre_p11(&r));
+        assert!(r.resultado.hallazgos.iter().all(|h| h.experimental));
+    }
+}
+
+#[test]
+fn el_troyano_solo_pide_cortar_la_conexion() {
+    let mut app = instalada_por(peligrosa(), ADB, ADB);
+    fijar(&mut app, "app.sin_icono_visible", NO);
+    let r = evaluar(app);
+    assert_eq!(ids(&r), ["TRO-01"]);
+    assert_eq!(r.resultado.guia(), Some(Guia::CortarConexionYLlamarAlBanco));
+}
+
+#[test]
+fn el_troyano_exige_leer_los_codigos_no_solo_pedirlo() {
+    let mut app = instalada_por(peligrosa(), ADB, ADB);
+    for (senal, valor) in [
+        ("sms.concedido", NO),
+        ("notificaciones.activo", NO),
+        ("sms.declarado", SI),
+        ("notificaciones.declarado", SI),
+        ("notificaciones.concedido", SI),
+    ] {
+        fijar(&mut app, senal, valor);
+    }
+    assert_eq!(ids(&evaluar(app)), Vec::<&str>::new());
+}
+
+#[test]
+fn una_tienda_verificada_rebaja_y_una_sin_verificar_no() {
+    let base = || {
+        let mut app = instalada_por(peligrosa(), TIENDA, TIENDA);
+        fijar(&mut app, "app.iniciador_del_sistema", NO);
+        app
+    };
+    let mut por_certificado = base();
+    por_certificado.iniciador_certificados_sha256 =
+        Lectura::Presente(BTreeSet::from([huella("d1")]));
+    let mut por_sistema = base();
+    fijar(&mut por_sistema, "app.iniciador_del_sistema", SI);
+    for app in [por_certificado.clone(), por_sistema] {
+        let r = evaluar(app);
+        assert_eq!(r.origen, Origen::TiendaFabricante);
+        assert_eq!(ids(&r), ["ESP-02", "TRO-01"]);
+        for h in &r.resultado.hallazgos {
+            assert!(h.rebajado);
+            assert_eq!(h.clasificacion, Clasificacion::Revisar);
+            assert_eq!(h.guia, Guia::Prudente);
+        }
+    }
+
+    // Solo el nombre, un certificado ajeno, un iniciador distinto o una lectura fallida no la verifican.
+    let iniciador_ajeno = instalada_por(por_certificado.clone(), TIENDA, ADB);
+    let mut iniciador_ilegible = por_certificado;
+    iniciador_ilegible.iniciador = Lectura::NoComprobable(Motivo::VersionAndroid);
+    let mut sistema_ilegible = base();
+    fijar(&mut sistema_ilegible, "app.iniciador_del_sistema", DUDA);
+    for app in [
+        base(),
+        iniciador_ajeno,
+        iniciador_ilegible,
+        sistema_ilegible,
+    ] {
+        let r = evaluar(app);
+        assert_eq!(r.origen, Origen::Otro);
+        assert_eq!(ids(&r), ["TRO-01", "ESP-02"]);
+        assert!(r.resultado.hallazgos.iter().all(|h| !h.rebajado));
+    }
+}
+
+#[test]
+fn una_app_de_play_con_accesos_potentes_solo_se_informa() {
+    let r = evaluar(peligrosa());
+    assert_eq!(r.origen, Origen::Play);
+    assert_eq!(ids(&r), ["ACC-01"]);
+    assert_eq!(r.resultado.gravedad(), Some(Gravedad::Informativa));
+    assert_eq!(r.resultado.guia(), Some(Guia::RevisarEnAjustes));
+    assert!(!abre_p11(&r));
+}
+
+#[test]
+fn sistema_y_mdm_se_excluyen_solo_si_se_comprueba() {
+    for senal in ["app.app_del_sistema", "app.gestionada_por_mdm"] {
+        let mut app = instalada_por(peligrosa(), ADB, ADB);
+        fijar(&mut app, senal, SI);
+        let r = evaluar(app.clone());
+        assert_eq!(ids(&r), Vec::<&str>::new());
+        assert_eq!(r.resultado.veredicto(), Veredicto::ConExclusiones);
+        // Un nombre que parece del sistema no basta, y no poder comprobarlo tampoco.
+        app.paquete = Paquete::nuevo("com.android.settings").unwrap();
+        for valor in [NO, DUDA] {
+            fijar(&mut app, senal, valor);
+            assert_eq!(ids(&evaluar(app.clone())), ["TRO-01", "ESP-02"]);
+        }
+    }
+}
+
+/// Si falta una señal necesaria, la regla no se descarta y el informe dice cuál faltó.
+#[test]
+fn una_senal_que_falta_deja_la_regla_pendiente() {
+    let mut sin_origen = peligrosa();
+    sin_origen.instalador = Lectura::Ausente;
+    sin_origen.iniciador = Lectura::NoComprobable(Motivo::VersionAndroid);
+    let r = informe(sin_origen);
+    assert!(r.incompleta());
+    let r = r.apps.first().unwrap();
+    assert_eq!(r.origen, Origen::Desconocido);
+    assert_eq!(pendientes(r), ["ACC-01", "ESP-02", "TRO-01"]);
+    assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
+
+    for senal in ["accesibilidad.activo", "superposicion.declarado"] {
+        let mut app = instalada_por(peligrosa(), ADB, ADB);
+        fijar(&mut app, senal, DUDA);
+        let r = evaluar(app);
+        let troyano = r
+            .resultado
+            .sin_comprobar
+            .iter()
+            .find(|p| p.regla.id.texto() == "TRO-01")
+            .unwrap();
+        let faltan: Vec<_> = troyano.faltan.iter().map(|f| f.senal.nombre()).collect();
+        assert_eq!(faltan, [senal]);
+        assert!(r.resultado.incompleto());
+    }
+}
+
+#[test]
+fn en_publicacion_no_hay_reglas_experimentales() {
+    let de = |canal| -> Vec<String> {
+        let conjunto = reglas(canal);
+        let ids = conjunto.reglas().iter().map(|r| r.id.to_string());
+        ids.collect()
+    };
+    assert_eq!(
+        de(Canal::Laboratorio),
+        [
+            "ACC-01", "ESP-01", "ESP-02", "ESP-03", "ESP-04", "ESP-06", "TRO-01"
+        ]
+    );
+    assert_eq!(
+        de(Canal::Publicacion),
+        ["ESP-01", "ESP-03", "ESP-04", "ESP-06"]
+    );
+}
+
+#[test]
+fn ningun_texto_afirma_un_robo_ni_garantiza_seguridad() {
+    for regla in reglas(Canal::Laboratorio).reglas() {
+        let rebaja = regla.tienda_verificada.iter();
+        let textos = [regla.titulo.as_str(), &regla.explicacion]
+            .into_iter()
+            .chain(rebaja.flat_map(|r| [r.titulo.as_str(), &r.explicacion]));
+        for texto in textos.map(str::to_lowercase) {
+            for prohibido in [
+                "robó",
+                "te robaron",
+                "es segura.",
+                "está limpio",
+                "es malware",
+            ] {
+                let negado = "no garantiza que sea segura";
+                assert!(!texto.replace(negado, "").contains(prohibido), "{texto}");
+            }
+        }
+        if regla.clasificacion == Clasificacion::TroyanoBancario {
+            assert!(regla.titulo.starts_with("Posible"));
+        }
+    }
+}

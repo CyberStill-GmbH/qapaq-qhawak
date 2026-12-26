@@ -1,0 +1,32 @@
+id: ESP-04
+version: 1
+estado: activa
+titulo: App de supervisión
+clasificacion: app_de_supervision
+gravedad: alta
+confianza: alta
+guia: pedir_ayuda_antes_de_desinstalar
+explicacion: >-
+  Esta app permite que otra persona supervise o controle el teléfono. Puede ser un control parental o un soporte
+  acordado. Si no la reconoces, pide ayuda antes de quitarla.
+falsos_positivos:
+  - Un control parental o un soporte remoto que la persona conoce y acepta.
+condicion:
+  senal: identidad.supervision_confirmada
+pruebas:
+  - nombre: paquete y certificado de una app de supervisión
+    caso: detecta
+    senales:
+      - { senal: identidad.supervision_confirmada, estado: presente }
+  - nombre: app sin relación con la lista
+    caso: legitimo
+    senales:
+      - { senal: identidad.supervision_confirmada, estado: ausente }
+  - nombre: el paquete coincide y el certificado no se pudo leer
+    caso: incompleto
+    senales:
+      - { senal: identidad.supervision_confirmada, estado: no_comprobable }
+escenarios:
+  espia_y_troyano: no_aplica
+  tienda_fabricante: no_aplica
+  supervision_con_accesos: detecta
