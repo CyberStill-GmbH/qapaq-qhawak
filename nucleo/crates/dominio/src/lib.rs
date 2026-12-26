@@ -2,6 +2,7 @@
 
 mod catalogo;
 mod error;
+mod explicacion;
 mod hallazgo;
 mod resumen;
 mod texto;
@@ -10,6 +11,7 @@ pub use catalogo::{
     clasificar, clasificar_lote, MARCA_ACCESIBILIDAD_CONOCIDA, MARCA_CONTROL_REMOTO,
 };
 pub use error::ErrorDominio;
+pub use explicacion::{explicar, guia, ExplicacionHallazgo, GuiaHallazgo};
 pub use hallazgo::{EstadoHallazgo, Gravedad, Hallazgo, TipoHallazgo};
 pub use resumen::{construir_resumen, ResumenRevision};
 pub use texto::{sanitizar_etiqueta, MAX_ETIQUETA, MAX_PAQUETE};

@@ -1,5 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="titulo_hallazgos">Hallazgos</string>
-    <string name="provisional_hallazgos">Pantalla provisional. El diseño P06 llega en la fase siguiente.</string>
+    <string name="filtro_por_revisar">Por revisar (%1$d)</string>
+    <string name="filtro_informativos">Informativos (%1$d)</string>
+    <string name="filtro_reconocidos">Reconocidos (%1$d)</string>
+    <plurals name="seccion_por_revisar">
+        <item quantity="one">%1$d hallazgo por revisar</item>
+        <item quantity="other">%1$d hallazgos por revisar</item>
+    </plurals>
+    <string name="seccion_informativos">Informativos (%1$d)</string>
+    <string name="vacio_por_revisar">No tienes hallazgos por revisar</string>
+    <string name="vacio_informativos">No hay hallazgos informativos</string>
+    <string name="vacio_reconocidos">No hay hallazgos reconocidos</string>
+    <string name="nunca_revisado_hallazgos">Aún no has revisado este teléfono</string>
+    <string name="error_hallazgos">No se pudieron leer los hallazgos.</string>
+    <string name="reintentar">Reintentar</string>
+    <string name="revisando_hallazgos">Revisando este teléfono…</string>
+    <string name="desliza_revisar">Toca aquí para revisar de nuevo</string>
+    <string name="titulo_detalle">Detalle del hallazgo</string>
+    <string name="gravedad_alta">Gravedad: Alta</string>
+    <string name="gravedad_media">Gravedad: Media</string>
+    <string name="gravedad_informativa">Gravedad: Informativa</string>
+    <string name="que_hacer">Qué hacer</string>
+    <string name="por_que_importa">Por qué importa</string>
+    <string name="evidencia_tecnica">Evidencia técnica</string>
+    <string name="mostrar_evidencia">Mostrar evidencia técnica</string>
+    <string name="ocultar_evidencia">Ocultar evidencia técnica</string>
+    <string name="resolver">Resolver</string>
+    <string name="reconocer">Reconozco esta app</string>
+    <string name="reconocer_hallazgo">Reconozco este hallazgo</string>
+    <string name="confirmar_reconocer">Dejaremos de marcarlo mientras no cambie.</string>
+    <string name="confirmar">Confirmar</string>
+    <string name="cancelar">Cancelar</string>
+    <string name="deshacer">Deshacer</string>
+    <string name="cerrar">Cerrar</string>
+    <string name="reconocido_aviso">Quedó en Reconocidos mientras no cambie.</string>
+    <string name="volver_a_marcar">Volver a marcar para revisar</string>
+    <string name="titulo_guia">Guía para resolver</string>
+    <string name="pestana_android">Android (general)</string>
+    <string name="pestana_samsung">Samsung</string>
+    <string name="pestana_xiaomi">Xiaomi</string>
+    <string name="sin_verificar">Pasos de este fabricante sin verificar en un equipo real.</string>
+    <string name="abrir_ajustes">Abrir Ajustes</string>
+    <string name="volver_a_comprobar">Volver a comprobar</string>
+    <string name="comprobando">Comprobando…</string>
+    <string name="aviso_volver">Cuando termines, vuelve a Qhawak y realiza una nueva comprobación.</string>
+    <string name="no_abrir_ajustes">No se pudo abrir Ajustes.</string>
+    <string name="sigue_presente">El hallazgo sigue presente.</string>
+    <string name="resuelto">Este hallazgo ya no aparece en la revisión.</string>
+    <string name="volver_a_hallazgos">Volver a Hallazgos</string>
+    <string name="avisos">Avisos</string>
 </resources>

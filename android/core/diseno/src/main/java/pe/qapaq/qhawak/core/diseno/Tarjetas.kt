@@ -2,11 +2,13 @@ package pe.qapaq.qhawak.core.diseno
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -159,8 +161,30 @@ fun EstadoCargando(texto: String) {
 }
 
 @Composable
-fun BarraSuperior(titulo: String) {
-    Text(titulo, color = ColorQhawak.textoPrincipal)
+fun BarraSuperior(titulo: String, alVolver: (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = MedidaQhawak.tactil),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (alVolver != null) {
+            val atras = stringResource(R.string.atras)
+            Box(
+                Modifier
+                    .size(MedidaQhawak.tactil)
+                    .semantics { contentDescription = atras }
+                    .clickable(role = Role.Button, onClick = alVolver),
+                contentAlignment = Alignment.Center,
+            ) {
+                IconoLinea(IconoQhawak.Atras, ColorQhawak.textoPrincipal)
+            }
+        }
+        Text(
+            titulo,
+            color = ColorQhawak.textoPrincipal,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f),
+        )
+    }
 }
 
 @Composable

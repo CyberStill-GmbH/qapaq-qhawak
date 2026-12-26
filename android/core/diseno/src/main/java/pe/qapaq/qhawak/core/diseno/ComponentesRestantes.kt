@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -57,20 +59,51 @@ fun SelectorSegmentado(izquierda: String, derecha: String, izquierdaActiva: Bool
 fun PastillasFiltro(opciones: List<String>, activa: Int, alElegir: (Int) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(MedidaQhawak.base)) {
         opciones.forEachIndexed { i, texto ->
-            FilterChip(selected = i == activa, onClick = { alElegir(i) }, label = { Text(texto) })
+            FilterChip(
+                selected = i == activa,
+                onClick = { alElegir(i) },
+                label = { Text(texto) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = ColorQhawak.superficie,
+                    labelColor = ColorQhawak.textoPrincipal,
+                    selectedContainerColor = ColorQhawak.primario,
+                    selectedLabelColor = ColorQhawak.sobrePrimario,
+                ),
+            )
         }
     }
 }
 
 @Composable
 fun PestanasSubrayadas(opciones: List<String>, activa: Int, alElegir: (Int) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(MedidaQhawak.relleno)) {
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(MedidaQhawak.relleno),
+    ) {
         opciones.forEachIndexed { i, texto ->
-            Text(
-                texto,
-                color = if (i == activa) ColorQhawak.primario else ColorQhawak.textoSecundario,
-                modifier = Modifier.padding(vertical = MedidaQhawak.base),
-            )
+            val activaAhora = i == activa
+            Column(
+                Modifier
+                    .width(IntrinsicSize.Max)
+                    .heightIn(min = MedidaQhawak.tactil)
+                    .semantics {
+                        selected = activaAhora
+                    }
+                    .clickable(role = Role.Tab) { alElegir(i) }
+                    .padding(vertical = MedidaQhawak.base),
+            ) {
+                Text(
+                    texto,
+                    color = if (activaAhora) ColorQhawak.primario else ColorQhawak.textoSecundario,
+                )
+                Box(
+                    Modifier
+                        .padding(top = MedidaQhawak.base)
+                        .height(MedidaQhawak.base)
+                        .fillMaxWidth()
+                        .background(if (activaAhora) ColorQhawak.primario else ColorQhawak.fondo),
+                )
+            }
         }
     }
 }
@@ -82,9 +115,23 @@ fun CampoTexto(valor: String, etiqueta: String, alCambiar: (String) -> Unit) {
 
 @Composable
 fun ListaPasos(pasos: List<String>) {
-    Column(verticalArrangement = Arrangement.spacedBy(MedidaQhawak.entreTarjetas)) {
+    Column {
         pasos.forEachIndexed { i, paso ->
-            Text("${i + 1}. $paso", color = ColorQhawak.textoPrincipal)
+            Row(Modifier.fillMaxWidth().padding(vertical = MedidaQhawak.base)) {
+                Box(
+                    Modifier
+                        .size(MedidaQhawak.tactil)
+                        .background(ColorQhawak.superficie, shape = androidx.compose.foundation.shape.CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("${i + 1}", color = ColorQhawak.primario, style = MaterialTheme.typography.titleMedium)
+                }
+                Text(
+                    paso,
+                    color = ColorQhawak.textoPrincipal,
+                    modifier = Modifier.padding(start = MedidaQhawak.entreTarjetas, top = MedidaQhawak.relleno),
+                )
+            }
         }
     }
 }

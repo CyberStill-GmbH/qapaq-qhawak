@@ -26,7 +26,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import pe.qapaq.qhawak.adaptadores.almacenamiento.PreferenciasLocales
 import pe.qapaq.qhawak.adaptadores.almacenamiento.RepositorioRevisionLocal
+import pe.qapaq.qhawak.adaptadores.sistema.CacheIconosApp
 import pe.qapaq.qhawak.adaptadores.sistema.RecolectorObservacion
+import pe.qapaq.qhawak.adaptadores.sistema.intentDetalles
+import pe.qapaq.qhawak.adaptadores.sistema.intentarAbrir
 import pe.qapaq.qhawak.core.diseno.BarraNavegacion
 import pe.qapaq.qhawak.core.diseno.ColorQhawak
 import pe.qapaq.qhawak.core.diseno.PantallaProvisional
@@ -38,7 +41,13 @@ import pe.qapaq.qhawak.core.navegacion.PoliticaVentanaSegura
 import pe.qapaq.qhawak.core.navegacion.Rutas
 import pe.qapaq.qhawak.funcionalidades.accesos.AccesosProvisionalPantalla
 import pe.qapaq.qhawak.funcionalidades.ajustes.AjustesProvisionalPantalla
-import pe.qapaq.qhawak.funcionalidades.hallazgos.HallazgosProvisionalPantalla
+import pe.qapaq.qhawak.funcionalidades.hallazgos.DetalleHallazgoPantalla
+import pe.qapaq.qhawak.funcionalidades.hallazgos.DetalleViewModel
+import pe.qapaq.qhawak.funcionalidades.hallazgos.FiltroHallazgos
+import pe.qapaq.qhawak.funcionalidades.hallazgos.GuiaHallazgoPantalla
+import pe.qapaq.qhawak.funcionalidades.hallazgos.GuiaViewModel
+import pe.qapaq.qhawak.funcionalidades.hallazgos.HallazgosViewModel
+import pe.qapaq.qhawak.funcionalidades.hallazgos.ListaHallazgosPantalla
 import pe.qapaq.qhawak.funcionalidades.inicio.AccionesInicio
 import pe.qapaq.qhawak.funcionalidades.inicio.InicioPantalla
 import pe.qapaq.qhawak.funcionalidades.inicio.InicioViewModel
@@ -55,6 +64,7 @@ class MainActivity : ComponentActivity() {
         window.decorView.filterTouchesWhenObscured = true
         val recolector = RecolectorObservacion(applicationContext)
         val revision = RepositorioRevisionLocal(applicationContext)
+        val iconos = CacheIconosApp(applicationContext)
         PreferenciasLocales(applicationContext)
         setContent {
             TemaQhawak {
@@ -63,6 +73,7 @@ class MainActivity : ComponentActivity() {
                 val nav = rememberNavController()
                 val entrada by nav.currentBackStackEntryAsState()
                 val ruta = entrada?.destination?.route ?: Rutas.INICIO
+                val hallazgosVm: HallazgosViewModel = viewModel(factory = HallazgosFactory(recolector, revision))
                 DisposableEffect(nav) {
                     val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
                         window.aplicarVentanaSegura(PoliticaVentanaSegura.requiere(destination.route))
@@ -83,9 +94,6 @@ class MainActivity : ComponentActivity() {
                 val indice = Rutas.pestanas.indexOf(ruta).coerceAtLeast(0)
                 val enPestana = Rutas.pestanas.contains(ruta)
                 val avisos = stringResource(R.string.destino_avisos)
-                val detalle = stringResource(R.string.destino_detalle)
-                val porRevisar = stringResource(R.string.destino_por_revisar)
-                val reconocidos = stringResource(R.string.destino_reconocidos)
                 Scaffold(
                     containerColor = ColorQhawak.fondo,
                     bottomBar = {
@@ -119,9 +127,11 @@ class MainActivity : ComponentActivity() {
                             )
                             val estado by vm.estado.collectAsState()
                             var revisaba by remember { mutableStateOf(false) }
+                            LaunchedEffect(Unit) { vm.recargar() }
                             LaunchedEffect(estado.cargando, estado.resumen, estado.error) {
                                 if (revisaba && !estado.cargando && estado.error == null && estado.resumen != null) {
                                     confirmar()
+                                    hallazgosVm.cargar()
                                 }
                                 revisaba = estado.cargando
                             }
@@ -133,9 +143,13 @@ class MainActivity : ComponentActivity() {
                                     AccionesInicio(
                                         alRevisar = vm::revisar,
                                         alAbrirUrgente = {
-                                            if (estado.unSoloUrgente()) {
-                                                nav.navigate(Rutas.provisional(detalle))
+                                            val unico = estado.hallazgos.singleOrNull {
+                                                it.gravedad == "alta" && it.estado == "por_revisar"
+                                            }
+                                            if (estado.unSoloUrgente() && unico != null) {
+                                                nav.navigate(Rutas.detalle(unico.id))
                                             } else {
+                                                hallazgosVm.filtrar(FiltroHallazgos.PorRevisar)
                                                 nav.navigate(Rutas.HALLAZGOS)
                                             }
                                         },
@@ -146,14 +160,131 @@ class MainActivity : ComponentActivity() {
                                                 restoreState = true
                                             }
                                         },
-                                        alAbrirPorRevisar = { nav.navigate(Rutas.provisional(porRevisar)) },
-                                        alAbrirReconocidos = { nav.navigate(Rutas.provisional(reconocidos)) },
+                                        alAbrirPorRevisar = {
+                                            hallazgosVm.filtrar(FiltroHallazgos.PorRevisar)
+                                            nav.navigate(Rutas.HALLAZGOS) {
+                                                popUpTo(Rutas.INICIO) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        },
+                                        alAbrirReconocidos = {
+                                            hallazgosVm.filtrar(FiltroHallazgos.Reconocidos)
+                                            nav.navigate(Rutas.HALLAZGOS) {
+                                                popUpTo(Rutas.INICIO) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        },
                                         alAbrirAvisos = { nav.navigate(Rutas.provisional(avisos)) },
                                     ),
                                 )
                             }
                         }
-                        composable(Rutas.HALLAZGOS) { HallazgosProvisionalPantalla() }
+                        composable(Rutas.HALLAZGOS) {
+                            val estadoHallazgos by hallazgosVm.estado.collectAsState()
+                            LaunchedEffect(Unit) { hallazgosVm.cargar() }
+                            ListaHallazgosPantalla(
+                                estadoHallazgos,
+                                alFiltrar = hallazgosVm::filtrar,
+                                alAbrir = { hallazgo ->
+                                    if (hallazgo.abreAlertaEspia) {
+                                        nav.navigate(Rutas.provisional("Alerta"))
+                                    } else {
+                                        nav.navigate(Rutas.detalle(hallazgo.id))
+                                    }
+                                },
+                                alReintentar = hallazgosVm::cargar,
+                                alRevisar = hallazgosVm::revisar,
+                                alAbrirAvisos = { nav.navigate(Rutas.provisional(avisos)) },
+                                alDeshacer = hallazgosVm::deshacer,
+                                alOcultarDeshacer = hallazgosVm::ocultarDeshacer,
+                                iconoApp = { paquete -> IconoAppVisible(paquete, iconos) },
+                            )
+                        }
+                        composable(
+                            Rutas.DETALLE,
+                            arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                            enterTransition = { TransicionesQhawak.entradaDetalle(reducido) },
+                            exitTransition = { TransicionesQhawak.salidaDetalle(reducido) },
+                            popEnterTransition = { TransicionesQhawak.entradaAlVolver(reducido) },
+                            popExitTransition = { TransicionesQhawak.salidaAlVolver(reducido) },
+                        ) { entradaDetalle ->
+                            val id = Rutas.idDesdeRuta(entradaDetalle.arguments?.getString("id").orEmpty())
+                            val vm: DetalleViewModel = viewModel(
+                                key = id,
+                                factory = DetalleFactory(id, revision),
+                            )
+                            val estado by vm.estado.collectAsState()
+                            DetalleHallazgoPantalla(
+                                estado.detalle,
+                                estado.cargando,
+                                estado.error,
+                                alVolver = { nav.popBackStack() },
+                                alResolver = { nav.navigate(Rutas.guia(id)) },
+                                alReconocer = {
+                                    vm.reconocer { reconocido ->
+                                        confirmar()
+                                        hallazgosVm.ofrecerDeshacer(reconocido)
+                                        hallazgosVm.cargar()
+                                        nav.popBackStack()
+                                    }
+                                },
+                                alVolverAMarcar = vm::volverAMarcar,
+                                alReintentar = vm::cargar,
+                                iconoApp = { paquete -> IconoAppVisible(paquete, iconos) },
+                            )
+                        }
+                        composable(
+                            Rutas.GUIA,
+                            arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                            enterTransition = { TransicionesQhawak.entradaDetalle(reducido) },
+                            exitTransition = { TransicionesQhawak.salidaDetalle(reducido) },
+                            popEnterTransition = { TransicionesQhawak.entradaAlVolver(reducido) },
+                            popExitTransition = { TransicionesQhawak.salidaAlVolver(reducido) },
+                        ) { entradaGuia ->
+                            val id = Rutas.idDesdeRuta(entradaGuia.arguments?.getString("id").orEmpty())
+                            val vm: GuiaViewModel = viewModel(
+                                key = "guia-$id",
+                                factory = GuiaFactory(id, fabricanteInicial(), recolector, revision),
+                            )
+                            val estado by vm.estado.collectAsState()
+                            LaunchedEffect(estado.resultado) {
+                                if (estado.resultado != pe.qapaq.qhawak.funcionalidades.hallazgos.ResultadoComprobacion.Ninguno) {
+                                    hallazgosVm.cargar()
+                                }
+                            }
+                            val noAbrir = stringResource(pe.qapaq.qhawak.funcionalidades.hallazgos.R.string.no_abrir_ajustes)
+                            GuiaHallazgoPantalla(
+                                estado.guia,
+                                estado.cargando,
+                                estado.comprobando,
+                                estado.fabricante,
+                                estado.mensajeAjustes,
+                                estado.resultado,
+                                estado.error,
+                                alVolver = { nav.popBackStack() },
+                                alElegirFabricante = vm::elegirFabricante,
+                                alAbrirAjustes = {
+                                    val paquete = estado.guia?.paquete
+                                    val abiertoFicha = paquete != null && intentarAbrir(
+                                        packageManager,
+                                        { startActivity(it) },
+                                        intentDetalles(paquete),
+                                    )
+                                    val abierto = abiertoFicha || intentarAbrir(
+                                        packageManager,
+                                        { startActivity(it) },
+                                        android.content.Intent(android.provider.Settings.ACTION_SETTINGS),
+                                    )
+                                    vm.informarAjustes(if (abierto) null else noAbrir)
+                                },
+                                alVolverAComprobar = vm::volverAComprobar,
+                                alVolverAHallazgos = {
+                                    nav.popBackStack(Rutas.HALLAZGOS, inclusive = false)
+                                },
+                            )
+                        }
                         composable(Rutas.ACCESOS) { AccesosProvisionalPantalla() }
                         composable(Rutas.AJUSTES) { AjustesProvisionalPantalla() }
                         composable(
@@ -171,5 +302,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+private fun fabricanteInicial(): Int {
+    val marca = android.os.Build.MANUFACTURER.lowercase()
+    return when {
+        marca.contains("samsung") -> 1
+        marca.contains("xiaomi") || marca.contains("redmi") || marca.contains("poco") -> 2
+        else -> 0
     }
 }

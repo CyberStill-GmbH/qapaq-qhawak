@@ -4,15 +4,15 @@ Diferencias entre el código y `docs/diseno/PROMPT_MAESTRO.md`. Este archivo reg
 
 Prioridad del prompt cuando algo no coincide: correcciones de la sección 2, luego la ficha, luego la imagen.
 
-P05 Inicio ya tiene pantalla propia. P06, P09 y P10 no están implementadas. El resto de P01–P13 sigue provisional o ausente.
+P05, P06, P09 y P10 tienen pantalla propia. P01 usa la API SplashScreen. El resto de P02–P04, P07, P08 y P11–P13 sigue provisional o ausente.
 
 ## Alcance
 
 | Ficha o regla | Código |
 | --- | --- |
-| Recorrido principal: P05, P06, P09, P10 | P05 está en `InicioPantalla`. Hallazgos sigue en `HallazgosProvisionalPantalla`. No hay rutas de P09 ni P10. |
-| Destinos sin diseño: ruta, título y botón atrás | `MainActivity` registra `Rutas.PROVISIONAL` y muestra `PantallaProvisional`. Desde Inicio se abren Avisos, Detalle del hallazgo, Hallazgos por revisar y Reconocidos. |
-| Documentar cada pantalla aprobada | Existe `docs/diseno/pantallas/P05-inicio.md`. No hay fichas de las demás pantallas. |
+| Recorrido principal: P05, P06, P09, P10 | P05 en `InicioPantalla`. P06 en `ListaHallazgosPantalla`. P09 en `DetalleHallazgoPantalla`. P10 en `GuiaHallazgoPantalla`. |
+| Destinos sin diseño: ruta, título y botón atrás | `MainActivity` registra `Rutas.PROVISIONAL`. La campana abre Avisos. Por revisar y Reconocidos abren P06 con el filtro correspondiente. |
+| Documentar cada pantalla aprobada | Fichas en `docs/diseno/pantallas/` para P05, P06, P09 y P10. |
 
 ## Arranque y variantes
 
@@ -66,12 +66,13 @@ Si la revisión está incompleta y una métrica vale 0, esa métrica muestra «N
 
 | Ficha | Código |
 | --- | --- |
-| P06 lista, filtros, pull-to-refresh, detalle o P11 | Título «Hallazgos» y texto provisional en `HallazgosProvisional.kt`. |
+| P06 lista, filtros, pull-to-refresh, detalle o P11 | Lista, pastillas y campana. Revisar de nuevo se pide con un toque, no con el gesto de deslizar. Un hallazgo con `abreAlertaEspia` abre el provisional de alerta. Hoy esa marca permanece en falso. |
 | P07 categorías y cantidades | Título «Apps y accesos» y texto provisional. |
 | P08 vigilancia y filas | Título «Ajustes» y texto provisional. Sin «Mi organización». |
-| P09 y P10 | Sin ruta propia. El detalle desde Inicio usa `PantallaProvisional`. |
+| P09 tres bloques de la imagen | El encargo de acabado pide qué hacer, por qué importa y evidencia técnica al desplegar. Esos textos salen de `dominio::explicar`. |
+| P10 pasos de desinstalación de la imagen | La guía prudente abre Ajustes primero y no empieza por desinstalar. Samsung y Xiaomi quedan sin verificar. |
 
-Los hallazgos sí se calculan y se guardan al revisar desde Inicio. Esas tres pestañas no los leen.
+P06 lee la misma revisión guardada que Inicio.
 
 ## Sistema de diseño
 

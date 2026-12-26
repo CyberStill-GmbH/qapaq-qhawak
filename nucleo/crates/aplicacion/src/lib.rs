@@ -109,7 +109,18 @@ where
     }
     let _ = reloj.ahora_epoch_ms();
     observador.etapa(EtapaRevision::Evaluando);
-    let hallazgos = motor.evaluar(&observacion)?;
+    let mut hallazgos = motor.evaluar(&observacion)?;
+    if let Some((_, previos)) = repo.ultimos()? {
+        for hallazgo in &mut hallazgos {
+            if previos.iter().any(|previo| {
+                previo.id == hallazgo.id
+                    && previo.estado == dominio::EstadoHallazgo::Reconocido
+                    && previo.detalle == hallazgo.detalle
+            }) {
+                hallazgo.estado = dominio::EstadoHallazgo::Reconocido;
+            }
+        }
+    }
     observador.etapa(EtapaRevision::Guardando);
     repo.guardar(observacion.instante_epoch_ms, &hallazgos)?;
     let resumen = construir_resumen(observacion.instante_epoch_ms, &hallazgos, false);
@@ -133,6 +144,89 @@ pub fn listar_hallazgos<R: RepositorioHallazgos>(
         return Err(ErrorAplicacion::SinRevision);
     };
     Ok(hallazgos)
+}
+
+pub fn restaurar_revision<R: RepositorioHallazgos>(
+    repo: &mut R,
+    instante_epoch_ms: i64,
+    hallazgos: &[Hallazgo],
+) -> Result<(), ErrorAplicacion> {
+    repo.guardar(instante_epoch_ms, hallazgos)
+}
+
+pub fn obtener_detalle<R: RepositorioHallazgos>(
+    repo: &R,
+    id: &str,
+) -> Result<(Hallazgo, dominio::ExplicacionHallazgo), ErrorAplicacion> {
+    let hallazgo = buscar(repo, id)?;
+    let explicacion = dominio::explicar(&hallazgo);
+    Ok((hallazgo, explicacion))
+}
+
+pub fn obtener_guia<R: RepositorioHallazgos>(
+    repo: &R,
+    id: &str,
+    fabricante: &str,
+) -> Result<(dominio::GuiaHallazgo, Option<String>), ErrorAplicacion> {
+    let hallazgo = buscar(repo, id)?;
+    Ok((
+        dominio::guia(&hallazgo, fabricante),
+        hallazgo.paquete.clone(),
+    ))
+}
+
+/// Tras una revisión nueva, indica si el hallazgo sigue pidiendo atención.
+pub fn hallazgo_sigue_presente<R: RepositorioHallazgos>(
+    repo: &R,
+    id: &str,
+) -> Result<bool, ErrorAplicacion> {
+    let Some((_, hallazgos)) = repo.ultimos()? else {
+        return Err(ErrorAplicacion::SinRevision);
+    };
+    Ok(hallazgos.iter().any(|hallazgo| {
+        hallazgo.id == id
+            && matches!(
+                hallazgo.estado,
+                dominio::EstadoHallazgo::PorRevisar | dominio::EstadoHallazgo::NoComprobable
+            )
+    }))
+}
+
+pub fn reconocer_hallazgo<R: RepositorioHallazgos>(
+    repo: &mut R,
+    id: &str,
+) -> Result<ResumenRevision, ErrorAplicacion> {
+    cambiar_estado(repo, id, dominio::EstadoHallazgo::Reconocido)
+}
+
+pub fn volver_a_revisar_hallazgo<R: RepositorioHallazgos>(
+    repo: &mut R,
+    id: &str,
+) -> Result<ResumenRevision, ErrorAplicacion> {
+    cambiar_estado(repo, id, dominio::EstadoHallazgo::PorRevisar)
+}
+
+fn buscar<R: RepositorioHallazgos>(repo: &R, id: &str) -> Result<Hallazgo, ErrorAplicacion> {
+    listar_hallazgos(repo)?
+        .into_iter()
+        .find(|hallazgo| hallazgo.id == id)
+        .ok_or(ErrorAplicacion::SinRevision)
+}
+
+fn cambiar_estado<R: RepositorioHallazgos>(
+    repo: &mut R,
+    id: &str,
+    estado: dominio::EstadoHallazgo,
+) -> Result<ResumenRevision, ErrorAplicacion> {
+    let Some((instante, mut hallazgos)) = repo.ultimos()? else {
+        return Err(ErrorAplicacion::SinRevision);
+    };
+    let Some(hallazgo) = hallazgos.iter_mut().find(|hallazgo| hallazgo.id == id) else {
+        return Err(ErrorAplicacion::SinRevision);
+    };
+    hallazgo.estado = estado;
+    repo.guardar(instante, &hallazgos)?;
+    Ok(construir_resumen(instante, &hallazgos, false))
 }
 
 #[cfg(test)]
@@ -192,6 +286,20 @@ mod tests {
         let resumen = obtener_resumen(&repo).expect("resumen");
         assert_eq!(resultado.resumen, resumen);
         assert_eq!(resumen.reconocidos, 0);
+    }
+
+    #[test]
+    fn reconocer_saca_el_hallazgo_de_por_revisar() {
+        let mut repo = RepoMemoria { datos: None };
+        let mut observacion = observacion();
+        observacion.depuracion_usb = dominio::LecturaAjuste::Activada;
+        ejecutar_revision(observacion, &mut repo, &RelojFijo).expect("revision");
+        let resumen = reconocer_hallazgo(&mut repo, "depuracion-usb").expect("reconocer");
+        assert_eq!(resumen.reconocidos, 1);
+        assert!(!hallazgo_sigue_presente(&repo, "depuracion-usb").expect("sigue"));
+        let resumen = volver_a_revisar_hallazgo(&mut repo, "depuracion-usb").expect("volver");
+        assert_eq!(resumen.reconocidos, 0);
+        assert!(hallazgo_sigue_presente(&repo, "depuracion-usb").expect("sigue"));
     }
 
     #[test]

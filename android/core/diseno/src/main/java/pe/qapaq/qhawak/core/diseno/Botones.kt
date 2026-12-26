@@ -52,10 +52,11 @@ fun BotonPrincipal(texto: String, modifier: Modifier = Modifier, habilitado: Boo
 }
 
 @Composable
-fun BotonContorno(texto: String, modifier: Modifier = Modifier, alPulsar: () -> Unit) {
+fun BotonContorno(texto: String, modifier: Modifier = Modifier, habilitado: Boolean = true, alPulsar: () -> Unit) {
     val interaccion = remember { MutableInteractionSource() }
     OutlinedButton(
         onClick = alPulsar,
+        enabled = habilitado,
         modifier = modifier.fillMaxWidth().height(MedidaQhawak.botonAlto).respuestaAlPulsar(interaccion),
         shape = forma,
         interactionSource = interaccion,

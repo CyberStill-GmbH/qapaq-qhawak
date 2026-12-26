@@ -140,7 +140,54 @@ impl ResumenFfi {
     }
 }
 
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct DetalleFfi {
+    pub hallazgo: HallazgoFfi,
+    pub que_hacer: String,
+    pub por_que_importa: String,
+    pub evidencia: String,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct GuiaFfi {
+    pub titulo: String,
+    pub pasos: Vec<String>,
+    pub fabricante_sin_verificar: bool,
+    pub paquete: Option<String>,
+}
+
 impl HallazgoFfi {
+    pub fn hacia_dominio(self) -> Result<Hallazgo, String> {
+        Ok(Hallazgo {
+            id: self.id,
+            tipo: match self.tipo.as_str() {
+                "app" => TipoHallazgo::App,
+                "configuracion" => TipoHallazgo::Configuracion,
+                "acceso" => TipoHallazgo::Acceso,
+                _ => return Err("Tipo de hallazgo desconocido.".into()),
+            },
+            estado: match self.estado.as_str() {
+                "por_revisar" => EstadoHallazgo::PorRevisar,
+                "informativo" => EstadoHallazgo::Informativo,
+                "reconocido" => EstadoHallazgo::Reconocido,
+                "correcto" => EstadoHallazgo::Correcto,
+                "no_comprobable" => EstadoHallazgo::NoComprobable,
+                _ => return Err("Estado de hallazgo desconocido.".into()),
+            },
+            gravedad: match self.gravedad.as_str() {
+                "alta" => Gravedad::Alta,
+                "media" => Gravedad::Media,
+                "informativa" => Gravedad::Informativa,
+                _ => return Err("Gravedad de hallazgo desconocida.".into()),
+            },
+            titulo: self.titulo,
+            detalle: self.detalle,
+            paquete: self.paquete,
+            nombre_app: self.nombre_app,
+            abre_alerta_espia: self.abre_alerta_espia,
+        })
+    }
+
     pub fn desde(hallazgo: &Hallazgo) -> Self {
         Self {
             id: hallazgo.id.clone(),

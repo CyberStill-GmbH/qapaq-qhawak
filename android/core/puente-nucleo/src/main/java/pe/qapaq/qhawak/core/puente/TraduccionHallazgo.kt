@@ -15,3 +15,15 @@ fun uniffi.qhawak.HallazgoFfi.aHallazgoPuente() = HallazgoPuente(
     nombreApp = nombreApp,
     abreAlertaEspia = abreAlertaEspia,
 )
+
+fun HallazgoPuente.aHallazgoFfi() = uniffi.qhawak.HallazgoFfi(
+    id = id,
+    tipo = tipo,
+    estado = estado,
+    gravedad = gravedad,
+    titulo = titulo,
+    detalle = detalle,
+    paquete = paquete,
+    nombreApp = nombreApp,
+    abreAlertaEspia = abreAlertaEspia,
+)

@@ -11,11 +11,11 @@ Lista de lo que el prompt maestro pide y el código todavía no tiene. P05 Inici
 | P03 | Versión gestionada | `docs/diseno/referencia/pantallas/03-bienvenida-gestionada.png` | No hay ruta. Solo aplica a `gestionada`. |
 | P04 | Inicio de sesión | `docs/diseno/referencia/pantallas/04-inicio-sesion.png` | No hay ruta ni adaptador de identidad. |
 | P05 | Inicio | `docs/diseno/referencia/pantallas/05-inicio.png` | Implementada en `InicioPantalla`. Ficha: [P05-inicio.md](pantallas/P05-inicio.md). Diferencias: [desviaciones.md](desviaciones.md). |
-| P06 | Hallazgos | `docs/diseno/referencia/pantallas/06-hallazgos.png` | Sustituida por `HallazgosProvisionalPantalla`, sin lista. |
+| P06 | Hallazgos | `docs/diseno/referencia/pantallas/06-hallazgos.png` | Lista en `ListaHallazgosPantalla`. Ficha: [P06-hallazgos.md](pantallas/P06-hallazgos.md). |
 | P07 | Apps y accesos | `docs/diseno/referencia/pantallas/07-apps-accesos.png` | Sustituida por `AccesosProvisionalPantalla`, sin categorías. |
 | P08 | Ajustes | `docs/diseno/referencia/pantallas/08-ajustes.png` | Sustituida por `AjustesProvisionalPantalla`, sin filas. |
-| P09 | Detalle del hallazgo | `docs/diseno/referencia/pantallas/09-detalle-hallazgo.png` | No hay pantalla. Un urgente en Inicio abre `PantallaProvisional` con título «Detalle del hallazgo». |
-| P10 | Guía para resolver | `docs/diseno/referencia/pantallas/10-guia-resolver.png` | No hay ruta. `AjustesSistema.kt` ya resuelve intents de Ajustes y ninguna pantalla los usa. |
+| P09 | Detalle del hallazgo | `docs/diseno/referencia/pantallas/09-detalle-hallazgo.png` | `DetalleHallazgoPantalla`. Ficha: [P09-detalle.md](pantallas/P09-detalle.md). |
+| P10 | Guía para resolver | `docs/diseno/referencia/pantallas/10-guia-resolver.png` | `GuiaHallazgoPantalla`. Ficha: [P10-guia.md](pantallas/P10-guia.md). |
 | P11 | Alerta de software espía | `docs/diseno/referencia/pantallas/11-alerta-software-espia.png` | No hay ruta. `abre_alerta_espia` permanece en `false`. `AGENTS.md` pide no abrir P11 hasta aprobar la tabla de señales. |
 | P12 | Mi organización | `docs/diseno/referencia/pantallas/12-mi-organizacion.png` | No hay ruta. Solo `gestionada`. |
 | P13 | Vincular con mi organización | `docs/diseno/referencia/pantallas/13-vincular-codigo-qr.png` | No hay ruta. La app no genera códigos. |
