@@ -1,0 +1,151 @@
+//! Observaciones del recolector.
+
+use std::collections::BTreeSet;
+
+use dominio::{
+    Ambito, Fecha, Huella, IdSenal, Lectura, ObservacionApp, ObservacionDispositivo, Paquete,
+    Senales, Valor,
+};
+use serde::Deserialize;
+
+use super::{ErrorContrato, LecturaJson, leer_documento, limites, motivo_externo, sin_null};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SenalJson {
+    senal: String,
+    estado: String,
+    #[serde(default, deserialize_with = "sin_null")]
+    motivo: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AppJson {
+    #[serde(rename = "contrato")]
+    _contrato: u64,
+    #[serde(rename = "tipo")]
+    _tipo: String,
+    paquete: String,
+    version_codigo: LecturaJson<u64>,
+    etiqueta: LecturaJson<String>,
+    instalador: LecturaJson<String>,
+    certificados_sha256: LecturaJson<Vec<String>>,
+    certificados_sha1: LecturaJson<Vec<String>>,
+    senales: Vec<SenalJson>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DispositivoJson {
+    #[serde(rename = "contrato")]
+    _contrato: u64,
+    #[serde(rename = "tipo")]
+    _tipo: String,
+    nivel_api: u16,
+    parche_seguridad: LecturaJson<String>,
+    senales: Vec<SenalJson>,
+}
+
+/// Lee una observación de app.
+pub fn leer_observacion_app(bytes: &[u8]) -> Result<ObservacionApp, ErrorContrato> {
+    let json: AppJson = leer_documento(bytes, "observacion_app", limites::OBSERVACION_BYTES)?;
+    Ok(ObservacionApp {
+        paquete: Paquete::nuevo(&json.paquete)?,
+        version_codigo: siempre_existe(
+            json.version_codigo.convertir("version_codigo", Ok)?,
+            "version_codigo",
+        )?,
+        etiqueta: json.etiqueta.convertir("etiqueta", |texto| {
+            if texto.chars().count() > limites::ETIQUETA_CARACTERES {
+                return Err(ErrorContrato::FueraDeLimite("etiqueta"));
+            }
+            Ok(texto)
+        })?,
+        instalador: json
+            .instalador
+            .convertir("instalador", |texto| Ok(Paquete::nuevo(&texto)?))?,
+        certificados_sha256: siempre_existe(
+            json.certificados_sha256
+                .convertir("certificados_sha256", |t| {
+                    huellas(&t, "certificados_sha256")
+                })?,
+            "certificados_sha256",
+        )?,
+        certificados_sha1: siempre_existe(
+            json.certificados_sha1
+                .convertir("certificados_sha1", |t| huellas(&t, "certificados_sha1"))?,
+            "certificados_sha1",
+        )?,
+        senales: senales(json.senales, Ambito::App)?,
+    })
+}
+
+/// Lee una observación del dispositivo.
+pub fn leer_observacion_dispositivo(bytes: &[u8]) -> Result<ObservacionDispositivo, ErrorContrato> {
+    let json: DispositivoJson =
+        leer_documento(bytes, "observacion_dispositivo", limites::OBSERVACION_BYTES)?;
+    if !(1..=1000).contains(&json.nivel_api) {
+        return Err(ErrorContrato::FueraDeLimite("nivel_api"));
+    }
+    Ok(ObservacionDispositivo {
+        nivel_api: json.nivel_api,
+        parche_seguridad: siempre_existe(
+            json.parche_seguridad
+                .convertir("parche_seguridad", |texto| Ok(Fecha::desde_texto(&texto)?))?,
+            "parche_seguridad",
+        )?,
+        senales: senales(json.senales, Ambito::Dispositivo)?,
+    })
+}
+
+/// Toda app instalada tiene versión y firma: si no se leyeron, el dato es no comprobable, no ausente.
+fn siempre_existe<T>(
+    lectura: Lectura<T>,
+    campo: &'static str,
+) -> Result<Lectura<T>, ErrorContrato> {
+    match lectura {
+        Lectura::Ausente => Err(ErrorContrato::CampoInvalido(campo)),
+        otra => Ok(otra),
+    }
+}
+
+fn huellas<const N: usize>(
+    textos: &[String],
+    campo: &'static str,
+) -> Result<BTreeSet<Huella<N>>, ErrorContrato> {
+    if textos.is_empty() || textos.len() > limites::CERTIFICADOS {
+        return Err(ErrorContrato::FueraDeLimite(campo));
+    }
+    let huellas = textos
+        .iter()
+        .map(|t| Huella::desde_hex(t))
+        .collect::<Result<BTreeSet<_>, _>>()?;
+    if huellas.len() != textos.len() {
+        return Err(ErrorContrato::Repetido(campo));
+    }
+    Ok(huellas)
+}
+
+fn senales(lista: Vec<SenalJson>, ambito: Ambito) -> Result<Senales, ErrorContrato> {
+    if lista.len() > limites::SENALES {
+        return Err(ErrorContrato::FueraDeLimite("senales"));
+    }
+    let mut senales = Senales::default();
+    for json in lista {
+        let id = IdSenal::desde_nombre(&json.senal).ok_or(ErrorContrato::SenalDesconocida)?;
+        if id.ambito() != ambito || id.es_derivada() {
+            return Err(ErrorContrato::SenalNoAdmitida);
+        }
+        let valor: Valor = match (json.estado.as_str(), json.motivo) {
+            ("presente", None) => Lectura::Presente(()),
+            ("ausente", None) => Lectura::Ausente,
+            ("no_comprobable", Some(motivo)) => motivo_externo(&motivo)?,
+            _ => return Err(ErrorContrato::CampoInvalido("senales")),
+        };
+        if !senales.agregar(id, valor) {
+            return Err(ErrorContrato::Repetido("senales"));
+        }
+    }
+    Ok(senales)
+}

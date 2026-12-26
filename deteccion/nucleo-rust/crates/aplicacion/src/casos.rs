@@ -1,0 +1,220 @@
+//! Casos de uso.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+
+use dominio::{
+    Ambito, CambiosApp, Fecha, LineaBase, Motivo, ObservacionApp, ObservacionDispositivo, Paquete,
+    RegistroApp, ResultadoReglas,
+};
+
+use crate::MAXIMO_APPS;
+use crate::puertos::{AlmacenLineaBase, ErrorAlmacen, EstadoLineaBase, EvaluadorReglas};
+
+/// Datos de una revisión.
+#[derive(Debug, Clone)]
+pub struct SolicitudRevision {
+    /// Apps por revisar. En una revisión incremental, solo las nuevas o modificadas.
+    pub apps: Vec<ObservacionApp>,
+    /// Todos los paquetes instalados, si la lista es completa. Permite borrar los registros de las apps
+    /// desinstaladas. Con `None` no se borra ninguno.
+    pub inventario: Option<BTreeSet<Paquete>>,
+    /// Observación del dispositivo.
+    pub dispositivo: Option<ObservacionDispositivo>,
+    /// Fecha de la revisión. Es una entrada para que el resultado no dependa del reloj.
+    pub hoy: Fecha,
+}
+
+/// Con qué se compararon las apps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReferenciaLineaBase {
+    /// Había una línea base válida.
+    Disponible,
+    /// Primera revisión.
+    NoCreada,
+    /// Estaba dañada y se creó otra.
+    Danada,
+    /// No se pudo leer. Se conserva sin cambios.
+    Ilegible,
+}
+
+impl ReferenciaLineaBase {
+    /// Nombre estable.
+    pub const fn nombre(self) -> &'static str {
+        match self {
+            Self::Disponible => "disponible",
+            Self::NoCreada => "no_creada",
+            Self::Danada => "danada",
+            Self::Ilegible => "ilegible",
+        }
+    }
+}
+
+/// Resultado de una app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InformeApp {
+    /// App revisada.
+    pub paquete: Paquete,
+    /// Diferencias con la línea base, las use o no alguna regla.
+    pub cambios: CambiosApp,
+    /// Lo observado en esta revisión. Es lo único que [`aceptar_cambios`] puede aceptar.
+    pub visto: RegistroApp,
+    /// Resultado de las reglas.
+    pub resultado: ResultadoReglas,
+}
+
+/// Resultado de una revisión.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InformeRevision {
+    /// Fecha recibida.
+    pub fecha: Fecha,
+    /// Con qué se comparó.
+    pub linea_base: ReferenciaLineaBase,
+    /// La línea base quedó guardada para la próxima revisión.
+    pub linea_base_guardada: bool,
+    /// Apps ordenadas por paquete.
+    pub apps: Vec<InformeApp>,
+    /// Resultado del dispositivo, si se observó.
+    pub dispositivo: Option<ResultadoReglas>,
+}
+
+/// La solicitud no puede atenderse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ErrorRevision {
+    /// Supera [`MAXIMO_APPS`].
+    DemasiadasApps,
+    /// Dos observaciones describen el mismo paquete.
+    AppDuplicada,
+}
+
+impl fmt::Display for ErrorRevision {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::DemasiadasApps => write!(f, "la revisión supera las {MAXIMO_APPS} apps"),
+            Self::AppDuplicada => f.write_str("hay dos observaciones del mismo paquete"),
+        }
+    }
+}
+
+impl std::error::Error for ErrorRevision {}
+
+/// Revisa apps y dispositivo, y actualiza la línea base. Un fallo del almacén no impide evaluar las reglas.
+pub fn revisar(
+    evaluador: &impl EvaluadorReglas,
+    almacen: &mut impl AlmacenLineaBase,
+    solicitud: SolicitudRevision,
+) -> Result<InformeRevision, ErrorRevision> {
+    let SolicitudRevision {
+        apps,
+        inventario,
+        dispositivo,
+        hoy,
+    } = solicitud;
+    if apps.len() > MAXIMO_APPS || inventario.as_ref().is_some_and(|i| i.len() > MAXIMO_APPS) {
+        return Err(ErrorRevision::DemasiadasApps);
+    }
+    let cantidad = apps.len();
+    let apps: BTreeMap<_, _> = apps.into_iter().map(|a| (a.paquete.clone(), a)).collect();
+    if apps.len() != cantidad {
+        return Err(ErrorRevision::AppDuplicada);
+    }
+
+    let (referencia, mut base) = match almacen.leer() {
+        Ok(EstadoLineaBase::Disponible(base)) => (ReferenciaLineaBase::Disponible, base),
+        Ok(EstadoLineaBase::NoCreada) => (ReferenciaLineaBase::NoCreada, LineaBase::default()),
+        Ok(EstadoLineaBase::Danada) => (ReferenciaLineaBase::Danada, LineaBase::default()),
+        Err(_) => (ReferenciaLineaBase::Ilegible, LineaBase::default()),
+    };
+    let motivo_sin_registro = match referencia {
+        ReferenciaLineaBase::Disponible => Motivo::RegistroAusente,
+        ReferenciaLineaBase::NoCreada => Motivo::PrimeraRevision,
+        ReferenciaLineaBase::Danada | ReferenciaLineaBase::Ilegible => Motivo::RegistroDanado,
+    };
+
+    if let Some(instaladas) = &inventario {
+        base.apps
+            .retain(|paquete, _| instaladas.contains(paquete) || apps.contains_key(paquete));
+    }
+
+    let mut informes = Vec::with_capacity(apps.len());
+    for (paquete, app) in apps {
+        let anterior = base.apps.get(&paquete);
+        let cambios = anterior.map_or_else(
+            || CambiosApp::sin_referencia(motivo_sin_registro),
+            |registro| registro.comparar(&app),
+        );
+        let visto = RegistroApp::nuevo(&app, hoy);
+        let siguiente = match anterior {
+            Some(registro) => registro.actualizar(&app, hoy),
+            None if referencia == ReferenciaLineaBase::Danada => {
+                RegistroApp::sin_confirmar(&app, hoy)
+            }
+            None => visto.clone(),
+        };
+        let mut senales = app.senales_completas();
+        cambios.anotar(&mut senales);
+        base.apps.insert(paquete.clone(), siguiente);
+        informes.push(InformeApp {
+            paquete,
+            cambios,
+            visto,
+            resultado: evaluador.evaluar(Ambito::App, &senales),
+        });
+    }
+
+    // Un fallo de lectura puede ser pasajero: guardar ahora borraría una línea base válida.
+    let linea_base_guardada = referencia != ReferenciaLineaBase::Ilegible
+        && base.apps.len() <= MAXIMO_APPS
+        && almacen.guardar(&base).is_ok();
+
+    Ok(InformeRevision {
+        fecha: hoy,
+        linea_base: referencia,
+        linea_base_guardada,
+        apps: informes,
+        dispositivo: dispositivo.map(|d| evaluador.evaluar(Ambito::Dispositivo, &d.senales)),
+    })
+}
+
+/// No se pudieron aceptar los cambios.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ErrorAceptar {
+    /// No hay un registro válido de la app.
+    SinRegistro,
+    /// Falló el almacén.
+    Almacen(ErrorAlmacen),
+}
+
+impl fmt::Display for ErrorAceptar {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::SinRegistro => f.write_str("no hay un registro válido de la app"),
+            Self::Almacen(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for ErrorAceptar {}
+
+/// La persona reconoce los cambios de una app en el informe que vio. Si la app cambió después, ese otro cambio
+/// se seguirá informando.
+pub fn aceptar_cambios(
+    almacen: &mut impl AlmacenLineaBase,
+    informe: &InformeApp,
+) -> Result<(), ErrorAceptar> {
+    let EstadoLineaBase::Disponible(mut base) = almacen.leer().map_err(ErrorAceptar::Almacen)?
+    else {
+        return Err(ErrorAceptar::SinRegistro);
+    };
+    let registro = base
+        .apps
+        .get_mut(&informe.paquete)
+        .ok_or(ErrorAceptar::SinRegistro)?;
+    *registro = registro.aceptar(&informe.visto);
+    almacen.guardar(&base).map_err(ErrorAceptar::Almacen)
+}
+
+/// Borra todo lo que el motor guardó en el teléfono.
+pub fn borrar_datos(almacen: &mut impl AlmacenLineaBase) -> Result<(), ErrorAlmacen> {
+    almacen.borrar()
+}

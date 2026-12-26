@@ -1,0 +1,19 @@
+[package]
+name = "aplicacion"
+description = "Casos de uso, puertos y contrato JSON del motor de detección."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+dominio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+jsonschema = { version = "0.67.0", default-features = false }
+proptest.workspace = true
+
+[lints]
+workspace = true

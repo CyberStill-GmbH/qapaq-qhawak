@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InformeRevision v1",
+  "description": "Salida del motor. Ningún valor significa «seguro». Los nombres de señal y de motivo pueden ampliarse con nuevas señales derivadas: la interfaz debe mostrar la descripción que acompaña a cada uno.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contrato", "tipo", "aviso", "fecha", "linea_base", "linea_base_guardada", "apps", "dispositivo"],
+  "properties": {
+    "contrato": { "const": 1 },
+    "tipo": { "const": "informe_revision" },
+    "aviso": { "type": "string", "minLength": 1 },
+    "fecha": { "type": "string", "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$" },
+    "linea_base": { "enum": ["disponible", "no_creada", "danada", "ilegible"] },
+    "linea_base_guardada": { "type": "boolean" },
+    "apps": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": { "$ref": "#/$defs/resultado", "required": ["paquete", "cambios"] }
+    },
+    "dispositivo": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/resultado", "properties": { "paquete": false, "cambios": false } }
+      ]
+    }
+  },
+  "$defs": {
+    "clasificacion": {
+      "description": "Solo un hallazgo «software_espia» abre la pantalla P11. Una regla sin comprobar no la abre.",
+      "enum": ["software_espia", "vigilancia_o_control_remoto", "app_de_supervision", "troyano_bancario", "suplantacion", "revisar", "configuracion_de_riesgo"]
+    },
+    "gravedad": { "enum": ["informativa", "baja", "media", "alta", "critica"] },
+    "guia": { "enum": ["revisar_en_ajustes", "pedir_ayuda_antes_de_desinstalar", "cortar_conexion_y_llamar_al_banco", "prudente"] },
+    "senal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["senal", "descripcion"],
+      "properties": {
+        "senal": { "type": "string", "pattern": "^[a-z_]+\\.[a-z_]+$" },
+        "descripcion": { "type": "string", "minLength": 1 }
+      }
+    },
+    "sin_comprobar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["senal", "descripcion", "motivo", "explicacion"],
+      "properties": {
+        "senal": { "type": "string", "pattern": "^[a-z_]+\\.[a-z_]+$" },
+        "descripcion": { "type": "string", "minLength": 1 },
+        "motivo": { "type": "string", "pattern": "^[a-z_]+$" },
+        "explicacion": { "type": "string", "minLength": 1 }
+      }
+    },
+    "regla": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id_regla" },
+        "version": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "id_regla": { "type": "string", "pattern": "^[A-Z]{3}-[0-9]{2,3}$" },
+    "hallazgo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["regla", "clasificacion", "gravedad", "confianza", "guia", "titulo", "explicacion", "causas", "sin_comprobar", "falsos_positivos", "tecnicas_mitre", "sustituye"],
+      "properties": {
+        "regla": { "$ref": "#/$defs/regla" },
+        "clasificacion": { "$ref": "#/$defs/clasificacion" },
+        "gravedad": { "$ref": "#/$defs/gravedad" },
+        "confianza": { "enum": ["baja", "media", "alta"] },
+        "guia": { "$ref": "#/$defs/guia" },
+        "titulo": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "explicacion": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "causas": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/senal" } },
+        "sin_comprobar": { "type": "array", "items": { "$ref": "#/$defs/sin_comprobar" } },
+        "falsos_positivos": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "tecnicas_mitre": { "type": "array", "items": { "type": "string", "pattern": "^T[0-9]{4}(\\.[0-9]{3})?$" } },
+        "sustituye": { "type": "array", "items": { "$ref": "#/$defs/id_regla" } }
+      }
+    },
+    "resultado": {
+      "type": "object",
+      "required": ["version_reglas", "reglas_evaluadas", "veredicto", "gravedad", "gravedad_sin_comprobar", "guia", "hallazgos", "reglas_sin_comprobar", "reglas_excluidas"],
+      "properties": {
+        "paquete": { "type": "string", "maxLength": 255 },
+        "cambios": {
+          "description": "Diferencias con la línea base, las use o no alguna regla.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/senal" }
+        },
+        "version_reglas": { "type": "integer", "minimum": 1 },
+        "reglas_evaluadas": { "type": "integer", "minimum": 0 },
+        "veredicto": {
+          "description": "«sin_coincidencias» no equivale a seguro.",
+          "enum": ["con_hallazgos", "incompleto", "con_exclusiones", "sin_reglas", "sin_coincidencias"]
+        },
+        "gravedad": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/gravedad" }] },
+        "gravedad_sin_comprobar": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/gravedad" }] },
+        "guia": {
+          "description": "Combina hallazgos y reglas sin comprobar. Si el veredicto es «incompleto», es una precaución, no una alerta.",
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/guia" }]
+        },
+        "hallazgos": { "type": "array", "items": { "$ref": "#/$defs/hallazgo" } },
+        "reglas_sin_comprobar": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["regla", "clasificacion", "guia", "gravedad", "presentes", "faltan"],
+            "properties": {
+              "regla": { "$ref": "#/$defs/regla" },
+              "clasificacion": { "$ref": "#/$defs/clasificacion" },
+              "guia": { "$ref": "#/$defs/guia" },
+              "gravedad": { "$ref": "#/$defs/gravedad" },
+              "presentes": { "type": "array", "items": { "$ref": "#/$defs/senal" } },
+              "faltan": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/sin_comprobar" } }
+            }
+          }
+        },
+        "reglas_excluidas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["regla", "por"],
+            "properties": {
+              "regla": { "$ref": "#/$defs/regla" },
+              "por": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/senal" } }
+            }
+          }
+        }
+      }
+    }
+  }
+}

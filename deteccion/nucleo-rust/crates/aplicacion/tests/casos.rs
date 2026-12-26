@@ -1,0 +1,364 @@
+//! Casos de uso con un almacén en memoria y un evaluador que solo devuelve las señales que recibe.
+#![allow(missing_docs, clippy::unwrap_used, clippy::indexing_slicing)]
+
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+
+use aplicacion::contrato::{ErrorContrato, escribir_linea_base, leer_linea_base};
+use aplicacion::{
+    AlmacenLineaBase, ErrorAceptar, ErrorAlmacen, ErrorRevision, EstadoLineaBase, EvaluadorReglas,
+    InformeApp, ReferenciaLineaBase, SolicitudRevision, aceptar_cambios, borrar_datos, revisar,
+};
+use dominio::*;
+use proptest::prelude::*;
+
+const SI: Valor = Lectura::Presente(());
+
+#[derive(Default)]
+struct Espia(RefCell<Vec<Senales>>);
+
+impl EvaluadorReglas for Espia {
+    fn evaluar(&self, _: Ambito, senales: &Senales) -> ResultadoReglas {
+        self.0.borrow_mut().push(senales.clone());
+        ResultadoReglas::default()
+    }
+}
+
+struct Memoria {
+    estado: Result<EstadoLineaBase, ErrorAlmacen>,
+    falla_al_guardar: bool,
+}
+
+impl Memoria {
+    fn nueva() -> Self {
+        Self {
+            estado: Ok(EstadoLineaBase::NoCreada),
+            falla_al_guardar: false,
+        }
+    }
+
+    fn base(&self) -> &LineaBase {
+        match &self.estado {
+            Ok(EstadoLineaBase::Disponible(base)) => base,
+            otro => unreachable!("{otro:?}"),
+        }
+    }
+}
+
+impl AlmacenLineaBase for Memoria {
+    fn leer(&self) -> Result<EstadoLineaBase, ErrorAlmacen> {
+        self.estado.clone()
+    }
+    fn guardar(&mut self, base: &LineaBase) -> Result<(), ErrorAlmacen> {
+        if self.falla_al_guardar {
+            return Err(ErrorAlmacen::Escritura);
+        }
+        self.estado = Ok(EstadoLineaBase::Disponible(base.clone()));
+        Ok(())
+    }
+    fn borrar(&mut self) -> Result<(), ErrorAlmacen> {
+        self.estado = Ok(EstadoLineaBase::NoCreada);
+        Ok(())
+    }
+}
+
+fn hoy() -> Fecha {
+    Fecha::desde_texto("2026-12-26").unwrap()
+}
+
+fn paquete(nombre: &str) -> Paquete {
+    Paquete::nuevo(nombre).unwrap()
+}
+
+fn app(nombre: &str, certificado: char) -> ObservacionApp {
+    let huella = HuellaSha256::desde_hex(&certificado.to_string().repeat(64)).unwrap();
+    let mut senales = Senales::default();
+    for &c in Capacidad::TODOS {
+        for n in [Nivel::Declarado, Nivel::Concedido] {
+            senales.fijar(IdSenal::Capacidad(c, n), Lectura::Ausente);
+        }
+    }
+    ObservacionApp {
+        paquete: paquete(nombre),
+        version_codigo: Lectura::Presente(7),
+        etiqueta: Lectura::Presente("Nombre privado".to_owned()),
+        instalador: Lectura::Presente(paquete("com.android.vending")),
+        certificados_sha256: Lectura::Presente(BTreeSet::from([huella])),
+        certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),
+        senales,
+    }
+}
+
+fn solicitud(apps: Vec<ObservacionApp>) -> SolicitudRevision {
+    SolicitudRevision {
+        apps,
+        inventario: None,
+        dispositivo: None,
+        hoy: hoy(),
+    }
+}
+
+/// Señales de cambio que recibió el evaluador para la única app revisada.
+fn cambios(almacen: &mut Memoria, app: ObservacionApp) -> (ReferenciaLineaBase, [Valor; 3]) {
+    let espia = Espia::default();
+    let informe = revisar(&espia, almacen, solicitud(vec![app])).unwrap();
+    let vistas = espia.0.borrow();
+    let leer = |r| vistas[0].valor(IdSenal::Rasgo(r));
+    let valores = [
+        leer(Rasgo::CambioCertificado),
+        leer(Rasgo::CambioPermisosDeclarados),
+        leer(Rasgo::CambioPermisosConcedidos),
+    ];
+    (informe.linea_base, valores)
+}
+
+#[test]
+fn la_primera_revision_crea_la_linea_base_sin_informar_cambios() {
+    let mut almacen = Memoria::nueva();
+    let (referencia, valores) = cambios(&mut almacen, app("pe.a", 'a'));
+    assert_eq!(referencia, ReferenciaLineaBase::NoCreada);
+    assert_eq!(
+        valores,
+        [Lectura::NoComprobable(Motivo::PrimeraRevision); 3]
+    );
+    assert_eq!(almacen.base().apps.len(), 1);
+    let (referencia, valores) = cambios(&mut almacen, app("pe.a", 'a'));
+    assert_eq!(referencia, ReferenciaLineaBase::Disponible);
+    assert_eq!(valores, [Lectura::Ausente; 3]);
+}
+
+#[test]
+fn un_registro_que_falta_o_esta_danado_no_es_comprobable() {
+    let mut almacen = Memoria::nueva();
+    cambios(&mut almacen, app("pe.a", 'a'));
+    let (_, valores) = cambios(&mut almacen, app("pe.b", 'a'));
+    assert_eq!(
+        valores,
+        [Lectura::NoComprobable(Motivo::RegistroAusente); 3]
+    );
+
+    almacen.estado = Ok(EstadoLineaBase::Danada);
+    let (referencia, valores) = cambios(&mut almacen, app("pe.a", 'a'));
+    assert_eq!(referencia, ReferenciaLineaBase::Danada);
+    assert_eq!(valores, [Lectura::NoComprobable(Motivo::RegistroDanado); 3]);
+    assert_eq!(almacen.base().apps.len(), 1);
+}
+
+#[test]
+fn un_fallo_de_lectura_no_sobrescribe_la_linea_base() {
+    let mut almacen = Memoria::nueva();
+    almacen.estado = Err(ErrorAlmacen::Lectura);
+    let informe = revisar(
+        &Espia::default(),
+        &mut almacen,
+        solicitud(vec![app("pe.a", 'a')]),
+    );
+    let informe = informe.unwrap();
+    assert_eq!(informe.linea_base, ReferenciaLineaBase::Ilegible);
+    assert!(!informe.linea_base_guardada);
+    assert!(almacen.estado.is_err());
+}
+
+#[test]
+fn un_fallo_al_guardar_se_informa_y_no_impide_evaluar() {
+    let mut almacen = Memoria::nueva();
+    almacen.falla_al_guardar = true;
+    let informe = revisar(
+        &Espia::default(),
+        &mut almacen,
+        solicitud(vec![app("pe.a", 'a')]),
+    );
+    let informe = informe.unwrap();
+    assert!(!informe.linea_base_guardada);
+    assert_eq!(informe.apps.len(), 1);
+}
+
+fn informe(almacen: &mut Memoria, app: ObservacionApp) -> InformeApp {
+    revisar(&Espia::default(), almacen, solicitud(vec![app]))
+        .unwrap()
+        .apps
+        .remove(0)
+}
+
+fn con_sms(certificado: char) -> ObservacionApp {
+    let mut app = app("pe.a", certificado);
+    app.senales
+        .fijar(IdSenal::Capacidad(Capacidad::Sms, Nivel::Concedido), SI);
+    app
+}
+
+#[test]
+fn el_cambio_persiste_hasta_que_la_persona_lo_acepta() {
+    let mut almacen = Memoria::nueva();
+    informe(&mut almacen, app("pe.a", 'a'));
+    for _ in 0..3 {
+        assert_eq!(
+            informe(&mut almacen, app("pe.a", 'b')).cambios.certificado,
+            SI
+        );
+    }
+    let visto = informe(&mut almacen, app("pe.a", 'b'));
+    aceptar_cambios(&mut almacen, &visto).unwrap();
+    let despues = informe(&mut almacen, app("pe.a", 'b'));
+    assert_eq!(despues.cambios.certificado, Lectura::Ausente);
+    let ajeno = informe(&mut Memoria::nueva(), app("pe.z", 'b'));
+    assert_eq!(
+        aceptar_cambios(&mut almacen, &ajeno),
+        Err(ErrorAceptar::SinRegistro)
+    );
+}
+
+#[test]
+fn aceptar_no_oculta_un_cambio_posterior_al_informe() {
+    let mut almacen = Memoria::nueva();
+    informe(&mut almacen, app("pe.a", 'a'));
+    let visto = informe(&mut almacen, app("pe.a", 'b'));
+    informe(&mut almacen, con_sms('b'));
+    aceptar_cambios(&mut almacen, &visto).unwrap();
+    let despues = informe(&mut almacen, con_sms('b'));
+    assert_eq!(despues.cambios.certificado, Lectura::Ausente);
+    assert_eq!(despues.cambios.permisos_concedidos, SI);
+}
+
+#[test]
+fn tras_una_linea_base_danada_la_duda_no_caduca() {
+    let mut almacen = Memoria::nueva();
+    almacen.estado = Ok(EstadoLineaBase::Danada);
+    for _ in 0..3 {
+        let cambios = informe(&mut almacen, con_sms('b')).cambios;
+        assert!(matches!(cambios.certificado, Lectura::NoComprobable(_)));
+        assert!(matches!(
+            cambios.permisos_concedidos,
+            Lectura::NoComprobable(_)
+        ));
+    }
+    let visto = informe(&mut almacen, con_sms('b'));
+    aceptar_cambios(&mut almacen, &visto).unwrap();
+    let despues = informe(&mut almacen, con_sms('b')).cambios;
+    assert_eq!(despues.certificado, Lectura::Ausente);
+    assert_eq!(despues.permisos_concedidos, Lectura::Ausente);
+}
+
+#[test]
+fn una_app_revisada_conserva_su_registro_aunque_falte_en_el_inventario() {
+    let mut almacen = Memoria::nueva();
+    informe(&mut almacen, app("pe.a", 'a'));
+    let mut contradictoria = solicitud(vec![app("pe.a", 'b')]);
+    contradictoria.inventario = Some(BTreeSet::new());
+    let r = revisar(&Espia::default(), &mut almacen, contradictoria).unwrap();
+    assert_eq!(r.apps[0].cambios.certificado, SI);
+}
+
+#[test]
+fn al_desinstalar_se_borra_el_registro_solo_con_inventario_completo() {
+    let mut almacen = Memoria::nueva();
+    let dos = vec![app("pe.a", 'a'), app("pe.b", 'a')];
+    revisar(&Espia::default(), &mut almacen, solicitud(dos)).unwrap();
+    // Revisión incremental sin inventario: no se sabe si «pe.b» sigue instalada.
+    revisar(&Espia::default(), &mut almacen, solicitud(vec![])).unwrap();
+    assert_eq!(almacen.base().apps.len(), 2);
+    let mut completa = solicitud(vec![]);
+    completa.inventario = Some(BTreeSet::from([paquete("pe.a")]));
+    revisar(&Espia::default(), &mut almacen, completa).unwrap();
+    assert_eq!(
+        almacen.base().apps.keys().collect::<Vec<_>>(),
+        [&paquete("pe.a")]
+    );
+    borrar_datos(&mut almacen).unwrap();
+    assert_eq!(almacen.leer(), Ok(EstadoLineaBase::NoCreada));
+}
+
+#[test]
+fn rechaza_apps_repetidas_y_exceso_de_apps() {
+    let mut almacen = Memoria::nueva();
+    let repetidas = solicitud(vec![app("pe.a", 'a'), app("pe.a", 'b')]);
+    assert_eq!(
+        revisar(&Espia::default(), &mut almacen, repetidas),
+        Err(ErrorRevision::AppDuplicada)
+    );
+    let muchas = (0..=aplicacion::MAXIMO_APPS)
+        .map(|n| app(&format!("pe.a{n}"), 'a'))
+        .collect();
+    assert_eq!(
+        revisar(&Espia::default(), &mut almacen, solicitud(muchas)),
+        Err(ErrorRevision::DemasiadasApps)
+    );
+    assert_eq!(almacen.leer(), Ok(EstadoLineaBase::NoCreada));
+}
+
+#[test]
+fn la_linea_base_no_guarda_la_etiqueta() {
+    let mut almacen = Memoria::nueva();
+    cambios(&mut almacen, app("pe.a", 'a'));
+    let bytes = escribir_linea_base(almacen.base()).unwrap();
+    assert!(!String::from_utf8(bytes).unwrap().contains("Nombre privado"));
+}
+
+#[test]
+fn la_linea_base_maxima_cabe_en_su_limite() {
+    let mut base = LineaBase::default();
+    let certificados: BTreeSet<_> = (0..16)
+        .map(|n| HuellaSha256::desde_hex(&format!("{n:064x}")).unwrap())
+        .collect();
+    for n in 0..aplicacion::MAXIMO_APPS {
+        let largo = paquete(&format!("a{n:04}.{}", "b".repeat(249)));
+        let permiso = PermisoGuardado {
+            declarado: Some(true),
+            concedido: Some(false),
+        };
+        let registro = RegistroApp {
+            version_codigo: Some(u64::MAX),
+            certificados: Some(certificados.clone()),
+            instalador: Some(largo.clone()),
+            permisos: Capacidad::TODOS.iter().map(|&c| (c, permiso)).collect(),
+            ultima_revision: hoy(),
+        };
+        base.apps.insert(largo, registro);
+    }
+    let bytes = escribir_linea_base(&base).unwrap();
+    assert_eq!(leer_linea_base(&bytes).unwrap(), base);
+}
+
+#[test]
+fn una_linea_base_alterada_se_rechaza() {
+    let mut almacen = Memoria::nueva();
+    cambios(&mut almacen, app("pe.a", 'a'));
+    let bytes = escribir_linea_base(almacen.base()).unwrap();
+    assert_eq!(&leer_linea_base(&bytes).unwrap(), almacen.base());
+    for corte in 0..bytes.len() {
+        assert!(leer_linea_base(&bytes[..corte]).is_err(), "{corte}");
+    }
+    let mut con_espacio = bytes;
+    con_espacio.push(b' ');
+    assert_eq!(
+        leer_linea_base(&con_espacio),
+        Err(ErrorContrato::NoCanonico)
+    );
+}
+
+fn acceso() -> impl Strategy<Value = Option<bool>> {
+    prop::option::of(any::<bool>())
+}
+
+proptest! {
+    /// Lo que se guarda se recupera idéntico.
+    #[test]
+    fn la_linea_base_ida_y_vuelta(
+        apps in prop::collection::btree_map(
+            "[a-z]{1,5}\\.[a-z]{1,5}",
+            (any::<Option<u64>>(), prop::collection::vec((acceso(), acceso()), Capacidad::TODOS.len())),
+            0..20,
+        )
+    ) {
+        let mut base = LineaBase::default();
+        for (nombre, (version_codigo, accesos)) in apps {
+            let permisos = Capacidad::TODOS.iter().zip(accesos)
+                .map(|(&c, (declarado, concedido))| (c, PermisoGuardado { declarado, concedido }))
+                .collect();
+            base.apps.insert(paquete(&nombre), RegistroApp {
+                version_codigo, certificados: None, instalador: None, permisos, ultima_revision: hoy(),
+            });
+        }
+        prop_assert_eq!(leer_linea_base(&escribir_linea_base(&base).unwrap()).unwrap(), base);
+    }
+}

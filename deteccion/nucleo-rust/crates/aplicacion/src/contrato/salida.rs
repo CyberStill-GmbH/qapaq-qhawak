@@ -1,0 +1,209 @@
+//! Informe de una revisión.
+
+use dominio::{
+    CambiosApp, Hallazgo, IdSenal, Lectura, Rasgo, ReferenciaRegla, ResultadoReglas,
+    SenalSinComprobar,
+};
+use serde::Serialize;
+
+use super::{ErrorContrato, VERSION, escribir_documento};
+use crate::InformeRevision;
+
+/// Se incluye en cada informe para que ninguna interfaz lo presente como una garantía.
+const AVISO: &str = "Describe lo que Android permitió comprobar. No garantiza que el teléfono esté libre de \
+software malicioso y ningún hallazgo confirma por sí solo que una app lo sea.";
+
+#[derive(Serialize)]
+struct SenalSalida {
+    senal: String,
+    descripcion: String,
+}
+
+#[derive(Serialize)]
+struct SinComprobarSalida {
+    senal: String,
+    descripcion: String,
+    motivo: &'static str,
+    explicacion: &'static str,
+}
+
+#[derive(Serialize)]
+struct ReglaSalida<'a> {
+    id: &'a str,
+    version: u32,
+}
+
+#[derive(Serialize)]
+struct HallazgoSalida<'a> {
+    regla: ReglaSalida<'a>,
+    clasificacion: &'static str,
+    gravedad: &'static str,
+    confianza: &'static str,
+    guia: &'static str,
+    titulo: &'a str,
+    explicacion: &'a str,
+    causas: Vec<SenalSalida>,
+    sin_comprobar: Vec<SinComprobarSalida>,
+    falsos_positivos: &'a [String],
+    tecnicas_mitre: &'a [String],
+    sustituye: Vec<&'a str>,
+}
+
+#[derive(Serialize)]
+struct ReglaSinComprobarSalida<'a> {
+    regla: ReglaSalida<'a>,
+    clasificacion: &'static str,
+    guia: &'static str,
+    gravedad: &'static str,
+    presentes: Vec<SenalSalida>,
+    faltan: Vec<SinComprobarSalida>,
+}
+
+#[derive(Serialize)]
+struct ReglaExcluidaSalida<'a> {
+    regla: ReglaSalida<'a>,
+    por: Vec<SenalSalida>,
+}
+
+#[derive(Serialize)]
+struct ResultadoSalida<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    paquete: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cambios: Option<Vec<SenalSalida>>,
+    version_reglas: u64,
+    reglas_evaluadas: usize,
+    veredicto: &'static str,
+    gravedad: Option<&'static str>,
+    gravedad_sin_comprobar: Option<&'static str>,
+    guia: Option<&'static str>,
+    hallazgos: Vec<HallazgoSalida<'a>>,
+    reglas_sin_comprobar: Vec<ReglaSinComprobarSalida<'a>>,
+    reglas_excluidas: Vec<ReglaExcluidaSalida<'a>>,
+}
+
+#[derive(Serialize)]
+struct InformeSalida<'a> {
+    contrato: u64,
+    tipo: &'static str,
+    aviso: &'static str,
+    fecha: String,
+    linea_base: &'static str,
+    linea_base_guardada: bool,
+    apps: Vec<ResultadoSalida<'a>>,
+    dispositivo: Option<ResultadoSalida<'a>>,
+}
+
+/// Escribe el informe. El mismo informe produce siempre los mismos bytes.
+pub fn escribir_informe(informe: &InformeRevision) -> Result<Vec<u8>, ErrorContrato> {
+    escribir_documento(&InformeSalida {
+        contrato: VERSION,
+        tipo: "informe_revision",
+        aviso: AVISO,
+        fecha: informe.fecha.to_string(),
+        linea_base: informe.linea_base.nombre(),
+        linea_base_guardada: informe.linea_base_guardada,
+        apps: informe
+            .apps
+            .iter()
+            .map(|a| ResultadoSalida {
+                paquete: Some(a.paquete.texto()),
+                cambios: Some(cambios(a.cambios)),
+                ..resultado(&a.resultado)
+            })
+            .collect(),
+        dispositivo: informe.dispositivo.as_ref().map(resultado),
+    })
+}
+
+fn cambios(c: CambiosApp) -> Vec<SenalSalida> {
+    let presentes: Vec<_> = [
+        (Rasgo::CambioCertificado, c.certificado),
+        (Rasgo::CambioPermisosDeclarados, c.permisos_declarados),
+        (Rasgo::CambioPermisosConcedidos, c.permisos_concedidos),
+    ]
+    .into_iter()
+    .filter(|(_, valor)| *valor == Lectura::Presente(()))
+    .map(|(rasgo, _)| IdSenal::Rasgo(rasgo))
+    .collect();
+    senales(&presentes)
+}
+
+fn resultado(r: &ResultadoReglas) -> ResultadoSalida<'_> {
+    ResultadoSalida {
+        paquete: None,
+        cambios: None,
+        version_reglas: r.version_reglas,
+        reglas_evaluadas: r.reglas_evaluadas,
+        veredicto: r.veredicto().nombre(),
+        gravedad: r.gravedad().map(|g| g.nombre()),
+        gravedad_sin_comprobar: r.gravedad_sin_comprobar().map(|g| g.nombre()),
+        guia: r.guia().map(|g| g.nombre()),
+        hallazgos: r.hallazgos.iter().map(hallazgo).collect(),
+        reglas_sin_comprobar: r
+            .sin_comprobar
+            .iter()
+            .map(|s| ReglaSinComprobarSalida {
+                regla: regla(&s.regla),
+                clasificacion: s.clasificacion.nombre(),
+                guia: s.guia.nombre(),
+                gravedad: s.gravedad.nombre(),
+                presentes: senales(&s.presentes),
+                faltan: sin_comprobar(&s.faltan),
+            })
+            .collect(),
+        reglas_excluidas: r
+            .excluidas
+            .iter()
+            .map(|e| ReglaExcluidaSalida {
+                regla: regla(&e.regla),
+                por: senales(&e.por),
+            })
+            .collect(),
+    }
+}
+
+fn hallazgo(h: &Hallazgo) -> HallazgoSalida<'_> {
+    HallazgoSalida {
+        regla: regla(&h.regla),
+        clasificacion: h.clasificacion.nombre(),
+        gravedad: h.gravedad.nombre(),
+        confianza: h.confianza.nombre(),
+        guia: h.guia.nombre(),
+        titulo: &h.titulo,
+        explicacion: &h.explicacion,
+        causas: senales(&h.causas),
+        sin_comprobar: sin_comprobar(&h.sin_comprobar),
+        falsos_positivos: &h.falsos_positivos,
+        tecnicas_mitre: &h.tecnicas,
+        sustituye: h.sustituye.iter().map(|id| id.texto()).collect(),
+    }
+}
+
+fn regla(r: &ReferenciaRegla) -> ReglaSalida<'_> {
+    ReglaSalida {
+        id: r.id.texto(),
+        version: r.version,
+    }
+}
+
+fn senales(ids: &[IdSenal]) -> Vec<SenalSalida> {
+    ids.iter()
+        .map(|id| SenalSalida {
+            senal: id.nombre(),
+            descripcion: id.descripcion(),
+        })
+        .collect()
+}
+
+fn sin_comprobar(faltan: &[SenalSinComprobar]) -> Vec<SinComprobarSalida> {
+    faltan
+        .iter()
+        .map(|f| SinComprobarSalida {
+            senal: f.senal.nombre(),
+            descripcion: f.senal.descripcion(),
+            motivo: f.motivo.nombre(),
+            explicacion: f.motivo.descripcion(),
+        })
+        .collect()
+}
