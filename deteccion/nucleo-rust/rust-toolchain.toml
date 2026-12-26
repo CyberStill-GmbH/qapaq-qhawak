@@ -1,0 +1,5 @@
+# Misma versión que fija el ADR 0007 en la rama dotcita/qhawak-backend-ci.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

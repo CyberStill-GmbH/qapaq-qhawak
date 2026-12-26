@@ -1,0 +1,194 @@
+//! Identificadores validados. Los errores no repiten el valor recibido, que puede ser privado.
+
+use core::fmt;
+
+/// Un valor no cumple el formato de su tipo. Solo nombra el tipo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DatoInvalido(pub &'static str);
+
+impl fmt::Display for DatoInvalido {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} con formato inválido", self.0)
+    }
+}
+
+impl std::error::Error for DatoInvalido {}
+
+/// Nombre de paquete de Android.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Paquete(String);
+
+impl Paquete {
+    /// Longitud máxima admitida, en bytes.
+    pub const LARGO_MAXIMO: usize = 255;
+
+    /// Valida segmentos separados por puntos que empiezan por letra ASCII. Admite `android`, el único paquete
+    /// de un segmento que instala la plataforma.
+    pub fn nuevo(texto: &str) -> Result<Self, DatoInvalido> {
+        let segmento_valido = |segmento: &str| {
+            segmento.starts_with(|c: char| c.is_ascii_alphabetic())
+                && segmento
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        };
+        let valido = texto.len() <= Self::LARGO_MAXIMO
+            && (texto == "android" || texto.contains('.'))
+            && texto.split('.').all(segmento_valido);
+        if valido {
+            Ok(Self(texto.to_owned()))
+        } else {
+            Err(DatoInvalido("paquete"))
+        }
+    }
+
+    /// Texto del identificador.
+    pub fn texto(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Huella criptográfica de `N` bytes, en hexadecimal minúsculo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Huella<const N: usize>([u8; N]);
+
+/// Huella propia del motor.
+pub type HuellaSha256 = Huella<32>;
+/// Solo para comparar con indicadores externos que publican SHA-1. No sirve para confiar en una app.
+pub type HuellaSha1 = Huella<20>;
+
+impl<const N: usize> Huella<N> {
+    /// Lee exactamente `2 * N` dígitos hexadecimales en minúscula.
+    pub fn desde_hex(texto: &str) -> Result<Self, DatoInvalido> {
+        let digito = |b: u8| match b {
+            b'0'..=b'9' => Ok(b - b'0'),
+            b'a'..=b'f' => Ok(b - b'a' + 10),
+            _ => Err(DatoInvalido("huella")),
+        };
+        if texto.len() != N * 2 {
+            return Err(DatoInvalido("huella"));
+        }
+        let mut bytes = [0u8; N];
+        let (pares, _) = texto.as_bytes().as_chunks::<2>();
+        for (salida, [alto, bajo]) in bytes.iter_mut().zip(pares) {
+            *salida = digito(*alto)? * 16 + digito(*bajo)?;
+        }
+        Ok(Self(bytes))
+    }
+}
+
+impl<const N: usize> fmt::Display for Huella<N> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.iter().try_for_each(|b| write!(f, "{b:02x}"))
+    }
+}
+
+/// Fecha del calendario gregoriano, `AAAA-MM-DD`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Fecha {
+    anio: u16,
+    mes: u8,
+    dia: u8,
+}
+
+impl Fecha {
+    /// Lee `AAAA-MM-DD` entre los años 2000 y 2999.
+    pub fn desde_texto(texto: &str) -> Result<Self, DatoInvalido> {
+        const ERROR: DatoInvalido = DatoInvalido("fecha");
+        let forma = texto.len() == 10
+            && texto.bytes().enumerate().all(|(i, b)| match i {
+                4 | 7 => b == b'-',
+                _ => b.is_ascii_digit(),
+            });
+        if !forma {
+            return Err(ERROR);
+        }
+        let mut partes = texto.split('-').map(str::parse::<u16>);
+        let (Some(Ok(anio)), Some(Ok(mes)), Some(Ok(dia))) =
+            (partes.next(), partes.next(), partes.next())
+        else {
+            return Err(ERROR);
+        };
+        let bisiesto = anio % 4 == 0 && (anio % 100 != 0 || anio % 400 == 0);
+        let dias = match mes {
+            1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+            4 | 6 | 9 | 11 => 30,
+            2 if bisiesto => 29,
+            2 => 28,
+            _ => return Err(ERROR),
+        };
+        if !(2000..3000).contains(&anio) || !(1..=dias).contains(&dia) {
+            return Err(ERROR);
+        }
+        let (Ok(mes), Ok(dia)) = (u8::try_from(mes), u8::try_from(dia)) else {
+            return Err(ERROR);
+        };
+        Ok(Self { anio, mes, dia })
+    }
+}
+
+impl fmt::Display for Fecha {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:04}-{:02}-{:02}", self.anio, self.mes, self.dia)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Fecha, HuellaSha1, Paquete};
+
+    #[test]
+    fn valida_paquetes() {
+        for bueno in [
+            "android",
+            "pe.qapaq.qhawak",
+            "a1.b_2",
+            "com.carriez.flutter_hbb",
+        ] {
+            assert_eq!(Paquete::nuevo(bueno).unwrap().texto(), bueno);
+        }
+        let largo = format!("a.{}", "b".repeat(254));
+        for malo in [
+            "", "com", ".a.b", "a.b.", "a..b", "1a.b", "a._b", "a.ñ", "a.b-c", "a.b\0", &largo,
+        ] {
+            assert!(Paquete::nuevo(malo).is_err(), "{malo}");
+        }
+    }
+
+    #[test]
+    fn valida_huellas() {
+        let texto = "0123456789abcdef0123456789abcdef01234567";
+        assert_eq!(HuellaSha1::desde_hex(texto).unwrap().to_string(), texto);
+        for malo in [
+            "",
+            "0",
+            &texto.to_uppercase(),
+            &texto[1..],
+            &format!("{texto}00"),
+            &"ñ".repeat(20),
+        ] {
+            assert!(HuellaSha1::desde_hex(malo).is_err(), "{malo}");
+        }
+    }
+
+    #[test]
+    fn valida_fechas() {
+        for buena in ["2024-02-29", "2000-02-29", "2026-12-31"] {
+            assert_eq!(Fecha::desde_texto(buena).unwrap().to_string(), buena);
+        }
+        for mala in [
+            "2026-02-29",
+            "2100-02-29",
+            "2026-13-01",
+            "2026-00-10",
+            "2026-04-31",
+            "2026-1-01",
+            "1999-01-01",
+            "2026-01-00",
+            "+026-01-01",
+            "2026-01-01 ",
+            "",
+        ] {
+            assert!(Fecha::desde_texto(mala).is_err(), "{mala}");
+        }
+    }
+}

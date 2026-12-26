@@ -1,0 +1,23 @@
+//! Dominio del motor de detección. No depende de ningún otro crate, formato ni plataforma.
+//!
+//! La invariante central es que un dato no comprobable nunca equivale a un dato seguro: se propaga como
+//! [`Lectura::NoComprobable`] hasta el resultado y nunca reduce la gravedad.
+#![forbid(unsafe_code)]
+
+mod catalogo;
+mod hallazgo;
+mod identidad;
+mod lectura;
+mod linea_base;
+mod observacion;
+mod senal;
+
+pub use hallazgo::{
+    Clasificacion, Confianza, Gravedad, Guia, Hallazgo, IdRegla, ReferenciaRegla, ReglaExcluida,
+    ReglaSinComprobar, ResultadoReglas, SenalSinComprobar, Veredicto,
+};
+pub use identidad::{DatoInvalido, Fecha, Huella, HuellaSha1, HuellaSha256, Paquete};
+pub use lectura::{Lectura, Motivo, Valor};
+pub use linea_base::{CambiosApp, LineaBase, PermisoGuardado, RegistroApp};
+pub use observacion::{INSTALADOR_PLAY, ObservacionApp, ObservacionDispositivo};
+pub use senal::{Ambito, Capacidad, IdSenal, Nivel, Rasgo, SenalDispositivo, Senales};

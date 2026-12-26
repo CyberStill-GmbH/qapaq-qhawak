@@ -1,0 +1,312 @@
+//! Línea base mínima para reconocer cambios de una app entre revisiones.
+//!
+//! Un cambio detectado sigue informándose hasta que la persona lo acepta. Una lectura fallida nunca borra lo
+//! que ya se sabía.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::{
+    Capacidad, Fecha, HuellaSha256, IdSenal, Lectura, Motivo, Nivel, ObservacionApp, Paquete,
+    Rasgo, Senales, Valor,
+};
+
+/// Lo que se sabía de un acceso sensible. `None` significa que no se pudo comprobar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PermisoGuardado {
+    /// Lo declaraba.
+    pub declarado: Option<bool>,
+    /// Lo tenía concedido.
+    pub concedido: Option<bool>,
+}
+
+/// Registro de una app. No guarda etiqueta, contenido ni uso.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegistroApp {
+    /// Última versión leída.
+    pub version_codigo: Option<u64>,
+    /// Certificados de referencia.
+    pub certificados: Option<BTreeSet<HuellaSha256>>,
+    /// Último instalador leído.
+    pub instalador: Option<Paquete>,
+    /// Accesos sensibles de referencia.
+    pub permisos: BTreeMap<Capacidad, PermisoGuardado>,
+    /// Fecha de la última revisión.
+    pub ultima_revision: Fecha,
+}
+
+/// Registros por paquete.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct LineaBase {
+    /// Un registro por app instalada.
+    pub apps: BTreeMap<Paquete, RegistroApp>,
+}
+
+/// Señales de cambio calculadas al comparar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CambiosApp {
+    /// Cambió el certificado.
+    pub certificado: Valor,
+    /// Declara accesos nuevos.
+    pub permisos_declarados: Valor,
+    /// Tiene concedidos accesos nuevos.
+    pub permisos_concedidos: Valor,
+}
+
+impl CambiosApp {
+    /// Sin registro con el que comparar, el cambio no es comprobable.
+    pub const fn sin_referencia(motivo: Motivo) -> Self {
+        Self {
+            certificado: Lectura::NoComprobable(motivo),
+            permisos_declarados: Lectura::NoComprobable(motivo),
+            permisos_concedidos: Lectura::NoComprobable(motivo),
+        }
+    }
+
+    /// Copia los cambios en las señales de la app.
+    pub fn anotar(self, senales: &mut Senales) {
+        senales.fijar(IdSenal::Rasgo(Rasgo::CambioCertificado), self.certificado);
+        senales.fijar(
+            IdSenal::Rasgo(Rasgo::CambioPermisosDeclarados),
+            self.permisos_declarados,
+        );
+        senales.fijar(
+            IdSenal::Rasgo(Rasgo::CambioPermisosConcedidos),
+            self.permisos_concedidos,
+        );
+    }
+}
+
+impl RegistroApp {
+    /// Registro inicial a partir de una observación.
+    pub fn nuevo(app: &ObservacionApp, hoy: Fecha) -> Self {
+        let leer = |c, n| app.senales.valor(IdSenal::Capacidad(c, n)).comprobado();
+        let permisos = Capacidad::TODOS.iter().map(|&c| {
+            let guardado = PermisoGuardado {
+                declarado: leer(c, Nivel::Declarado),
+                concedido: leer(c, Nivel::Concedido),
+            };
+            (c, guardado)
+        });
+        Self {
+            version_codigo: app.version_codigo.dato().copied(),
+            certificados: app.certificados_sha256.dato().cloned(),
+            instalador: app.instalador.dato().cloned(),
+            permisos: permisos.collect(),
+            ultima_revision: hoy,
+        }
+    }
+
+    /// Registro que reemplaza a uno dañado. Lo que podría ser un cambio perdido queda sin referencia, y por
+    /// tanto no comprobable, hasta que la persona lo acepte.
+    pub fn sin_confirmar(app: &ObservacionApp, hoy: Fecha) -> Self {
+        let vacio = Self {
+            version_codigo: None,
+            certificados: None,
+            instalador: None,
+            permisos: BTreeMap::new(),
+            ultima_revision: hoy,
+        };
+        vacio.actualizar(app, hoy)
+    }
+
+    fn permiso(&self, capacidad: Capacidad) -> PermisoGuardado {
+        self.permisos.get(&capacidad).copied().unwrap_or_default()
+    }
+
+    /// Compara la app con su registro.
+    pub fn comparar(&self, app: &ObservacionApp) -> CambiosApp {
+        let certificado = match (&self.certificados, &app.certificados_sha256) {
+            (_, Lectura::NoComprobable(motivo)) => Lectura::NoComprobable(*motivo),
+            (None, _) => Lectura::NoComprobable(Motivo::RegistroAusente),
+            (Some(antes), Lectura::Presente(ahora)) if antes == ahora => Lectura::Ausente,
+            (Some(_), Lectura::Presente(_) | Lectura::Ausente) => Lectura::Presente(()),
+        };
+        CambiosApp {
+            certificado,
+            permisos_declarados: self.accesos_nuevos(app, Nivel::Declarado, |p| p.declarado),
+            permisos_concedidos: self.accesos_nuevos(app, Nivel::Concedido, |p| p.concedido),
+        }
+    }
+
+    fn accesos_nuevos(
+        &self,
+        app: &ObservacionApp,
+        nivel: Nivel,
+        antes: fn(PermisoGuardado) -> Option<bool>,
+    ) -> Valor {
+        let mut sin_comprobar = None;
+        for &capacidad in Capacidad::TODOS {
+            let ahora = app.senales.valor(IdSenal::Capacidad(capacidad, nivel));
+            match (antes(self.permiso(capacidad)), ahora) {
+                (Some(false), Lectura::Presente(())) => return Lectura::Presente(()),
+                (None, Lectura::Presente(())) => {
+                    sin_comprobar = sin_comprobar.or(Some(Motivo::RegistroAusente));
+                }
+                // Si antes ya lo tenía, no puede ser nuevo aunque ahora no se lea.
+                (Some(false) | None, Lectura::NoComprobable(motivo)) => {
+                    sin_comprobar = sin_comprobar.or(Some(motivo));
+                }
+                _ => {}
+            }
+        }
+        sin_comprobar.map_or(Lectura::Ausente, Lectura::NoComprobable)
+    }
+
+    /// Registro para la próxima revisión. Conserva como referencia lo que cambió y aún no se aceptó.
+    pub fn actualizar(&self, app: &ObservacionApp, hoy: Fecha) -> Self {
+        let nuevo = Self::nuevo(app, hoy);
+        let fusionar = |antes: Option<bool>, ahora: Option<bool>| match (antes, ahora) {
+            // Un acceso nuevo sigue siendo nuevo hasta que se acepte.
+            (Some(false), Some(true)) => Some(false),
+            // Sin referencia no se sabe si es nuevo, y sigue sin saberse hasta que se acepte.
+            (None, Some(true)) => None,
+            (_, Some(ahora)) => Some(ahora),
+            (antes, None) => antes,
+        };
+        let permisos = nuevo.permisos.iter().map(|(&capacidad, ahora)| {
+            let antes = self.permiso(capacidad);
+            let guardado = PermisoGuardado {
+                declarado: fusionar(antes.declarado, ahora.declarado),
+                concedido: fusionar(antes.concedido, ahora.concedido),
+            };
+            (capacidad, guardado)
+        });
+        Self {
+            version_codigo: nuevo.version_codigo.or(self.version_codigo),
+            certificados: self.certificados.clone(),
+            instalador: nuevo.instalador.or_else(|| self.instalador.clone()),
+            permisos: permisos.collect(),
+            ultima_revision: hoy,
+        }
+    }
+
+    /// La persona reconoce lo que se le mostró, que pasa a ser la referencia. Lo que no se pudo leer entonces
+    /// conserva la anterior.
+    #[must_use]
+    pub fn aceptar(&self, visto: &Self) -> Self {
+        let mut aceptado = self.clone();
+        if visto.certificados.is_some() {
+            aceptado.certificados.clone_from(&visto.certificados);
+        }
+        for (&capacidad, ahora) in &visto.permisos {
+            let guardado = aceptado.permisos.entry(capacidad).or_default();
+            guardado.declarado = ahora.declarado.or(guardado.declarado);
+            guardado.concedido = ahora.concedido.or(guardado.concedido);
+        }
+        aceptado
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RegistroApp;
+    use crate::*;
+    use std::collections::BTreeSet;
+
+    const SMS: IdSenal = IdSenal::Capacidad(Capacidad::Sms, Nivel::Declarado);
+    const FALLO: Valor = Lectura::NoComprobable(Motivo::ErrorLectura);
+    const SI: Valor = Lectura::Presente(());
+
+    fn hoy() -> Fecha {
+        Fecha::desde_texto("2026-12-26").unwrap()
+    }
+
+    fn app(certificado: &str, sms: Valor) -> ObservacionApp {
+        let mut senales = Senales::default();
+        for &c in Capacidad::TODOS {
+            senales.fijar(IdSenal::Capacidad(c, Nivel::Declarado), Lectura::Ausente);
+            senales.fijar(IdSenal::Capacidad(c, Nivel::Concedido), Lectura::Ausente);
+        }
+        senales.fijar(SMS, sms);
+        let huella = HuellaSha256::desde_hex(&certificado.repeat(64)).unwrap();
+        ObservacionApp {
+            paquete: Paquete::nuevo("pe.ejemplo.app").unwrap(),
+            version_codigo: Lectura::Presente(1),
+            etiqueta: Lectura::Ausente,
+            instalador: Lectura::Ausente,
+            certificados_sha256: Lectura::Presente(BTreeSet::from([huella])),
+            certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),
+            senales,
+        }
+    }
+
+    #[test]
+    fn sin_cambios_queda_ausente() {
+        let base = RegistroApp::nuevo(&app("a", Lectura::Ausente), hoy());
+        let cambios = base.comparar(&app("a", Lectura::Ausente));
+        assert_eq!(cambios.certificado, Lectura::Ausente);
+        assert_eq!(cambios.permisos_declarados, Lectura::Ausente);
+        assert_eq!(cambios.permisos_concedidos, Lectura::Ausente);
+    }
+
+    #[test]
+    fn un_cambio_se_informa_hasta_que_se_acepta() {
+        let base = RegistroApp::nuevo(&app("a", Lectura::Ausente), hoy());
+        let nueva = app("b", SI);
+        let siguiente = base.actualizar(&nueva, hoy());
+        for registro in [&base, &siguiente] {
+            assert_eq!(registro.comparar(&nueva).certificado, SI);
+            assert_eq!(registro.comparar(&nueva).permisos_declarados, SI);
+        }
+        let aceptado = siguiente.aceptar(&RegistroApp::nuevo(&nueva, hoy()));
+        assert_eq!(aceptado.comparar(&nueva).certificado, Lectura::Ausente);
+        assert_eq!(
+            aceptado.comparar(&nueva).permisos_declarados,
+            Lectura::Ausente
+        );
+    }
+
+    #[test]
+    fn una_lectura_fallida_no_borra_la_referencia_ni_aparece_como_segura() {
+        let base = RegistroApp::nuevo(&app("a", Lectura::Ausente), hoy());
+        let mut ilegible = app("a", FALLO);
+        ilegible.certificados_sha256 = Lectura::NoComprobable(Motivo::ErrorLectura);
+        assert_eq!(base.comparar(&ilegible).certificado, FALLO);
+        assert_eq!(base.comparar(&ilegible).permisos_declarados, FALLO);
+        let siguiente = base
+            .actualizar(&ilegible, hoy())
+            .aceptar(&RegistroApp::nuevo(&ilegible, hoy()));
+        assert_eq!(siguiente.comparar(&app("b", SI)).certificado, SI);
+        assert_eq!(siguiente.comparar(&app("b", SI)).permisos_declarados, SI);
+    }
+
+    #[test]
+    fn lo_que_antes_no_se_pudo_leer_sigue_en_duda_hasta_aceptarlo() {
+        let duda = Lectura::NoComprobable(Motivo::RegistroAusente);
+        let ahora = app("a", SI);
+        let mut ilegible = app("a", FALLO);
+        ilegible.certificados_sha256 = Lectura::NoComprobable(Motivo::ErrorLectura);
+        let mut registro = RegistroApp::nuevo(&ilegible, hoy());
+        for _ in 0..3 {
+            assert_eq!(registro.comparar(&ahora).permisos_declarados, duda);
+            assert_eq!(registro.comparar(&ahora).certificado, duda);
+            registro = registro.actualizar(&ahora, hoy());
+        }
+        let aceptado = registro.aceptar(&RegistroApp::nuevo(&ahora, hoy()));
+        assert_eq!(
+            aceptado.comparar(&ahora).permisos_declarados,
+            Lectura::Ausente
+        );
+        assert_eq!(aceptado.comparar(&ahora).certificado, Lectura::Ausente);
+    }
+
+    #[test]
+    fn un_acceso_retirado_y_vuelto_a_pedir_es_nuevo() {
+        let base = RegistroApp::nuevo(&app("a", SI), hoy());
+        let sin = base.actualizar(&app("a", Lectura::Ausente), hoy());
+        assert_eq!(sin.comparar(&app("a", SI)).permisos_declarados, SI);
+    }
+
+    #[test]
+    fn un_instalador_sin_registrar_no_demuestra_origen() {
+        let mut a = app("a", SI);
+        assert_eq!(
+            a.instalador_fuera_de_play(),
+            Lectura::NoComprobable(Motivo::InstaladorNoRegistrado)
+        );
+        a.instalador = Lectura::Presente(Paquete::nuevo(INSTALADOR_PLAY).unwrap());
+        assert_eq!(a.instalador_fuera_de_play(), Lectura::Ausente);
+        a.instalador = Lectura::Presente(Paquete::nuevo("pe.otra.tienda").unwrap());
+        assert_eq!(a.instalador_fuera_de_play(), SI);
+    }
+}
