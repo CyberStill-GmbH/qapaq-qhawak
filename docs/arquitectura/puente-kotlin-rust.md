@@ -57,13 +57,13 @@ flowchart LR
 
 **Lectura**: `ACTIVADA`, `DESACTIVADA`, `NO_COMPROBABLE`, `NO_APLICA`.
 
-**Resumen** (`ResumenRevision` / `ResumenFfi` / `ResumenPuente`): instante, por revisar, urgentes, reconocidos, informativos, no comprobables, `incompleta`, `apps_con_accesos_sensibles`.
+**Resumen** (`ResumenRevision` / `ResumenFfi` / `ResumenPuente`): instante, por revisar, urgentes, reconocidos, informativos, no comprobables, `incompleta`, `apps_con_accesos_sensibles`, `categorias_accesos_comprobadas`.
 
 `construir_resumen` (`nucleo/crates/dominio/src/resumen.rs`) cuenta `apps_con_accesos_sensibles` como paquetes únicos de hallazgos `TipoHallazgo::Acceso` cuyo estado no es `Correcto`. Un mismo paquete con accesibilidad y administración suma 1. Un hallazgo `Correcto` o sin paquete no suma. El comentario del campo dice que no es la suma de categorías.
 
-Hoy el dominio solo emite hallazgos `acceso` para servicios de accesibilidad y administradores del dispositivo (`nucleo/crates/dominio/src/lib.rs`). FN-11 (notificaciones) y las demás categorías de P07 no forman parte de esa cuenta.
+Hoy el dominio solo emite hallazgos `acceso` para servicios de accesibilidad y administradores del dispositivo (`nucleo/crates/dominio/src/lib.rs`). FN-11 (notificaciones) y las demás categorías de P07 no forman parte de esa cuenta. `categorias_accesos_comprobadas` vale `["accesibilidad", "administracion"]`.
 
-`PuenteNucleo` copia el campo a `ResumenPuente.appsConAccesosSensibles`. Inicio lo muestra en la métrica «Apps con accesos sensibles».
+`PuenteNucleo` copia esos campos a `ResumenPuente`. Inicio muestra el número en «Apps con accesos sensibles» y, mientras las categorías no cubran P07, «Conteo parcial».
 
 **Hallazgo**: id, tipo, estado, gravedad, título, detalle, paquete, nombre de app, `abreAlertaEspia`. Tipo, estado y gravedad viajan como texto (`app` / `configuracion` / `acceso`, `por_revisar` / `informativo` / `reconocido` / `correcto` / `no_comprobable`, `alta` / `media` / `informativa`).
 

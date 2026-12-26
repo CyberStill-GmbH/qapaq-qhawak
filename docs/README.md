@@ -55,5 +55,5 @@ Todavía no hay fichas de P01–P04 ni de P06–P13, ni `accesibilidad.md`, `con
 - Arranque en `android/app/src/main/java/pe/qapaq/qhawak/MainActivity.kt`: tema oscuro, cuatro pestañas y ruta `provisional/{titulo}`.
 - P05 Inicio: `android/funcionalidades/inicio/` (`InicioPantalla`, `InicioViewModel`, `InicioEstado`, `FechaRevision`).
 - Hallazgos, Apps y accesos y Ajustes provisionales, sin datos de la revisión.
-- Núcleo en `nucleo/crates/` con `EjecutarRevision`, `ObtenerResumen` y `ListarHallazgos`. El resumen incluye `apps_con_accesos_sensibles`.
+- Núcleo en `nucleo/crates/` con `EjecutarRevision`, `ObtenerResumen` y `ListarHallazgos`. El resumen incluye `apps_con_accesos_sensibles` y `categorias_accesos_comprobadas`.
 - Variantes en `android/app/build.gradle.kts`. `personal` no declara `INTERNET`. `gestionadaRelease` está deshabilitada.

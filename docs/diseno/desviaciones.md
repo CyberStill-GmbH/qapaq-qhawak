@@ -27,7 +27,7 @@ P05 Inicio ya tiene pantalla propia. P06, P09 y P10 no están implementadas. El 
 
 | Ficha o regla | Código |
 | --- | --- |
-| Cuatro pestañas con icono y etiqueta | `BarraNavegacion` muestra solo las etiquetas «Inicio», «Hallazgos», «Apps y accesos», «Ajustes», leídas de `android/app/src/main/res/values/strings.xml`. Sin iconos. |
+| Cuatro pestañas con icono y etiqueta | `BarraNavegacion` muestra icono y etiqueta en las cuatro pestañas. La activa usa color `primario`, negrita, subrayado y la lectura «Seleccionada». |
 | Las pestañas conservan estado y desplazamiento | La navegación usa `saveState` y `restoreState`. Inicio usa `rememberScrollState`. No hay medición de ese comportamiento en este documento. |
 | Tocar la pestaña activa vuelve a su raíz | Cada pestaña es una sola ruta. `launchSingleTop = true`. No hay pila interna que vaciar. |
 | Atrás desde otra pestaña lleva a Inicio; desde Inicio, sale | El `NavHost` arranca en Inicio. Un atrás desde otra pestaña depende de la pila que deja `navigate` + `popUpTo(Inicio)`. No hay `BackHandler` propio. Desde un destino provisional, atrás hace `popBackStack`. |
@@ -45,15 +45,15 @@ Archivos: `InicioPantalla.kt`, `InicioViewModel.kt`, `InicioEstado.kt`, `FechaRe
 | La ficha no pide el logo de Financiera en P05; P01 lo pide al pie | Inicio muestra `LogoFinancieraDecorativo` bajo el encabezado, 26 dp, decorativo. |
 | Tarjeta urgente con triángulo rojo, «1 hallazgo urgente» y «Requiere tu atención» | `TarjetaEstado` urgente con `IconoQhawak.Triangulo`, plural `urgentes` y `urgente_detalle`. |
 | Reloj, «Última revisión» y «Hoy, 16 dic 2026 · 09:41» | Hay tarjeta con reloj. El texto usa «Hoy,» / «Ayer,» y el locale del teléfono. En las capturas `es-PE` aparece «Hoy, 16 dic. 2026 · 09:41». |
-| Tres métricas de igual ancho y alto; número 22 sp; etiqueta debajo | Van en fila con el mismo peso. El alto no se iguala: en 360 dp la etiqueta larga envuelve y alarga su tarjeta. El número usa `headlineSmall` (22 sp) si el valor son dígitos. |
-| «Apps con accesos sensibles» cuenta apps únicas, no la suma de P07 | El núcleo cuenta paquetes únicos con hallazgo `acceso` que no está `correcto`. Hoy solo hay hallazgos de accesibilidad y administración. FN-11 y las demás categorías de P07 no entran. |
+| Tres métricas de igual ancho y alto; número 22 sp; etiqueta debajo | Van en fila con el mismo peso y la misma altura (`IntrinsicSize.Min` y `fillMaxHeight`). La etiqueta larga envuelve y no se recorta. El número usa `headlineSmall` (22 sp) si el valor son dígitos. |
+| «Apps con accesos sensibles» cuenta apps únicas, no la suma de P07 | El núcleo cuenta paquetes únicos con hallazgo `acceso` que no está `correcto` e informa `categorias_accesos_comprobadas`: hoy `accesibilidad` y `administracion`. Inicio muestra «Conteo parcial», también en TalkBack. FN-11 y las demás categorías de P07 no entran. |
 | «Revisar ahora» a ancho completo | `BotonPrincipal` sin el icono de actualizar de la imagen. |
-| Barra con icono y etiqueta | Solo etiquetas. Fondo `barraNavegacion`. |
+| Barra con icono y etiqueta | Icono y etiqueta. Fondo `barraNavegacion`. La barra se desplaza en horizontal si no caben las cuatro pestañas. |
 | Campana, métricas y tarjeta urgente abren los destinos de la ficha | Campana abre `provisional/Avisos`. Apps abre la pestaña `accesos` provisional. Por revisar y Reconocidos abren provisionales propias, no P06 con filtro. Un urgente abre `provisional/Detalle del hallazgo`; varios abren `hallazgos` provisional. |
 | «Revisar ahora» muestra el avance en el mismo botón, permite navegar y no inicia dos revisiones | El texto del botón pasa a «Revisando este teléfono…» y el botón se deshabilita. `enCurso` ignora un segundo toque. Las pestañas siguen disponibles. |
 | Estados: nunca revisado, revisando, urgentes, sin urgentes, incompleta, error que conserva el último resultado | Los seis existen. En error con resumen previo, la pantalla pinta la tarjeta de error y debajo el último resultado. En incompleta con urgentes pinta las dos tarjetas. |
 | Nunca dice «tu teléfono es seguro» | Los textos de inicio no usan esa frase. «Sin hallazgos urgentes» añade «Según lo que se pudo revisar.» |
-| Con fuente al 200 % las métricas se apilan | Se apilan cuando `fontScale >= 1.5`. En la captura 360 × 640 al 200 %, «Revisar ahora» queda fuera del recorte; hay que desplazar. La barra inferior se desplaza en horizontal y no parte las palabras. |
+| Con fuente al 200 % las métricas se apilan | Se apilan cuando `fontScale >= 1.5`. En la captura 360 × 640 al 200 %, «Revisar ahora» queda fuera del recorte; hay que desplazar. La prueba instrumentada desplaza hasta el botón y lo pulsa. La barra inferior se desplaza en horizontal. |
 | Números coinciden con P06 y P07 | P06 y P07 no leen el resumen. Inicio sí lee `ResumenPuente`. |
 | Plurales y fechas según el idioma | Hay `<plurals name="urgentes">`. Los prefijos «Hoy,» y «Ayer,» salen de `fecha_hoy` y `fecha_ayer` en `strings.xml`. La tarjeta de error muestra `error_revision`. El `ViewModel` guarda `error.message` o el mismo texto de respaldo. |
 | Contadores leídos del mismo dato que Hallazgos | Inicio lee el resumen. Hallazgos provisional no muestra conteos. |
@@ -82,7 +82,7 @@ Los hallazgos sí se calculan y se guardan al revisar desde Inicio. Esas tres pe
 | Componentes con icono; gravedad con icono y texto | Inicio pasa iconos a las tarjetas de estado y a las métricas. `FilaNavegable`, `BloqueExplicacion` y otros siguen sin icono. Ver [sistema-de-diseno.md](sistema-de-diseno.md). |
 | Iconos de una familia de línea; logo e ilustraciones `VectorDrawable` | Hay `IconoLinea` dibujado en `Canvas`, no un set `VectorDrawable`. El logo de Financiera es PNG. El icono de app sigue siendo `ic_qhawak.xml`. |
 | Movimiento 150–300 ms y respeto de quitar animaciones | Constantes declaradas y sin uso. |
-| WCAG 2.2 AA, 200 %, TalkBack, 360 y 412 dp | P05 tiene capturas Paparazzi en esos tamaños y una prueba instrumentada de `contentDescription` y fuente 200 %. No hay revisión TalkBack en dispositivo real en este documento. |
+| WCAG 2.2 AA, 200 %, TalkBack, 360 y 412 dp | P05 tiene capturas Paparazzi en esos tamaños y pruebas instrumentadas de la tarjeta urgente fusionada, la campana «Avisos», fuente 200 %, rotación y cierre de actividad. No hay revisión TalkBack en dispositivo real en este documento. |
 | Tarjetas con borde 1 dp y sin sombra | `TarjetaEstado` y `TarjetaMetrica` cumplen borde. `TarjetaEstado` fija elevación 0. |
 | Botones inferiores siempre alcanzables | En Inicio, «Revisar ahora» va dentro del `Column` desplazable, no fijo al pie. |
 
@@ -108,7 +108,7 @@ Los hallazgos sí se calculan y se guardan al revisar desde Inicio. Esas tres pe
 | Gravedad y conteos llegan del núcleo | Inicio usa urgentes, por revisar, reconocidos, incompleta y apps con accesos sensibles del resumen. |
 | Datos falsos solo en pruebas, previas y desarrollo | `ObservacionFalsa` es una constante. Las capturas de Inicio construyen `InicioEstado` a mano. Inicio en la app revisa el perfil real. |
 | P11 no se abre hasta la tabla de señales | `abre_alerta_espia` es siempre `false`. |
-| Resumen del puente | `ResumenFfi` / `ResumenPuente` incluyen `apps_con_accesos_sensibles`. |
+| Resumen del puente | `ResumenFfi` / `ResumenPuente` incluyen `apps_con_accesos_sensibles` y `categorias_accesos_comprobadas`. |
 
 ## Correcciones de la sección 2
 

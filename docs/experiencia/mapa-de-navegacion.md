@@ -37,7 +37,7 @@ flowchart TD
 | `ajustes` | `Rutas.AJUSTES` | `AjustesProvisionalPantalla` | Leer el título y el aviso de pantalla provisional. |
 | `provisional/{titulo}` | `Rutas.PROVISIONAL` | `PantallaProvisional` | Leer el título del destino y volver atrás. |
 
-Las etiquetas de la barra salen de `android/app/src/main/res/values/strings.xml`: Inicio, Hallazgos, Apps y accesos, Ajustes. El índice activo sale de `Rutas.pestanas.indexOf(ruta)`. Si la ruta no está en esa lista, el índice queda en 0; en un provisional la barra no se muestra.
+Las etiquetas de la barra salen de `android/app/src/main/res/values/strings.xml`: Inicio, Hallazgos, Apps y accesos, Ajustes. Cada pestaña muestra icono y etiqueta. El índice activo sale de `Rutas.pestanas.indexOf(ruta)`. Si la ruta no está en esa lista, el índice queda en 0; en un provisional la barra no se muestra.
 
 Al elegir una pestaña, `navigate` hace `popUpTo(inicio)` con `saveState`, `launchSingleTop` y `restoreState`. La métrica de apps usa la misma navegación de pestaña. Por revisar, reconocidos, avisos y el detalle de un urgente usan `nav.navigate` sin ese `popUpTo`.
 

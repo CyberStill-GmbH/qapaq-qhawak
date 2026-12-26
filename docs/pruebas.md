@@ -39,13 +39,17 @@ Gradle guarda el informe HTML bajo `android/app/build/reports/androidTests/conne
 | Sistema de diseño | `botones` y `tarjetas` | Captura Paparazzi de las previas de `core/diseno`. |
 | Resumen | `cuenta_apps_unicas_aunque_tengan_varios_accesos` | Dos hallazgos de acceso del mismo paquete cuentan como una app. |
 | Resumen | `no_cuenta_hallazgos_que_no_son_acceso` | Un hallazgo de tipo app no suma a `apps_con_accesos_sensibles`. |
-| P05 estado | `InicioEstadoTest` | Nunca revisado, revisando sin resumen, urgente, sin urgentes, incompleta, error que conserva el resumen, y `unSoloUrgente`. |
+| Resumen | `informa_solo_accesibilidad_y_administracion` | El resumen declara que solo se comprobaron accesibilidad y administración. |
+| P05 estado | `InicioEstadoTest` | Nunca revisado, revisando sin resumen, urgente, sin urgentes, incompleta, error que conserva el resumen, conteo parcial y `unSoloUrgente`. |
 | P05 ViewModel | `InicioViewModelTest` | Restaura DataStore, ignora el doble toque, conserva el resumen si falla una revisión posterior y guarda `appsConAccesosSensibles`. |
-| P05 fecha | `FechaRevisionTest` | Con locale `es-PE` y zona `America/Lima`, el texto empieza por «Hoy,» y contiene `09:41`. |
+| P05 fecha | `FechaRevisionTest` | Con locale `es-PE` y zona `America/Lima`, el texto empieza por «Hoy,» y contiene `09:41`. El cambio de día pasa a «Ayer,». La misma hora UTC cambia de día según la zona. |
 | P05 captura | `InicioCapturaTest` | Paparazzi de nunca, revisando, urgente, sin urgentes, incompleta y error en 360 × 640; los mismos estados en 412 × 915; los mismos en 360 × 640 con fuente 200 %. |
-| P05 instrumentada | `talkBackLeeLaTarjetaYLaCampana` | En `MainActivity`, están visibles «Avisos», «Revisar ahora» y una descripción que empieza por «Apps con accesos sensibles». |
-| P05 instrumentada | `fuenteAlDoblePorCientoSigueMostrandoRevisarAhora` | Tras poner `fontScale = 2`, desplaza hasta «Revisar ahora» y comprueba que se muestra. |
-| P05 instrumentada | `rotacionConservaElUltimoResultadoVisible` | Pulsa «Revisar ahora», espera un texto de resultado y, tras `recreate`, busca «Última revisión». |
+| P05 instrumentada | `talkBackLeeLaTarjetaYLaCampana` | La campana se lee «Avisos». Tras revisar, hay una sola tarjeta urgente cuya descripción incluye gravedad, texto y «Abrir». La métrica de apps incluye «Conteo parcial». |
+| P05 instrumentada | `fuenteAlDoblePorCientoSigueMostrandoRevisarAhora` | Tras poner `fontScale = 2`, desplaza hasta «Revisar ahora», comprueba que se muestra y lo pulsa. |
+| P05 instrumentada | `rotacionConservaElUltimoResultadoVisible` | Pulsa «Revisar ahora», espera el resultado y, tras `recreate`, comprueba el mismo resultado. |
+| P05 instrumentada | `rotacionDuranteRevisionNoLaReiniciaNiLaDuplica` | Recrea la actividad durante la revisión y comprueba un solo «Última revisión». |
+| P05 instrumentada | `cierreDeActividadRestauraElResultadoSinReiniciarLaRevision` | Cierra la actividad, la vuelve a abrir y restaura el resultado guardado sin relanzar la revisión. |
+| P05 instrumentada | `cierreDuranteRevisionNoRelanzaLaRevisionAlVolver` | Cierra la actividad durante la revisión. Al volver, Inicio no arranca otra revisión sola. |
 
 Archivos:
 
@@ -59,7 +63,7 @@ Archivos:
 
 `InicioCapturaTest` monta `InicioPantalla` con `AccionesInicio()` vacío y una `BarraNavegacion` de prueba. No recorre la navegación real de `MainActivity`.
 
-`talkBackLeeLaTarjetaYLaCampana` espera «No comprobable» en la métrica de apps. Eso corresponde a Inicio sin resumen, o a un resumen incompleto con cero apps. Si el emulador ya tiene una revisión completa guardada, esa aserción depende del DataStore del dispositivo.
+`InicioP05InstrumentadaTest` borra DataStore y vuelve a crear la actividad antes de cada prueba. El emulador de CI usa la piel 320 × 640, más estrecha que 360 × 640. Las pruebas desplazan hasta el control antes de afirmar que se muestra o de pulsarlo. El cierre de actividad aproxima el cierre del proceso: no mata el proceso de Android.
 
 El flujo de integración prueba el núcleo en el equipo de compilación, ensambla las APK de las dos variantes, verifica la firma, busca `libqhawak.so` en las cuatro ABI y comprueba la alineación de 16 KB. La instrumentación se ejecuta en un emulador x86_64 con API 35 cuando hay KVM. [Pruebas de catálogo](../nucleo/crates/dominio/src/catalogo.rs)
 

@@ -105,19 +105,19 @@ Los 22 nombres del prompt existen como funciones `@Composable`. Además hay `Log
 | `ListaPasos` | `ComponentesRestantes.kt` | Lista numerada en texto. Sin línea vertical. |
 | `BloqueExplicacion` | `ComponentesRestantes.kt` | Título y cuerpo. Sin icono ni color de énfasis. |
 | `BarraSuperior` | `Tarjetas.kt` | Un `Text` con el título. Sin atrás ni campana. |
-| `BarraNavegacion` | `ComponentesRestantes.kt` | Fila de textos con fondo `barraNavegacion` y desplazamiento horizontal. Activa en primario. Sin iconos. |
+| `BarraNavegacion` | `ComponentesRestantes.kt` | Icono y etiqueta en cada pestaña, fondo `barraNavegacion` y desplazamiento horizontal. La activa usa primario, negrita y subrayado. |
 | `IndicadorPaginas` | `Tarjetas.kt` | Tantos «●» como `total`. El actual en primario. |
 | `AvisoInformativo` | `Tarjetas.kt` | Texto secundario con borde `informacion`. |
 | `EstadoVacio` | `Tarjetas.kt` | Texto secundario. |
 | `EstadoError` | `Tarjetas.kt` | Texto `peligro` y `BotonPrincipal`. Inicio no lo usa: el error es una `TarjetaEstado` urgente. |
 | `EstadoCargando` | `Tarjetas.kt` | Texto secundario. Sin indicador circular. Inicio no lo usa: el avance va en el botón y, si no hay resumen, en una tarjeta neutra. |
 | `PantallaProvisional` | `ComponentesRestantes.kt` | Atrás de 48 dp, título y texto `provisional_destino`. |
-| `IconoLinea` | `IconosQhawak.kt` | Campana, reloj, triángulo, apps, advertencia, escudo y atrás. Triángulo y advertencia comparten el mismo dibujo. |
+| `IconoLinea` | `IconosQhawak.kt` | Campana, reloj, triángulo, apps, advertencia, escudo, atrás y ajustes. Triángulo y advertencia comparten el mismo dibujo. |
 | `LogoFinancieraDecorativo` | `Tarjetas.kt` | PNG con `contentDescription = null`. |
 
 ## Iconos e ilustraciones
 
-`IconoQhawak` enumera siete glifos. No hay archivos `VectorDrawable` de esa familia. El icono de lanzador sigue siendo `android/app/src/main/res/drawable/ic_qhawak.xml`.
+`IconoQhawak` enumera ocho glifos. No hay archivos `VectorDrawable` de esa familia. El icono de lanzador sigue siendo `android/app/src/main/res/drawable/ic_qhawak.xml`.
 
 El logo de Financiera Qapaq es un PNG. Inicio lo muestra bajo el encabezado a 26 dp.
 
@@ -140,7 +140,8 @@ El sistema de diseño no cambia entre `personal` y `gestionada`. La única difer
 
 No hay revisión WCAG completa en el código. Observaciones que salen de leer los composables:
 
-- `BarraNavegacion` pone `clickable` sobre el texto, con `heightIn` mínimo de 48 dp y `contentDescription` igual a la etiqueta.
+- `BarraNavegacion` pone `clickable` sobre icono y etiqueta, con `heightIn` mínimo de 48 dp. La pestaña activa se lee «etiqueta, Seleccionada» y marca `selected`.
+- `TarjetaEstado` fusiona descendientes y publica gravedad, título, detalle y, si se puede pulsar, «Abrir».
 - `PestanasSubrayadas` no recibe toques.
 - `FilaNavegable` no es pulsable.
 - `TarjetaEstado` urgente puede llevar icono; Inicio pasa el triángulo. El tono correcto de Inicio pasa el escudo.

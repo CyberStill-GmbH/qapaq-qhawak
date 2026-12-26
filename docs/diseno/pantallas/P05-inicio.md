@@ -18,7 +18,7 @@ Inicio no afirma que el teléfono sea seguro. El texto de «Sin hallazgos urgent
 | Capturas 412 × 915 | `…_InicioCapturaTest_*412_*.png` |
 | Capturas con fuente 200 % | `…_InicioCapturaTest_*200_*.png` |
 
-La imagen de referencia muestra un encabezado con escudo, campana con punto, tarjeta urgente, última revisión, tres métricas, «Revisar ahora» y barra con iconos. Las capturas Paparazzi muestran el encabezado con un escudo de línea en `primario`, el logo de Financiera Qapaq debajo, campana sin punto, las tarjetas y métricas del estado, el botón sin icono y la barra solo con etiquetas. Esas capturas no se comparan píxel a píxel con `05-inicio.png`: Paparazzi las contrasta con los PNG guardados en `snapshots/images`.
+La imagen de referencia muestra un encabezado con escudo, campana con punto, tarjeta urgente, última revisión, tres métricas, «Revisar ahora» y barra con iconos. Las capturas Paparazzi muestran el encabezado con un escudo de línea en `primario`, el logo de Financiera Qapaq debajo, campana sin punto, las tarjetas y métricas del estado, el botón sin icono y la barra con icono y etiqueta. Esas capturas no se comparan píxel a píxel con `05-inicio.png`: Paparazzi las contrasta con los PNG guardados en `snapshots/images`.
 
 Estados capturados: nunca revisado, revisando, urgente, sin urgentes, incompleta y error. El estado urgente de las capturas usa 1 urgente, 1 por revisar, 7 apps y 0 reconocidos, escritos en `InicioCapturaTest.kt`. Esos números son datos de prueba, no un recuento del teléfono.
 
@@ -37,17 +37,17 @@ La barra inferior no forma parte de `InicioPantalla`. La pinta `MainActivity` co
 | Pieza | Componente o código | Textos |
 | --- | --- | --- |
 | Marca | `Text` con `titleMedium` y `bodyMedium` | `marca_qhawak`, `marca_subtitulo` en `android/funcionalidades/inicio/src/main/res/values/strings.xml` |
-| Campana | `Box` 48 dp, `IconoQhawak.Campana` | `contentDescription` = «Avisos» |
+| Campana | `Box` 48 dp, `IconoQhawak.Campana`, descendientes fusionados | `contentDescription` = «Avisos» |
 | Logo de Financiera | PNG `logo_financiera_qapaq.png` | Decorativo |
-| Estado | `TarjetaEstado` con tono urgente, neutra o correcta | Plural `urgentes`; resto en `strings.xml` |
+| Estado | `TarjetaEstado` con tono urgente, neutra o correcta; descendientes fusionados | Lectura: gravedad, título, detalle y, si se puede pulsar, «Abrir» |
 | Última revisión | `TarjetaEstado` neutra e `IconoQhawak.Reloj` | `ultima_revision` y `formatearUltimaRevision` |
-| Métricas | `TarjetaMetrica` | `apps_accesos`, `por_revisar`, `reconocidos`; valor o `no_comprobable` |
+| Métricas | `TarjetaMetrica` | `apps_accesos`, `por_revisar`, `reconocidos`; valor o `no_comprobable`; apps añade `conteo_parcial` |
 | Acción | `BotonPrincipal` | `revisar_ahora` / `revisando` |
-| Pestañas | `BarraNavegacion` | `android/app/src/main/res/values/strings.xml` |
+| Pestañas | `BarraNavegacion` | Icono y etiqueta; la activa va en negrita, con subrayado y «Seleccionada» |
 
 Colores de las métricas en `InicioPantalla`: apps y reconocidos en `primario`; por revisar en `advertencia`. El número usa `headlineSmall` (22 sp) cuando el valor son solo dígitos. «No comprobable» usa `bodyMedium`.
 
-Si `LocalConfiguration.fontScale >= 1.5`, las métricas pasan de `Row` a `Column`. Por debajo de ese umbral van en fila con `weight(1f)`. El código no iguala la altura de las tres tarjetas.
+Si `LocalConfiguration.fontScale >= 1.5`, las métricas pasan de `Row` a `Column`. Por debajo de ese umbral van en fila con `weight(1f)`, `IntrinsicSize.Min` y `fillMaxHeight`, así que las tres tarjetas quedan a la misma altura. El texto de la etiqueta envuelve y no se recorta.
 
 La fecha sale de `FechaRevision.kt`: hora `HH:mm`, día `d MMM yyyy`, prefijo «Hoy, » o «Ayer, » según la zona del teléfono. Esos prefijos salen de `fecha_hoy` y `fecha_ayer` en `strings.xml`.
 
@@ -119,14 +119,14 @@ flowchart LR
 | Hallazgos urgentes | `ResumenPuente.hallazgosUrgentes`, calculado en `construir_resumen` (`nucleo/crates/dominio/src/resumen.rs`): hallazgos `por_revisar` con gravedad alta. |
 | Hallazgos por revisar | `hallazgosPorRevisar` del mismo resumen. |
 | Reconocidos | `reconocidos` del mismo resumen. Hoy el núcleo no expone `ReconocerHallazgo`; el valor llega en 0 salvo que un hallazgo ya venga en ese estado. |
-| Apps con accesos sensibles | `appsConAccesosSensibles`. Cuenta paquetes únicos de hallazgos `tipo == acceso` cuyo estado no es `correcto`. |
+| Apps con accesos sensibles | `appsConAccesosSensibles`. Cuenta paquetes únicos de hallazgos `tipo == acceso` cuyo estado no es `correcto`. `categoriasAccesosComprobadas` dice qué categorías se comprobaron. Hoy son `accesibilidad` y `administracion`, así que la métrica muestra «Conteo parcial». |
 | Última revisión | `instanteEpochMs` del resumen. |
 | Incompleta | `resumen.incompleta`. `construir_resumen` la marca si el parámetro es verdadero o si hay no comprobables. `ejecutar_revision` llama con `incompleta = false`, así que en la práctica depende de los no comprobables. |
 | Lista para `unSoloUrgente` | `InicioEstado.hallazgos`, restaurada o leída tras `listarHallazgos`. |
 
 Casos de uso que Inicio dispara: `EjecutarRevision` y `ListarHallazgos`. `ObtenerResumen` existe en el puente; Inicio no lo llama. Lee DataStore.
 
-Qué entra hoy en «apps con accesos sensibles»: hallazgos de accesibilidad y de administración del dispositivo (`nucleo/crates/dominio/src/lib.rs`). Un servicio de accesibilidad conocido queda `informativo` y sí cuenta. Los hallazgos vacíos `accesibilidad-vacia` y `admin-vacio` están en `correcto` y no cuentan. FN-11 (acceso a notificaciones) y el resto de categorías de P07 no se observan.
+Qué entra hoy en «apps con accesos sensibles»: hallazgos de accesibilidad y de administración del dispositivo (`nucleo/crates/dominio/src/lib.rs`). Un servicio de accesibilidad conocido queda `informativo` y sí cuenta. Los hallazgos vacíos `accesibilidad-vacia` y `admin-vacio` están en `correcto` y no cuentan. FN-11 (acceso a notificaciones) y el resto de categorías de P07 no se observan. El núcleo informa esas dos categorías en `categorias_accesos_comprobadas`. Inicio compara esa lista con las siete categorías de P07 y, mientras falte alguna, pinta «Conteo parcial» bajo la métrica y lo incluye en la descripción de TalkBack.
 
 Si no hay resumen, las tres métricas muestran «No comprobable». Si hay resumen incompleto y el número de esa métrica es 0, también muestran «No comprobable». Un número distinto de 0 se muestra aunque la revisión esté incompleta.
 
@@ -136,15 +136,17 @@ Si no hay resumen, las tres métricas muestran «No comprobable». Si hay resume
 
 Observado en el código y en las capturas Paparazzi. No hay prueba con personas ni medición de TalkBack en un dispositivo real dentro de este documento.
 
-- La campana tiene área 48 × 48 dp y `contentDescription` «Avisos».
-- `TarjetaEstado` y `TarjetaMetrica` publican `contentDescription` con título y detalle, o etiqueta y valor.
-- `InicioP05InstrumentadaTest` busca «Avisos», «Revisar ahora» y «Apps con accesos sensibles, No comprobable».
+- La campana tiene área 48 × 48 dp, fusiona descendientes y se lee «Avisos». No muestra punto mientras no haya avisos reales.
+- `TarjetaEstado` fusiona descendientes. La tarjeta urgente se lee como una sola unidad: «Urgente», el plural, «Requiere tu atención» y «Abrir».
+- `TarjetaMetrica` publica etiqueta, valor y, en apps, «Conteo parcial».
+- `InicioP05InstrumentadaTest` desplaza hasta «Revisar ahora», pulsa, espera el resultado y comprueba la campana, la tarjeta urgente y «Conteo parcial».
 - La gravedad urgente combina icono de triángulo, borde y fondo `peligro` / `superficiePeligro`, y el texto del plural.
 - El logo de Financiera es decorativo.
-- Con fuente al 200 % en 360 × 640, la captura `urgente_200` apila las métricas. «Revisar ahora» queda fuera del recorte visible; el contenido es desplazable. Las etiquetas de la barra se parten en varias líneas.
-- En 360 dp con fuente normal, las tres métricas no quedan a la misma altura: la etiqueta más larga envuelve y alarga su tarjeta.
+- La pestaña activa se distingue por color, negrita, subrayado y la lectura «Seleccionada».
+- Con fuente al 200 % en 360 × 640, la captura `urgente_200` apila las métricas. «Revisar ahora» queda fuera del recorte visible; el contenido es desplazable. La prueba instrumentada desplaza, comprueba que el botón se muestra y lo pulsa.
+- En 360 dp con fuente normal, las tres métricas quedan a la misma altura.
 - `BotonPrincipal` sigue sin asignar `style` al `Text` interno.
-- No hay revisión TalkBack automatizada más allá de las aserciones de `contentDescription` citadas.
+- No hay revisión TalkBack en un dispositivo real. Las aserciones instrumentadas cubren la descripción fusionada.
 
 ## Criterios de aceptación
 
@@ -176,8 +178,9 @@ Redactados sobre el comportamiento del código, en Dado / Cuando / Entonces.
 
 **Métricas y fuente**
 
-- Dado un resumen con números, cuando la fuente está por debajo de 1,5, entonces las métricas van en una fila.
+- Dado un resumen con números, cuando la fuente está por debajo de 1,5, entonces las métricas van en una fila y las tres tarjetas tienen la misma altura.
 - Dado el mismo resumen, cuando `fontScale >= 1.5`, entonces las métricas se apilan a ancho completo.
+- Dado un resumen cuyas categorías comprobadas no cubren P07, cuando se muestra la métrica de apps, entonces se lee «Conteo parcial».
 - Dado Inicio, cuando se pulsa cada métrica, entonces apps abre `accesos`, por revisar abre el provisional «Hallazgos por revisar» y reconocidos abre el provisional «Reconocidos».
 
 **Tono**
@@ -200,11 +203,11 @@ Redactados sobre el comportamiento del código, en Dado / Cuando / Entonces.
 | `android/core/diseno/src/main/java/pe/qapaq/qhawak/core/diseno/Tarjetas.kt` | `TarjetaEstado`, `TarjetaMetrica`, logo. |
 | `android/core/diseno/src/main/java/pe/qapaq/qhawak/core/diseno/IconosQhawak.kt` | Iconos de línea dibujados en `Canvas`. |
 | `android/core/diseno/src/main/java/pe/qapaq/qhawak/core/diseno/ComponentesRestantes.kt` | `BarraNavegacion` y `PantallaProvisional`. |
-| `android/core/puente-nucleo/src/main/java/pe/qapaq/qhawak/core/puente/ModelosPuente.kt` | `ResumenPuente.appsConAccesosSensibles`. |
-| `nucleo/crates/dominio/src/resumen.rs` | Conteos, incompleta y apps únicas. |
-| `android/adaptadores/almacenamiento/src/main/java/pe/qapaq/qhawak/adaptadores/almacenamiento/RevisionTipada.kt` | Persistencia del resumen, incluido el campo nuevo. |
-| `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioEstadoTest.kt` | Presentación y un solo urgente. |
+| `android/core/puente-nucleo/src/main/java/pe/qapaq/qhawak/core/puente/ModelosPuente.kt` | `ResumenPuente.appsConAccesosSensibles` y `categoriasAccesosComprobadas`. |
+| `nucleo/crates/dominio/src/resumen.rs` | Conteos, incompleta, apps únicas y categorías comprobadas. |
+| `android/adaptadores/almacenamiento/src/main/java/pe/qapaq/qhawak/adaptadores/almacenamiento/RevisionTipada.kt` | Persistencia del resumen, incluidas las categorías. |
+| `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioEstadoTest.kt` | Presentación, conteo parcial y un solo urgente. |
 | `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioViewModelTest.kt` | Restauración, doble toque, error y guardado. |
-| `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/FechaRevisionTest.kt` | Prefijo «Hoy,» y hora. |
+| `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/FechaRevisionTest.kt` | Prefijo «Hoy,», cambio de día, zona horaria y hora. |
 | `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioCapturaTest.kt` | Paparazzi 360, 412 y fuente 200 %. |
-| `android/app/src/androidTest/java/pe/qapaq/qhawak/InicioP05InstrumentadaTest.kt` | Campana, métrica, fuente 200 % y rotación. |
+| `android/app/src/androidTest/java/pe/qapaq/qhawak/InicioP05InstrumentadaTest.kt` | TalkBack, fuente 200 %, rotación y cierre de actividad. |

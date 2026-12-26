@@ -75,7 +75,7 @@ El detalle de cada componente está en [sistema-de-diseno.md](sistema-de-diseno.
 ## Datos y casos de uso que las pantallas van a leer
 
 - `ListarHallazgos` ya cruza el puente; falta la lista P06.
-- `apps_con_accesos_sensibles` ya cruza el puente y Inicio lo muestra. P07 aún no lista categorías ni cantidades.
+- `apps_con_accesos_sensibles` y `categorias_accesos_comprobadas` ya cruzan el puente. Inicio muestra «Conteo parcial» porque hoy solo se comprueban accesibilidad y administración. P07 aún no lista categorías ni cantidades.
 - Completar el conteo cuando existan FN-11 y las demás lecturas de P07 (notificaciones, superposición, cámara, micrófono, ubicación).
 - Reconocer hallazgo, detalle, volver a comprobar, vigilancia, sesión y vinculación.
 - Rehidratar el repositorio Rust desde DataStore al arrancar, si Hallazgos u `ObtenerResumen` deben ver la última revisión tras un cierre.

@@ -120,7 +120,7 @@ Los adaptadores Kotlin no implementan traits de Rust. Producen o persisten model
 | Caso de uso | Estado |
 | --- | --- |
 | `EjecutarRevision` | `aplicacion::ejecutar_revision`, exportado como `ejecutar_revision_ffi`. Lo llama Inicio. |
-| `ObtenerResumen` | `aplicacion::obtener_resumen`, exportado como `obtener_resumen_ffi`. Lo llama la prueba instrumentada. Inicio lee DataStore. El resumen incluye `apps_con_accesos_sensibles`. |
+| `ObtenerResumen` | `aplicacion::obtener_resumen`, exportado como `obtener_resumen_ffi`. Lo llama la prueba instrumentada. Inicio lee DataStore. El resumen incluye `apps_con_accesos_sensibles` y `categorias_accesos_comprobadas`. |
 | `ListarHallazgos` | `aplicacion::listar_hallazgos`, exportado como `listar_hallazgos_ffi`. Inicio lo usa para persistir; la pestaña Hallazgos no lo muestra. |
 | `ObtenerDetalle`, `ReconocerHallazgo`, `VolverAComprobar`, `ListarAccesosPorCategoria`, `CambiarVigilancia`, `IniciarSesion`, `VincularOrganizacion`, `DesvincularOrganizacion`, `ObtenerEstadoVinculacion` | No están en `aplicacion`. |
 
@@ -136,7 +136,7 @@ Los adaptadores Kotlin no implementan traits de Rust. Producen o persisten model
 
 `Hallazgo::nuevo` deja `abre_alerta_espia` en `false` (`nucleo/crates/dominio/src/hallazgo.rs`). El control remoto queda en `PorRevisar` y no abre P11; hay una prueba de dominio que lo afirma.
 
-`construir_resumen` cuenta por revisar, urgentes (por revisar y gravedad alta), reconocidos, informativos y no comprobables. Marca `incompleta` si hay no comprobables (`nucleo/crates/dominio/src/resumen.rs`). También calcula `apps_con_accesos_sensibles`: paquetes únicos con hallazgo de tipo acceso que no está en estado correcto. Hoy esos hallazgos salen solo de accesibilidad y administración. FN-11 y las demás categorías de P07 siguen pendientes.
+`construir_resumen` cuenta por revisar, urgentes (por revisar y gravedad alta), reconocidos, informativos y no comprobables. Marca `incompleta` si hay no comprobables (`nucleo/crates/dominio/src/resumen.rs`). También calcula `apps_con_accesos_sensibles`: paquetes únicos con hallazgo de tipo acceso que no está en estado correcto. Informa `categorias_accesos_comprobadas`: hoy `accesibilidad` y `administracion`. FN-11 y las demás categorías de P07 siguen pendientes.
 
 ## Variantes
 
