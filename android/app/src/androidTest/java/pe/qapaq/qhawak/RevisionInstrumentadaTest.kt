@@ -114,13 +114,13 @@ class RevisionInstrumentadaTest {
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
         val inicio = requireNotNull(contexto.packageManager.getLaunchIntentForPackage(contexto.packageName))
         assertEquals(Intent.ACTION_MAIN, inicio.action)
-        ActivityScenario.launch<MainActivity>(inicio).use { escenario ->
+        ActivityScenario.launch<MainActivity>(inicio).use {
+            val automatizacion = InstrumentationRegistry.getInstrumentation().uiAutomation
             val limite = System.nanoTime() + 5_000_000_000L
             var visible = false
             while (!visible && System.nanoTime() < limite) {
-                escenario.onActivity { actividad ->
-                    visible = cabeceraVisible(actividad, "Qapaq Qhawak")
-                }
+                val raiz = automatizacion.rootInActiveWindow
+                visible = raiz != null && cabeceraVisible(raiz, "Qapaq Qhawak")
                 if (!visible) {
                     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
                     Thread.sleep(50)
@@ -161,14 +161,15 @@ class RevisionInstrumentadaTest {
         assertEquals(listOf(1, 2, 0, 0, 1), marcas)
     }
 
-    private fun cabeceraVisible(actividad: MainActivity, texto: String): Boolean {
-        val raiz = actividad.window.decorView.createAccessibilityNodeInfo() ?: return false
-        return nodoVisibleConTexto(raiz, texto)
+    private fun cabeceraVisible(raiz: AccessibilityNodeInfo, texto: String): Boolean {
+        if (nodoVisibleConTexto(raiz, texto)) return true
+        return raiz.findAccessibilityNodeInfosByText(texto).any { nodo ->
+            nodo.text?.toString() == texto && nodo.isVisibleToUser
+        }
     }
 
     private fun nodoVisibleConTexto(nodo: AccessibilityNodeInfo, texto: String): Boolean {
-        val propio = nodo.text?.toString() == texto
-        if (propio && nodo.isVisibleToUser) return true
+        if (nodo.text?.toString() == texto && nodo.isVisibleToUser) return true
         for (indice in 0 until nodo.childCount) {
             val hijo = nodo.getChild(indice) ?: continue
             if (nodoVisibleConTexto(hijo, texto)) return true
