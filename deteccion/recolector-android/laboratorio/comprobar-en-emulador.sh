@@ -180,6 +180,15 @@ espera opciones_desarrollador "$(senal dispositivo dispositivo.opciones_desarrol
 
 echo '== Apps que intentan ocultarse'
 apps=$(medida apps)
+autorizar() { # paquete y servicio
+    # Android borra del ajuste los servicios que aún no conoce.
+    for _ in $(seq 10); do
+        sleep 3
+        adb shell settings put secure enabled_accessibility_services "$1/$2"
+        sleep 2
+        [[ $(adb shell settings get secure enabled_accessibility_services) == "$1"* ]] && break
+    done
+}
 hostil() { # nombre, paquete y desde qué API la rechaza Android. Falso si la rechaza.
     echo "-- $1"
     if ! adb install -t -r "$apks/$1.apk" > "$resultados/$1.txt" 2>&1; then
@@ -187,13 +196,7 @@ hostil() { # nombre, paquete y desde qué API la rechaza Android. Falso si la re
         espera "$1: rechazada solo desde API $3" "$((api >= $3))" 1
         return 1
     fi
-    # Android borra del ajuste los servicios que aún no conoce.
-    for _ in $(seq 10); do
-        sleep 3
-        adb shell settings put secure enabled_accessibility_services "$2/.Nada"
-        sleep 2
-        [[ $(adb shell settings get secure enabled_accessibility_services) == "$2"* ]] && break
-    done
+    autorizar "$2" .Nada
     exportar
     espera "$1: sigue autorizada" "$(adb shell settings get secure enabled_accessibility_services | cut -d/ -f1)" "$2"
     espera "$1: la recolección termina y ve todas" "$(medida apps)" $((apps + 1))
@@ -219,9 +222,9 @@ if adb install -t -r "$apks/hostil-biblioteca.apk"; then
     # Desde Android 13, el sistema le añade la versión al nombre.
     nombre=$(adb shell dumpsys package | tr -d '\r' | grep -oE 'pe\.qapaq\.biblioteca(_1)?' | sort -u | tail -n 1)
     echo "nota   Android la llama $nombre"
-    sleep 3
-    adb shell settings put secure enabled_accessibility_services "$nombre/pe.qapaq.biblioteca.Nada"
+    autorizar "$nombre" pe.qapaq.biblioteca.Nada
     exportar
+    espera 'biblioteca: accesibilidad autorizada' "$(senal "$nombre" accesibilidad.concedido)" presente
     cp "$medicion" "$resultados/medicion-biblioteca.jsonl"
     adb shell dumpsys package "$nombre" > "$resultados/biblioteca.txt"
     # Si Android no la describe, su versión no se puede leer: solo así se prueba lo que interesa.

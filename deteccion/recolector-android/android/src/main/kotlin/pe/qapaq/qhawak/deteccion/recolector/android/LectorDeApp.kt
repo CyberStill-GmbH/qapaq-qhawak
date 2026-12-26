@@ -107,7 +107,11 @@ internal class LectorDeApp(
             )
         }
         val permisos = leerLectura { valor(PERMISOS.values.any { grupo -> grupo.any { tiene(paquete, it) } }) }
-        return componentes !is Lectura.Ausente || permisos !is Lectura.Ausente
+        if (componentes !is Lectura.Ausente || permisos !is Lectura.Ausente) return true
+        // Hasta Android 10 no se pueden consultar, pero tampoco existe esta forma de ocultarse.
+        val uid = leer { paquetes.getPackageUid(paquete, 0) }
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            ACCESOS_ESPECIALES.values.any { accesoEspecial(uid, paquete, it) !is Lectura.Ausente }
     }
 
     private fun version(info: PackageInfo): Long? {
