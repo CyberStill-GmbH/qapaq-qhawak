@@ -2,11 +2,16 @@
 # Crea las semillas a partir de los ejemplos del contrato y de las reglas sintéticas.
 set -euo pipefail
 cd "$(dirname "$0")"
-mkdir -p corpus/{observaciones,linea_base,paquete_reglas,reglas_yaml}
+mkdir -p corpus/{observaciones,linea_base,paquete_reglas,reglas_yaml,indicadores,indicadores_yaml}
 cp ../../contratos/v1/ejemplos/*/*.json corpus/observaciones/
 cp ../crates/reglas/tests/datos/*.yaml corpus/reglas_yaml/
+cp ../crates/firmas/tests/datos/stalkerware-indicators/ioc.yaml corpus/indicadores_yaml/
+printf %s "- {name: Uno, type: stalkerware, packages: [pe.ejemplo.uno], certificates: [C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1]}" \
+  > corpus/indicadores_yaml/minima.yaml
 cd ..
-cargo run --quiet --locked -p cli -- compilar crates/reglas/tests/datos 1 fuzz/corpus/paquete_reglas/semilla.json
+cargo run --quiet --locked -p cli -- compilar crates/reglas/tests/datos 1 laboratorio fuzz/corpus/paquete_reglas/semilla.json
+cargo run --quiet --locked -p cli -- indicadores crates/firmas/tests/datos 1 fuzz/corpus/indicadores/semilla.json
 rm -f fuzz/corpus/linea_base/semilla.json
-cargo run --quiet --locked -p cli -- evaluar fuzz/corpus/paquete_reglas/semilla.json 2026-12-26 \
+cargo run --quiet --locked -p cli -- evaluar fuzz/corpus/paquete_reglas/semilla.json \
+  fuzz/corpus/indicadores/semilla.json 2026-12-26 \
   --linea-base fuzz/corpus/linea_base/semilla.json ../contratos/v1/ejemplos/validos/app-*.json > /dev/null

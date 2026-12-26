@@ -3,10 +3,13 @@
 use aplicacion::EvaluadorReglas;
 use dominio::{Ambito, Senales};
 use libfuzzer_sys::fuzz_target;
-use reglas::{escribir_paquete, leer_paquete};
+use reglas::{Canal, escribir_paquete, leer_paquete};
 
 fuzz_target!(|bytes: &[u8]| {
-    if let Ok(conjunto) = leer_paquete(bytes) {
+    for canal in [Canal::Laboratorio, Canal::Publicacion] {
+        let Ok(conjunto) = leer_paquete(bytes, canal) else {
+            continue;
+        };
         assert_eq!(escribir_paquete(&conjunto).unwrap(), bytes);
         let vistas: usize = [Ambito::App, Ambito::Dispositivo]
             .into_iter()

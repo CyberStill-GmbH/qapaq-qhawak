@@ -10,6 +10,7 @@ cargo-fuzz = true
 [dependencies]
 aplicacion = { path = "../crates/aplicacion" }
 dominio = { path = "../crates/dominio" }
+firmas = { path = "../crates/firmas", features = ["compilador"] }
 libfuzzer-sys = "=0.4.13"
 reglas = { path = "../crates/reglas", features = ["compilador"] }
 
@@ -37,6 +38,20 @@ bench = false
 [[bin]]
 name = "reglas_yaml"
 path = "fuzz_targets/reglas_yaml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "indicadores"
+path = "fuzz_targets/indicadores.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "indicadores_yaml"
+path = "fuzz_targets/indicadores_yaml.rs"
 test = false
 doc = false
 bench = false

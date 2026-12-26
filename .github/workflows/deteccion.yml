@@ -37,13 +37,21 @@ jobs:
         run: cargo test --locked --workspace --all-features
       - name: El motor del teléfono no incluye el lector de YAML
         run: |
-          cargo tree --locked -p reglas -e normal --prefix none > arbol.txt
+          cargo tree --locked -p reglas -p firmas -e normal --prefix none > arbol.txt
           cat arbol.txt
           ! grep -iE 'yaml|saphyr' arbol.txt
       - name: Compila para Android arm64
         run: |
           rustup target add aarch64-linux-android
-          cargo check --locked -p reglas --target aarch64-linux-android
+          cargo check --locked -p reglas -p firmas --target aarch64-linux-android
+      - name: Los indicadores importados no han cambiado
+        working-directory: deteccion/firmas/stalkerware-indicators
+        run: sha256sum --strict --check SHA256SUMS
+      - name: Compila los paquetes de publicación
+        run: |
+          cargo run --quiet --locked -p cli -- compilar ../reglas 1 publicacion target/reglas.json
+          cargo run --quiet --locked -p cli -- indicadores ../firmas 1 target/indicadores.json
+          cargo run --quiet --locked -p cli -- verificar target/reglas.json target/indicadores.json publicacion
       - name: El catálogo de reglas está al día
         run: cargo run --quiet --locked -p cli -- catalogo ../reglas | diff - ../docs/catalogo-de-reglas.md
       - name: Mediciones
@@ -64,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        objetivo: [observaciones, linea_base, paquete_reglas, reglas_yaml]
+        objetivo: [observaciones, linea_base, paquete_reglas, reglas_yaml, indicadores, indicadores_yaml]
     env:
       NIGHTLY: nightly-2026-12-20
       # En cada push, fuzzing corto. El largo solo se lanza a mano.
