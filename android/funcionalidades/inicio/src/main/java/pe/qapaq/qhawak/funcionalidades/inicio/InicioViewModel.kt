@@ -8,13 +8,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pe.qapaq.qhawak.core.puente.HallazgoPuente
 import pe.qapaq.qhawak.core.puente.ObservacionPuente
-import pe.qapaq.qhawak.core.puente.PuenteNucleo
 import pe.qapaq.qhawak.core.puente.ResumenPuente
 
 class InicioViewModel(
     private val recolectar: suspend () -> ObservacionPuente,
+    private val ejecutar: suspend (ObservacionPuente) -> ResumenPuente,
+    private val listar: suspend () -> List<HallazgoPuente>,
     private val guardar: suspend (ResumenPuente, List<HallazgoPuente>) -> Unit,
-    private val leerGuardado: suspend () -> ResumenPuente?,
+    private val leerGuardado: suspend () -> Pair<ResumenPuente, List<HallazgoPuente>>?,
     sesionDesarrollo: Boolean,
 ) : ViewModel() {
     private val _estado = MutableStateFlow(InicioEstado(sesionDesarrollo = sesionDesarrollo))
@@ -22,10 +23,7 @@ class InicioViewModel(
     private var enCurso = false
 
     init {
-        viewModelScope.launch {
-            val previo = leerGuardado()
-            if (previo != null) _estado.update { it.copy(resumen = previo) }
-        }
+        viewModelScope.launch { restaurar() }
     }
 
     fun revisar() {
@@ -35,20 +33,29 @@ class InicioViewModel(
             _estado.update { it.copy(cargando = true, error = null) }
             try {
                 val observacion = recolectar()
-                val resumen = PuenteNucleo.ejecutarRevision(observacion)
-                val hallazgos = PuenteNucleo.listarHallazgos()
+                val resumen = ejecutar(observacion)
+                val hallazgos = listar()
                 guardar(resumen, hallazgos)
-                _estado.update { it.copy(cargando = false, resumen = resumen) }
+                _estado.update { it.copy(cargando = false, resumen = resumen, hallazgos = hallazgos) }
             } catch (error: Exception) {
                 _estado.update {
                     it.copy(
                         cargando = false,
-                        error = error.message ?: "No se pudo completar la revisión.",
+                        error = error.message ?: MENSAJE_ERROR,
                     )
                 }
             } finally {
                 enCurso = false
             }
         }
+    }
+
+    private suspend fun restaurar() {
+        val previo = leerGuardado() ?: return
+        _estado.update { it.copy(resumen = previo.first, hallazgos = previo.second) }
+    }
+
+    private companion object {
+        const val MENSAJE_ERROR = "No se pudo completar la revisión."
     }
 }

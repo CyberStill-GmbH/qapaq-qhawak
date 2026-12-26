@@ -1,19 +1,31 @@
 package pe.qapaq.qhawak.core.diseno
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 @Composable
 fun FilaInterruptor(titulo: String, detalle: String, activo: Boolean, alCambiar: (Boolean) -> Unit) {
@@ -85,16 +97,54 @@ fun BloqueExplicacion(titulo: String, cuerpo: String) {
 @Composable
 fun BarraNavegacion(pestanas: List<String>, activa: Int, alElegir: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(MedidaQhawak.botonAlto).padding(horizontal = MedidaQhawak.margen),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = MedidaQhawak.botonAlto)
+            .background(ColorQhawak.barraNavegacion)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = MedidaQhawak.margen),
+        horizontalArrangement = Arrangement.spacedBy(MedidaQhawak.entreTarjetas),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         pestanas.forEachIndexed { i, texto ->
             Text(
                 texto,
                 color = if (i == activa) ColorQhawak.primario else ColorQhawak.textoSecundario,
-                modifier = Modifier.padding(MedidaQhawak.base).clickable { alElegir(i) },
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier
+                    .heightIn(min = MedidaQhawak.tactil)
+                    .semantics { contentDescription = texto }
+                    .clickable(role = Role.Tab) { alElegir(i) }
+                    .padding(MedidaQhawak.base),
             )
         }
+    }
+}
+
+@Composable
+fun PantallaProvisional(titulo: String, alVolver: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(ColorQhawak.fondo)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = MedidaQhawak.tactil).padding(horizontal = MedidaQhawak.base),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val atras = stringResource(R.string.atras)
+            Box(
+                Modifier
+                    .size(MedidaQhawak.tactil)
+                    .semantics { contentDescription = atras }
+                    .clickable(role = Role.Button, onClick = alVolver),
+                contentAlignment = Alignment.Center,
+            ) {
+                IconoLinea(IconoQhawak.Atras, ColorQhawak.textoPrincipal)
+            }
+            Text(titulo, color = ColorQhawak.textoPrincipal, style = MaterialTheme.typography.titleMedium)
+        }
+        Text(
+            stringResource(R.string.provisional_destino),
+            Modifier.padding(MedidaQhawak.margen),
+            color = ColorQhawak.textoSecundario,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }

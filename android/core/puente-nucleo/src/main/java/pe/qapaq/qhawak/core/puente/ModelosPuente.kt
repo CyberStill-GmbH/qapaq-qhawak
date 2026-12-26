@@ -33,6 +33,7 @@ data class ResumenPuente(
     val informativos: UInt,
     val noComprobables: UInt,
     val incompleta: Boolean,
+    val appsConAccesosSensibles: UInt,
 )
 
 data class HallazgoPuente(

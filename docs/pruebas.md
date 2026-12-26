@@ -43,8 +43,8 @@ Gradle guarda el informe HTML bajo `android/app/build/reports/androidTests/conne
 | P05 ViewModel | `InicioViewModelTest` | Restaura DataStore, ignora el doble toque, conserva el resumen si falla una revisión posterior y guarda `appsConAccesosSensibles`. |
 | P05 fecha | `FechaRevisionTest` | Con locale `es-PE` y zona `America/Lima`, el texto empieza por «Hoy,» y contiene `09:41`. |
 | P05 captura | `InicioCapturaTest` | Paparazzi de nunca, revisando, urgente, sin urgentes, incompleta y error en 360 × 640; los mismos estados en 412 × 915; los mismos en 360 × 640 con fuente 200 %. |
-| P05 instrumentada | `talkBackLeeLaTarjetaYLaCampana` | En `MainActivity`, están visibles «Avisos», «Revisar ahora» y la descripción «Apps con accesos sensibles, No comprobable». |
-| P05 instrumentada | `fuenteAlDoblePorCientoSigueMostrandoRevisarAhora` | Tras poner `fontScale = 2`, busca el texto «Revisar ahora». |
+| P05 instrumentada | `talkBackLeeLaTarjetaYLaCampana` | En `MainActivity`, están visibles «Avisos», «Revisar ahora» y una descripción que empieza por «Apps con accesos sensibles». |
+| P05 instrumentada | `fuenteAlDoblePorCientoSigueMostrandoRevisarAhora` | Tras poner `fontScale = 2`, desplaza hasta «Revisar ahora» y comprueba que se muestra. |
 | P05 instrumentada | `rotacionConservaElUltimoResultadoVisible` | Pulsa «Revisar ahora», espera un texto de resultado y, tras `recreate`, busca «Última revisión». |
 
 Archivos:

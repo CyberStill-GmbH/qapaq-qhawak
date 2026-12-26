@@ -109,7 +109,7 @@ Mensajes de aplicación: los de dominio, «No se pudo guardar la revisión en es
 
 Si el `Mutex` del repositorio está envenenado, el puente devuelve «El núcleo no pudo bloquear el estado de la revisión.»
 
-En Inicio, cualquier `Exception` muestra `error.message`. Si el mensaje es nulo, usa el literal «No se pudo completar la revisión.» (`InicioViewModel.kt`). Ese literal no está en `strings.xml`.
+En Inicio, la tarjeta de error muestra `error_revision` de `strings.xml`. El `ViewModel` guarda `error.message` y, si es nulo, el mismo texto de respaldo.
 
 El perfil release de Cargo usa `panic = "unwind"` (`nucleo/Cargo.toml`). En código de producción del workspace, `unwrap` y `expect` aparecen solo en pruebas, salvo `unwrap_or` en el reloj del puente y en `sanitizar_etiqueta`.
 

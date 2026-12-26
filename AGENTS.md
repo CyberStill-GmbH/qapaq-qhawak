@@ -18,7 +18,7 @@ App Android de revisión de seguridad del teléfono. Dominio y casos de uso en R
 - Tema oscuro único y tokens en `core/diseno`. Ninguna pantalla usa colores, tamaños o radios sueltos.
 - Textos visibles en `strings.xml`.
 - Movimiento de 150 a 300 ms. Respetar quitar animaciones. Las alertas no parpadean.
-- No implementar P01–P13 hasta la fase aprobada. Mientras tanto, pantallas provisionales.
+- P05 Inicio está en implementación. El resto de P01–P13 sigue provisional hasta su fase.
 - P11 no se abre hasta aprobar la tabla de señales.
 - No crear ni modificar `deteccion/` ni `.github/workflows/deteccion.yml`. El motor de detección se conecta por el puerto `MotorDeteccion`. No añadir reglas nuevas en esta rama.
 

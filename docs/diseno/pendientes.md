@@ -79,7 +79,7 @@ El detalle de cada componente está en [sistema-de-diseno.md](sistema-de-diseno.
 - Completar el conteo cuando existan FN-11 y las demás lecturas de P07 (notificaciones, superposición, cámara, micrófono, ubicación).
 - Reconocer hallazgo, detalle, volver a comprobar, vigilancia, sesión y vinculación.
 - Rehidratar el repositorio Rust desde DataStore al arrancar, si Hallazgos u `ObtenerResumen` deben ver la última revisión tras un cierre.
-- Prefijos «Hoy,» y «Ayer,» y el respaldo de error de Inicio siguen fuera de `strings.xml`.
+- El `ViewModel` de Inicio aún guarda el mensaje de la excepción; la pantalla muestra `error_revision`.
 
 ## Documentación aún no escrita
 

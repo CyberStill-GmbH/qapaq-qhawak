@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pestana_inicio">Inicio</string>
+    <string name="pestana_hallazgos">Hallazgos</string>
+    <string name="pestana_accesos">Apps y accesos</string>
+    <string name="pestana_ajustes">Ajustes</string>
+    <string name="destino_avisos">Avisos</string>
+    <string name="destino_detalle">Detalle del hallazgo</string>
+    <string name="destino_por_revisar">Hallazgos por revisar</string>
+    <string name="destino_reconocidos">Reconocidos</string>
+</resources>

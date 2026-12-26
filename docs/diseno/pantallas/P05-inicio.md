@@ -49,7 +49,7 @@ Colores de las métricas en `InicioPantalla`: apps y reconocidos en `primario`; 
 
 Si `LocalConfiguration.fontScale >= 1.5`, las métricas pasan de `Row` a `Column`. Por debajo de ese umbral van en fila con `weight(1f)`. El código no iguala la altura de las tres tarjetas.
 
-La fecha sale de `FechaRevision.kt`: hora `HH:mm`, día `d MMM yyyy`, prefijo «Hoy, » o «Ayer, » según la zona del teléfono. Esos prefijos están escritos en el `.kt`, no en `strings.xml`.
+La fecha sale de `FechaRevision.kt`: hora `HH:mm`, día `d MMM yyyy`, prefijo «Hoy, » o «Ayer, » según la zona del teléfono. Esos prefijos salen de `fecha_hoy` y `fecha_ayer` en `strings.xml`.
 
 ## Diagrama de estados
 

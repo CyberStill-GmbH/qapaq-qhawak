@@ -53,9 +53,9 @@ Archivos: `InicioPantalla.kt`, `InicioViewModel.kt`, `InicioEstado.kt`, `FechaRe
 | «Revisar ahora» muestra el avance en el mismo botón, permite navegar y no inicia dos revisiones | El texto del botón pasa a «Revisando este teléfono…» y el botón se deshabilita. `enCurso` ignora un segundo toque. Las pestañas siguen disponibles. |
 | Estados: nunca revisado, revisando, urgentes, sin urgentes, incompleta, error que conserva el último resultado | Los seis existen. En error con resumen previo, la pantalla pinta la tarjeta de error y debajo el último resultado. En incompleta con urgentes pinta las dos tarjetas. |
 | Nunca dice «tu teléfono es seguro» | Los textos de inicio no usan esa frase. «Sin hallazgos urgentes» añade «Según lo que se pudo revisar.» |
-| Con fuente al 200 % las métricas se apilan | Se apilan cuando `fontScale >= 1.5`. En la captura 360 × 640 al 200 %, «Revisar ahora» queda fuera del recorte; hay que desplazar. Las etiquetas de la barra se parten. |
+| Con fuente al 200 % las métricas se apilan | Se apilan cuando `fontScale >= 1.5`. En la captura 360 × 640 al 200 %, «Revisar ahora» queda fuera del recorte; hay que desplazar. La barra inferior se desplaza en horizontal y no parte las palabras. |
 | Números coinciden con P06 y P07 | P06 y P07 no leen el resumen. Inicio sí lee `ResumenPuente`. |
-| Plurales y fechas según el idioma | Hay `<plurals name="urgentes">`. «Hoy,» y «Ayer,» están en `FechaRevision.kt`. El respaldo de error del `ViewModel` es el literal «No se pudo completar la revisión.» `error_revision` existe en `strings.xml` y no se usa. |
+| Plurales y fechas según el idioma | Hay `<plurals name="urgentes">`. Los prefijos «Hoy,» y «Ayer,» salen de `fecha_hoy` y `fecha_ayer` en `strings.xml`. La tarjeta de error muestra `error_revision`. El `ViewModel` guarda `error.message` o el mismo texto de respaldo. |
 | Contadores leídos del mismo dato que Hallazgos | Inicio lee el resumen. Hallazgos provisional no muestra conteos. |
 
 Al abrir Inicio no se lanza una revisión sola. Si DataStore tiene resumen, se muestra. Si no, aparece «Aún no has revisado este teléfono» y las métricas dicen «No comprobable».

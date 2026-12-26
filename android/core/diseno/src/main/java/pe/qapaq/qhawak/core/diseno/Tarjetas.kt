@@ -1,52 +1,96 @@
 package pe.qapaq.qhawak.core.diseno
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 enum class TonoTarjeta { Urgente, Neutra, Correcta }
 
 @Composable
-fun TarjetaEstado(titulo: String, detalle: String, tono: TonoTarjeta, modifier: Modifier = Modifier) {
+fun TarjetaEstado(
+    titulo: String,
+    detalle: String,
+    tono: TonoTarjeta,
+    modifier: Modifier = Modifier,
+    icono: @Composable (() -> Unit)? = null,
+    alPulsar: (() -> Unit)? = null,
+) {
     val borde = when (tono) {
         TonoTarjeta.Urgente -> ColorQhawak.peligro
         TonoTarjeta.Correcta -> ColorQhawak.primario
         TonoTarjeta.Neutra -> ColorQhawak.borde
     }
     val fondo = if (tono == TonoTarjeta.Urgente) ColorQhawak.superficiePeligro else ColorQhawak.superficie
+    val lectura = "$titulo. $detalle"
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = MedidaQhawak.tactil)
+            .semantics { contentDescription = lectura }
+            .then(if (alPulsar != null) Modifier.clickable(role = Role.Button, onClick = alPulsar) else Modifier),
         shape = RoundedCornerShape(MedidaQhawak.radioTarjeta),
         color = fondo,
         border = BorderStroke(MedidaQhawak.borde, borde),
         shadowElevation = MedidaQhawak.base * 0,
     ) {
-        Column(Modifier.padding(MedidaQhawak.relleno)) {
-            Text(titulo, color = ColorQhawak.textoPrincipal)
-            Text(detalle, color = ColorQhawak.textoSecundario)
+        Row(
+            Modifier.padding(MedidaQhawak.relleno),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icono != null) {
+                icono()
+            }
+            Column(Modifier.padding(start = if (icono != null) MedidaQhawak.entreTarjetas else MedidaQhawak.base * 0)) {
+                Text(titulo, color = ColorQhawak.textoPrincipal, style = MaterialTheme.typography.titleMedium)
+                Text(detalle, color = ColorQhawak.textoSecundario, style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
 }
 
 @Composable
-fun TarjetaMetrica(valor: String, etiqueta: String, modifier: Modifier = Modifier) {
+fun TarjetaMetrica(
+    valor: String,
+    etiqueta: String,
+    modifier: Modifier = Modifier,
+    colorValor: Color = ColorQhawak.textoPrincipal,
+    icono: @Composable (() -> Unit)? = null,
+    alPulsar: (() -> Unit)? = null,
+) {
+    val lectura = "$etiqueta, $valor"
     Surface(
-        modifier = modifier,
+        modifier = modifier
+            .heightIn(min = MedidaQhawak.tactil)
+            .semantics { contentDescription = lectura }
+            .then(if (alPulsar != null) Modifier.clickable(role = Role.Button, onClick = alPulsar) else Modifier),
         shape = RoundedCornerShape(MedidaQhawak.radioTarjeta),
         color = ColorQhawak.superficie,
         border = BorderStroke(MedidaQhawak.borde, ColorQhawak.borde),
     ) {
-        Column(Modifier.padding(MedidaQhawak.relleno)) {
-            Text(valor, color = ColorQhawak.textoPrincipal)
-            Text(etiqueta, color = ColorQhawak.textoSecundario)
+        Column(Modifier.padding(MedidaQhawak.base * 2)) {
+            if (icono != null) icono()
+            val estiloValor = if (valor.all { it.isDigit() }) {
+                MaterialTheme.typography.headlineSmall
+            } else {
+                MaterialTheme.typography.bodyMedium
+            }
+            Text(valor, color = colorValor, style = estiloValor)
+            Text(etiqueta, color = ColorQhawak.textoSecundario, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
