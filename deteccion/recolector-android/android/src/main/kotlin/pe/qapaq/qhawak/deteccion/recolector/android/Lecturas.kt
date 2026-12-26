@@ -1,0 +1,23 @@
+package pe.qapaq.qhawak.deteccion.recolector.android
+
+import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
+import pe.qapaq.qhawak.deteccion.recolector.modelo.Motivo
+
+/**
+ * Ejecuta una lectura. `null` significa que Android respondió que no hay valor.
+ *
+ * Android lanza aquí muchas excepciones distintas, y algunas dependen de datos de la app leída. Ninguna debe detener
+ * la recolección ni pasar por una respuesta.
+ */
+internal inline fun <T : Any> leer(lectura: () -> T?): Lectura<T> = leerLectura {
+    lectura()?.let { Lectura.Presente(it) } ?: Lectura.Ausente
+}
+
+/** Igual que [leer], para lecturas que ya distinguen sus estados. */
+internal inline fun <T> leerLectura(lectura: () -> Lectura<T>): Lectura<T> = try {
+    lectura()
+} catch (_: SecurityException) {
+    Lectura.NoComprobable(Motivo.RESTRINGIDO_POR_SISTEMA)
+} catch (_: Exception) {
+    Lectura.NoComprobable(Motivo.ERROR_LECTURA)
+}

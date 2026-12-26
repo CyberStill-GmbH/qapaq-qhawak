@@ -1,0 +1,82 @@
+package pe.qapaq.qhawak.deteccion.recolector
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
+import pe.qapaq.qhawak.deteccion.recolector.modelo.Motivo
+import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionApp
+import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionDispositivo
+
+class RecolectorTest {
+    private val recibidas = mutableListOf<String>()
+    private var telefonos = 0
+    private var ahora = 0L
+    private var completa = true
+
+    private val receptor = object : Receptor {
+        override fun dispositivo(observacion: ObservacionDispositivo) {
+            telefonos++
+        }
+
+        override fun app(observacion: ObservacionApp, avance: Int, total: Int) {
+            recibidas += "${observacion.paquete} $avance/$total"
+        }
+    }
+
+    private val recolector = Recolector(
+        apps = {
+            object : VistaDeApps {
+                override val paquetes = setOf("c.c", "a.a", "b.b")
+                override val completa = this@RecolectorTest.completa
+
+                // Cada app tarda 10 ms. «b.b» se desinstala durante la recolección.
+                override fun observar(paquete: String): ObservacionApp? {
+                    ahora += 10
+                    return if (paquete == "b.b") null else ObservacionApp.noComprobable(paquete, Motivo.ERROR_LECTURA)
+                }
+            }
+        },
+        dispositivo = { ObservacionDispositivo(35, Lectura.NoComprobable(Motivo.ERROR_LECTURA), emptyMap()) },
+        reloj = { ahora },
+    )
+
+    @Test
+    fun `entrega las apps en orden y quita del inventario la que se desinstalo`() {
+        val resumen = recolector.recolectar(receptor, { false }, 1_000)
+        assertEquals(Resumen(Final.COMPLETA, setOf("a.a", "c.c"), emptySet()), resumen)
+        assertEquals(listOf("a.a 1/3", "c.c 3/3"), recibidas)
+        assertEquals(1, telefonos)
+    }
+
+    @Test
+    fun `al cancelar conserva lo entregado y dice que falta`() {
+        val resumen = recolector.recolectar(receptor, { recibidas.isNotEmpty() }, 1_000)
+        assertEquals(Final.CANCELADA, resumen.final)
+        assertEquals(setOf("b.b", "c.c"), resumen.pendientes)
+        assertEquals(listOf("a.a 1/3"), recibidas)
+    }
+
+    @Test
+    fun `cancelar antes de empezar no lee nada`() {
+        val resumen = recolector.recolectar(receptor, { true }, 1_000)
+        assertEquals(setOf("a.a", "b.b", "c.c"), resumen.pendientes)
+        assertEquals(0, telefonos + recibidas.size)
+    }
+
+    @Test
+    fun `el tiempo agotado deja pendientes que se pueden pedir despues`() {
+        val primera = recolector.recolectar(receptor, { false }, 20)
+        assertEquals(Resumen(Final.TIEMPO_AGOTADO, setOf("a.a", "c.c"), setOf("c.c")), primera)
+        val segunda = recolector.recolectar(receptor, { false }, 1_000, solo = primera.pendientes)
+        assertEquals(Final.COMPLETA, segunda.final)
+        assertEquals(listOf("a.a 1/3", "c.c 1/1"), recibidas)
+        assertEquals(1, telefonos)
+    }
+
+    @Test
+    fun `una lista parcial no se ofrece como inventario`() {
+        completa = false
+        assertNull(recolector.recolectar(receptor, { false }, 1_000).inventario)
+    }
+}

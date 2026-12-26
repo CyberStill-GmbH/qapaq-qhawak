@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Aprobado para la app en el ADR 0001 del repositorio. -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- testOnly impide instalarla sin «adb install -t» y publicarla en Google Play. -->
+    <application
+        android:allowBackup="false"
+        android:label="Laboratorio Qhawak"
+        android:testOnly="true"
+        tools:ignore="DataExtractionRules,HardcodedText" />
+
+    <!-- Solo se puede lanzar por ADB. -->
+    <instrumentation
+        android:name=".ExportarMedicion"
+        android:label="Exportar medición"
+        android:targetPackage="pe.qapaq.qhawak.laboratorio"
+        tools:ignore="HardcodedText" />
+</manifest>

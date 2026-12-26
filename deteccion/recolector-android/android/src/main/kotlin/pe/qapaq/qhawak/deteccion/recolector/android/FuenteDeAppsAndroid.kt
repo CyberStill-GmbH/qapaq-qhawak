@@ -1,0 +1,110 @@
+package pe.qapaq.qhawak.deteccion.recolector.android
+
+import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.annotation.SuppressLint
+import android.app.AppOpsManager
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
+import pe.qapaq.qhawak.deteccion.recolector.FuenteDeApps
+import pe.qapaq.qhawak.deteccion.recolector.InventarioIlegible
+import pe.qapaq.qhawak.deteccion.recolector.VistaDeApps
+import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
+import pe.qapaq.qhawak.deteccion.recolector.modelo.Motivo
+import pe.qapaq.qhawak.deteccion.recolector.modelo.esPaquete
+import pe.qapaq.qhawak.deteccion.recolector.modelo.paquetesDeAjuste
+
+/** Lee las apps del perfil en el que se ejecuta. */
+public class FuenteDeAppsAndroid(context: Context) : FuenteDeApps {
+    private val contexto = context.applicationContext
+    private val paquetes = contexto.packageManager
+
+    // Sin QUERY_ALL_PACKAGES la lista sale incompleta, y la vista lo indica.
+    @SuppressLint("QueryPermissionsNeeded")
+    override fun abrir(): VistaDeApps {
+        val nombres = try {
+            paquetes.getInstalledApplications(CON_DESACTIVADOS).map { it.packageName }
+        } catch (error: RuntimeException) {
+            throw InventarioIlegible(error)
+        }
+        val validos = nombres.filter(::esPaquete).toSet()
+        val veTodas = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
+            contexto.checkSelfPermission(Manifest.permission.QUERY_ALL_PACKAGES) == PackageManager.PERMISSION_GRANTED
+        val estado = EstadoGlobal(
+            veTodas = veTodas,
+            conIcono = conIcono(),
+            accesibilidadAutorizada = ajuste(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
+            accesibilidadEnMarcha = accesibilidadEnMarcha(),
+            notificaciones = ajuste("enabled_notification_listeners"),
+            administradores = administradores(),
+            administradoras = administradoras(),
+        )
+        return Vista(validos, veTodas && validos.size == nombres.toSet().size, estado)
+    }
+
+    /** Todo teléfono tiene alguna app con icono: una lista vacía es un fallo. */
+    @SuppressLint("QueryPermissionsNeeded")
+    private fun conIcono(): Lectura<Set<String>> = leerLectura {
+        val inicio = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = paquetes.queryIntentActivities(inicio, 0).mapTo(mutableSetOf()) { it.activityInfo.packageName }
+        if (apps.isEmpty()) Lectura.NoComprobable(Motivo.ERROR_LECTURA) else Lectura.Presente(apps)
+    }
+
+    private fun ajuste(nombre: String): Lectura<Set<String>> =
+        leer { paquetesDeAjuste(Settings.Secure.getString(contexto.contentResolver, nombre)) }
+
+    private fun accesibilidadEnMarcha(): Lectura<Set<String>> = leer {
+        contexto.getSystemService(AccessibilityManager::class.java)
+            .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .mapNotNullTo(mutableSetOf()) { ComponentName.unflattenFromString(it.id)?.packageName }
+    }
+
+    private fun administradores(): Lectura<Set<String>> = leer {
+        contexto.getSystemService(DevicePolicyManager::class.java)
+            .activeAdmins.orEmpty().mapTo(mutableSetOf()) { it.packageName }
+    }
+
+    /** El dueño del dispositivo o del perfil siempre es también administrador activo. */
+    private fun administradoras(): Lectura<Set<String>> = leer {
+        val politicas = contexto.getSystemService(DevicePolicyManager::class.java)
+        politicas.activeAdmins.orEmpty().map { it.packageName }
+            .filterTo(mutableSetOf()) { politicas.isDeviceOwnerApp(it) || politicas.isProfileOwnerApp(it) }
+    }
+
+    private inner class Vista(
+        override val paquetes: Set<String>,
+        override val completa: Boolean,
+        estado: EstadoGlobal,
+    ) : VistaDeApps {
+        private val lector = LectorDeApp(
+            this@FuenteDeAppsAndroid.paquetes,
+            contexto.getSystemService(AppOpsManager::class.java),
+            contexto.getSystemService(PowerManager::class.java),
+            estado,
+        )
+
+        override fun observar(paquete: String) = lector.leer(paquete)
+    }
+}
+
+/** Una app puede desactivar un componente y activarlo después: cuenta como declarado. */
+internal const val CON_DESACTIVADOS =
+    PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS
+
+/** Lo que Android entrega para todas las apps a la vez. Se lee una sola vez por recolección. */
+internal class EstadoGlobal(
+    val veTodas: Boolean,
+    val conIcono: Lectura<Set<String>>,
+    val accesibilidadAutorizada: Lectura<Set<String>>,
+    val accesibilidadEnMarcha: Lectura<Set<String>>,
+    val notificaciones: Lectura<Set<String>>,
+    val administradores: Lectura<Set<String>>,
+    val administradoras: Lectura<Set<String>>,
+)

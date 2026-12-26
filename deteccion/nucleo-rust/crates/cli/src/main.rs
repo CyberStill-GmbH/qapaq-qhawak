@@ -3,6 +3,7 @@
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
 mod almacen;
+mod medicion;
 
 use std::error::Error;
 use std::fs::File;
@@ -25,7 +26,8 @@ const USO: &str = "Uso:
   qhawak-lab indicadores <carpeta-firmas> <version> <indicadores.json>
   qhawak-lab verificar <reglas.json> <indicadores.json> <laboratorio|publicacion>
   qhawak-lab catalogo <carpeta-yaml>
-  qhawak-lab evaluar <reglas.json> <indicadores.json> <AAAA-MM-DD> [--linea-base <archivo>] [--inventario-completo] <observacion.json>...";
+  qhawak-lab evaluar <reglas.json> <indicadores.json> <AAAA-MM-DD> [--linea-base <archivo>] [--inventario-completo] <observacion.json>...
+  qhawak-lab medir <reglas.json> <indicadores.json> <AAAA-MM-DD> <medicion.jsonl>";
 
 type Resultado<T> = Result<T, Box<dyn Error>>;
 
@@ -86,6 +88,18 @@ fn ejecutar(argumentos: &[String]) -> Resultado<()> {
         }
         ["evaluar", reglas, indicadores, fecha, resto @ ..] => {
             evaluar(reglas, indicadores, fecha, resto)
+        }
+        ["medir", reglas, indicadores, fecha, archivo] => {
+            let (reglas, indicadores) = (
+                abrir_reglas(Path::new(reglas))?,
+                abrir_indicadores(Path::new(indicadores))?,
+            );
+            let hoy = Fecha::desde_texto(fecha)?;
+            print!(
+                "{}",
+                medicion::medir(&reglas, &indicadores, hoy, Path::new(archivo))?
+            );
+            Ok(())
         }
         _ => Err(USO.into()),
     }

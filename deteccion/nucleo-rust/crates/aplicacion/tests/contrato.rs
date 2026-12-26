@@ -68,6 +68,15 @@ fn acepta_los_ejemplos_validos() {
     }
 }
 
+/// Los escribe el recolector de Kotlin, y su prueba `ContratoTest` comprueba que siguen siendo idénticos.
+#[test]
+fn acepta_lo_que_escribe_el_recolector() {
+    for (nombre, bytes) in ejemplos("recolector") {
+        assert_eq!(leer(&nombre, &bytes), Ok(()), "{nombre}");
+        assert!(cumple_esquema(&nombre, &bytes), "{nombre}");
+    }
+}
+
 /// El informe de ejemplo lo produce `qhawak-lab`; su prueba comprueba que sigue siendo idéntico.
 #[test]
 fn el_informe_de_ejemplo_cumple_su_esquema() {
