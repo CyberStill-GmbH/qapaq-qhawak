@@ -43,19 +43,28 @@ esperar
 if [[ $imagen == *android-37* ]]; then
     # En esta imagen, la barra de navegación hace caer en bucle el sistema gráfico, y con él Android entero. Se apaga la
     # interfaz del sistema, que el recolector no usa.
-    adb root
-    adb wait-for-device
+    # Mientras se cae, cualquier orden puede fallar: se repite hasta comprobar que quedó apagada.
+    apagada() { [[ $(adb shell pm list packages -d com.android.systemui 2> /dev/null | tr -d '\r') == *com.android.systemui* ]]; }
     for _ in $(seq 60); do
-        if adb shell pm disable --user 0 com.android.systemui 2>&1 | grep 'new state: disabled'; then break; fi
+        if [[ $(adb shell id -u 2> /dev/null | tr -d '\r') != 0 ]]; then
+            adb root || true
+        else
+            adb shell pm disable --user 0 com.android.systemui || true
+            if apagada; then break; fi
+        fi
         sleep 2
+        timeout 60 adb wait-for-device || true
     done
-    adb shell 'stop; sleep 3; setprop sys.boot_completed 0; start'
+    sleep 15 # Para que Android guarde el cambio antes de reiniciarse.
+    adb shell 'stop; sleep 3; setprop sys.boot_completed 0; start' || true
     sleep 20
     esperar
-    adb logcat -b crash -c
+    apagada
+    adb logcat -b crash -c || true
 fi
 sleep 45
-if adb logcat -b crash -d | grep -m 1 'Cmdline: /system/bin/surfaceflinger'; then
+caidas=$(adb logcat -b crash -d)
+if [[ $caidas == *'Cmdline: /system/bin/surfaceflinger'* ]]; then
     echo 'El sistema gráfico del emulador se cae y nada de lo que siga valdría'
     exit 1
 fi
