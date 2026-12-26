@@ -12,16 +12,16 @@ pub use casos::{
     SolicitudRevision, aceptar_cambios, borrar_datos, revisar,
 };
 pub use paquetes::{
-    AlmacenPaquetes, ErrorInstalar, ErrorPaquete, EstadoPaquete, LectorContenido, Marca,
-    PaqueteEnUso, PaqueteFirmado, PaqueteReglas, Procedencia, VerificadorPaquetes, Vigencia,
+    AlmacenPaquetes, ErrorInstalar, ErrorPaquete, EstadoMarca, EstadoPaquete, LectorContenido,
+    Marca, PaqueteEnUso, PaqueteFirmado, PaqueteReglas, Procedencia, VerificadorPaquetes, Vigencia,
     abrir_paquete, instalar_paquete,
 };
 pub use puertos::{
     AlmacenLineaBase, CatalogoIndicadores, ErrorAlmacen, EstadoLineaBase, EvaluadorReglas,
 };
 pub use respuesta::{
-    AlmacenCasos, Casos, ErrorCaso, EstadoCasos, MAXIMO_CASOS, abrir_caso, avanzar_caso,
-    borrar_caso, clasificar, retomar_caso,
+    AlmacenCasos, Casos, ErrorCaso, EstadoCasos, MAXIMO_CASOS, abrir_caso, actualizar_casos,
+    avanzar_caso, borrar_caso, clasificar, retomar_caso,
 };
 
 /// Máximo de apps por revisión y de registros en la línea base.

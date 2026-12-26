@@ -29,30 +29,39 @@ El motivo de cada decisión está en [0010](decisiones/0010-respuesta-y-desinsta
 stateDiagram-v2
     [*] --> Reconocer: duda
     [*] --> PedirAyuda: espionaje, vigilancia o caso ambiguo
-    [*] --> CortarConexion: posible troyano
+    [*] --> CortarConexion: solo posible troyano
     Reconocer --> [*]: la reconoce
     Reconocer --> PedirAyuda: no la reconoce
     PedirAyuda --> UsarOtroTelefono
+    PedirAyuda --> CortarConexion: también puede ser troyano
     UsarOtroTelefono --> GuardarEvidencia
     CortarConexion --> LlamarAlBanco
     LlamarAlBanco --> GuardarEvidencia
+    LlamarAlBanco --> UsarOtroTelefono: con ayuda
     GuardarEvidencia --> QuitarAccesos
     QuitarAccesos --> Desinstalar: comprobado sin accesos
     Desinstalar --> QuitarAccesos: los recuperó
     Desinstalar --> Comprobar: se cerró el diálogo
     Comprobar --> QuitarAccesos: sigue instalada
     Comprobar --> PedirAyuda: tres intentos
+    QuitarAccesos --> PedirAyuda: tres intentos
     Comprobar --> RecuperarCuentas: ya no está
     RecuperarCuentas --> [*]
 ```
+
+Desde cualquier paso se puede pedir ayuda. Después de recibirla, Seguridad puede cerrar el caso y seguirlo fuera de la app.
 
 | Situación | Qué pasa | Prueba |
 | --- | --- | --- |
 | Cada camino completo | Termina cerrado | `camino_completo_de_un_posible_troyano`, `camino_completo_con_ayuda_y_tras_no_reconocerla` |
 | Espionaje, vigilancia o caso ambiguo | Empieza pidiendo ayuda | `espionaje_y_casos_ambiguos_empiezan_pidiendo_ayuda` |
+| Posible troyano y espionaje a la vez | Pide ayuda y también avisa al banco | `un_troyano_que_puede_ser_espionaje_pide_ayuda_y_avisa_al_banco` |
+| Otra app o caso pide ayuda | El troyano también, aunque la revisión no trajera las dos | `los_casos_abiertos_cuentan_aunque_la_revision_no_traiga_su_app` |
+| La app no se deja quitar los accesos | Al tercer intento pide ayuda, y Seguridad puede cerrar | `si_la_app_no_se_deja_quitar_los_accesos_se_pide_ayuda` |
 | Abandono y vuelta | Sigue donde estaba y mira otra vez el teléfono | `abandonar_y_retomar_vuelve_a_mirar_el_telefono` |
 | Eventos en cualquier orden | No se salta ningún paso y siempre se puede terminar | `ningun_orden_salta_un_paso`, `siempre_se_puede_terminar` |
 | La app desaparece sola | No se saltan la ayuda ni el banco | `si_desaparece_sola_no_se_saltan_la_ayuda_ni_el_banco` |
+| Los casos guardados están dañados | Se dice. No se tapan: hay que borrarlos | `un_fallo_no_cambia_lo_guardado` |
 | No se puede guardar | El caso no avanza | `un_fallo_no_cambia_lo_guardado` |
 
 Los teléfonos de ayuda y del banco están pendientes. Deben salir de fuentes oficiales y no se incluyen hasta verificarlos.

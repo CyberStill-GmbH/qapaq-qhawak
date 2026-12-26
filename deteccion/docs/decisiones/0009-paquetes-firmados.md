@@ -19,12 +19,13 @@ Reglas e indicadores viajan juntos, con una sola versión. La app trae uno inclu
 
 ## Cuál se usa
 
-El válido con la versión más alta, entre el incluido y el guardado. Si el guardado falla, se usa el incluido y el informe lo dice en `paquete.guardado_descartado`.
+El válido con la versión más alta, entre el incluido y el guardado. Solo se conserva uno guardado: si se daña, se usa el incluido, que puede ser más antiguo, y el informe lo dice en `paquete.guardado_descartado`.
 
-- **La versión solo crece.** Uno nuevo debe superar al incluido, al guardado y a la marca, un registro aparte con la versión, la clave y la huella del último aceptado. El mismo paquete se admite otra vez, para reparar un archivo dañado.
+- **La versión solo crece.** Uno nuevo debe superar al incluido, al guardado y a la marca, un registro aparte con la versión, la clave y la huella del último aceptado. El mismo paquete se admite otra vez, para reparar un archivo dañado, incluso si ya venció.
 - **Volver atrás a mano no sirve.** Un paquete guardado anterior a la marca se descarta y se informa en `version_perdida`.
 - **Al vencer se sigue revisando.** El informe pasa a `vencido` y la app debe decirlo. No se puede instalar uno ya vencido. Si la fecha del teléfono es anterior a la emisión, la vigencia es `no_comprobable`.
-- **Primero se guarda el paquete y luego la marca.** Un corte entre los dos no pierde ni permite nada.
+- **Primero se guarda el paquete y luego la marca.** Un corte entre los dos no pierde el paquete, y la marca se completa al abrirlo.
+- **Si la marca no se puede leer o está dañada**, se usa el paquete auténtico que haya y el informe lo dice en `paquete.marca_sin_comprobar`. Podría no ser el más nuevo. Una dañada se repara al instalar otro paquete. Una que no se puede leer impide instalar hasta que se lea; si no se arregla, hay que borrar los datos de la app.
 
 ## Rotación
 
@@ -32,9 +33,10 @@ Las claves públicas van en la app. Una actualización añade la nueva y limita 
 
 ## Límites
 
-- Con root se pueden borrar el paquete y la marca. Se vuelve al incluido, nunca a uno sin firma.
+- Con root se pueden cambiar el paquete y la marca. **Se puede volver a cualquier paquete firmado más nuevo que el incluido, sin aviso si se borra la marca.** Nunca a uno sin firma. Publicar la app con un incluido reciente reduce ese margen.
+- Una versión enorme firmada por error bloquea las siguientes hasta actualizar la app con otra clave. El procedimiento pide comprobarla antes de firmar.
 - Una clave robada vale hasta que la persona actualiza la app. No hay lista de revocación, porque no hay red.
-- La fecha es la del teléfono y se puede cambiar. Solo afecta al aviso de vencimiento.
+- La fecha es la del teléfono y se puede cambiar. Decide el aviso de vencimiento y si se instala un paquete vencido: adelantada, rechaza uno válido; atrasada, admite uno vencido.
 
 ## Alternativas descartadas
 

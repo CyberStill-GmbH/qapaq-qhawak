@@ -1,5 +1,5 @@
 [package]
-name = "aplicacion"
+name = "deteccion-aplicacion"
 description = "Casos de uso, puertos y contrato JSON del motor de detección."
 version.workspace = true
 edition.workspace = true
@@ -14,6 +14,9 @@ serde_json.workspace = true
 [dev-dependencies]
 jsonschema = { version = "0.67.0", default-features = false }
 proptest.workspace = true
+
+[lib]
+name = "aplicacion"
 
 [lints]
 workspace = true

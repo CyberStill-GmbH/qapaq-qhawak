@@ -49,17 +49,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6c7a9e344b352bef7873e51ff425c2f90d5aa2a252db2b84289c93ff30beb3d7"
 
 [[package]]
-name = "aplicacion"
-version = "0.1.0"
-dependencies = [
- "dominio",
- "jsonschema",
- "proptest",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "autocfg"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -189,8 +178,8 @@ dependencies = [
 name = "cli"
 version = "0.1.0"
 dependencies = [
- "aplicacion",
- "dominio",
+ "deteccion-aplicacion",
+ "deteccion-dominio",
  "firmas",
  "motor",
  "reglas",
@@ -253,6 +242,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
 
 [[package]]
+name = "deteccion-aplicacion"
+version = "0.1.0"
+dependencies = [
+ "deteccion-dominio",
+ "jsonschema",
+ "proptest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "deteccion-dominio"
+version = "0.1.0"
+
+[[package]]
 name = "digest"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -261,10 +265,6 @@ dependencies = [
  "block-buffer",
  "crypto-common",
 ]
-
-[[package]]
-name = "dominio"
-version = "0.1.0"
 
 [[package]]
 name = "ed25519"
@@ -362,8 +362,8 @@ checksum = "64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24"
 name = "firmas"
 version = "0.1.0"
 dependencies = [
- "aplicacion",
- "dominio",
+ "deteccion-aplicacion",
+ "deteccion-dominio",
  "ed25519-dalek",
  "serde",
  "serde-saphyr",
@@ -570,8 +570,8 @@ checksum = "c2a86d3146ed3995b5913c414f6664344b9617457320782e64f0bb44afd49d74"
 name = "motor"
 version = "0.1.0"
 dependencies = [
- "aplicacion",
- "dominio",
+ "deteccion-aplicacion",
+ "deteccion-dominio",
  "firmas",
  "reglas",
 ]
@@ -819,8 +819,8 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 name = "reglas"
 version = "0.1.0"
 dependencies = [
- "aplicacion",
- "dominio",
+ "deteccion-aplicacion",
+ "deteccion-dominio",
  "proptest",
  "serde",
  "serde-saphyr",

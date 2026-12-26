@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use aplicacion::contrato::{ErrorContrato, escribir_marca, leer_marca, limites};
 use aplicacion::{
-    AlmacenPaquetes, ErrorAlmacen, EstadoPaquete, LectorContenido, Marca, PaqueteReglas,
-    abrir_paquete, instalar_paquete,
+    AlmacenPaquetes, ErrorAlmacen, EstadoMarca, EstadoPaquete, LectorContenido, Marca,
+    PaqueteReglas, abrir_paquete, instalar_paquete,
 };
 use dominio::Fecha;
 use firmas::{Clave, ClavesDeConfianza, Verificador};
@@ -17,6 +17,7 @@ use reglas::Canal;
 use crate::{Resultado, abrir_indicadores, abrir_reglas, leer};
 
 /// Dos archivos en una carpeta. El de Android debe reemplazarlos de forma atómica, igual que la línea base.
+#[derive(Clone)]
 struct AlmacenEnCarpeta(PathBuf);
 
 impl AlmacenEnCarpeta {
@@ -45,15 +46,15 @@ impl AlmacenPaquetes for AlmacenEnCarpeta {
         self.guardar("paquete.bin", bytes)
     }
 
-    fn leer_marca(&self) -> Result<Option<Marca>, ErrorAlmacen> {
+    fn leer_marca(&self) -> Result<EstadoMarca, ErrorAlmacen> {
         let Some(bytes) = self.leer("marca.json", limites::MARCA_BYTES)? else {
-            return Ok(None);
+            return Ok(EstadoMarca::Ninguna);
         };
         match leer_marca(&bytes) {
-            Ok(marca) => Ok(Some(marca)),
+            Ok(marca) => Ok(EstadoMarca::Disponible(marca)),
             // La escribió otra versión: tratarla como dañada permitiría volver atrás.
             Err(ErrorContrato::VersionDesconocida(_)) => Err(ErrorAlmacen::Lectura),
-            Err(_) => Ok(None),
+            Err(_) => Ok(EstadoMarca::Danada),
         }
     }
 
@@ -158,9 +159,9 @@ impl Telefono {
         })
     }
 
-    pub(crate) fn instalar(mut self, paquete: &str) -> Resultado<()> {
+    pub(crate) fn instalar(self, paquete: &str) -> Resultado<()> {
         let bytes = leer(Path::new(paquete), firmas::limites::PAQUETE_FIRMADO_BYTES)?;
-        let mut almacen = std::mem::replace(&mut self.almacen, AlmacenEnCarpeta(PathBuf::new()));
+        let mut almacen = self.almacen.clone();
         let contenido = Contenido(Canal::Publicacion);
         let version = instalar_paquete(
             &self.verificador()?,
@@ -174,15 +175,17 @@ impl Telefono {
     }
 
     pub(crate) fn abrir(self) -> Resultado<()> {
+        let mut almacen = self.almacen.clone();
         let contenido = Contenido(Canal::Publicacion);
         let e: EstadoPaquete =
-            abrir_paquete(&self.verificador()?, &contenido, &self.almacen, self.hoy)?.estado;
+            abrir_paquete(&self.verificador()?, &contenido, &mut almacen, self.hoy)?.estado;
         println!(
-            "version={} procedencia={} vigencia={} guardado_descartado={} version_perdida={}",
+            "version={} procedencia={} vigencia={} guardado_descartado={} marca_sin_comprobar={} version_perdida={}",
             e.version,
             e.procedencia.nombre(),
             e.vigencia.nombre(),
             e.guardado_descartado,
+            e.marca_sin_comprobar,
             e.version_perdida
                 .map_or("ninguna".to_owned(), |v| v.to_string()),
         );

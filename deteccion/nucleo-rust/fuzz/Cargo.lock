@@ -20,15 +20,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6c7a9e344b352bef7873e51ff425c2f90d5aa2a252db2b84289c93ff30beb3d7"
 
 [[package]]
-name = "aplicacion"
-version = "0.1.0"
-dependencies = [
- "dominio",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "arbitrary"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -118,6 +109,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "deteccion-aplicacion"
+version = "0.1.0"
+dependencies = [
+ "deteccion-dominio",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "deteccion-dominio"
+version = "0.1.0"
+
+[[package]]
 name = "digest"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -126,10 +130,6 @@ dependencies = [
  "block-buffer",
  "crypto-common",
 ]
-
-[[package]]
-name = "dominio"
-version = "0.1.0"
 
 [[package]]
 name = "ed25519"
@@ -191,8 +191,8 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 name = "firmas"
 version = "0.1.0"
 dependencies = [
- "aplicacion",
- "dominio",
+ "deteccion-aplicacion",
+ "deteccion-dominio",
  "ed25519-dalek",
  "serde",
  "serde-saphyr",
@@ -204,8 +204,8 @@ dependencies = [
 name = "fuzz"
 version = "0.0.0"
 dependencies = [
- "aplicacion",
- "dominio",
+ "deteccion-aplicacion",
+ "deteccion-dominio",
  "ed25519-dalek",
  "firmas",
  "libfuzzer-sys",
@@ -322,8 +322,8 @@ checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
 name = "reglas"
 version = "0.1.0"
 dependencies = [
- "aplicacion",
- "dominio",
+ "deteccion-aplicacion",
+ "deteccion-dominio",
  "serde",
  "serde-saphyr",
  "serde_json",

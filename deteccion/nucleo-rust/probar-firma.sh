@@ -41,7 +41,7 @@ for version in 2 3 4; do firmar vieja $version; done
 firmar nueva 4
 mkdir "$t/telefono"
 vieja=$t/vieja.pub nueva=$t/nueva.pub
-incluido='version=1 procedencia=incluido vigencia=vigente guardado_descartado=false version_perdida=ninguna'
+incluido='version=1 procedencia=incluido vigencia=vigente guardado_descartado=false marca_sin_comprobar=false version_perdida=ninguna'
 
 espera 'sin claves' "$(instalar ninguna "$t/2.vieja")" 'la clave del paquete no es de confianza'
 espera 'sin firma' "$(instalar "$vieja" "$t/2.paquete")" 'estructura del paquete no válida'
@@ -53,9 +53,9 @@ espera 'instalar el 3' "$(instalar "$vieja" "$t/3.vieja")" 'Instalado el paquete
 espera 'versión anterior' "$(instalar "$vieja" "$t/2.vieja")" 'el paquete no es más nuevo que el último aceptado'
 espera 'el 3 en uso' "$(abrir "$vieja")" "${incluido/version=1 procedencia=incluido/version=3 procedencia=firmado}"
 espera 'vencido, pero en uso' "$(abrir "$vieja" 2027-03-27)" \
-  'version=3 procedencia=firmado vigencia=vencido guardado_descartado=false version_perdida=ninguna'
+  'version=3 procedencia=firmado vigencia=vencido guardado_descartado=false marca_sin_comprobar=false version_perdida=ninguna'
 espera 'clave retirada' "$(instalar "$nueva,$vieja:3" "$t/4.vieja")" 'la clave del paquete ya no vale para esa versión'
 espera 'clave nueva' "$(instalar "$nueva,$vieja:3" "$t/4.nueva")" 'Instalado el paquete 4'
 cp "$t/3.vieja" "$t/telefono/paquete.bin"
 espera 'cambiado por uno anterior' "$(abrir "$nueva,$vieja:3")" \
-  'version=1 procedencia=incluido vigencia=vigente guardado_descartado=true version_perdida=4'
+  'version=1 procedencia=incluido vigencia=vigente guardado_descartado=true marca_sin_comprobar=false version_perdida=4'

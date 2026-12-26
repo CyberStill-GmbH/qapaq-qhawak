@@ -105,6 +105,7 @@ struct PaqueteSalida {
     vence: String,
     vigencia: &'static str,
     guardado_descartado: bool,
+    marca_sin_comprobar: bool,
     version_perdida: Option<u64>,
 }
 
@@ -141,6 +142,7 @@ pub fn escribir_informe(informe: &InformeRevision) -> Result<Vec<u8>, ErrorContr
             vence: p.vence.to_string(),
             vigencia: p.vigencia.nombre(),
             guardado_descartado: p.guardado_descartado,
+            marca_sin_comprobar: p.marca_sin_comprobar,
             version_perdida: p.version_perdida,
         }),
         incompleta: informe.incompleta(),

@@ -30,5 +30,5 @@ cargo run --quiet --locked -p cli -- empaquetar fuzz/corpus/paquete_reglas/semil
 { printf '\001'; printf '%s\n' '{"formato":1,"version":7,"emitido":"2026-12-26","vence":"2027-03-26","bytes_reglas":0,"bytes_indicadores":0}'; } \
   > fuzz/corpus/paquete_firmado/minimo
 rm fuzz/corpus/paquete
-printf '%s\n' '{"contrato":1,"tipo":"casos_respuesta","casos":[{"paquete":"a.troyano","abierto":"2026-12-26","actualizado":"2026-12-26","ruta":"troyano","paso":"cortar_conexion","cierre":null,"retirada":false,"accesos_sin_comprobar":false,"intentos":0,"evidencia":{"fecha":"2026-12-26","version_codigo":7,"certificados_sha256":null,"instalador":"pe.ejemplo.tienda","origen":"otro","reglas":[{"id":"TRO-01","version":2}]}}]}' \
+printf '%s\n' '{"contrato":1,"tipo":"casos_respuesta","casos":[{"paquete":"a.troyano","abierto":"2026-12-26","actualizado":"2026-12-26","ruta":"troyano","troyano":true,"hechos":["cortar_conexion"],"cierre":null,"retirada":false,"accesos_sin_comprobar":false,"intentos":0,"evidencia":{"fecha":"2026-12-26","version_codigo":7,"certificados_sha256":null,"instalador":"pe.ejemplo.tienda","origen":"otro","reglas":[{"id":"TRO-01","version":2}]}}]}' \
   > fuzz/corpus/casos/troyano

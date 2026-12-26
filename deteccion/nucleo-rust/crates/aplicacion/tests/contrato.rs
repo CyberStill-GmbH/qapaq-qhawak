@@ -220,6 +220,7 @@ fn el_estado_del_paquete_cumple_el_esquema() {
                 vence: fecha("2027-03-26"),
                 vigencia,
                 guardado_descartado: false,
+                marca_sin_comprobar: false,
                 version_perdida,
             }),
             sin_activar: vec![],

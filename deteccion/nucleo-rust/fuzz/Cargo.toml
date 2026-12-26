@@ -8,8 +8,8 @@ publish = false
 cargo-fuzz = true
 
 [dependencies]
-aplicacion = { path = "../crates/aplicacion" }
-dominio = { path = "../crates/dominio" }
+aplicacion = { package = "deteccion-aplicacion", path = "../crates/aplicacion" }
+dominio = { package = "deteccion-dominio", path = "../crates/dominio" }
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast"] }
 firmas = { path = "../crates/firmas", features = ["compilador"] }
 libfuzzer-sys = "=0.4.13"

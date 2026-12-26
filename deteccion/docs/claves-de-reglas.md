@@ -36,7 +36,7 @@ Se añade `reglas.pub` a `CLAVES_DE_PRODUCCION` en `crates/firmas/src/firma.rs`.
    qhawak-lab mensaje 2.paquete 2.mensaje
    ```
 
-3. Quien firma repite el paso 2 desde el mismo commit y comprueba que obtiene los mismos bytes. Después firma:
+3. Quien firma repite el paso 2 desde el mismo commit y comprueba que obtiene los mismos bytes y que la versión es la siguiente a la última firmada. Una demasiado alta bloquearía las siguientes. Después firma:
 
    ```sh
    openssl pkeyutl -sign -rawin -inkey reglas.pem -in 2.mensaje -out 2.firma

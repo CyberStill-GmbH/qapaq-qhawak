@@ -18,7 +18,7 @@ fuzz_target!(|bytes: &[u8]| {
     // Los propios bytes deciden los eventos.
     for (i, byte) in bytes.iter().enumerate().take(200) {
         let valor = |n: u8| valores[usize::from(n % 3)];
-        let evento = match byte % 12 {
+        let evento = match byte % 14 {
             0 => Evento::LaReconoce,
             1 => Evento::NoLaReconoce,
             2 => Evento::AyudaRecibida,
@@ -34,12 +34,14 @@ fuzz_target!(|bytes: &[u8]| {
                 segun_la_persona: byte & 1 == 0,
             },
             10 => Evento::CuentasRevisadas,
+            11 => Evento::NecesitaAyuda,
+            12 => Evento::SeguridadSeEncarga,
             _ => Evento::Conservar,
         };
         for caso in casos.values_mut() {
             let _ = caso.aplicar(evento, hoy);
             if i % 16 == 0 {
-                caso.agravar(Ruta::TODOS[usize::from(byte % 3)], hoy);
+                caso.agravar(Ruta::TODOS[usize::from(byte % 3)].into(), hoy);
             }
         }
     }

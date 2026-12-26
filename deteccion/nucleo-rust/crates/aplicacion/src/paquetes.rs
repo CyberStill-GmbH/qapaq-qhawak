@@ -112,10 +112,21 @@ pub trait AlmacenPaquetes {
     fn leer_paquete(&self) -> Result<Option<Vec<u8>>, ErrorAlmacen>;
     /// Lo reemplaza.
     fn guardar_paquete(&mut self, bytes: &[u8]) -> Result<(), ErrorAlmacen>;
-    /// Marca. `None` si no hay o está dañada.
-    fn leer_marca(&self) -> Result<Option<Marca>, ErrorAlmacen>;
+    /// Marca del último aceptado.
+    fn leer_marca(&self) -> Result<EstadoMarca, ErrorAlmacen>;
     /// La reemplaza.
     fn guardar_marca(&mut self, marca: Marca) -> Result<(), ErrorAlmacen>;
+}
+
+/// Lo que encontró el almacén al buscar la marca.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EstadoMarca {
+    /// Nunca se guardó, o se borró.
+    Ninguna,
+    /// Válida.
+    Disponible(Marca),
+    /// Existe, pero su contenido no es válido.
+    Danada,
 }
 
 /// De dónde salió el paquete en uso.
@@ -184,6 +195,8 @@ pub struct EstadoPaquete {
     pub guardado_descartado: bool,
     /// Versión más nueva que este teléfono llegó a tener, si ya no se puede usar.
     pub version_perdida: Option<u64>,
+    /// No se pudo leer la marca: el paquete es auténtico, pero quizá no es el más nuevo que hubo.
+    pub marca_sin_comprobar: bool,
 }
 
 /// Reglas e indicadores listos para revisar.
@@ -239,21 +252,23 @@ impl From<ErrorAlmacen> for ErrorInstalar {
 
 /// Abre el paquete válido más nuevo: el guardado o el incluido. Que falle uno no impide usar el otro.
 ///
-/// Solo falla si no hay ninguno, y eso es un error de la compilación de la app.
+/// Solo falla si no hay ninguno, y eso es un error de la compilación de la app. Si el guardado no tiene marca, o la tiene
+/// de una versión anterior, la escribe: así acaba lo que un corte dejó a medias.
 pub fn abrir_paquete<L: LectorContenido>(
     verificador: &impl VerificadorPaquetes,
     lector: &L,
-    almacen: &impl AlmacenPaquetes,
+    almacen: &mut impl AlmacenPaquetes,
     hoy: Fecha,
 ) -> Result<PaqueteEnUso<L::Reglas, L::Indicadores>, ErrorPaquete> {
     let con_contenido =
         |paquete: PaqueteReglas| lector.leer(&paquete).map(|partes| (paquete, partes));
     let incluido = verificador.incluido().and_then(con_contenido);
-    let marca = almacen
-        .leer_marca()
-        .ok()
-        .flatten()
-        .filter(|m| verificador.acepta(m.clave, m.version));
+    let leida = almacen.leer_marca();
+    let marca_sin_comprobar = matches!(leida, Err(_) | Ok(EstadoMarca::Danada));
+    let marca = match leida {
+        Ok(EstadoMarca::Disponible(m)) if verificador.acepta(m.clave, m.version) => Some(m),
+        _ => None,
+    };
     // El paquete se guarda antes que su marca: uno anterior a ella solo puede estar ahí porque alguien lo cambió.
     let retrocede = |f: &PaqueteFirmado| {
         marca.is_some_and(|m| {
@@ -267,12 +282,26 @@ pub fn abrir_paquete<L: LectorContenido>(
                 .abrir_firmado(&bytes)
                 .ok()
                 .filter(|f| !retrocede(f))
-                .and_then(|f| con_contenido(f.paquete).ok()),
+                .and_then(|f| {
+                    let suya = Marca {
+                        version: f.paquete.version,
+                        clave: f.clave,
+                        huella: f.huella,
+                    };
+                    con_contenido(f.paquete).ok().map(|c| (suya, c))
+                }),
         ),
         Err(_) => Some(None),
     };
     let guardado_descartado = matches!(guardado, Some(None));
-    let guardado = guardado.flatten();
+    let guardado = guardado.flatten().map(|(suya, contenido)| {
+        // Sobre una dañada no se escribe: taparía el aviso. La repara la siguiente instalación.
+        if !marca_sin_comprobar && marca != Some(suya) {
+            // Si falla, se intentará la próxima vez.
+            let _ = almacen.guardar_marca(suya);
+        }
+        contenido
+    });
     let (procedencia, (paquete, (reglas, indicadores))) = match (incluido, guardado) {
         (Ok(i), Some(g)) if g.0.version > i.0.version => (Procedencia::Firmado, g),
         (Ok(i), _) => (Procedencia::Incluido, i),
@@ -292,6 +321,7 @@ pub fn abrir_paquete<L: LectorContenido>(
             vigencia: Vigencia::de(&paquete, hoy),
             guardado_descartado,
             version_perdida,
+            marca_sin_comprobar,
         },
     })
 }
@@ -307,14 +337,16 @@ pub fn instalar_paquete<L: LectorContenido>(
 ) -> Result<u64, ErrorInstalar> {
     let recibido = verificador.abrir_firmado(bytes)?;
     let version = recibido.paquete.version;
-    if hoy > recibido.paquete.vence {
+    // Una marca dañada no puede impedir para siempre las actualizaciones. Una que no se pudo leer, sí: es pasajero.
+    let marca = match almacen.leer_marca()? {
+        EstadoMarca::Disponible(m) if verificador.acepta(m.clave, m.version) => Some(m),
+        _ => None,
+    };
+    // El mismo paquete se admite otra vez, aunque haya vencido, por si el archivo guardado se dañó.
+    let el_mismo = marca.is_some_and(|m| m.huella == recibido.huella);
+    if hoy > recibido.paquete.vence && !el_mismo {
         return Err(ErrorInstalar::Vencido);
     }
-    // El mismo paquete se admite otra vez, por si el archivo guardado se dañó.
-    let marca = almacen
-        .leer_marca()?
-        .filter(|m| verificador.acepta(m.clave, m.version));
-    let el_mismo = marca.is_some_and(|m| m.huella == recibido.huella);
     let guardado = almacen
         .leer_paquete()?
         .and_then(|b| verificador.abrir_firmado(&b).ok())

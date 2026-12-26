@@ -37,7 +37,7 @@ impl LectorContenido for Contenido {
 pub fn abrir(
     incluido: &[u8],
     huella: HuellaSha256,
-    almacen: &impl AlmacenPaquetes,
+    almacen: &mut impl AlmacenPaquetes,
     hoy: Fecha,
 ) -> Result<EnUso, ErrorPaquete> {
     let verificador = de_produccion(incluido, huella)?;

@@ -6,9 +6,9 @@ use std::collections::BTreeSet;
 
 use aplicacion::contrato::{ErrorContrato, escribir_informe, escribir_linea_base, leer_linea_base};
 use aplicacion::{
-    AlmacenLineaBase, CatalogoIndicadores, ErrorAceptar, ErrorAlmacen, ErrorRevision,
-    EstadoLineaBase, EvaluadorReglas, InformeApp, ReferenciaLineaBase, SolicitudRevision,
-    aceptar_cambios, borrar_datos, revisar,
+    AlmacenCasos, AlmacenLineaBase, Casos, CatalogoIndicadores, ErrorAceptar, ErrorAlmacen,
+    ErrorRevision, EstadoCasos, EstadoLineaBase, EvaluadorReglas, InformeApp, ReferenciaLineaBase,
+    SolicitudRevision, aceptar_cambios, borrar_datos, revisar,
 };
 use dominio::*;
 use proptest::prelude::*;
@@ -345,7 +345,9 @@ fn al_desinstalar_se_borra_el_registro_solo_con_inventario_completo() {
         almacen.base().apps.keys().collect::<Vec<_>>(),
         [&paquete("pe.a")]
     );
-    borrar_datos(&mut almacen).unwrap();
+    let mut casos = CasosDePrueba { borrados: false };
+    borrar_datos(&mut almacen, &mut casos).unwrap();
+    assert!(casos.borrados);
     assert_eq!(almacen.leer(), Ok(EstadoLineaBase::NoCreada));
 }
 
@@ -446,5 +448,22 @@ proptest! {
             });
         }
         prop_assert_eq!(leer_linea_base(&escribir_linea_base(&base).unwrap()).unwrap(), base);
+    }
+}
+
+struct CasosDePrueba {
+    borrados: bool,
+}
+
+impl AlmacenCasos for CasosDePrueba {
+    fn leer(&self) -> Result<EstadoCasos, ErrorAlmacen> {
+        Err(ErrorAlmacen::Lectura)
+    }
+    fn guardar(&mut self, _: &Casos) -> Result<(), ErrorAlmacen> {
+        Err(ErrorAlmacen::Escritura)
+    }
+    fn borrar(&mut self) -> Result<(), ErrorAlmacen> {
+        self.borrados = true;
+        Ok(())
     }
 }

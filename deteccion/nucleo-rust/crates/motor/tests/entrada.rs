@@ -4,8 +4,8 @@
 use std::path::Path;
 
 use aplicacion::{
-    AlmacenPaquetes, ErrorAlmacen, ErrorInstalar, ErrorPaquete, EvaluadorReglas, Marca,
-    PaqueteReglas, Procedencia,
+    AlmacenPaquetes, ErrorAlmacen, ErrorInstalar, ErrorPaquete, EstadoMarca, EvaluadorReglas,
+    Marca, PaqueteReglas, Procedencia,
 };
 use dominio::Fecha;
 use firmas::{escribir_paquete, huella};
@@ -21,8 +21,8 @@ impl AlmacenPaquetes for Memoria {
     fn guardar_paquete(&mut self, _: &[u8]) -> Result<(), ErrorAlmacen> {
         unreachable!("nada de fuera debe llegar al almacén")
     }
-    fn leer_marca(&self) -> Result<Option<Marca>, ErrorAlmacen> {
-        Ok(None)
+    fn leer_marca(&self) -> Result<EstadoMarca, ErrorAlmacen> {
+        Ok(EstadoMarca::Ninguna)
     }
     fn guardar_marca(&mut self, _: Marca) -> Result<(), ErrorAlmacen> {
         unreachable!("nada de fuera debe llegar al almacén")
@@ -75,15 +75,16 @@ fn paquete(version: u64, de_reglas: u64, canal: Canal) -> Vec<u8> {
 fn la_app_solo_acepta_el_paquete_incluido() {
     let incluido = paquete(1, 1, Canal::Publicacion);
     let externo = paquete(2, 2, Canal::Publicacion);
-    let en_uso = motor::abrir(&incluido, huella(&incluido), &Memoria::default(), hoy()).unwrap();
+    let en_uso =
+        motor::abrir(&incluido, huella(&incluido), &mut Memoria::default(), hoy()).unwrap();
     assert_eq!(en_uso.estado.version, 1);
     assert!(!en_uso.reglas.sin_activar().is_empty());
 
     // En lugar del incluido, en el almacén o recibido: nunca se usa.
-    let cambiado = motor::abrir(&externo, huella(&incluido), &Memoria::default(), hoy());
+    let cambiado = motor::abrir(&externo, huella(&incluido), &mut Memoria::default(), hoy());
     assert_eq!(cambiado.unwrap_err(), ErrorPaquete::NoEsElIncluido);
-    let guardado = Memoria(Some(externo.clone()));
-    let en_uso = motor::abrir(&incluido, huella(&incluido), &guardado, hoy()).unwrap();
+    let mut guardado = Memoria(Some(externo.clone()));
+    let en_uso = motor::abrir(&incluido, huella(&incluido), &mut guardado, hoy()).unwrap();
     assert_eq!(en_uso.estado.procedencia, Procedencia::Incluido);
     assert!(en_uso.estado.guardado_descartado);
     let mut almacen = Memoria::default();
@@ -100,7 +101,7 @@ fn las_partes_deben_ser_de_la_misma_version_y_de_publicacion() {
         paquete(2, 1, Canal::Publicacion),
         paquete(1, 1, Canal::Laboratorio),
     ] {
-        let abierto = motor::abrir(&mal, huella(&mal), &Memoria::default(), hoy());
+        let abierto = motor::abrir(&mal, huella(&mal), &mut Memoria::default(), hoy());
         assert_eq!(abierto.unwrap_err(), ErrorPaquete::Contenido);
     }
 }

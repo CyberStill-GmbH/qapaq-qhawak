@@ -14,16 +14,17 @@
     "linea_base_guardada": { "type": "boolean" },
     "version_indicadores": { "type": "integer", "minimum": 1 },
     "paquete": {
-      "description": "De dónde salieron las reglas y los indicadores. Falta si no se abrieron como paquete. Si «vigencia» no es «vigente», «guardado_descartado» es verdadero o hay «version_perdida», la interfaz debe decirlo; la revisión vale igual.",
+      "description": "De dónde salieron las reglas y los indicadores. Falta si no se abrieron como paquete. Si «vigencia» no es «vigente», «guardado_descartado» o «marca_sin_comprobar» son verdaderos o hay «version_perdida», la interfaz debe decirlo; la revisión vale igual.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["version", "procedencia", "vence", "vigencia", "guardado_descartado", "version_perdida"],
+      "required": ["version", "procedencia", "vence", "vigencia", "guardado_descartado", "marca_sin_comprobar", "version_perdida"],
       "properties": {
         "version": { "type": "integer", "minimum": 1 },
         "procedencia": { "enum": ["incluido", "firmado"] },
         "vence": { "type": "string", "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$" },
         "vigencia": { "enum": ["vigente", "vencido", "no_comprobable"] },
         "guardado_descartado": { "type": "boolean" },
+        "marca_sin_comprobar": { "type": "boolean" },
         "version_perdida": { "type": ["integer", "null"], "minimum": 1 }
       }
     },

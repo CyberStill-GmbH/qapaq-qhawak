@@ -10,8 +10,8 @@ rust-version = "1.89"
 publish = false
 
 [workspace.dependencies]
-dominio = { path = "crates/dominio", version = "0.1.0" }
-aplicacion = { path = "crates/aplicacion", version = "0.1.0" }
+dominio = { package = "deteccion-dominio", path = "crates/dominio", version = "0.1.0" }
+aplicacion = { package = "deteccion-aplicacion", path = "crates/aplicacion", version = "0.1.0" }
 reglas = { path = "crates/reglas", version = "0.1.0", default-features = false }
 motor = { path = "crates/motor", version = "0.1.0" }
 firmas = { path = "crates/firmas", version = "0.1.0", default-features = false }

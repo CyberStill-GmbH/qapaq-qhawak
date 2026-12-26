@@ -24,7 +24,7 @@ El resultado de la revisión, el inventario de apps, la línea base, los casos d
 | Manipulación | Reglas alteradas para ocultar un hallazgo | La firma se comprueba antes de analizar. Además se rechazan reglas inválidas, ciclos de sustitución y formas no canónicas. **La app debe abrir las reglas siempre con `motor::abrir`** | Existe en el motor. App: *pendiente* |
 | Manipulación | Un cambio en la fuente pública añade una app legítima | Commit y hash fijados, importación estricta. Actualizar exige revisar el cambio | Parcial: un dato erróneo bien formado se importa |
 | Manipulación | Una regla leve que oculta otra grave | El validador rechaza esa sustitución | Existe |
-| Manipulación | Volver a un paquete antiguo | La versión solo crece y una marca aparte lo recuerda. Con root se puede volver al incluido, no a otro | Existe en el motor. Almacén de Android: *pendiente* |
+| Manipulación | Volver a un paquete antiguo | La versión solo crece y una marca aparte lo recuerda. Con root se puede volver a otro firmado, si es más nuevo que el incluido, borrando también la marca | Existe en el motor. Almacén de Android: *pendiente* |
 | Manipulación | Robo de la clave que firma | Custodia fuera del repositorio y del CI, dos personas, rotación con la app. [Procedimiento](claves-de-reglas.md) | *Pendiente*: sin aprobar y sin clave |
 | Manipulación | Un caso guardado se edita para saltarse pasos | Solo se acepta la forma canónica y coherente. Una edición coherente no se detecta | Parcial |
 | Divulgación | Quien controla el teléfono ve que la persona pidió ayuda | El caso guarda lo mínimo y se puede borrar. La interfaz no debe mostrar avisos visibles | Núcleo: existe. Interfaz: *pendiente* |

@@ -95,6 +95,7 @@ struct Memoria {
     paquete: Option<Vec<u8>>,
     marca: Option<Vec<u8>>,
     falla_marca: bool,
+    marca_ilegible: bool,
 }
 
 impl AlmacenPaquetes for Memoria {
@@ -105,8 +106,15 @@ impl AlmacenPaquetes for Memoria {
         self.paquete = Some(bytes.to_vec());
         Ok(())
     }
-    fn leer_marca(&self) -> Result<Option<Marca>, ErrorAlmacen> {
-        Ok(self.marca.as_deref().and_then(|b| leer_marca(b).ok()))
+    fn leer_marca(&self) -> Result<EstadoMarca, ErrorAlmacen> {
+        if self.marca_ilegible {
+            return Err(ErrorAlmacen::Lectura);
+        }
+        Ok(match self.marca.as_deref().map(leer_marca) {
+            None => EstadoMarca::Ninguna,
+            Some(Ok(marca)) => EstadoMarca::Disponible(marca),
+            Some(Err(_)) => EstadoMarca::Danada,
+        })
     }
     fn guardar_marca(&mut self, marca: Marca) -> Result<(), ErrorAlmacen> {
         if self.falla_marca {
@@ -117,7 +125,7 @@ impl AlmacenPaquetes for Memoria {
     }
 }
 
-fn abrir(v: &Verificador<'_>, almacen: &Memoria, dia: Fecha) -> EstadoPaquete {
+fn abrir(v: &Verificador<'_>, almacen: &mut Memoria, dia: Fecha) -> EstadoPaquete {
     abrir_paquete(v, &Lector, almacen, dia).unwrap().estado
 }
 
@@ -149,7 +157,7 @@ fn sin_claves_de_produccion_no_se_acepta_ninguno_de_fuera() {
     let sin_firma = Err(ErrorInstalar::Paquete(ErrorPaquete::Estructura));
     assert_eq!(instalar(&v, &mut almacen, &cuerpo(2, "")), sin_firma);
     almacen.paquete = Some(firmado(1, &cuerpo(2, "")));
-    let estado = abrir(&v, &almacen, hoy());
+    let estado = abrir(&v, &mut almacen, hoy());
     assert_eq!(
         (estado.version, estado.procedencia),
         (1, Procedencia::Incluido)
@@ -234,7 +242,7 @@ fn la_version_solo_crece() {
         anterior
     );
     assert_eq!(instalar(&v, &mut almacen, &siete), Ok(7));
-    let estado = abrir(&v, &almacen, hoy());
+    let estado = abrir(&v, &mut almacen, hoy());
     assert_eq!(
         (estado.version, estado.procedencia),
         (7, Procedencia::Firmado)
@@ -250,13 +258,13 @@ fn cambiar_el_archivo_por_uno_anterior_no_sirve() {
     instalar(&v, &mut almacen, &firmado(1, &cuerpo(7, ""))).unwrap();
     for otro in [firmado(1, &cuerpo(6, "")), firmado(1, &cuerpo(7, "otro"))] {
         almacen.paquete = Some(otro);
-        let estado = abrir(&v, &almacen, hoy());
+        let estado = abrir(&v, &mut almacen, hoy());
         assert_eq!(estado.version, 1);
         assert!(estado.guardado_descartado);
         assert_eq!(estado.version_perdida, Some(7));
     }
     almacen.paquete = None;
-    assert_eq!(abrir(&v, &almacen, hoy()).version_perdida, Some(7));
+    assert_eq!(abrir(&v, &mut almacen, hoy()).version_perdida, Some(7));
 }
 
 #[test]
@@ -267,9 +275,9 @@ fn si_falla_sigue_el_ultimo_valido() {
     instalar(&v, &mut almacen, &firmado(1, &cuerpo(2, ""))).unwrap();
     let malo = instalar(&v, &mut almacen, &firmado(1, &cuerpo(3, "malo")));
     assert_eq!(malo, Err(ErrorInstalar::Paquete(ErrorPaquete::Contenido)));
-    assert_eq!(abrir(&v, &almacen, hoy()).version, 2);
+    assert_eq!(abrir(&v, &mut almacen, hoy()).version, 2);
     almacen.paquete = Some(b"roto".to_vec());
-    assert_eq!(abrir(&v, &almacen, hoy()).version, 1);
+    assert_eq!(abrir(&v, &mut almacen, hoy()).version, 1);
 
     // Al revés: si el incluido estuviera dañado, sirve el guardado. Sin ninguno, es un error.
     instalar(&v, &mut almacen, &firmado(1, &cuerpo(2, ""))).unwrap();
@@ -278,8 +286,8 @@ fn si_falla_sigue_el_ultimo_valido() {
         incluido: &otro,
         ..verificador(&incluido, &[publica(1, None)])
     };
-    assert_eq!(abrir(&danado, &almacen, hoy()).version, 2);
-    let ninguno = abrir_paquete(&danado, &Lector, &Memoria::default(), hoy());
+    assert_eq!(abrir(&danado, &mut almacen, hoy()).version, 2);
+    let ninguno = abrir_paquete(&danado, &Lector, &mut Memoria::default(), hoy());
     assert_eq!(ninguno.unwrap_err(), ErrorPaquete::NoEsElIncluido);
 }
 
@@ -295,7 +303,13 @@ fn cortarse_entre_el_paquete_y_su_marca_no_pierde_nada() {
     let fallo = Err(ErrorInstalar::Almacen(ErrorAlmacen::Escritura));
     assert_eq!(instalar(&v, &mut almacen, &tres), fallo);
     almacen.falla_marca = false;
-    assert_eq!(abrir(&v, &almacen, hoy()).version, 3);
+    // Al abrirlo se completa la marca: volver al anterior ya se nota.
+    assert_eq!(abrir(&v, &mut almacen, hoy()).version, 3);
+    let completo = almacen.clone();
+    almacen.paquete = Some(firmado(1, &cuerpo(2, "")));
+    let estado = abrir(&v, &mut almacen, hoy());
+    assert_eq!((estado.version, estado.version_perdida), (1, Some(3)));
+    almacen = completo;
     let anterior = Err(ErrorInstalar::VersionAnterior);
     assert_eq!(
         instalar(&v, &mut almacen, &firmado(1, &cuerpo(2, ""))),
@@ -308,14 +322,14 @@ fn cortarse_entre_el_paquete_y_su_marca_no_pierde_nada() {
 fn al_vencer_se_avisa_y_se_sigue() {
     let incluido = cuerpo(1, "");
     let v = verificador(&incluido, &[publica(1, None)]);
-    let almacen = Memoria::default();
+    let mut almacen = Memoria::default();
     for (dia, vigencia) in [
         ("2026-12-19", Vigencia::NoComprobable),
         ("2026-12-20", Vigencia::Vigente),
         (VENCE, Vigencia::Vigente),
         ("2027-03-27", Vigencia::Vencido),
     ] {
-        let estado = abrir(&v, &almacen, fecha(dia));
+        let estado = abrir(&v, &mut almacen, fecha(dia));
         assert_eq!((estado.vigencia, estado.version), (vigencia, 1), "{dia}");
     }
     let vencido = instalar_paquete(
@@ -326,6 +340,12 @@ fn al_vencer_se_avisa_y_se_sigue() {
         fecha("2027-03-27"),
     );
     assert_eq!(vencido, Err(ErrorInstalar::Vencido));
+    // Reparar el que ya se tenía es mejor que volver a uno más antiguo.
+    let dos = firmado(1, &cuerpo(2, ""));
+    instalar(&v, &mut almacen, &dos).unwrap();
+    almacen.paquete = Some(b"roto".to_vec());
+    let reparado = instalar_paquete(&v, &Lector, &mut almacen, &dos, fecha("2027-03-27"));
+    assert_eq!(reparado, Ok(2));
 }
 
 #[test]
@@ -337,7 +357,7 @@ fn rotacion_y_clave_filtrada() {
 
     // Una actualización de la app trae la clave nueva y limita la vieja a lo ya publicado.
     let rotada = verificador(&incluido, &[publica(2, None), publica(1, Some(3))]);
-    assert_eq!(abrir(&rotada, &almacen, hoy()).version, 3);
+    assert_eq!(abrir(&rotada, &mut almacen, hoy()).version, 3);
     let retirada = Err(ErrorInstalar::Paquete(ErrorPaquete::ClaveRetirada));
     assert_eq!(
         instalar(&rotada, &mut almacen, &firmado(1, &cuerpo(4, ""))),
@@ -352,11 +372,41 @@ fn rotacion_y_clave_filtrada() {
     let mut atacado = Memoria::default();
     instalar(&antes, &mut atacado, &firmado(1, &cuerpo(u64::MAX, ""))).unwrap();
     let nueva = verificador(&incluido, &[publica(2, None)]);
-    let estado = abrir(&nueva, &atacado, hoy());
+    let estado = abrir(&nueva, &mut atacado, hoy());
     assert_eq!((estado.version, estado.version_perdida), (1, None));
     assert_eq!(
         instalar(&nueva, &mut atacado, &firmado(2, &cuerpo(4, ""))),
         Ok(4)
     );
-    assert_eq!(abrir(&nueva, &atacado, hoy()).version, 4);
+    assert_eq!(abrir(&nueva, &mut atacado, hoy()).version, 4);
+}
+
+#[test]
+fn sin_poder_leer_la_marca_se_sigue_y_se_avisa() {
+    let incluido = cuerpo(1, "");
+    let v = verificador(&incluido, &[publica(1, None)]);
+    let mut cambiado = Memoria::default();
+    instalar(&v, &mut cambiado, &firmado(1, &cuerpo(7, ""))).unwrap();
+    // Alguien puso uno anterior, y la marca no permite saberlo.
+    cambiado.paquete = Some(firmado(1, &cuerpo(3, "")));
+    for danada in [false, true] {
+        let mut almacen = cambiado.clone();
+        almacen.marca_ilegible = !danada;
+        if danada {
+            almacen.marca = Some(b"rota".to_vec());
+        }
+        // Avisa siempre, no solo la primera vez.
+        for _ in 0..2 {
+            let estado = abrir(&v, &mut almacen, hoy());
+            assert!(estado.marca_sin_comprobar);
+            assert_eq!((estado.version, estado.version_perdida), (3, None));
+        }
+        let ocho = instalar(&v, &mut almacen, &firmado(1, &cuerpo(8, "")));
+        if danada {
+            assert_eq!(ocho, Ok(8));
+            assert!(!abrir(&v, &mut almacen, hoy()).marca_sin_comprobar);
+        } else {
+            assert_eq!(ocho, Err(ErrorInstalar::Almacen(ErrorAlmacen::Lectura)));
+        }
+    }
 }

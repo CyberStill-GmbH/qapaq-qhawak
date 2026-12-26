@@ -134,8 +134,8 @@ adb shell am instrument -w -e prueba cancelacion "$lab/.ExportarMedicion" | tee 
 for momento in antes listando leyendo seguir; do
     espera "cancelar: $momento" "$(grep -o "\"$momento\":[a-z]*" "$resultados/cancelacion.txt")" "\"$momento\":true"
 done
-lentas=$(sed -n 's/.*"ms":\[\([0-9,]*\)\].*/\1/p' "$resultados/cancelacion.txt" | tr ',' '\n' | awk '$1 > 3000' | wc -l)
-espera 'cancelar: en menos de 3 s' "$lentas" 0
+rapidas=$(sed -n 's/.*"ms":\[\([0-9,]*\)\].*/\1/p' "$resultados/cancelacion.txt" | tr ',' '\n' | awk 'NF && $1 <= 3000' | wc -l)
+espera 'cancelar: las tres en menos de 3 s' "$rapidas" 3
 
 echo '== Con todos los accesos'
 adb shell settings put secure enabled_accessibility_services $app/.Accesibilidad
@@ -250,7 +250,10 @@ espera 'compartida.b: superposición' "$(senal pe.qapaq.compartida.b superposici
 espera 'compartida.b: accesibilidad' "$(senal pe.qapaq.compartida.b accesibilidad.activo)" presente
 # Es también la evasión de TRO-01: no declara la superposición.
 "$apks/qhawak-lab" medir "$apks/reglas.json" "$apks/indicadores.json" 2026-12-26 "$medicion" > "$resultados/reglas.txt"
-espera 'compartida.b: TRO-02' "$(regla TRO-02 $estado pe.qapaq.compartida.b)" 1
+# Tampoco tiene icono: si el origen consta, ESP-02 sustituye a TRO-02.
+if [[ $estado == hallazgo ]]; then cual=ESP-02; else cual=TRO-02; fi
+espera "compartida.b: $cual" "$(regla $cual $estado pe.qapaq.compartida.b)" 1
+espera 'compartida.b: TRO-02 no se repite' "$(regla TRO-02 hallazgo pe.qapaq.compartida.b)" 0
 espera 'compartida.b: ACC-02' "$(regla ACC-02 hallazgo pe.qapaq.compartida.b)" $por_revisar
 espera 'compartida.b: TRO-01' "$(regla TRO-01 hallazgo pe.qapaq.compartida.b)" 0
 adb uninstall pe.qapaq.compartida.b

@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use dominio::{
-    Caso, Cierre, Evidencia, Fecha, Huella, IdRegla, Origen, Paquete, Paso, Progreso,
+    Camino, Caso, Cierre, Evidencia, Fecha, Huella, IdRegla, Origen, Paquete, Paso, Progreso,
     ReferenciaRegla, Ruta,
 };
 use serde::{Deserialize, Serialize};
@@ -38,7 +38,8 @@ struct CasoJson {
     abierto: String,
     actualizado: String,
     ruta: String,
-    paso: String,
+    troyano: bool,
+    hechos: Vec<String>,
     cierre: Option<String>,
     retirada: bool,
     accesos_sin_comprobar: bool,
@@ -71,13 +72,14 @@ pub fn escribir_casos(casos: &Casos) -> Result<Vec<u8>, ErrorContrato> {
 }
 
 fn caso_a_json(caso: &Caso) -> CasoJson {
-    let (p, e) = (caso.progreso(), &caso.evidencia);
+    let (p, e) = (caso.progreso(), caso.evidencia());
     CasoJson {
         paquete: caso.paquete.texto().to_owned(),
         abierto: caso.abierto.to_string(),
         actualizado: caso.actualizado.to_string(),
-        ruta: p.ruta.nombre().to_owned(),
-        paso: p.paso.nombre().to_owned(),
+        ruta: p.camino.ruta().nombre().to_owned(),
+        troyano: p.camino.troyano(),
+        hechos: p.hechos.iter().map(|h| h.nombre().to_owned()).collect(),
         cierre: p.cierre.map(|c| c.nombre().to_owned()),
         retirada: p.retirada,
         accesos_sin_comprobar: p.accesos_sin_comprobar,
@@ -156,8 +158,15 @@ fn caso_de_json(json: CasoJson) -> Result<Caso, ErrorContrato> {
         reglas: reglas.collect::<Result<_, ErrorContrato>>()?,
     };
     let progreso = Progreso {
-        ruta: Ruta::desde_nombre(&json.ruta).ok_or(campo("ruta"))?,
-        paso: Paso::desde_nombre(&json.paso).ok_or(campo("paso"))?,
+        camino: Camino::nuevo(
+            Ruta::desde_nombre(&json.ruta).ok_or(campo("ruta"))?,
+            json.troyano,
+        ),
+        hechos: json
+            .hechos
+            .iter()
+            .map(|t| Paso::desde_nombre(t).ok_or(campo("hechos")))
+            .collect::<Result<_, _>>()?,
         cierre: json
             .cierre
             .map(|t| Cierre::desde_nombre(&t).ok_or(campo("cierre")))
@@ -171,5 +180,5 @@ fn caso_de_json(json: CasoJson) -> Result<Caso, ErrorContrato> {
         Fecha::desde_texto(&json.actualizado)?,
     );
     Caso::restaurar(Paquete::nuevo(&json.paquete)?, fechas, evidencia, progreso)
-        .ok_or(campo("paso"))
+        .ok_or(campo("hechos"))
 }

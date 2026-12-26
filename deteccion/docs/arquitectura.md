@@ -53,10 +53,12 @@ flowchart TB
     cli --> dominio
 ```
 
+Los paquetes de Cargo de los dos primeros se llaman `deteccion-dominio` y `deteccion-aplicacion`, porque `nucleo/` ya tiene dos con el nombre corto y Cargo no admite repetidos. En el código se usan igual.
+
 | Crate | Responsabilidad | Dependencias externas |
 | --- | --- | --- |
 | `dominio` | Señales de tres estados, origen, hallazgos, veredicto, comparación con la línea base, máquina de respuesta | Ninguna |
-| `aplicacion` | `revisar`, `aceptar_cambios`, `borrar_datos`, `abrir_paquete`, `instalar_paquete` y los casos de respuesta; puertos `EvaluadorReglas`, `CatalogoIndicadores`, `VerificadorPaquetes`, `LectorContenido`, `AlmacenLineaBase`, `AlmacenPaquetes` y `AlmacenCasos`; contrato | `serde`, `serde_json` |
+| `aplicacion` | `revisar`, `aceptar_cambios`, `borrar_datos`, `abrir_paquete`, `instalar_paquete` y los casos de respuesta, con `actualizar_casos`; puertos `EvaluadorReglas`, `CatalogoIndicadores`, `VerificadorPaquetes`, `LectorContenido`, `AlmacenLineaBase`, `AlmacenPaquetes` y `AlmacenCasos`; contrato | `serde`, `serde_json` |
 | `reglas` | Implementa `EvaluadorReglas`; lee y escribe el paquete compilado | Las anteriores. `serde-saphyr` solo con la función `compilador` |
 | `firmas` | Implementa `CatalogoIndicadores`: compara cada app con los indicadores y las tiendas. Implementa `VerificadorPaquetes`: comprueba la huella o la firma | Las mismas que `reglas`, más `sha2` y `ed25519-dalek` |
 | `motor` | Entrada de la app: abre e instala paquetes solo del canal publicado y de origen comprobado | Ninguna más |

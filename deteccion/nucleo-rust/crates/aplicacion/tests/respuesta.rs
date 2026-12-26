@@ -81,13 +81,14 @@ fn informe(apps: &[(&str, Option<Guia>)]) -> InformeRevision {
                 paquete: paquete(nombre),
                 origen: Origen::Otro,
                 cambios: CambiosApp::sin_referencia(Motivo::PrimeraRevision),
-                visto: Some(RegistroApp {
+                comparada: false,
+                visto: RegistroApp {
                     version_codigo: Some(7),
                     certificados: Some([Huella::desde_bytes([0xAB; 32])].into()),
                     instalador: Some(paquete("pe.ejemplo.tienda")),
                     permisos: Default::default(),
                     ultima_revision: hoy(),
-                }),
+                },
                 resultado: ResultadoReglas {
                     hallazgos: guia.map(hallazgo).into_iter().collect(),
                     ..Default::default()
@@ -104,15 +105,15 @@ const ESPIA: Option<Guia> = Some(Guia::PedirAyudaAntesDeDesinstalar);
 fn la_ruta_mira_todo_el_telefono() {
     let solo = informe(&[("a.troyano", TROYANO), ("b.normal", None)]);
     assert_eq!(
-        clasificar(&solo, &paquete("a.troyano")),
-        Some(Ruta::Troyano)
+        clasificar(&solo, &Casos::new(), &paquete("a.troyano")),
+        Some(Ruta::Troyano.into())
     );
-    assert_eq!(clasificar(&solo, &paquete("b.normal")), None);
-    assert_eq!(clasificar(&solo, &paquete("no.esta")), None);
+    assert_eq!(clasificar(&solo, &Casos::new(), &paquete("b.normal")), None);
+    assert_eq!(clasificar(&solo, &Casos::new(), &paquete("no.esta")), None);
     let con_espia = informe(&[("a.troyano", TROYANO), ("b.espia", ESPIA)]);
     assert_eq!(
-        clasificar(&con_espia, &paquete("a.troyano")),
-        Some(Ruta::PedirAyuda)
+        clasificar(&con_espia, &Casos::new(), &paquete("a.troyano")),
+        Some(Camino::nuevo(Ruta::PedirAyuda, true))
     );
 }
 
@@ -121,11 +122,11 @@ fn guarda_la_evidencia_minima_al_abrir() {
     let mut almacen = Memoria::default();
     let app = paquete("a.troyano");
     let caso = abrir_caso(&mut almacen, &informe(&[("a.troyano", TROYANO)]), &app).unwrap();
-    assert_eq!(caso.evidencia.version_codigo, Some(7));
-    assert_eq!(caso.evidencia.reglas.len(), 1);
+    assert_eq!(caso.evidencia().version_codigo, Some(7));
+    assert_eq!(caso.evidencia().reglas.len(), 1);
     let texto = String::from_utf8(almacen.bytes.clone().unwrap()).unwrap();
     let esperado = format!(
-        r#"{{"contrato":1,"tipo":"casos_respuesta","casos":[{{"paquete":"a.troyano","abierto":"2026-12-26","actualizado":"2026-12-26","ruta":"troyano","paso":"cortar_conexion","cierre":null,"retirada":false,"accesos_sin_comprobar":false,"intentos":0,"evidencia":{{"fecha":"2026-12-26","version_codigo":7,"certificados_sha256":["{}"],"instalador":"pe.ejemplo.tienda","origen":"otro","reglas":[{{"id":"TRO-01","version":2}}]}}}}]}}"#,
+        r#"{{"contrato":1,"tipo":"casos_respuesta","casos":[{{"paquete":"a.troyano","abierto":"2026-12-26","actualizado":"2026-12-26","ruta":"troyano","troyano":true,"hechos":[],"cierre":null,"retirada":false,"accesos_sin_comprobar":false,"intentos":0,"evidencia":{{"fecha":"2026-12-26","version_codigo":7,"certificados_sha256":["{}"],"instalador":"pe.ejemplo.tienda","origen":"otro","reglas":[{{"id":"TRO-01","version":2}}]}}}}]}}"#,
         "ab".repeat(32)
     );
     assert_eq!(texto.trim_end(), esperado);
@@ -152,13 +153,13 @@ fn abandonar_y_retomar_vuelve_a_mirar_el_telefono() {
     }
     // Volver a abrirlo no lo reinicia.
     let caso = abrir_caso(&mut almacen, &informe, &app).unwrap();
-    assert_eq!(caso.progreso().paso, Paso::Desinstalar);
+    assert_eq!(caso.paso(), Paso::Desinstalar);
     // Mientras tanto recuperó la accesibilidad.
     let caso = retomar_caso(&mut almacen, &app, SI, (SI, NO), hoy()).unwrap();
-    assert_eq!(caso.progreso().paso, Paso::QuitarAccesos);
+    assert_eq!(caso.paso(), Paso::QuitarAccesos);
     // O la quitó por su cuenta: queda recuperar las cuentas.
     let caso = retomar_caso(&mut almacen, &app, NO, (NO, NO), hoy()).unwrap();
-    assert_eq!(caso.progreso().paso, Paso::RecuperarCuentas);
+    assert_eq!(caso.paso(), Paso::RecuperarCuentas);
 }
 
 #[test]
@@ -183,7 +184,7 @@ fn retomar_no_gasta_intentos_ni_reabre_lo_cerrado() {
     for _ in 0..5 {
         let caso = retomar_caso(&mut almacen, &app, SI, (NO, NO), hoy()).unwrap();
         assert_eq!(
-            (caso.progreso().paso, caso.progreso().intentos),
+            (caso.paso(), caso.progreso().intentos),
             (Paso::Comprobar, 0)
         );
     }
@@ -194,7 +195,7 @@ fn retomar_no_gasta_intentos_ni_reabre_lo_cerrado() {
     assert_eq!(cerrado.progreso().cierre, Some(Cierre::Retirada));
     // Si una revisión la vuelve a señalar, empieza otro caso.
     let otro = abrir_caso(&mut almacen, &informe(&[("a.troyano", TROYANO)]), &app).unwrap();
-    assert_eq!(otro.progreso().paso, Paso::CortarConexion);
+    assert_eq!(otro.paso(), Paso::CortarConexion);
 }
 
 #[test]
@@ -221,6 +222,17 @@ fn un_fallo_no_cambia_lo_guardado() {
     almacen.bytes = Some(b"{".to_vec());
     let danados = avanzar_caso(&mut almacen, &app, Evento::AyudaRecibida, hoy());
     assert_eq!(danados, Err(ErrorCaso::Danados));
+    // Tampoco se tapan abriendo otro: antes hay que decirlo y borrarlos.
+    let informe = informe(&[("a.espia", ESPIA)]);
+    let encima = abrir_caso(&mut almacen, &informe, &app);
+    assert_eq!(encima, Err(ErrorCaso::Danados));
+    assert_eq!(
+        actualizar_casos(&mut almacen, &informe),
+        Err(ErrorCaso::Danados)
+    );
+    assert_eq!(almacen.bytes, Some(b"{".to_vec()));
+    borrar_caso(&mut almacen, &app).unwrap();
+    abrir_caso(&mut almacen, &informe, &app).unwrap();
 }
 
 #[test]
@@ -271,11 +283,18 @@ fn un_caso_incoherente_se_rechaza() {
     .unwrap();
     let texto = String::from_utf8(almacen.bytes.unwrap()).unwrap();
     for (antes, despues) in [
-        // Un paso de otra ruta, uno que exige que ya no esté, y un cierre sin cerrar.
-        (r#""paso":"pedir_ayuda""#, r#""paso":"cortar_conexion""#),
-        (r#""paso":"pedir_ayuda""#, r#""paso":"recuperar_cuentas""#),
-        (r#""paso":"pedir_ayuda""#, r#""paso":"cerrado""#),
+        // Tocar la app sin lo anterior, un paso que solo se comprueba, y cierres que no cuadran.
+        (r#""hechos":[]"#, r#""hechos":["quitar_accesos"]"#),
+        (
+            r#""hechos":[]"#,
+            r#""hechos":["pedir_ayuda","desinstalar"]"#,
+        ),
+        (r#""hechos":[]"#, r#""hechos":["comprobar"]"#),
+        (r#""hechos":[]"#, r#""hechos":["cerrado"]"#),
         (r#""cierre":null"#, r#""cierre":"retirada""#),
+        (r#""cierre":null"#, r#""cierre":"derivada""#),
+        // Un camino que la máquina no escribiría así.
+        (r#""ruta":"pedir_ayuda""#, r#""ruta":"troyano""#),
         (r#""intentos":0"#, r#""intentos":4"#),
         (r#""ruta":"pedir_ayuda""#, r#""ruta":"otra""#),
         (
@@ -296,4 +315,76 @@ fn un_caso_incoherente_se_rechaza() {
         leer_casos(otra.as_bytes()),
         Err(ErrorContrato::VersionDesconocida(2))
     );
+}
+
+#[test]
+fn oculta_y_troyano_a_la_vez_pide_ayuda_y_banco() {
+    let mut mixto = informe(&[("a.mixta", TROYANO)]);
+    mixto.apps[0]
+        .resultado
+        .hallazgos
+        .push(hallazgo(Guia::Prudente));
+    let camino = clasificar(&mixto, &Casos::new(), &paquete("a.mixta"));
+    assert_eq!(camino, Some(Camino::nuevo(Ruta::PedirAyuda, true)));
+}
+
+#[test]
+fn los_casos_abiertos_cuentan_aunque_la_revision_no_traiga_su_app() {
+    let (troyano, espia) = (paquete("a.troyano"), paquete("b.espia"));
+    let (solo_troyano, solo_espia) = (
+        informe(&[("a.troyano", TROYANO)]),
+        informe(&[("b.espia", ESPIA)]),
+    );
+    // El espía primero.
+    let mut almacen = Memoria::default();
+    abrir_caso(&mut almacen, &solo_espia, &espia).unwrap();
+    let caso = abrir_caso(&mut almacen, &solo_troyano, &troyano).unwrap();
+    assert_eq!(caso.paso(), Paso::PedirAyuda);
+
+    // El troyano primero, ya a punto de quitarle los accesos. Basta con recibir el informe.
+    for abrir in [false, true] {
+        let mut almacen = Memoria::default();
+        abrir_caso(&mut almacen, &solo_troyano, &troyano).unwrap();
+        for evento in [
+            Evento::ConexionCortada,
+            Evento::BancoAvisado,
+            Evento::EvidenciaEntregada,
+        ] {
+            avanzar_caso(&mut almacen, &troyano, evento, hoy()).unwrap();
+        }
+        if abrir {
+            abrir_caso(&mut almacen, &solo_espia, &espia).unwrap();
+        } else {
+            actualizar_casos(&mut almacen, &solo_espia).unwrap();
+        }
+        let caso = avanzar_caso(&mut almacen, &troyano, Evento::AyudaRecibida, hoy()).unwrap();
+        assert_eq!(caso.paso(), Paso::UsarOtroTelefono);
+    }
+}
+
+#[test]
+fn un_caso_que_empeora_guarda_tambien_la_regla_nueva() {
+    let mut almacen = Memoria::default();
+    let app = paquete("a.app");
+    let dudosa = Some(Guia::ConfirmarSiLaReconoces);
+    abrir_caso(&mut almacen, &informe(&[("a.app", dudosa)]), &app).unwrap();
+    let mut peor = informe(&[("a.app", ESPIA)]);
+    peor.apps[0].resultado.hallazgos[0].regla.id = IdRegla::nuevo("ESP-01").unwrap();
+    actualizar_casos(&mut almacen, &peor).unwrap();
+    let caso = abrir_caso(&mut almacen, &peor, &app).unwrap();
+    assert_eq!(caso.paso(), Paso::PedirAyuda);
+    let reglas: Vec<_> = caso
+        .evidencia()
+        .reglas
+        .iter()
+        .map(|r| r.id.texto())
+        .collect();
+    assert_eq!(reglas, ["ESP-01", "TRO-01"]);
+
+    // Cerrado y vuelto a abrir por una duda: recuerda que pedía ayuda.
+    for evento in [Evento::AyudaRecibida, Evento::Conservar] {
+        avanzar_caso(&mut almacen, &app, evento, hoy()).unwrap();
+    }
+    let otro = abrir_caso(&mut almacen, &informe(&[("a.app", dudosa)]), &app).unwrap();
+    assert_eq!(otro.paso(), Paso::PedirAyuda);
 }

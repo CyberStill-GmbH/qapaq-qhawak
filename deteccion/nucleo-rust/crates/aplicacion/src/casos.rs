@@ -13,6 +13,7 @@ use crate::paquetes::EstadoPaquete;
 use crate::puertos::{
     AlmacenLineaBase, CatalogoIndicadores, ErrorAlmacen, EstadoLineaBase, EvaluadorReglas,
 };
+use crate::respuesta::AlmacenCasos;
 
 /// Datos de una revisión.
 #[derive(Debug, Clone)]
@@ -64,9 +65,10 @@ pub struct InformeApp {
     pub origen: Origen,
     /// Diferencias con la línea base, las use o no alguna regla.
     pub cambios: CambiosApp,
-    /// Lo observado en esta revisión. Es lo único que [`aceptar_cambios`] puede aceptar. `None` si no se pudo
-    /// leer la línea base: el informe no llegó a comparar y no hay cambios mostrados que aceptar.
-    pub visto: Option<RegistroApp>,
+    /// Lo observado en esta revisión. Es lo único que [`aceptar_cambios`] puede aceptar.
+    pub visto: RegistroApp,
+    /// `false` si no se pudo leer la línea base: no hay cambios mostrados que aceptar.
+    pub comparada: bool,
     /// Resultado de las reglas.
     pub resultado: ResultadoReglas,
 }
@@ -187,7 +189,8 @@ pub fn revisar(
             paquete,
             origen,
             cambios,
-            visto: (referencia != ReferenciaLineaBase::Ilegible).then_some(visto),
+            visto,
+            comparada: referencia != ReferenciaLineaBase::Ilegible,
             resultado: evaluador.evaluar(Ambito::App, &senales),
         });
     }
@@ -238,7 +241,9 @@ pub fn aceptar_cambios(
     almacen: &mut impl AlmacenLineaBase,
     informe: &InformeApp,
 ) -> Result<(), ErrorAceptar> {
-    let visto = informe.visto.as_ref().ok_or(ErrorAceptar::SinComparar)?;
+    if !informe.comparada {
+        return Err(ErrorAceptar::SinComparar);
+    }
     let EstadoLineaBase::Disponible(mut base) = almacen.leer().map_err(ErrorAceptar::Almacen)?
     else {
         return Err(ErrorAceptar::SinRegistro);
@@ -247,11 +252,16 @@ pub fn aceptar_cambios(
         .apps
         .get_mut(&informe.paquete)
         .ok_or(ErrorAceptar::SinRegistro)?;
-    *registro = registro.aceptar(visto);
+    *registro = registro.aceptar(&informe.visto);
     almacen.guardar(&base).map_err(ErrorAceptar::Almacen)
 }
 
-/// Borra todo lo que el motor guardó en el teléfono.
-pub fn borrar_datos(almacen: &mut impl AlmacenLineaBase) -> Result<(), ErrorAlmacen> {
-    almacen.borrar()
+/// Borra todo lo que el motor guardó sobre la persona y sus apps: la línea base y los casos. Si uno falla, borra el otro
+/// igualmente. El paquete de reglas se queda, porque no dice nada de la persona.
+pub fn borrar_datos(
+    linea_base: &mut impl AlmacenLineaBase,
+    casos: &mut impl AlmacenCasos,
+) -> Result<(), ErrorAlmacen> {
+    let resultado = linea_base.borrar();
+    casos.borrar().and(resultado)
 }
