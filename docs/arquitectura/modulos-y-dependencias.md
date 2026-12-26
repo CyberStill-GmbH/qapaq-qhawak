@@ -75,13 +75,13 @@ Ninguna funcionalidad depende de otra funcionalidad ni de un adaptador. Solo `an
 | Módulo | Ruta | Qué contiene |
 | --- | --- | --- |
 | `app` | `android/app/` | `MainActivity`, `InicioFactory`, manifiestos, variantes, icono `ic_qhawak.xml`, reglas de copia. |
-| `core/diseno` | `android/core/diseno/` | Tokens, tema, componentes, Outfit, logo de Financiera Qapaq, vistas previas y capturas Paparazzi. |
-| `core/navegacion` | `android/core/navegacion/` | Constantes `Rutas` de las cuatro pestañas y una ruta `provisional/{titulo}` que el `NavHost` no registra. |
+| `core/diseno` | `android/core/diseno/` | Tokens, tema, componentes, `IconoLinea`, `PantallaProvisional`, Outfit, logo de Financiera Qapaq, vistas previas y capturas Paparazzi. |
+| `core/navegacion` | `android/core/navegacion/` | Constantes `Rutas` de las cuatro pestañas y `provisional/{titulo}`. `MainActivity` registra esa ruta. |
 | `core/puente-nucleo` | `android/core/puente-nucleo/` | `PuenteNucleo`, modelos Kotlin, generación UniFFI y compilación de `libqhawak.so`. |
 | `core/pruebas` | `android/core/pruebas/` | `ObservacionFalsa` con una constante de paquete. Entra solo como `debugImplementation` de `app`. |
 | `sistema-android` | `android/adaptadores/sistema-android/` | Recolección de la observación y funciones para abrir Ajustes. Las pantallas actuales no llaman a esas funciones de Ajustes. |
 | `almacenamiento` | `android/adaptadores/almacenamiento/` | DataStore de revisión y preferencia `bienvenida_vista`. |
-| `inicio` | `android/funcionalidades/inicio/` | `InicioViewModel` e `InicioProvisionalPantalla`. |
+| `inicio` | `android/funcionalidades/inicio/` | `InicioPantalla`, `InicioViewModel`, `InicioEstado`, `FechaRevision` y `strings.xml`. Pruebas unitarias, Paparazzi e instrumentada de P05. |
 | `hallazgos` | `android/funcionalidades/hallazgos/` | `HallazgosProvisionalPantalla`. |
 | `accesos` | `android/funcionalidades/accesos/` | `AccesosProvisionalPantalla`. |
 | `ajustes` | `android/funcionalidades/ajustes/` | `AjustesProvisionalPantalla`. |
@@ -120,7 +120,7 @@ Los adaptadores Kotlin no implementan traits de Rust. Producen o persisten model
 | Caso de uso | Estado |
 | --- | --- |
 | `EjecutarRevision` | `aplicacion::ejecutar_revision`, exportado como `ejecutar_revision_ffi`. Lo llama Inicio. |
-| `ObtenerResumen` | `aplicacion::obtener_resumen`, exportado como `obtener_resumen_ffi`. Lo llama la prueba instrumentada. Inicio lee DataStore. |
+| `ObtenerResumen` | `aplicacion::obtener_resumen`, exportado como `obtener_resumen_ffi`. Lo llama la prueba instrumentada. Inicio lee DataStore. El resumen incluye `apps_con_accesos_sensibles`. |
 | `ListarHallazgos` | `aplicacion::listar_hallazgos`, exportado como `listar_hallazgos_ffi`. Inicio lo usa para persistir; la pestaña Hallazgos no lo muestra. |
 | `ObtenerDetalle`, `ReconocerHallazgo`, `VolverAComprobar`, `ListarAccesosPorCategoria`, `CambiarVigilancia`, `IniciarSesion`, `VincularOrganizacion`, `DesvincularOrganizacion`, `ObtenerEstadoVinculacion` | No están en `aplicacion`. |
 
@@ -136,7 +136,7 @@ Los adaptadores Kotlin no implementan traits de Rust. Producen o persisten model
 
 `Hallazgo::nuevo` deja `abre_alerta_espia` en `false` (`nucleo/crates/dominio/src/hallazgo.rs`). El control remoto queda en `PorRevisar` y no abre P11; hay una prueba de dominio que lo afirma.
 
-`construir_resumen` cuenta por revisar, urgentes (por revisar y gravedad alta), reconocidos, informativos y no comprobables. Marca `incompleta` si hay no comprobables (`nucleo/crates/dominio/src/resumen.rs`).
+`construir_resumen` cuenta por revisar, urgentes (por revisar y gravedad alta), reconocidos, informativos y no comprobables. Marca `incompleta` si hay no comprobables (`nucleo/crates/dominio/src/resumen.rs`). También calcula `apps_con_accesos_sensibles`: paquetes únicos con hallazgo de tipo acceso que no está en estado correcto. Hoy esos hallazgos salen solo de accesibilidad y administración. FN-11 y las demás categorías de P07 siguen pendientes.
 
 ## Variantes
 
