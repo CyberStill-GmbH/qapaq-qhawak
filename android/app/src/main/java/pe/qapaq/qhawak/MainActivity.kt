@@ -1,15 +1,17 @@
 package pe.qapaq.qhawak
 
 import android.os.Bundle
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -20,6 +22,7 @@ import pe.qapaq.qhawak.adaptadores.sistema.RecolectorObservacion
 import pe.qapaq.qhawak.core.diseno.BarraNavegacion
 import pe.qapaq.qhawak.core.diseno.ColorQhawak
 import pe.qapaq.qhawak.core.diseno.TemaQhawak
+import pe.qapaq.qhawak.core.navegacion.PoliticaVentanaSegura
 import pe.qapaq.qhawak.core.navegacion.Rutas
 import pe.qapaq.qhawak.funcionalidades.accesos.AccesosProvisionalPantalla
 import pe.qapaq.qhawak.funcionalidades.ajustes.AjustesProvisionalPantalla
@@ -30,7 +33,7 @@ import pe.qapaq.qhawak.funcionalidades.inicio.InicioViewModel
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        window.aplicarVentanaSegura(PoliticaVentanaSegura.requiere(Rutas.INICIO))
         window.decorView.filterTouchesWhenObscured = true
         val recolector = RecolectorObservacion(applicationContext)
         val revision = RepositorioRevisionLocal(applicationContext)
@@ -40,6 +43,16 @@ class MainActivity : ComponentActivity() {
                 val nav = rememberNavController()
                 val entrada by nav.currentBackStackEntryAsState()
                 val ruta = entrada?.destination?.route ?: Rutas.INICIO
+                DisposableEffect(nav) {
+                    val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
+                        window.aplicarVentanaSegura(PoliticaVentanaSegura.requiere(destination.route))
+                    }
+                    nav.addOnDestinationChangedListener(listener)
+                    onDispose { nav.removeOnDestinationChangedListener(listener) }
+                }
+                SideEffect {
+                    window.aplicarVentanaSegura(PoliticaVentanaSegura.requiere(ruta))
+                }
                 val indice = Rutas.pestanas.indexOf(ruta).coerceAtLeast(0)
                 Scaffold(
                     containerColor = ColorQhawak.fondo,

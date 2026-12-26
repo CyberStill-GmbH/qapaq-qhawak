@@ -1,9 +1,11 @@
 package pe.qapaq.qhawak
 
+import android.app.Dialog
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -38,6 +40,27 @@ class RevisionInstrumentadaTest {
         resolverAjustes(pm, detalles)?.let { directo ->
             assertNotNull(directo.component)
             assertEquals(uri, directo.data)
+        }
+    }
+
+    @Test
+    fun inicioNoDejaFlagSecureFijoYElMecanismoCubreDialogos() {
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        val inicio = requireNotNull(contexto.packageManager.getLaunchIntentForPackage(contexto.packageName))
+        ActivityScenario.launch<MainActivity>(inicio).use { escenario ->
+            escenario.onActivity { actividad ->
+                assertTrue(!actividad.window.tieneVentanaSegura())
+                actividad.window.aplicarVentanaSegura(true)
+                assertTrue(actividad.window.tieneVentanaSegura())
+                val dialogo = Dialog(actividad)
+                dialogo.aplicarVentanaSegura(true)
+                assertTrue(
+                    requireNotNull(dialogo.window).attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0,
+                )
+                dialogo.aplicarVentanaSegura(false)
+                actividad.window.aplicarVentanaSegura(false)
+                assertTrue(!actividad.window.tieneVentanaSegura())
+            }
         }
     }
 
