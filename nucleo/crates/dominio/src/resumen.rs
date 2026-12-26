@@ -11,7 +11,11 @@ pub struct ResumenRevision {
     pub incompleta: bool,
 }
 
-pub fn construir_resumen(instante_epoch_ms: i64, hallazgos: &[Hallazgo], incompleta: bool) -> ResumenRevision {
+pub fn construir_resumen(
+    instante_epoch_ms: i64,
+    hallazgos: &[Hallazgo],
+    incompleta: bool,
+) -> ResumenRevision {
     let mut por_revisar = 0;
     let mut urgentes = 0;
     let mut reconocidos = 0;

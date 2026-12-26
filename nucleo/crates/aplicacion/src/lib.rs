@@ -4,12 +4,14 @@ mod motor;
 
 pub use motor::{MotorDeteccion, MotorDeteccionActual};
 
-use dominio::{
-    construir_resumen, ErrorDominio, Hallazgo, ObservacionDispositivo, ResumenRevision,
-};
+use dominio::{construir_resumen, ErrorDominio, Hallazgo, ObservacionDispositivo, ResumenRevision};
 
 pub trait RepositorioHallazgos {
-    fn guardar(&mut self, instante_epoch_ms: i64, hallazgos: &[Hallazgo]) -> Result<(), ErrorAplicacion>;
+    fn guardar(
+        &mut self,
+        instante_epoch_ms: i64,
+        hallazgos: &[Hallazgo],
+    ) -> Result<(), ErrorAplicacion>;
     fn ultimos(&self) -> Result<Option<(i64, Vec<Hallazgo>)>, ErrorAplicacion>;
 }
 
@@ -69,14 +71,18 @@ pub fn ejecutar_revision_con<R: RepositorioHallazgos, C: Reloj, M: MotorDeteccio
     Ok(ResultadoRevision { hallazgos, resumen })
 }
 
-pub fn obtener_resumen<R: RepositorioHallazgos>(repo: &R) -> Result<ResumenRevision, ErrorAplicacion> {
+pub fn obtener_resumen<R: RepositorioHallazgos>(
+    repo: &R,
+) -> Result<ResumenRevision, ErrorAplicacion> {
     let Some((instante, hallazgos)) = repo.ultimos()? else {
         return Err(ErrorAplicacion::SinRevision);
     };
     Ok(construir_resumen(instante, &hallazgos, false))
 }
 
-pub fn listar_hallazgos<R: RepositorioHallazgos>(repo: &R) -> Result<Vec<Hallazgo>, ErrorAplicacion> {
+pub fn listar_hallazgos<R: RepositorioHallazgos>(
+    repo: &R,
+) -> Result<Vec<Hallazgo>, ErrorAplicacion> {
     let Some((_, hallazgos)) = repo.ultimos()? else {
         return Err(ErrorAplicacion::SinRevision);
     };
@@ -93,7 +99,11 @@ mod tests {
     }
 
     impl RepositorioHallazgos for RepoMemoria {
-        fn guardar(&mut self, instante_epoch_ms: i64, hallazgos: &[Hallazgo]) -> Result<(), ErrorAplicacion> {
+        fn guardar(
+            &mut self,
+            instante_epoch_ms: i64,
+            hallazgos: &[Hallazgo],
+        ) -> Result<(), ErrorAplicacion> {
             self.datos = Some((instante_epoch_ms, hallazgos.to_vec()));
             Ok(())
         }

@@ -76,9 +76,15 @@ mod tests {
     fn conserva_letras_y_quita_controles_de_direccion() {
         let controles = "\u{061c}\u{200e}\u{200f}\u{202a}\u{202b}\u{202c}\u{202d}\u{202e}\u{2066}\u{2067}\u{2068}\u{2069}";
         assert_eq!(
-            sanitizar_etiqueta(&format!("Árbol {controles}العربية\nOtro título"), "pe.qapaq.prueba"),
+            sanitizar_etiqueta(
+                &format!("Árbol {controles}العربية\nOtro título"),
+                "pe.qapaq.prueba"
+            ),
             "Árbol العربية"
         );
-        assert_eq!(sanitizar_etiqueta(controles, "pe.qapaq.prueba"), "pe.qapaq.prueba");
+        assert_eq!(
+            sanitizar_etiqueta(controles, "pe.qapaq.prueba"),
+            "pe.qapaq.prueba"
+        );
     }
 }

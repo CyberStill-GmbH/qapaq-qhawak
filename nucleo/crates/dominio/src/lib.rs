@@ -6,11 +6,11 @@ mod hallazgo;
 mod resumen;
 mod texto;
 
-pub use catalogo::{clasificar, clasificar_lote, MARCA_ACCESIBILIDAD_CONOCIDA, MARCA_CONTROL_REMOTO};
-pub use error::ErrorDominio;
-pub use hallazgo::{
-    EstadoHallazgo, Gravedad, Hallazgo, TipoHallazgo,
+pub use catalogo::{
+    clasificar, clasificar_lote, MARCA_ACCESIBILIDAD_CONOCIDA, MARCA_CONTROL_REMOTO,
 };
+pub use error::ErrorDominio;
+pub use hallazgo::{EstadoHallazgo, Gravedad, Hallazgo, TipoHallazgo};
 pub use resumen::{construir_resumen, ResumenRevision};
 pub use texto::{sanitizar_etiqueta, MAX_ETIQUETA, MAX_PAQUETE};
 
@@ -395,7 +395,9 @@ mod tests {
     #[test]
     fn qhawak_no_se_marca_si_coinciden_paquete_y_certificado() {
         let hallazgos = evaluar(&base()).expect("evaluar");
-        assert!(hallazgos.iter().all(|h| h.paquete.as_deref() != Some("pe.qapaq.qhawak.personal")));
+        assert!(hallazgos
+            .iter()
+            .all(|h| h.paquete.as_deref() != Some("pe.qapaq.qhawak.personal")));
     }
 
     #[test]
@@ -403,7 +405,9 @@ mod tests {
         let mut obs = base();
         obs.apps[0].certificado_sha256 = Some("bb".repeat(32));
         let hallazgos = evaluar(&obs).expect("evaluar");
-        assert!(hallazgos.iter().any(|h| h.id == "origen:pe.qapaq.qhawak.personal"));
+        assert!(hallazgos
+            .iter()
+            .any(|h| h.id == "origen:pe.qapaq.qhawak.personal"));
     }
 
     #[test]
@@ -417,7 +421,10 @@ mod tests {
             certificado_sha256: Some("cc".repeat(32)),
         });
         let hallazgos = evaluar(&obs).expect("evaluar");
-        let remoto = hallazgos.iter().find(|h| h.id.starts_with("remoto:")).expect("remoto");
+        let remoto = hallazgos
+            .iter()
+            .find(|h| h.id.starts_with("remoto:"))
+            .expect("remoto");
         assert_eq!(remoto.estado, EstadoHallazgo::PorRevisar);
         assert!(!remoto.abre_alerta_espia);
     }
@@ -427,7 +434,10 @@ mod tests {
         let mut obs = base();
         obs.depuracion_usb = LecturaAjuste::NoComprobable;
         let hallazgos = evaluar(&obs).expect("evaluar");
-        let usb = hallazgos.iter().find(|h| h.id == "depuracion-usb").expect("usb");
+        let usb = hallazgos
+            .iter()
+            .find(|h| h.id == "depuracion-usb")
+            .expect("usb");
         assert_eq!(usb.estado, EstadoHallazgo::NoComprobable);
     }
 }

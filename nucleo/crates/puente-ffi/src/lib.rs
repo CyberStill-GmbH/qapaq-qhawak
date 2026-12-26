@@ -4,7 +4,9 @@ mod conversion;
 
 use std::sync::Mutex;
 
-use aplicacion::{ejecutar_revision, obtener_resumen, ErrorAplicacion, Reloj, RepositorioHallazgos};
+use aplicacion::{
+    ejecutar_revision, obtener_resumen, ErrorAplicacion, Reloj, RepositorioHallazgos,
+};
 use dominio::Hallazgo;
 
 pub use conversion::{HallazgoFfi, ObservacionFfi, ResumenFfi};
@@ -17,7 +19,11 @@ struct RepoMemoria {
 }
 
 impl RepositorioHallazgos for RepoMemoria {
-    fn guardar(&mut self, instante_epoch_ms: i64, hallazgos: &[Hallazgo]) -> Result<(), ErrorAplicacion> {
+    fn guardar(
+        &mut self,
+        instante_epoch_ms: i64,
+        hallazgos: &[Hallazgo],
+    ) -> Result<(), ErrorAplicacion> {
         self.datos = Some((instante_epoch_ms, hallazgos.to_vec()));
         Ok(())
     }
@@ -62,7 +68,9 @@ fn bloquear_repo() -> Result<std::sync::MutexGuard<'static, RepoMemoria>, ErrorP
 
 #[uniffi::export]
 pub fn ejecutar_revision_ffi(observacion: ObservacionFfi) -> Result<ResumenFfi, ErrorPuente> {
-    let observacion = observacion.hacia_dominio().map_err(|mensaje| ErrorPuente::Fallo { mensaje })?;
+    let observacion = observacion
+        .hacia_dominio()
+        .map_err(|mensaje| ErrorPuente::Fallo { mensaje })?;
     let mut repo = bloquear_repo()?;
     let resultado = ejecutar_revision(observacion, &mut *repo, &RelojSistema)?;
     Ok(ResumenFfi::desde(&resultado.resumen))
