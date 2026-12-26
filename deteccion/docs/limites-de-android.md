@@ -19,15 +19,21 @@ Lo que hace [`recolector-android`](../recolector-android). «Emulador» signific
 
 **El ADR 0008 daba la superposición por ilegible.** Es cierto hasta Android 10. Desde Android 11, el emulador devuelve el valor concedido, denegado y por defecto. Ninguna regla lo usa todavía.
 
+## Lista de apps
+
+- **Puede llegar cortada.** Si la ficha de una app no cabe en la respuesta, Android 8 a 13 entrega solo una parte sin avisar, y desde Android 14 falla entera. El recolector la cruza con los paquetes de cada identificador de usuario. Si no coinciden, revisa la suma de ambas y no da el inventario por completo.
+- **Hay nombres que las herramientas de Android rechazan y el teléfono instala**, como `a..b`. El contrato los admite. Si aun así apareciera uno que no se puede enviar, `Resumen.sinDescribir` lo cuenta.
+- **Los permisos de un usuario compartido** (`sharedUserId`) son de todas sus apps. Se atribuyen a cada una.
+
 ## Origen
 
 | Señal | De dónde sale | Límite | Comprobado |
 | --- | --- | --- | --- |
 | Instalador | `getInstallSourceInfo` desde API 30, antes `getInstallerPackageName` | ADB puede falsearlo | Emulador |
-| Iniciador | `getInstallSourceInfo`, desde API 30 | **En Android 11 a 13 el sistema no lo guarda para lo instalado por ADB**, y el origen queda sin comprobar. Desde Android 14 es `com.android.shell` | Emulador y AOSP |
+| Iniciador | `getInstallSourceInfo`, desde API 30 | **En Android 11 a 13 el sistema no lo guarda para lo instalado por ADB.** Tampoco lo da si el iniciador se desinstaló. En ambos casos es `no_comprobable`. Desde Android 14 es `com.android.shell` | Emulador y AOSP |
 | Certificados del iniciador | `initiatingPackageSigningInfo` | El sistema no los da para `com.android.shell` | Emulador. Sin comprobar con Google Play ni con una tienda |
 | `app.iniciador_del_sistema`, `app.app_del_sistema` | `FLAG_SYSTEM`, que fija el sistema | Google [advierte](https://developer.android.com/reference/android/content/pm/ApplicationInfo) que no se use para decisiones de seguridad. Una app instalada por la persona no puede ponérselo sin root | Emulador |
-| `app.gestionada_por_mdm` | Dueño del dispositivo o del perfil, y lo que él instaló según el iniciador | Si hay un dueño y la app llegó por otra vía, `no_comprobable`: la administración también instala por Google Play | Emulador |
+| `app.gestionada_por_mdm` | Si hay dueño del dispositivo o del perfil | Con dueño, siempre `no_comprobable`: ADB puede nombrar dueña a cualquier app y Android no dice si la administración es de una empresa | Emulador |
 
 ## Otros rasgos
 

@@ -24,7 +24,7 @@ Está en `recolector-android`, en los módulos `nucleo` y `android`. Usa las ver
 1. Incluir los dos módulos en la compilación. No incluir `laboratorio` ni `app-sintetica`.
 2. Declarar en la app `QUERY_ALL_PACKAGES`, ya aprobado en el ADR 0001, y `ACCESS_NETWORK_STATE` para saber si hay VPN. Ninguno da acceso a Internet. Sin ellos funciona y lo dice.
 3. Llamar a `recolectorAndroid(contexto).recolectar(...)` fuera del hilo principal. Pasar cada observación por `escribirObservacionApp` o `escribirObservacionDispositivo` y enviarla al núcleo.
-4. Pasar `Resumen.inventario` como inventario y mostrar `pendientes` como no revisadas.
+4. Pasar `Resumen.inventario` como inventario y mostrar `pendientes` como no revisadas. Avisar si `sinDescribir` no es cero. Con `InventarioIlegible` ya se entregó el estado del teléfono, pero ninguna app.
 5. Conectar `almacenLineaBaseAndroid(contexto)` con el puerto `AlmacenLineaBase` de Rust. Un `null` es `NoCreada` y una `IOException` es error de lectura o escritura. Si el contenido está dañado, lo decide el núcleo.
 6. No activar `android:hasFragileUserData`: permitiría conservar la línea base al desinstalar.
 
@@ -32,7 +32,7 @@ Está en `recolector-android`, en los módulos `nucleo` y `android`. Usa las ver
 
 ## Qué debe enviar el recolector
 
-- **`app.app_del_sistema` y `app.gestionada_por_mdm`** descartan ESP-02, TRO-01 y ACC-01. Deben salir de Android, nunca del nombre del paquete. Si no se pueden leer, `no_comprobable`.
+- **`app.app_del_sistema` y `app.gestionada_por_mdm`** descartan ESP-02, TRO-01 y ACC-01. Deben salir de Android, nunca del nombre del paquete. Si no se pueden leer, `no_comprobable`. El recolector nunca afirma la segunda: **en un teléfono administrado por la empresa, sus apps pueden dejar esas reglas pendientes**. Para excluirlas hará falta un dato firmado de la administración.
 - **`iniciador`** y sus certificados, desde API 30. En versiones anteriores, `no_comprobable` con `version_android`.
 - **Los certificados en SHA-1 y SHA-256.** El SHA-1 solo sirve para comparar con la fuente pública.
 - **`<queries>`** o el permiso equivalente para ver Google Play y las tiendas. Si no se ven, Android devuelve un iniciador nulo. Incluir también `com.android.shell`, para reconocer las instalaciones por ADB.
@@ -105,7 +105,7 @@ El servicio de `dotcita/qhawak-backend-ci` solo publica un catálogo por `GET`. 
 | Versión | Campo `esquema`, valor 1 | Campo `contrato`, valor 1, y `formato` en el paquete |
 | Revisión del contenido | SHA-256 de las entradas | `version` creciente, necesaria para impedir versiones anteriores |
 | JSON canónico | Claves en orden alfabético | Campos en el orden de su definición |
-| Nombre de paquete | Dos o más segmentos | Igual, y además `android`, el paquete de la plataforma |
+| Nombre de paquete | Dos o más segmentos | Todo lo que Android instala, también nombres raros como `a..b`. En los catálogos, la forma habitual |
 | Categorías | `accesibilidad`, `control_remoto` | Sin equivalente todavía. Las familias de supervisión de la fase B vienen de otra fuente y no las cubren |
 
 `ReporteSeguridad.kt` comparte un paquete y un motivo de una lista cerrada. No admite los hallazgos nuevos y necesitará motivos propios.

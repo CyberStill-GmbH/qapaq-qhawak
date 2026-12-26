@@ -18,7 +18,7 @@ echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sud
 sudo udevadm control --reload-rules
 sudo udevadm trigger --name-match=kvm
 nohup "$ANDROID_HOME/emulator/emulator" -avd prueba -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
-    -gpu swiftshader_indirect -memory 3072 > emulador.txt 2>&1 &
+    -gpu swiftshader_indirect -memory 3072 -partition-size 6144 > emulador.txt 2>&1 &
 export PATH=$PATH:$ANDROID_HOME/platform-tools
 if ! timeout 180 adb wait-for-device; then
     tail -n 60 emulador.txt

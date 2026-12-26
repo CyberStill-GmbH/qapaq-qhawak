@@ -1,6 +1,6 @@
 """Crea APK sin código que intentan ocultarse del recolector. No hacen nada.
 
-Uso: crear-hostiles.py <carpeta de salida>. Necesita ANDROID_HOME y la clave de depuración que crea Gradle.
+Uso: crear-hostiles.py <carpeta de salida>. Necesita ANDROID_HOME y JAVA_HOME. Firma con una clave que crea y borra.
 """
 
 import os
@@ -11,7 +11,7 @@ from pathlib import Path
 
 SDK = Path(os.environ["ANDROID_HOME"])
 HERRAMIENTAS = max((SDK / "build-tools").glob("3[4-9]*"), key=lambda p: [int(n) for n in p.name.split("-")[0].split(".")])
-CLAVE = Path.home() / ".android" / "debug.keystore"
+KEYTOOL = Path(os.environ["JAVA_HOME"]) / "bin" / "keytool"
 
 MANIFIESTO = """<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{paquete}"
     android:versionCode="1">
@@ -29,7 +29,7 @@ MANIFIESTO = """<manifest xmlns:android="http://schemas.android.com/apk/res/andr
 """
 
 
-def crear(salida, nombre, paquete, permisos=(), etiqueta="Hostil", paquete_final=None):
+def crear(salida, clave, nombre, paquete, permisos=(), etiqueta="Hostil", paquete_final=None):
     manifiesto = salida / f"{nombre}.xml"
     crudo, alineado = salida / f"{nombre}.crudo", salida / f"{nombre}.alineado"
     pedidos = "\n".join(f'<uses-permission android:name="{p}" />' for p in permisos)
@@ -40,7 +40,7 @@ def crear(salida, nombre, paquete, permisos=(), etiqueta="Hostil", paquete_final
         renombrar(crudo, paquete, paquete_final)
     ejecutar(HERRAMIENTAS / "zipalign", "-f", "4", crudo, alineado)
     ejecutar(
-        HERRAMIENTAS / "apksigner", "sign", "--ks", CLAVE, "--ks-pass", "pass:android",
+        HERRAMIENTAS / "apksigner", "sign", "--ks", clave, "--ks-pass", "pass:android",
         "--out", salida / f"{nombre}.apk", alineado,
     )
     for sobrante in (manifiesto, crudo, alineado, salida / f"{nombre}.apk.idsig"):
@@ -69,6 +69,14 @@ def ejecutar(*orden):
 
 
 salida = Path(sys.argv[1])
-crear(salida, "hostil-nombre", "pe.qapaq.xraro", paquete_final="pe.qapaq..raro")
-crear(salida, "hostil-permisos", "pe.qapaq.permisos", permisos=[f"p{i}." + "x" * 1000 for i in range(700)])
-crear(salida, "hostil-ficha", "pe.qapaq.ficha", etiqueta="x" * 1_200_000)
+clave = salida / "desechable.p12"
+ejecutar(
+    KEYTOOL, "-genkeypair", "-keystore", clave, "-storetype", "PKCS12", "-storepass", "android", "-alias", "hostil",
+    "-keyalg", "RSA", "-keysize", "2048", "-validity", "30", "-dname", "CN=Prueba hostil sin codigo",
+)
+crear(salida, clave, "hostil-nombre", "pe.qapaq.xraro", paquete_final="pe.qapaq..raro")
+crear(
+    salida, clave, "hostil-permisos", "pe.qapaq.permisos", permisos=[f"p{i}." + "x" * 1000 for i in range(700)]
+)
+crear(salida, clave, "hostil-ficha", "pe.qapaq.ficha", etiqueta="x" * 1_200_000)
+clave.unlink()

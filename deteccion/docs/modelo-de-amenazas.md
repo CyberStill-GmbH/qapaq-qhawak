@@ -29,8 +29,9 @@ El resultado de la revisión, el inventario de apps, la línea base y las reglas
 | Repudio | No se sabe qué regla causó un aviso | Cada hallazgo incluye regla, versión, versión del conjunto y señales | Existe |
 | Divulgación | Nombres de apps en registros | Los errores indican campo y posición, nunca el valor. El núcleo no escribe registros ni usa la red | Existe |
 | Divulgación | Copia de seguridad con la línea base | Se guarda en `noBackupFilesDir`, que Android excluye de copias y transferencias | Existe |
-| Divulgación | La exportación de mediciones sale del laboratorio | App aparte, `testOnly`, solo por ADB y sin el inventario. El CI comprueba que la biblioteca no la incluye | Existe |
-| Denegación | Una app hace fallar la lectura de todas | Cada dato se lee por separado y su fallo queda `no_comprobable` | Existe |
+| Divulgación | La exportación de mediciones sale del laboratorio | App aparte, `testOnly`, por ADB, a su almacenamiento privado, sin el inventario y con un máximo de apps. El CI comprueba que la biblioteca no la incluye | Existe |
+| Denegación | Una app hace fallar la lectura de todas | Cada dato se lee por separado y su fallo, incluida la falta de memoria, queda `no_comprobable`. La etiqueta se lee al final. El CI lo prueba con APK sin código | Existe |
+| Denegación | Una app hace que Android entregue cortada la lista de las demás | Se cruza con una segunda lista | Existe |
 | Denegación | JSON enorme, anidado o con miles de elementos | Límite de bytes antes de analizar, límites por lista, condiciones de profundidad 6 y 64 nodos | Existe |
 | Denegación | Una observación rechazada deja una app sin revisar | El error es explícito. La interfaz debe mostrarla como no comprobada | Núcleo: existe. Interfaz: *pendiente* |
 | Elevación | Fallo de memoria al leer datos hostiles | Crates propios con `forbid(unsafe_code)`. Fuzzing de contrato, línea base, ambos paquetes y YAML | Existe |
@@ -39,7 +40,7 @@ El resultado de la revisión, el inventario de apps, la línea base y las reglas
 
 - **Provocar lecturas fallidas.** No reduce la gravedad: la regla queda sin comprobar con su gravedad completa.
 - **Provocar un rechazo del contrato.** Un nombre visible de más de 200 caracteres invalida la observación. El recolector lo recorta y sustituye los caracteres rotos. También descarta instaladores con un nombre inválido.
-- **Hacerse pasar por app del sistema o gestionada.** `salvo` confía en esas señales. El recolector las toma de `FLAG_SYSTEM` y del dueño del dispositivo, que la app no controla. Quien pueda nombrar una app dueña del dispositivo, por ejemplo con ADB y sin cuentas, sí la excluye.
+- **Hacerse pasar por app del sistema o gestionada.** `salvo` confía en esas señales. El recolector toma la primera de `FLAG_SYSTEM`, que la app no controla. La segunda nunca la afirma, porque con ADB se puede nombrar dueña del dispositivo a una app espía: la regla queda pendiente.
 - **Ocultar el servicio de accesibilidad.** En Android 8 a 13 basta con no declarar su tipo de respuesta para salir de la lista pública. El recolector lo cruza con Ajustes.
 - **Instalarse por ADB en Android 11 a 13.** No queda iniciador, así que ESP-02 y TRO-01 quedan pendientes en lugar de avisar.
 - **Declarar Google Play como instalador.** `adb install -i` lo permite. Desde Android 11 el iniciador lo delata y el origen pasa a ser «otro». Si no hay iniciador, el origen queda sin comprobar. Ver [0005](decisiones/0005-origen-y-tiendas.md).
@@ -47,7 +48,8 @@ El resultado de la revisión, el inventario de apps, la línea base y las reglas
 - **Usar una app de doble uso para vigilar.** No abre P11: da DOB-01, que pide decir si la reconoce. ESP-02 y TRO-01 siguen aplicando.
 - **Conservar el icono.** Evita ESP-02. TRO-01 y ACC-01 no dependen de él.
 - **No declarar la superposición.** Evita TRO-01 y ACC-01. Un servicio de accesibilidad puede dibujar encima sin ese permiso.
-- **Venir preinstalada o como administradora del dispositivo.** Descarta ESP-02 y TRO-01. El informe lo muestra en `reglas_excluidas`.
+- **Venir preinstalada.** Descarta ESP-02 y TRO-01. El informe lo muestra en `reglas_excluidas`.
+- **Usar un nombre de paquete raro.** El contrato admite todo lo que Android instala. Los catálogos propios siguen exigiendo la forma habitual.
 - **Superar el máximo de 2000 apps.** La revisión devuelve error, no un resultado parcial.
 
 ## Fuera de alcance
