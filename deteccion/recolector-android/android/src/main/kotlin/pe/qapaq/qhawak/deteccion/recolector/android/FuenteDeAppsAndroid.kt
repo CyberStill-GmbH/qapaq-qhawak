@@ -65,10 +65,11 @@ public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolea
             paquetes.getInstalledApplications(CON_DESACTIVADOS).mapTo(mutableSetOf<String>()) { it.packageName }
         }.nombres()
         val segunda = leer { porIdentificador(cancelacion) }.nombres()
-        val (ausentes, sinFicha) = (segunda - lista).partition(lector::esApp)
+        // Si se cancela a mitad, lo que falte por mirar cuenta como app: así la lista no parece completa.
+        val (ausentes, sinFicha) = (segunda - lista).partition { cancelacion.cancelada() || lector.esApp(it) }
         val nombres = lista + ausentes
         if (nombres.isEmpty() && !cancelacion.cancelada()) throw InventarioIlegible()
-        return Lista(nombres, sinFicha.size, segunda.isNotEmpty() && ausentes.isEmpty())
+        return Lista(nombres, sinFicha.size, segunda.isNotEmpty() && ausentes.isEmpty() && !cancelacion.cancelada())
     }
 
     /**

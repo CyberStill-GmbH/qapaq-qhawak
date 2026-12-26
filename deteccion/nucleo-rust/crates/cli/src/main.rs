@@ -13,7 +13,7 @@ use std::process::ExitCode;
 
 use aplicacion::CatalogoIndicadores;
 use aplicacion::contrato::{self, ErrorContrato};
-use aplicacion::{SolicitudRevision, revisar};
+use aplicacion::{Paquete, SolicitudRevision, revisar};
 use dominio::Fecha;
 use firmas::compilador::{Fuentes, contar, importar};
 use firmas::{Indicadores, escribir_indicadores, leer_indicadores};
@@ -25,6 +25,7 @@ const USO: &str = "Uso:
   qhawak-lab compilar <carpeta-yaml> <version> <laboratorio|publicacion> <reglas.json>
   qhawak-lab indicadores <carpeta-firmas> <version> <indicadores.json>
   qhawak-lab verificar <reglas.json> <indicadores.json> <laboratorio|publicacion>
+  qhawak-lab empaquetar <reglas.json> <indicadores.json> <emitido> <vence> <paquete>
   qhawak-lab catalogo <carpeta-yaml>
   qhawak-lab evaluar <reglas.json> <indicadores.json> <AAAA-MM-DD> [--linea-base <archivo>] [--inventario-completo] <observacion.json>...
   qhawak-lab medir <reglas.json> <indicadores.json> <AAAA-MM-DD> <medicion.jsonl>";
@@ -79,6 +80,9 @@ fn ejecutar(argumentos: &[String]) -> Resultado<()> {
             );
             Ok(())
         }
+        ["empaquetar", reglas, indicadores, emitido, vence, salida] => {
+            empaquetar(reglas, indicadores, emitido, vence, salida)
+        }
         ["catalogo", carpeta] => {
             print!(
                 "{}",
@@ -103,6 +107,30 @@ fn ejecutar(argumentos: &[String]) -> Resultado<()> {
         }
         _ => Err(USO.into()),
     }
+}
+
+/// Une reglas e indicadores ya válidos y de la misma versión, y muestra la huella que la app debe llevar compilada.
+fn empaquetar(
+    reglas: &str,
+    indicadores: &str,
+    emitido: &str,
+    vence: &str,
+    salida: &str,
+) -> Resultado<()> {
+    let version = abrir_reglas(Path::new(reglas))?.version();
+    if abrir_indicadores(Path::new(indicadores))?.version() != version {
+        return Err("las reglas y los indicadores son de versiones distintas".into());
+    }
+    let bytes = firmas::escribir_paquete(&Paquete {
+        version,
+        emitido: Fecha::desde_texto(emitido)?,
+        vence: Fecha::desde_texto(vence)?,
+        reglas: leer(Path::new(reglas), reglas::limites::PAQUETE_BYTES)?,
+        indicadores: leer(Path::new(indicadores), firmas::limites::PAQUETE_BYTES)?,
+    })?;
+    std::fs::write(salida, &bytes)?;
+    println!("{}", firmas::huella(&bytes));
+    Ok(())
 }
 
 /// Lee como máximo `limite + 1` bytes, para que el lector del formato detecte el exceso.

@@ -1,0 +1,57 @@
+id: ACC-02
+version: 1
+estado: experimental
+titulo: App con accesos delicados y origen sin confirmar
+clasificacion: revisar
+gravedad: media
+confianza: baja
+guia: prudente
+explicacion: >-
+  Android no confirma quién instaló esta app, y tiene accesos que permiten ver la pantalla y leer códigos o protegerse
+  para que no la quiten. Ocurre, por ejemplo, cuando se instala desde un ordenador. No demuestra que sea maliciosa.
+  Confirma que la reconoces antes de seguir usando el teléfono para el banco.
+falsos_positivos:
+  - Una app instalada desde un ordenador por la propia persona o por soporte técnico.
+  - Una app cuya tienda se desinstaló después.
+condicion:
+  todas:
+    - senal: accesibilidad.activo
+    - senal: app.origen_sin_confirmar
+    - alguna:
+        - senal: sms.concedido
+        - senal: notificaciones.activo
+        - senal: administrador.activo
+salvo: [app.app_del_sistema, app.gestionada_por_mdm]
+pruebas:
+  - nombre: app instalada por ADB en Android 11 a 13 que lee notificaciones
+    caso: detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.origen_sin_confirmar, estado: presente }
+      - { senal: notificaciones.activo, estado: presente }
+  - nombre: administradora del dispositivo sin origen confirmado
+    caso: detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.origen_sin_confirmar, estado: presente }
+      - { senal: administrador.activo, estado: presente }
+  - nombre: solo un acceso
+    caso: legitimo
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.origen_sin_confirmar, estado: presente }
+  - nombre: origen confirmado
+    caso: legitimo
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: notificaciones.activo, estado: presente }
+  - nombre: Android 10 o anterior
+    caso: incompleto
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.origen_sin_confirmar, estado: no_comprobable }
+      - { senal: notificaciones.activo, estado: presente }
+escenarios:
+  espia_y_troyano: no_aplica
+  tienda_fabricante: no_aplica
+  supervision_con_accesos: no_aplica

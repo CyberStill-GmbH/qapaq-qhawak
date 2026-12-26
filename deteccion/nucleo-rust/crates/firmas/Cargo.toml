@@ -15,6 +15,7 @@ aplicacion.workspace = true
 dominio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 serde-saphyr = { workspace = true, optional = true }
 
 [lints]

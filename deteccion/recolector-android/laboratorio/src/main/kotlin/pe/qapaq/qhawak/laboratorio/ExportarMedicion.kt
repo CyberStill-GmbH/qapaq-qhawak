@@ -7,13 +7,13 @@ import android.os.Bundle
 import android.os.Debug
 import android.os.SystemClock
 import java.io.File
+import pe.qapaq.qhawak.deteccion.recolector.Cancelacion
 import pe.qapaq.qhawak.deteccion.recolector.Final
 import pe.qapaq.qhawak.deteccion.recolector.Receptor
+import pe.qapaq.qhawak.deteccion.recolector.Resumen
 import pe.qapaq.qhawak.deteccion.recolector.android.recolectorAndroid
 import pe.qapaq.qhawak.deteccion.recolector.contrato.escribirObservacionApp
 import pe.qapaq.qhawak.deteccion.recolector.contrato.escribirObservacionDispositivo
-import pe.qapaq.qhawak.deteccion.recolector.modelo.Capacidad
-import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionApp
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionDispositivo
 
@@ -22,18 +22,24 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionDispositivo
  *
  * `adb shell am instrument -w pe.qapaq.qhawak.laboratorio/.ExportarMedicion`
  *
- * No exporta el inventario. Solo salen las apps con accesibilidad, lectura de notificaciones o administración sin
- * descartar, las que instalaron a otras y las que se nombren con `-e paquetes a.b,c.d`. De las demás solo sale cuántas
- * son.
+ * No exporta el inventario. Solo salen las apps que elige [seleccionar], entre ellas las que se nombren con
+ * `-e paquetes a.b,c.d`. De las demás solo sale cuántas son.
+ *
+ * Con `-e etiquetas no` repite la revisión sin leer nombres, como debe hacer la app si una anterior se cerró a mitad. Con
+ * `-e prueba cancelacion` no exporta nada: comprueba que se puede cancelar en cualquier momento y seguir después.
  *
  * Es una [Instrumentation] sin UiAutomation, porque UiAutomation detiene los servicios de accesibilidad que se miden.
  */
 class ExportarMedicion : Instrumentation() {
     private var pedidas = emptySet<String>()
+    private var etiquetas = true
+    private var probarCancelacion = false
 
     override fun onCreate(argumentos: Bundle?) {
         super.onCreate(argumentos)
         pedidas = argumentos?.getString("paquetes").orEmpty().split(',').filter { it.isNotBlank() }.toSet()
+        etiquetas = argumentos?.getString("etiquetas") != "no"
+        probarCancelacion = argumentos?.getString("prueba") == "cancelacion"
         start()
     }
 
@@ -41,7 +47,7 @@ class ExportarMedicion : Instrumentation() {
         super.onStart()
         val resultado = Bundle()
         val codigo = try {
-            resultado.putString(REPORT_KEY_STREAMRESULT, "\n" + exportar() + "\n")
+            resultado.putString(REPORT_KEY_STREAMRESULT, "\n" + (if (probarCancelacion) cancelar() else exportar()) + "\n")
             Activity.RESULT_OK
         } catch (error: Exception) {
             // El mensaje podría citar una app: solo se informa el tipo.
@@ -60,16 +66,13 @@ class ExportarMedicion : Instrumentation() {
         val siguientes = List(REPETICIONES) { Pasada().total }
         if (primera.final != Final.COMPLETA) return "Falló: la recolección no terminó"
 
-        val instaladoras = primera.apps.flatMapTo(mutableSetOf()) {
-            listOfNotNull(it.origen.instalador.dato(), it.origen.iniciador.dato())
-        }
-        val elegidas = primera.apps.filter { it.paquete in pedidas || it.paquete in instaladoras || it.interesa() }
-        // Si fallaran las lecturas globales, casi ninguna app quedaría descartada y saldría el inventario.
-        if (elegidas.size > MAXIMO_EXPORTADAS) return "Falló: demasiadas apps sin descartar, no se exporta nada"
+        val seleccion = seleccionar(primera.apps, pedidas)
+            ?: return "Falló: más de $MAXIMO_EXPORTADAS apps relevantes, no se exporta nada"
+        val elegidas = seleccion.apps
         val tiempos = primera.tiempos.sorted()
         // Todos los valores son números o constantes, así que no hay nada que escapar.
         val medicion = """{"contrato":1,"tipo":"medicion","entorno":"${if (esEmulador()) "emulador" else "telefono"}",""" +
-            """"apps":${primera.apps.size},"exportadas":${elegidas.size},"inventario_completo":${primera.completo},""" +
+            """"apps":${primera.apps.size},"exportadas":${elegidas.size},"sin_leer":${seleccion.sinLeer},"inventario_completo":${primera.completo},""" +
             """"ms_primera":${primera.total},"ms_siguientes":$siguientes,""" +
             """"ms_app_mediana":${tiempos[tiempos.size / 2]},"ms_app_p95":${tiempos[tiempos.size * 95 / 100]},""" +
             """"ms_app_maximo":${tiempos.last()},"kb_monticulo_maximo":${primera.monticuloKb},""" +
@@ -89,7 +92,7 @@ class ExportarMedicion : Instrumentation() {
         var monticuloKb = 0L
         private val inicio = SystemClock.elapsedRealtime()
         private var anterior = inicio
-        private val resumen = recolectorAndroid(targetContext).recolectar(this, { false }, LIMITE_MS)
+        private val resumen = recolectorAndroid(targetContext, etiquetas).recolectar(this, { false }, LIMITE_MS)
         val total = SystemClock.elapsedRealtime() - inicio
         val final = resumen.final
         val completo = resumen.inventario != null
@@ -109,12 +112,46 @@ class ExportarMedicion : Instrumentation() {
         }
     }
 
-    private fun ObservacionApp.interesa(): Boolean =
-        listOf(Capacidad.ACCESIBILIDAD, Capacidad.NOTIFICACIONES, Capacidad.ADMINISTRADOR)
-            .map(capacidades::getValue)
-            .any { it.declarado !is Lectura.Ausente && it.activo !is Lectura.Ausente }
-
-    private fun Lectura<String>.dato(): String? = (this as? Lectura.Presente)?.valor
+    /** Cancela antes de empezar, mientras se lista y entre dos apps. Después pide solo lo que faltó. */
+    private fun cancelar(): String {
+        val recolector = recolectorAndroid(targetContext)
+        val leidas = mutableListOf<String>()
+        val receptor = object : Receptor {
+            override fun dispositivo(observacion: ObservacionDispositivo) = Unit
+            override fun app(observacion: ObservacionApp, avance: Int, total: Int) {
+                leidas += observacion.paquete
+            }
+        }
+        var consultas = 0
+        var pedida = 0L
+        /** Dice que sí desde que se cumple [cuando], y anota el momento. */
+        fun cancelaSi(cuando: () -> Boolean) = Cancelacion {
+            consultas++
+            val cancela = pedida != 0L || cuando()
+            if (cancela && pedida == 0L) pedida = SystemClock.elapsedRealtime()
+            cancela
+        }
+        fun probar(cuando: () -> Boolean): Pair<Resumen, Long> {
+            consultas = 0
+            pedida = 0L
+            leidas.clear()
+            val resumen = recolector.recolectar(receptor, cancelaSi(cuando), LIMITE_MS)
+            return resumen to SystemClock.elapsedRealtime() - pedida
+        }
+        fun Resumen.cancelada() = final == Final.CANCELADA && inventario == null
+        val (antes, msAntes) = probar { true }
+        val antesBien = antes.cancelada() && leidas.isEmpty()
+        // Las primeras miles de consultas se hacen al listar, antes de leer ninguna app.
+        val (listando, msListando) = probar { consultas > 500 }
+        val listandoBien = listando.cancelada() && leidas.isEmpty()
+        val (leyendo, msLeyendo) = probar { leidas.size >= 5 }
+        val leyendoBien = leyendo.final == Final.CANCELADA && leidas.size == 5 && leyendo.pendientes.none(leidas::contains)
+        val esperadas = leidas.size + leyendo.pendientes.size
+        val resto = recolector.recolectar(receptor, { false }, LIMITE_MS, solo = leyendo.pendientes)
+        val seguirBien = resto.final == Final.COMPLETA && leidas.size == esperadas && leidas.toSet().size == esperadas
+        return """{"antes":$antesBien,"listando":$listandoBien,"leyendo":$leyendoBien,"seguir":$seguirBien,""" +
+            """"ms":[$msAntes,$msListando,$msLeyendo],"apps":$esperadas}"""
+    }
 
     /** El PSS incluye los recursos de otras apps, que Android puede soltar. Los propios no. */
     private fun memoria() = Debug.MemoryInfo().also(Debug::getMemoryInfo)
@@ -123,7 +160,6 @@ class ExportarMedicion : Instrumentation() {
 
     private companion object {
         const val REPETICIONES = 4
-        const val MAXIMO_EXPORTADAS = 60
         const val LIMITE_MS = 120_000L
     }
 }

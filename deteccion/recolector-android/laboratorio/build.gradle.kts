@@ -32,4 +32,5 @@ androidComponents {
 
 dependencies {
     implementation(project(":android"))
+    testImplementation(libs.junit)
 }

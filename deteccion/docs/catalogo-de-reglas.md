@@ -23,6 +23,28 @@ Falsos positivos conocidos:
 
 - Gestores de contraseñas, lectores de pantalla, automatización, asistencia remota y controles parentales.
 
+## ACC-02 · App con accesos delicados y origen sin confirmar
+
+Android no confirma quién instaló esta app, y tiene accesos que permiten ver la pantalla y leer códigos o protegerse para que no la quiten. Ocurre, por ejemplo, cuando se instala desde un ordenador. No demuestra que sea maliciosa. Confirma que la reconoces antes de seguir usando el teléfono para el banco.
+
+| Campo | Valor |
+| --- | --- |
+| Versión | 1 |
+| Estado | experimental |
+| Clasificación | App por revisar |
+| Gravedad | Media |
+| Confianza | Baja |
+| Primer paso | No usar el banco en este teléfono, revisar las cuentas y pedir ayuda a Seguridad desde otro teléfono, y no desinstalar todavía |
+| MITRE ATT&CK Mobile | ninguna |
+| Condición | (`accesibilidad.activo` y `app.origen_sin_confirmar` y (`sms.concedido` o `notificaciones.activo` o `administrador.activo`)) |
+| Salvo | `app.app_del_sistema`, `app.gestionada_por_mdm` |
+| Sustituye a | ninguna |
+
+Falsos positivos conocidos:
+
+- Una app instalada desde un ordenador por la propia persona o por soporte técnico.
+- Una app cuya tienda se desinstaló después.
+
 ## DOB-01 · App que puede compartir tu ubicación o actividad
 
 Esta app puede compartir tu ubicación o actividad. ¿La reconoces? Si no la instalaste tú, pide ayuda a Seguridad desde otro teléfono antes de quitarla.
@@ -178,18 +200,18 @@ Falsos positivos conocidos:
 - Otra app que eligió el mismo nombre de paquete.
 - Otra app legítima del mismo autor.
 
-## ESP-08 · Usa el nombre de una app conocida, pero su firma es otra
+## ESP-08 · Nombre conocido con una firma que no tenemos registrada
 
-Esta app usa el mismo nombre de paquete que una app conocida de supervisión o de ubicación, pero su firma no es ninguna de las que conocemos. Puede ser una versión que no tenemos registrada u otra app que usa su nombre. Pide ayuda a Seguridad desde otro teléfono antes de quitarla.
+Esta app tiene el mismo nombre de paquete que una app conocida de supervisión o de ubicación, con una firma que no tenemos registrada. Puede ser otra versión legítima. ¿La reconoces? Si no la instalaste tú, pide ayuda a Seguridad desde otro teléfono antes de quitarla.
 
 | Campo | Valor |
 | --- | --- |
-| Versión | 1 |
-| Estado | activa |
+| Versión | 2 |
+| Estado | experimental |
 | Clasificación | App por revisar |
 | Gravedad | Media |
 | Confianza | Baja |
-| Primer paso | No usar el banco en este teléfono, revisar las cuentas y pedir ayuda a Seguridad desde otro teléfono, y no desinstalar todavía |
+| Primer paso | Confirmar si la reconoces. Si no la instalaste, pedir ayuda a Seguridad desde otro teléfono antes de desinstalar |
 | MITRE ATT&CK Mobile | ninguna |
 | Condición | `identidad.firma_distinta_no_espia` |
 | Salvo | ninguna |
@@ -223,3 +245,27 @@ Falsos positivos conocidos:
 
 - Una app de automatización, un gestor de contraseñas o un bloqueador de llamadas instalado desde fuera de Google Play.
 - Una herramienta de asistencia remota que la persona autorizó.
+
+## TRO-02 · Posible app de control remoto
+
+Esta app no consta como instalada desde Google Play, usa un servicio de accesibilidad y puede leer los códigos que llegan por SMS o notificación. Esa combinación permite manejar el teléfono a distancia. No demuestra que lo haga ni que sea maliciosa.
+
+| Campo | Valor |
+| --- | --- |
+| Versión | 1 |
+| Estado | experimental |
+| Clasificación | Posible app de vigilancia o control remoto |
+| Gravedad | Alta |
+| Confianza | Media |
+| Primer paso | No usar el banco en este teléfono, revisar las cuentas y pedir ayuda a Seguridad desde otro teléfono, y no desinstalar todavía |
+| MITRE ATT&CK Mobile | T1453, T1517, T1636.004 |
+| Condición | (`accesibilidad.activo` y `app.instalador_fuera_de_play` y (`sms.concedido` o `notificaciones.activo`)) |
+| Salvo | `superposicion.declarado`, `app.app_del_sistema`, `app.gestionada_por_mdm` |
+| Sustituye a | ninguna |
+
+Desde una tienda del fabricante verificada pasa a «App con accesos delicados de la tienda del fabricante», gravedad media y guía prudente: Esta app viene de la tienda del fabricante, usa un servicio de accesibilidad y puede leer códigos. Confirma que la reconoces antes de seguir usando el teléfono para el banco.
+
+Falsos positivos conocidos:
+
+- Una herramienta de accesibilidad, de automatización o de asistencia instalada desde fuera de Google Play.
+- Un bloqueador de llamadas o de SMS de otra tienda.

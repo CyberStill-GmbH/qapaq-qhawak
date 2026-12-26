@@ -47,6 +47,7 @@ enumeracion! {
         IniciadorDelSistema => "iniciador_del_sistema", "La app que la instaló viene preinstalada con el sistema";
         InstaladorFueraDePlay => "instalador_fuera_de_play", "No consta que venga de Google Play";
         OrigenPlay => "origen_play", "Consta como instalada desde Google Play";
+        OrigenSinConfirmar => "origen_sin_confirmar", "Android no confirma quién la instaló";
         TiendaVerificada => "tienda_verificada", "La instaló la tienda del fabricante, verificada";
         CambioCertificado => "cambio_certificado", "Cambió el certificado que la firma";
         CambioPermisosDeclarados => "cambio_permisos_declarados", "Pide accesos sensibles que antes no pedía";
@@ -169,6 +170,7 @@ impl IdSenal {
                 | Self::Rasgo(
                     Rasgo::InstaladorFueraDePlay
                         | Rasgo::OrigenPlay
+                        | Rasgo::OrigenSinConfirmar
                         | Rasgo::TiendaVerificada
                         | Rasgo::CambioCertificado
                         | Rasgo::CambioPermisosDeclarados

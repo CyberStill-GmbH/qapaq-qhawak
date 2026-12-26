@@ -89,10 +89,16 @@ impl ObservacionApp {
             ),
             None => (si(origen == Origen::Play), si(origen != Origen::Play)),
         };
+        // Hasta Android 10 el sistema no lo confirma de ninguna app: avisar de todas no ayudaría a nadie.
+        let sin_confirmar = match duda {
+            Some(Motivo::VersionAndroid) => Lectura::NoComprobable(Motivo::VersionAndroid),
+            otra => si(otra.is_some()),
+        };
         let mut senales = self.senales.clone();
         for (id, valor) in [
             (IdSenal::Rasgo(Rasgo::InstaladorFueraDePlay), fuera),
             (IdSenal::Rasgo(Rasgo::OrigenPlay), play),
+            (IdSenal::Rasgo(Rasgo::OrigenSinConfirmar), sin_confirmar),
             (
                 IdSenal::Rasgo(Rasgo::TiendaVerificada),
                 match coincidencias.tienda_verificada {
@@ -245,18 +251,26 @@ mod tests {
                 _ => Lectura::Ausente,
             };
             let senales = app(instalador, iniciador).senales_completas(&coincidencias);
-            [Rasgo::InstaladorFueraDePlay, Rasgo::OrigenPlay]
-                .map(|r| senales.valor(IdSenal::Rasgo(r)))
+            [
+                Rasgo::InstaladorFueraDePlay,
+                Rasgo::OrigenPlay,
+                Rasgo::OrigenSinConfirmar,
+            ]
+            .map(|r| senales.valor(IdSenal::Rasgo(r)))
         };
-        assert_eq!(leer(Lectura::Presente(INSTALADOR_PLAY)), [NO, SI]);
-        assert_eq!(leer(Lectura::Presente(TIENDA)), [SI, NO]);
+        assert_eq!(leer(Lectura::Presente(INSTALADOR_PLAY)), [NO, SI, NO]);
+        assert_eq!(leer(Lectura::Presente(TIENDA)), [SI, NO, NO]);
         assert_eq!(
             leer(Lectura::Ausente),
-            [Lectura::NoComprobable(Motivo::InstaladorNoRegistrado); 2]
+            [
+                Lectura::NoComprobable(Motivo::InstaladorNoRegistrado),
+                Lectura::NoComprobable(Motivo::InstaladorNoRegistrado),
+                SI
+            ]
         );
         assert_eq!(
             leer(Lectura::NoComprobable(Motivo::VersionAndroid)),
-            [Lectura::NoComprobable(Motivo::VersionAndroid); 2]
+            [Lectura::NoComprobable(Motivo::VersionAndroid); 3]
         );
     }
 }

@@ -20,8 +20,8 @@ if [[ $(adb shell getprop ro.kernel.qemu | tr -d '\r') != 1 && $(adb shell getpr
 fi
 api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 
-exportar() {
-    adb shell am instrument -w -e paquetes "$app,com.android.settings,pe.qapaq..raro,pe.qapaq.permisos,pe.qapaq.ficha,pe.qapaq.biblioteca,pe.qapaq.biblioteca_1" "$lab/.ExportarMedicion" > "$resultados/salida.txt"
+exportar() { # opciones de más para la exportación
+    adb shell am instrument -w "$@" -e paquetes "$app,com.android.settings,pe.qapaq..raro,pe.qapaq.permisos,pe.qapaq.ficha,pe.qapaq.biblioteca,pe.qapaq.biblioteca_1,pe.qapaq.compartida.a,pe.qapaq.compartida.b,pe.qapaq.larga,pe.qapaq.etiqueta" "$lab/.ExportarMedicion" > "$resultados/salida.txt"
     adb exec-out run-as "$lab" cat files/medicion.jsonl > "$medicion"
 }
 medida() { # campo de la primera línea
@@ -124,7 +124,16 @@ if ((api >= 33)); then root=$restringido; fi
 espera root "$(senal dispositivo dispositivo.indicios_root)" "$root"
 exportadas=$(medida exportadas)
 espera 'líneas exportadas' "$(wc -l < "$medicion")" $((exportadas + 2))
+espera 'apps sin leer' "$(medida sin_leer)" 0
+relevantes=$(jq -r 'select(.tipo == "observacion_app") | .paquete' "$medicion" | wc -l)
+espera 'exporta menos de la mitad de las apps' "$((relevantes * 2 < $(medida apps)))" 1
 cp "$medicion" "$resultados/medicion-sin-accesos.jsonl"
+
+echo '== Cancelar en cualquier momento y seguir después'
+adb shell am instrument -w -e prueba cancelacion "$lab/.ExportarMedicion" | tee "$resultados/cancelacion.txt"
+for momento in antes listando leyendo seguir; do
+    espera "cancelar: $momento" "$(grep -o "\"$momento\":[a-z]*" "$resultados/cancelacion.txt")" "\"$momento\":true"
+done
 
 echo '== Con todos los accesos'
 adb shell settings put secure enabled_accessibility_services $app/.Accesibilidad
@@ -151,8 +160,15 @@ espera bateria "$(senal $app app.exenta_de_bateria)" presente
 "$apks/qhawak-lab" medir "$apks/reglas.json" "$apks/indicadores.json" 2026-12-26 "$medicion" | tee "$resultados/reglas.txt"
 # Sin iniciador, el origen no se puede comprobar y las reglas que lo usan quedan pendientes.
 if ((api >= 34)); then estado=hallazgo; else estado=pendiente; fi
-espera TRO-01 "$(grep -c "^TRO-01"$'\t'"$estado"$'\t'"$app\$" "$resultados/reglas.txt")" 1
-espera ESP-02 "$(grep -c "^ESP-02"$'\t'"$estado"$'\t'"$app\$" "$resultados/reglas.txt")" 1
+regla() { # regla, estado y paquete: cuántas veces sale en la última evaluación
+    grep -c "^$1"$'\t'"$2"$'\t'"$3\$" "$resultados/reglas.txt" || true
+}
+espera TRO-01 "$(regla TRO-01 $estado $app)" 1
+espera ESP-02 "$(regla ESP-02 $estado $app)" 1
+espera 'TRO-02 no duplica TRO-01' "$(regla TRO-02 hallazgo $app)" 0
+# Lo instalado por ADB no se queda solo en pendiente.
+if ((api >= 34)); then por_revisar=0; else por_revisar=1; fi
+espera ACC-02 "$(regla ACC-02 hallazgo $app)" $por_revisar
 cp "$medicion" "$resultados/medicion-con-accesos.jsonl"
 
 echo '== Servicio de accesibilidad que no declara su tipo de respuesta'
@@ -218,6 +234,25 @@ if hostil hostil-ficha pe.qapaq.ficha 35; then
     espera 'ficha: la lista cortada se detecta' "$(medida inventario_completo)" false
     adb uninstall pe.qapaq.ficha
 fi
+echo '-- dos apps con el mismo usuario'
+adb install -t -r "$apks/compartida-a.apk"
+adb install -t -r "$apks/compartida-b.apk"
+adb shell pm grant pe.qapaq.compartida.a android.permission.READ_SMS
+autorizar pe.qapaq.compartida.b .Nada
+exportar
+for quien in a b; do
+    espera "compartida.$quien: sms declarado" "$(senal pe.qapaq.compartida.$quien sms.declarado)" presente
+    espera "compartida.$quien: sms concedido" "$(senal pe.qapaq.compartida.$quien sms.concedido)" presente
+done
+espera 'compartida.b: superposición' "$(senal pe.qapaq.compartida.b superposicion.declarado)" ausente
+espera 'compartida.b: accesibilidad' "$(senal pe.qapaq.compartida.b accesibilidad.activo)" presente
+# Es también la evasión de TRO-01: no declara la superposición.
+"$apks/qhawak-lab" medir "$apks/reglas.json" "$apks/indicadores.json" 2026-12-26 "$medicion" > "$resultados/reglas.txt"
+espera 'compartida.b: TRO-02' "$(regla TRO-02 $estado pe.qapaq.compartida.b)" 1
+espera 'compartida.b: ACC-02' "$(regla ACC-02 hallazgo pe.qapaq.compartida.b)" $por_revisar
+espera 'compartida.b: TRO-01' "$(regla TRO-01 hallazgo pe.qapaq.compartida.b)" 0
+adb uninstall pe.qapaq.compartida.b
+adb uninstall pe.qapaq.compartida.a
 echo '-- hostil-biblioteca'
 if adb install -t -r "$apks/hostil-biblioteca.apk"; then
     # Desde Android 13, el sistema le añade la versión al nombre.
@@ -266,6 +301,30 @@ adb install -t -r "$apks/android-debug-androidTest.apk"
 adb shell am instrument -w pe.qapaq.qhawak.deteccion.recolector.android.test/androidx.test.runner.AndroidJUnitRunner \
     | tee "$resultados/linea-base.txt"
 espera 'pruebas de la línea base' "$(grep -c '^OK (1 test)' "$resultados/linea-base.txt")" 1
+
+echo '== Etiquetas enormes'
+adb install -t -r "$apks/hostil-etiqueta-larga.apk"
+exportar
+espera 'larga: etiqueta recortada' "$(dato pe.qapaq.larga etiqueta | wc -m)" 210
+adb uninstall pe.qapaq.larga
+adb install -t -r "$apks/hostil-etiqueta.apk"
+rm -f "$medicion"
+exportar || true
+cat "$resultados/salida.txt"
+if [[ -s $medicion ]]; then
+    espera 'etiqueta: no se pudo leer' "$(dato pe.qapaq.etiqueta etiqueta)" no_comprobable:error_lectura
+    espera 'etiqueta: las demás se leen' "$(dato $app etiqueta)" 'presente:Sintética «ñ»'
+else
+    # Si cerró el proceso, no queda nada a medias, y la repetición sin etiquetas tiene que terminar.
+    echo 'nota   la etiqueta cerró el proceso'
+fi
+exportar -e etiquetas no
+espera 'sin etiquetas: termina y ve todas' "$(medida apps)" "$(($(adb shell pm list packages | wc -l)))"
+espera 'sin etiquetas: ninguna se lee' "$(dato pe.qapaq.etiqueta etiqueta) $(dato $app etiqueta)" \
+    'no_comprobable:error_lectura no_comprobable:error_lectura'
+espera 'sin etiquetas: el resto de la app sí' "$(dato pe.qapaq.etiqueta version_codigo)" presente:1
+cp "$medicion" "$resultados/medicion-sin-etiquetas.jsonl"
+adb uninstall pe.qapaq.etiqueta
 
 echo "$fallos fallos en API $api"
 ((fallos == 0))

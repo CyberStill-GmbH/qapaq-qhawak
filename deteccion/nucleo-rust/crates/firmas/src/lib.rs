@@ -1,4 +1,5 @@
-//! Indicadores conocidos: familias de espionaje y de supervisión, y tiendas de fabricantes.
+//! Indicadores conocidos: familias de espionaje y de supervisión, y tiendas de fabricantes. También, qué paquetes de
+//! reglas se aceptan.
 //!
 //! Un certificado solo identifica a una app de espionaje si no es público, de prueba ni compartido entre familias.
 //! Lo comprueban el importador y, otra vez, el teléfono al cargar el paquete.
@@ -9,16 +10,22 @@ pub mod compilador;
 mod error;
 mod formato;
 mod indicadores;
+mod paquete;
 mod publicos;
 
 pub use error::{ErrorIndicador, ErrorIndicadores};
 pub use formato::{FORMATO, escribir_indicadores, leer_indicadores};
 pub use indicadores::{Familia, Indicadores, Tienda, Tipo};
+pub use paquete::{abrir_incluido, escribir_paquete, huella};
 
 /// Límites. Se aplican al importar y otra vez en el teléfono.
 pub mod limites {
     /// Bytes de un paquete compilado.
     pub const PAQUETE_BYTES: usize = 1024 * 1024;
+    /// Bytes de la cabecera de un paquete de reglas, con su salto de línea.
+    pub const CABECERA_BYTES: usize = 512;
+    /// Bytes de un paquete de reglas completo.
+    pub const PAQUETE_COMPLETO_BYTES: usize = 2 * 1024 * 1024;
     /// Familias.
     pub const FAMILIAS: usize = 2000;
     /// Paquetes o certificados de una familia o tienda.

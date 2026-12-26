@@ -138,6 +138,17 @@ fn reunir(lista: &[(IdSenal, Valor)]) -> Senales {
     senales
 }
 
+const TIENDA: IdSenal = IdSenal::Rasgo(Rasgo::TiendaVerificada);
+
+fn usa(condicion: &Condicion, senal: IdSenal) -> bool {
+    match condicion {
+        Condicion::Senal(id) => *id == senal,
+        Condicion::Todas(de) | Condicion::Alguna(de) | Condicion::AlMenos { de, .. } => {
+            de.iter().any(|c| usa(c, senal))
+        }
+    }
+}
+
 fn maxima(r: &ResultadoReglas) -> Option<Gravedad> {
     r.gravedad().max(r.gravedad_sin_comprobar())
 }
@@ -168,16 +179,42 @@ proptest! {
         let conjunto = ConjuntoReglas::nuevo(1, Canal::Laboratorio, reglas).unwrap();
         let antes = conjunto.evaluar(Ambito::App, &reunir(&senales));
         let mut menos = reunir(&senales);
-        menos.fijar(perdida.get(&senales).0, Lectura::NoComprobable(motivo));
+        let perdida = perdida.get(&senales).0;
+        menos.fijar(perdida, Lectura::NoComprobable(motivo));
         let despues = conjunto.evaluar(Ambito::App, &menos);
         prop_assert!(maxima(&despues) >= maxima(&antes), "{:?} -> {:?}", antes, despues);
-        if let Some(guia) = antes.guia() {
+        // La tienda es la excepción aprobada: la duda cuenta como si no la hubiera. Ver la propiedad siguiente.
+        if let Some(guia) = antes.guia() && perdida != TIENDA {
             let nueva = despues.guia().unwrap();
             prop_assert_eq!(nueva.combinar(guia), nueva, "guía menos prudente");
         }
         if antes.veredicto() != Veredicto::SinCoincidencias {
             prop_assert_ne!(despues.veredicto(), Veredicto::SinCoincidencias);
         }
+    }
+
+    /// No saber si la tienda es de confianza da el mismo aviso que no tener tienda, salvo por decir qué faltó.
+    #[test]
+    fn una_tienda_dudosa_equivale_a_ninguna(
+        mut reglas in reglas(),
+        senales in senales(),
+        motivo in prop::sample::select(Motivo::TODOS),
+    ) {
+        // Fuera del campo de rebaja, la tienda es una señal como las demás.
+        reglas.retain(|r| r.salvo.iter().all(|&s| s != TIENDA) && !usa(&r.condicion, TIENDA));
+        for r in &mut reglas { r.sustituye.clear(); }
+        let conjunto = ConjuntoReglas::nuevo(1, Canal::Laboratorio, reglas).unwrap();
+        let con = |valor| {
+            let mut s = reunir(&senales);
+            s.fijar(TIENDA, valor);
+            let r = conjunto.evaluar(Ambito::App, &s);
+            let resumen = |h: &Hallazgo| (h.regla.clone(), h.gravedad, h.guia, h.clasificacion, h.rebajado);
+            let hallazgos: Vec<_> = r.hallazgos.iter().map(resumen).collect();
+            let pendientes: Vec<_> =
+                r.sin_comprobar.iter().map(|p| (p.regla.clone(), p.gravedad, p.guia)).collect();
+            (hallazgos, pendientes)
+        };
+        prop_assert_eq!(con(Lectura::NoComprobable(motivo)), con(Lectura::Ausente));
     }
 
     /// Cada resultado explica sus causas con señales que de verdad están en ese estado.

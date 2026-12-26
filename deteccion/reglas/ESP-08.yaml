@@ -1,15 +1,15 @@
 id: ESP-08
-version: 1
-estado: activa
-titulo: Usa el nombre de una app conocida, pero su firma es otra
+version: 2
+estado: experimental
+titulo: Nombre conocido con una firma que no tenemos registrada
 clasificacion: revisar
 gravedad: media
 confianza: baja
-guia: prudente
+guia: confirmar_si_la_reconoces
 explicacion: >-
-  Esta app usa el mismo nombre de paquete que una app conocida de supervisión o de ubicación, pero su firma no es
-  ninguna de las que conocemos. Puede ser una versión que no tenemos registrada u otra app que usa su nombre. Pide ayuda
-  a Seguridad desde otro teléfono antes de quitarla.
+  Esta app tiene el mismo nombre de paquete que una app conocida de supervisión o de ubicación, con una firma que no
+  tenemos registrada. Puede ser otra versión legítima. ¿La reconoces? Si no la instalaste tú, pide ayuda a Seguridad
+  desde otro teléfono antes de quitarla.
 falsos_positivos:
   - Una versión legítima cuya firma no publica la fuente.
   - Una app de código abierto que la persona compiló.

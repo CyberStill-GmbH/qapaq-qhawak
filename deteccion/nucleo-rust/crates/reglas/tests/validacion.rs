@@ -830,10 +830,9 @@ fn esp_01_activa() -> Regla {
     regla
 }
 
-/// Caso hallado por la prueba de propiedades en el CI: perder la lectura de la tienda cambiaba la guía prudente por
-/// «cortar la conexión», que no dice que no se desinstale.
+/// Solo una tienda comprobada cambia el consejo. No saberlo no quita el de cortar la conexión.
 #[test]
-fn una_tienda_sin_comprobar_no_da_una_guia_menos_prudente() {
+fn una_tienda_sin_comprobar_conserva_el_consejo_de_cortar_la_conexion() {
     let mut troyano = rebajable();
     troyano.clasificacion = Clasificacion::TroyanoBancario;
     troyano.guia = Guia::CortarConexionYLlamarAlBanco;
@@ -844,8 +843,8 @@ fn una_tienda_sin_comprobar_no_da_una_guia_menos_prudente() {
         (Lectura::Ausente, Guia::CortarConexionYLlamarAlBanco),
         (Lectura::Presente(()), Guia::Prudente),
         (
-            Lectura::NoComprobable(dominio::Motivo::ErrorLectura),
-            Guia::Prudente,
+            Lectura::NoComprobable(dominio::Motivo::VersionAndroid),
+            Guia::CortarConexionYLlamarAlBanco,
         ),
     ] {
         senales.fijar(tienda, valor);

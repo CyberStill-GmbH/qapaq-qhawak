@@ -14,7 +14,7 @@ permissions:
   contents: read
 concurrency:
   group: deteccion-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !contains(github.event.head_commit.message, '[fuzzing largo]') }}
 defaults:
   run:
     shell: bash
@@ -86,7 +86,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :nucleo:test :android:testReleaseUnitTest :android:lintRelease :android:assembleRelease \
-            :android:assembleDebugAndroidTest :laboratorio:lintDebug :laboratorio:assembleDebug :app-sintetica:assembleDebug
+            :android:assembleDebugAndroidTest :laboratorio:testDebugUnitTest :laboratorio:lintDebug :laboratorio:assembleDebug :app-sintetica:assembleDebug
       - name: La biblioteca no pide permisos, no lleva la exportación y ninguna app usa la red
         run: |
           mkdir -p salida && cd salida
@@ -131,8 +131,8 @@ jobs:
         run: |
           rm -f gradle/verification-metadata.xml
           ./gradlew --no-daemon --write-verification-metadata sha256 :nucleo:test :android:testReleaseUnitTest :android:lintRelease \
-            :android:assembleRelease :android:assembleDebugAndroidTest :laboratorio:lintDebug \
-            :laboratorio:assembleDebug :app-sintetica:assembleDebug
+            :android:assembleRelease :android:assembleDebugAndroidTest :laboratorio:testDebugUnitTest \
+            :laboratorio:lintDebug :laboratorio:assembleDebug :app-sintetica:assembleDebug
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -154,6 +154,8 @@ jobs:
           - { api: 28, imagen: 'system-images;android-28;google_apis;x86_64' }
           - { api: 29, imagen: 'system-images;android-29;google_apis;x86_64' }
           - { api: 30, imagen: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 31, imagen: 'system-images;android-31;google_apis;x86_64' }
+          - { api: 32, imagen: 'system-images;android-32;google_apis;x86_64' }
           - { api: 33, imagen: 'system-images;android-33;google_apis;x86_64' }
           - { api: 34, imagen: 'system-images;android-34;google_apis;x86_64' }
           - { api: 35, imagen: 'system-images;android-35;google_apis;x86_64' }
@@ -196,8 +198,9 @@ jobs:
         objetivo: [observaciones, linea_base, paquete_reglas, reglas_yaml, indicadores, indicadores_yaml]
     env:
       NIGHTLY: nightly-2026-12-20
-      # En cada push, fuzzing corto. El largo solo se lanza a mano.
-      SEGUNDOS: ${{ github.event_name == 'workflow_dispatch' && inputs.segundos || '60' }}
+      # En cada push, fuzzing corto. El largo solo se pide a mano: con el botón o, mientras el workflow no esté en la rama
+      # principal y GitHub no lo ofrezca, con «[fuzzing largo]» en el mensaje del último commit.
+      SEGUNDOS: ${{ github.event_name == 'workflow_dispatch' && inputs.segundos || contains(github.event.head_commit.message, '[fuzzing largo]') && '1800' || '60' }}
       OBJETIVO: ${{ matrix.objetivo }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

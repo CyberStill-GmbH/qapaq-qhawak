@@ -72,6 +72,11 @@ pub type HuellaSha256 = Huella<32>;
 pub type HuellaSha1 = Huella<20>;
 
 impl<const N: usize> Huella<N> {
+    /// A partir de los bytes ya calculados.
+    pub const fn desde_bytes(bytes: [u8; N]) -> Self {
+        Self(bytes)
+    }
+
     /// Lee exactamente `2 * N` dígitos hexadecimales en minúscula.
     pub fn desde_hex(texto: &str) -> Result<Self, DatoInvalido> {
         let digito = |b: u8| match b {

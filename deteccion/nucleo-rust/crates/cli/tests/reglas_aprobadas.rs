@@ -282,7 +282,7 @@ fn la_supervision_solo_anula_el_espionaje_confirmado() {
     for paquete in ["com.wisemo.host.v10", "org.findmykids.child"] {
         let r = evaluar(app(paquete, &[]));
         assert_eq!(ids(&r), ["ESP-08"]);
-        assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
+        assert_eq!(r.resultado.guia(), Some(Guia::ConfirmarSiLaReconoces));
         let mut ilegible = app(paquete, &[]);
         ilegible.certificados_sha1 = Lectura::NoComprobable(Motivo::ErrorLectura);
         let r = evaluar(ilegible);
@@ -333,18 +333,32 @@ fn una_supervision_sin_certificado_publicado_se_muestra_por_revisar() {
     }
 }
 
-/// `adb install -i` puede declarar a Google Play. Sin confirmación del sistema, la duda se informa.
+/// `adb install -i` puede declarar a Google Play. Hasta Android 10 el sistema no puede desmentirlo de ninguna app, así
+/// que solo queda pendiente. Desde Android 11, que falte el iniciador se avisa.
 #[test]
-fn un_play_sin_confirmar_deja_pendientes_las_reglas() {
-    for iniciador in [
-        Lectura::Ausente,
-        Lectura::NoComprobable(Motivo::VersionAndroid),
+fn un_play_sin_confirmar_no_pasa_por_play() {
+    for (iniciador, hallazgos, pendiente) in [
+        (Lectura::Ausente, vec!["ACC-02"], None),
+        (
+            Lectura::NoComprobable(Motivo::RestringidoPorSistema),
+            vec!["ACC-02"],
+            None,
+        ),
+        (
+            Lectura::NoComprobable(Motivo::VersionAndroid),
+            vec![],
+            Some("ACC-02"),
+        ),
     ] {
         let mut app = peligrosa();
         app.iniciador = iniciador;
         let r = evaluar(app);
         assert_eq!(r.origen, Origen::NoComprobable);
-        assert_eq!(pendientes(&r), ["ACC-01", "ESP-02", "TRO-01"]);
+        assert_eq!(ids(&r), hallazgos);
+        let mut esperados = vec!["ACC-01"];
+        esperados.extend(pendiente);
+        esperados.extend(["ESP-02", "TRO-01"]);
+        assert_eq!(pendientes(&r), esperados);
         assert!(r.resultado.incompleto());
     }
     let mut suplantada = peligrosa();
@@ -471,6 +485,7 @@ fn una_senal_que_falta_deja_la_regla_pendiente() {
     assert!(r.incompleta());
     let r = r.apps.first().unwrap();
     assert_eq!(r.origen, Origen::Desconocido);
+    assert_eq!(ids(r), ["ACC-02"]);
     assert_eq!(pendientes(r), ["ACC-01", "ESP-02", "TRO-01"]);
     assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
 
@@ -500,15 +515,13 @@ fn en_publicacion_no_hay_reglas_experimentales() {
     assert_eq!(
         de(Canal::Laboratorio),
         [
-            "ACC-01", "DOB-01", "ESP-01", "ESP-02", "ESP-03", "ESP-04", "ESP-06", "ESP-07",
-            "ESP-08", "TRO-01"
+            "ACC-01", "ACC-02", "DOB-01", "ESP-01", "ESP-02", "ESP-03", "ESP-04", "ESP-06",
+            "ESP-07", "ESP-08", "TRO-01", "TRO-02"
         ]
     );
     assert_eq!(
         de(Canal::Publicacion),
-        [
-            "DOB-01", "ESP-01", "ESP-03", "ESP-04", "ESP-06", "ESP-07", "ESP-08"
-        ]
+        ["DOB-01", "ESP-01", "ESP-03", "ESP-04", "ESP-06", "ESP-07"]
     );
 }
 
@@ -526,7 +539,10 @@ fn publicacion_declara_las_detecciones_que_no_aplica() {
     };
     let r = revisar_con(Canal::Publicacion);
     let declaradas: Vec<_> = r.sin_activar.iter().map(|d| d.regla.id.texto()).collect();
-    assert_eq!(declaradas, ["ACC-01", "ESP-02", "TRO-01"]);
+    assert_eq!(
+        declaradas,
+        ["ACC-01", "ACC-02", "ESP-02", "ESP-08", "TRO-01", "TRO-02"]
+    );
     // Esta app daría TRO-01 y ESP-02 en laboratorio.
     assert_eq!(ids(r.apps.first().unwrap()), Vec::<&str>::new());
     let texto = String::from_utf8(aplicacion::contrato::escribir_informe(&r).unwrap()).unwrap();
@@ -607,7 +623,8 @@ fn traccar_del_autor_es_doble_uso_y_solo_anula_esp_01() {
     ajena.certificados_sha1 = Lectura::Presente(BTreeSet::from([huella("e3")]));
     let r = evaluar(ajena);
     assert_eq!(ids(&r), ["ESP-08"]);
-    assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
+    assert!(!abre_p11(&r));
+    assert_eq!(r.resultado.guia(), Some(Guia::ConfirmarSiLaReconoces));
     let mut ilegible = traccar;
     ilegible.certificados_sha1 = Lectura::NoComprobable(Motivo::ErrorLectura);
     let r = evaluar(ilegible);
@@ -679,13 +696,95 @@ fn las_reglas_piden_la_ayuda_desde_otro_telefono() {
     }
 }
 
-/// Con tiendas aprobadas, no saber quién la instaló tampoco puede dar una guía menos prudente.
+/// Con tiendas aprobadas, no saber quién la instaló no quita el consejo de cortar la conexión.
 #[test]
-fn un_instalador_ilegible_conserva_la_guia_prudente() {
+fn un_instalador_ilegible_conserva_el_consejo_de_cortar_la_conexion() {
     let mut app = instalada_por(peligrosa(), TIENDA, TIENDA);
     fijar(&mut app, "app.sin_icono_visible", NO);
     app.instalador = Lectura::NoComprobable(Motivo::ErrorLectura);
     let r = evaluar(app);
-    assert!(ids(&r).contains(&"TRO-01"));
-    assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
+    assert_eq!(ids(&r), ["TRO-01"]);
+    assert_eq!(r.resultado.guia(), Some(Guia::CortarConexionYLlamarAlBanco));
+}
+
+/// Antes de aprobar ninguna tienda: en Android 10 y anteriores no hay iniciador, así que cualquiera puede decir que
+/// viene de ella. Ni siquiera con el certificado y la app del sistema a favor.
+#[test]
+fn en_android_10_o_anterior_una_tienda_no_rebaja_nada() {
+    let mut de_tienda = instalada_por(peligrosa(), TIENDA, TIENDA);
+    fijar(&mut de_tienda, "app.sin_icono_visible", NO);
+    de_tienda.iniciador = Lectura::NoComprobable(Motivo::VersionAndroid);
+    de_tienda.iniciador_certificados_sha256 = Lectura::Presente(BTreeSet::from([huella("d1")]));
+    let mut sin_tienda = de_tienda.clone();
+    sin_tienda.instalador = Lectura::Presente(Paquete::nuevo("pe.otra.tienda").unwrap());
+    for app in [de_tienda, sin_tienda] {
+        let r = evaluar(app);
+        assert_eq!(r.origen, Origen::Otro);
+        assert_eq!(ids(&r), ["TRO-01"]);
+        assert_eq!(r.resultado.gravedad(), Some(Gravedad::Critica));
+        assert_eq!(r.resultado.guia(), Some(Guia::CortarConexionYLlamarAlBanco));
+        assert!(!r.resultado.hallazgos.iter().any(|h| h.rebajado));
+    }
+}
+
+/// Lo que se ve en Android 11 a 13 de una app instalada por ADB: ni instalador ni iniciador.
+#[test]
+fn lo_instalado_por_adb_se_avisa_aunque_android_lo_calle() {
+    let mut por_adb = peligrosa();
+    por_adb.instalador = Lectura::Ausente;
+    por_adb.iniciador = Lectura::NoComprobable(Motivo::RestringidoPorSistema);
+    fijar(&mut por_adb, "app.iniciador_del_sistema", DUDA);
+    for superposicion in [SI, NO] {
+        fijar(&mut por_adb, "superposicion.declarado", superposicion);
+        let r = evaluar(por_adb.clone());
+        assert_eq!(ids(&r), ["ACC-02"]);
+        assert!(r.resultado.incompleto() && !abre_p11(&r));
+        assert_eq!(r.resultado.gravedad(), Some(Gravedad::Media));
+        assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
+    }
+    // Una app corriente instalada igual no se avisa.
+    for senal in ["notificaciones.activo", "sms.concedido"] {
+        fijar(&mut por_adb, senal, NO);
+    }
+    assert_eq!(ids(&evaluar(por_adb.clone())), Vec::<&str>::new());
+    // Y si se comprueba que viene con el sistema, tampoco.
+    fijar(&mut por_adb, "notificaciones.activo", SI);
+    fijar(&mut por_adb, "app.app_del_sistema", SI);
+    assert_eq!(ids(&evaluar(por_adb)), Vec::<&str>::new());
+}
+
+/// Dejar de declarar la superposición ya no sirve para pasar sin aviso.
+#[test]
+fn tro_02_cubre_lo_que_tro_01_deja_sin_duplicarlo() {
+    let mut app = instalada_por(peligrosa(), ADB, ADB);
+    fijar(&mut app, "app.sin_icono_visible", NO);
+    assert_eq!(ids(&evaluar(app.clone())), ["TRO-01"]);
+    fijar(&mut app, "superposicion.declarado", DUDA);
+    let r = evaluar(app.clone());
+    assert_eq!((ids(&r), pendientes(&r)), (vec!["TRO-02"], vec!["TRO-01"]));
+    fijar(&mut app, "superposicion.declarado", NO);
+    for (sms, notificaciones, esperado) in [
+        (SI, NO, vec!["TRO-02"]),
+        (NO, SI, vec!["TRO-02"]),
+        (NO, NO, vec![]),
+    ] {
+        fijar(&mut app, "sms.concedido", sms);
+        fijar(&mut app, "notificaciones.activo", notificaciones);
+        let r = evaluar(app.clone());
+        assert_eq!(ids(&r), esperado);
+        if let Some(h) = r.resultado.hallazgos.first() {
+            assert_eq!((h.gravedad, h.guia), (Gravedad::Alta, Guia::Prudente));
+            assert!(h.experimental && !abre_p11(&r));
+        }
+    }
+    // Una tienda verificada la baja a «por revisar», como a TRO-01.
+    let mut de_tienda = instalada_por(app, TIENDA, TIENDA);
+    fijar(&mut de_tienda, "sms.concedido", SI);
+    let r = evaluar(de_tienda);
+    assert_eq!(ids(&r), ["TRO-02"]);
+    assert!(r.resultado.hallazgos.iter().all(|h| h.rebajado));
+    // Las dos se activan juntas: TRO-02 sola dejaría pasar a las que declaran la superposición.
+    let publicadas = reglas(Canal::Publicacion);
+    let activa = |id| publicadas.reglas().iter().any(|r| r.id.texto() == id);
+    assert_eq!(activa("TRO-01"), activa("TRO-02"));
 }
