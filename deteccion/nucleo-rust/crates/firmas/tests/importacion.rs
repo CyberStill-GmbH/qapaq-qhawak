@@ -83,16 +83,21 @@ fn los_indicadores_reales_se_importan_enteros() {
             .filter(move |f| f.tipo == tipo)
     };
     assert_eq!(de(Tipo::Supervision).count(), 27);
-    // 149 menos las 17 sin datos y las 2 que cuentan como supervisión. Una familia reclasificada solo desaparece
-    // de aquí si no le queda ningún paquete.
-    assert!(de(Tipo::Espionaje).count() <= 130);
-    assert!(de(Tipo::Espionaje).count() + de(Tipo::DobleUso).count() >= 130);
-    let confirmables = |tipo| {
-        de(tipo)
-            .filter(|f| !f.paquetes.is_empty() && !f.certificados.is_empty())
-            .count()
-    };
-    assert!(confirmables(Tipo::Espionaje) + confirmables(Tipo::DobleUso) >= 106);
+    // 149 menos las 17 sin datos, las 2 que cuentan como supervisión y `OneLocator`. `Traccar` figura en los dos tipos.
+    assert_eq!(de(Tipo::Espionaje).count(), 129);
+    assert_eq!(de(Tipo::DobleUso).count(), 2);
+    let confirmables = de(Tipo::Espionaje)
+        .filter(|f| !f.paquetes.is_empty() && !f.certificados.is_empty())
+        .count();
+    assert_eq!(confirmables, 105);
+    // Reclasificar no pierde ningún paquete.
+    let paquetes: BTreeSet<&Paquete> = indicadores
+        .familias()
+        .iter()
+        .filter(|f| f.tipo != Tipo::Supervision)
+        .flat_map(|f| &f.paquetes)
+        .collect();
+    assert_eq!(paquetes.len(), 611);
     assert_eq!(indicadores.tiendas(), [], "cada tienda necesita aprobación");
     assert!(indicadores.atribucion().contains("CC BY 4.0"));
 }

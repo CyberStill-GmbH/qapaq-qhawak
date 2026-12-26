@@ -1,4 +1,28 @@
 # Apps de ioc.yaml con un uso legítimo revisado: cuentan como «doble uso» y no abren P11. ioc.yaml no se edita.
 # Cada entrada rebaja un aviso, así que exige motivo, fuente, fecha y los paquetes concretos. Los demás paquetes de la
 # familia siguen como espionaje. Criterio y proceso: docs/decisiones/0007-doble-uso.md.
-reclasificaciones: []
+reclasificaciones:
+  - familia: Traccar
+    categoria: doble_uso
+    # Queda fuera org.traccar.client.hidden, la variante que quita su icono.
+    paquetes: [org.traccar.client]
+    motivo: >-
+      Cliente GPS de código abierto que envía la posición a un servidor propio. Tiene icono y muestra una notificación
+      mientras rastrea. El código que quita el icono solo se activa en la variante oculta, que usa otro paquete.
+    fuentes:
+      - https://play.google.com/store/apps/details?id=org.traccar.client
+      - https://raw.githubusercontent.com/traccar/traccar-client-android/v6.17/app/build.gradle
+      - https://raw.githubusercontent.com/traccar/traccar-client-android/v6.17/app/src/main/java/org/traccar/client/MainFragment.kt
+      - https://raw.githubusercontent.com/traccar/traccar-client-android/master/app/src/main/java/org/traccar/client/TrackingService.kt
+    fecha: 2026-12-26
+  - familia: OneLocator
+    categoria: doble_uso
+    paquetes: [mg.locations.track5]
+    motivo: >-
+      Comparte la ubicación con contactos invitados y encuentra el propio teléfono. Su política de privacidad describe
+      una notificación permanente con un botón para dejar de compartir. No consta ningún modo oculto.
+    fuentes:
+      - https://play.google.com/store/apps/details?id=mg.locations.track5
+      - https://onelocator.com/
+      - https://locatorprivacy.com/
+    fecha: 2026-12-26

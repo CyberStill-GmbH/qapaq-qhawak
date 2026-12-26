@@ -188,7 +188,7 @@ fn familias(tipo: Tipo) -> Vec<Familia> {
 fn cada_familia_de_espionaje_confirmada_abre_p11_venga_de_donde_venga() {
     let (reglas, indicadores) = (reglas(Canal::Publicacion), indicadores());
     let familias = familias(Tipo::Espionaje);
-    assert!(!familias.is_empty());
+    assert_eq!(familias.len(), 105);
     for familia in &familias {
         for paquete in &familia.paquetes {
             let mut app = de_familia(familia, &["app.app_del_sistema", "app.gestionada_por_mdm"]);
@@ -526,6 +526,88 @@ fn ningun_texto_afirma_un_robo_ni_garantiza_seguridad() {
         }
         if regla.clasificacion == Clasificacion::TroyanoBancario {
             assert!(regla.titulo.starts_with("Posible"));
+        }
+    }
+}
+
+/// La familia, con uno de sus paquetes y cada uno de sus certificados.
+fn con_cada_certificado(paquete: &str) -> Vec<ObservacionApp> {
+    let indicadores = indicadores();
+    let de_la_familia = |f: &&Familia| f.paquetes.iter().any(|p| p.texto() == paquete);
+    let familia = indicadores.familias().iter().find(de_la_familia).unwrap();
+    assert!(!familia.certificados.is_empty(), "{paquete}");
+    let firmada = |&certificado| {
+        let mut app = app(paquete, &[]);
+        app.certificados_sha1 = Lectura::Presente(BTreeSet::from([certificado]));
+        app
+    };
+    familia.certificados.iter().map(firmada).collect()
+}
+
+fn es_doble_uso(paquete: &str) {
+    for normal in con_cada_certificado(paquete) {
+        let r = evaluar(normal.clone());
+        assert_eq!(ids(&r), ["DOB-01"], "{paquete}");
+        assert!(!abre_p11(&r));
+        assert!(!r.resultado.incompleto());
+        assert_eq!(r.resultado.guia(), Some(Guia::ConfirmarSiLaReconoces));
+
+        // Solo anula ESP-01.
+        let mut peligrosa = instalada_por(normal.clone(), ADB, ADB);
+        for senal in PELIGROSOS {
+            fijar(&mut peligrosa, senal, SI);
+        }
+        let r = evaluar(peligrosa);
+        assert_eq!(ids(&r), ["TRO-01", "ESP-02", "DOB-01"], "{paquete}");
+        assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
+
+        // Con otro certificado no se confirma, y tampoco se la acusa.
+        let mut otra = normal;
+        otra.certificados_sha1 = Lectura::Presente(BTreeSet::from([huella("e3")]));
+        assert_eq!(ids(&evaluar(otra)), ["ESP-07"], "{paquete}");
+    }
+}
+
+#[test]
+fn traccar_es_doble_uso_y_su_variante_oculta_sigue_como_espionaje() {
+    es_doble_uso("org.traccar.client");
+    for oculta in con_cada_certificado("org.traccar.client.hidden") {
+        let r = evaluar(oculta);
+        assert_eq!(ids(&r), ["ESP-01"]);
+        assert!(abre_p11(&r));
+    }
+}
+
+#[test]
+fn onelocator_es_doble_uso() {
+    es_doble_uso("mg.locations.track5");
+}
+
+/// Una entrada nueva en `reclasificacion.yaml` rompe esta prueba hasta que tenga la suya.
+#[test]
+fn no_hay_mas_reclasificaciones_que_las_probadas() {
+    let paquetes: Vec<_> = indicadores()
+        .familias()
+        .iter()
+        .filter(|f| f.tipo == Tipo::DobleUso)
+        .flat_map(|f| f.paquetes.iter().map(|p| p.texto().to_owned()))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    assert_eq!(paquetes, ["mg.locations.track5", "org.traccar.client"]);
+}
+
+/// Ante la duda, siguen como espionaje.
+#[test]
+fn las_dudosas_siguen_abriendo_p11() {
+    for paquete in [
+        "com.pt.bark",
+        "com.alienmanfc6.wheresmyandroid",
+        "com.lsdroid.cerberus.persona2",
+        "one.enix.smsforward",
+    ] {
+        for app in con_cada_certificado(paquete) {
+            assert!(abre_p11(&evaluar(app)), "{paquete}");
         }
     }
 }
