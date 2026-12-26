@@ -303,6 +303,8 @@ adb shell am instrument -w pe.qapaq.qhawak.deteccion.recolector.android.test/and
 espera 'pruebas de la línea base' "$(grep -c '^OK (1 test)' "$resultados/linea-base.txt")" 1
 
 echo '== Etiquetas enormes'
+# Las pruebas anteriores pueden haber dejado apps instaladas: se cuentan otra vez, con la lista de Android.
+apps=$(adb shell pm list packages | wc -l)
 if hostil hostil-etiqueta-larga pe.qapaq.larga 35; then
     espera 'larga: etiqueta recortada' "$(dato pe.qapaq.larga etiqueta | wc -m)" 210
     adb uninstall pe.qapaq.larga

@@ -12,7 +12,7 @@ Todo documento empieza con `contrato` y `tipo`. El motor rechaza cualquier versi
 
 - **Tres estados.** `presente`, `ausente` y `no_comprobable`, este último con `motivo`. Una señal que falta se interpreta como no comprobable.
 - **Permisos en tres niveles.** `sms.declarado`, `sms.concedido` y `sms.activo` son independientes. El motor no deduce uno de otro.
-- **Señales derivadas.** El motor calcula el origen (`app.instalador_fuera_de_play`, `app.origen_play`, `app.tienda_verificada`), `app.cambio_*` e `identidad.*`. Si el recolector las envía, se rechazan.
+- **Señales derivadas.** El motor calcula el origen (`app.instalador_fuera_de_play`, `app.origen_play`, `app.origen_sin_confirmar`, `app.tienda_verificada`), `app.cambio_*` e `identidad.*`. Si el recolector las envía, se rechazan.
 - **Origen.** `instalador` es lo que Android registra y puede falsearse. `iniciador` es quien pidió la instalación, desde Android 11. Google Play solo se confirma con él y con `app.iniciador_del_sistema`. Si faltan, el origen queda sin comprobar. Ver [0005](../docs/decisiones/0005-origen-y-tiendas.md).
 - **Etiqueta.** Es texto elegido por la app observada. El recolector la recorta a 200 caracteres y la interfaz la sanea antes de mostrarla.
 - **Un error no es un resultado limpio.** Si el motor rechaza una observación, la interfaz debe mostrar esa app como no comprobada.

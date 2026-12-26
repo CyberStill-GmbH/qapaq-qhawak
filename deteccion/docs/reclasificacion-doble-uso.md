@@ -1,6 +1,6 @@
 # Revisión de apps de doble uso
 
-**Pendiente de tu visto bueno antes de fusionar.** Revisión del 2026-12-26 de las 106 familias que podían abrir P11: 1 pasa a doble uso, 19 quedan dudosas y 86 siguen como espionaje. Criterio en [0007](decisiones/0007-doble-uso.md).
+**Traccar está aprobado, solo con el certificado de su autor.** Las 19 dudosas siguen como espionaje y falta que el SOC las valide: [resumen de una página](resumen-19-familias-soc.md). Revisión del 2026-12-26 de las 106 familias que podían abrir P11: 1 pasa a doble uso, 19 quedan dudosas y 86 siguen como espionaje. Criterio en [0007](decisiones/0007-doble-uso.md).
 
 **Límites.** Nadie instaló las apps: lo dicho sobre avisos viene del fabricante o de su código. Salvo en Traccar, no consta que los certificados de la lista sean los de cada autor.
 
@@ -10,14 +10,14 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | Traccar | `org.traccar.client` | `AA752803…`, el de su autor en Google Play | Enviar tu posición a tu propio servidor | Icono y notificación al rastrear | Solo en `org.traccar.client.hidden`, que **sigue como espionaje** | [Play](https://play.google.com/store/apps/details?id=org.traccar.client), [compilación](https://raw.githubusercontent.com/traccar/traccar-client-android/v6.17/app/build.gradle), [certificado](https://reports.exodus-privacy.eu.org/en/reports/624302/), [aviso](https://raw.githubusercontent.com/traccar/traccar-client-android/v6.17/app/src/main/java/org/traccar/client/TrackingService.kt) |
 
-El mismo paquete con cualquiera de los otros tres certificados que publica la fuente **sigue abriendo P11**: no son del autor y pueden ser copias modificadas. Exodus ya no lee la firma desde la versión 9.6, así que falta comprobar en un teléfono que la versión actual conserva ese certificado. Si lo cambió, saldrá ESP-08, no P11.
+El mismo paquete con cualquiera de los otros tres certificados que publica la fuente **sigue abriendo P11**: no son del autor y pueden ser copias modificadas. Exodus ya no lee la firma desde la versión 9.6, así que falta comprobar en un teléfono que la versión actual conserva ese certificado. Si lo cambió, no abrirá P11. Saldrá ESP-08, y solo en laboratorio, porque es experimental.
 
 ## Dudosas: siguen como espionaje
 
 | Familia | Qué falta | A favor | En contra | Fuente |
 | --- | --- | --- | --- | --- |
-| **OneLocator** | Prueba de que no puede ocultarse y de que las versiones antiguas avisaban | Comparte la ubicación con contactos invitados. Su certificado coincide con el de Play | Todo lo que se sabe procede del fabricante | [Privacidad](https://locatorprivacy.com/) |
-| **Bark** | Qué app usa hoy `com.pt.bark`: Play la llama «Bark for Chromebooks» | Control parental. El fabricante dice que los hijos sabrán que está | Lee mensajes por accesibilidad. No consta una notificación permanente. Encaja mejor en supervisión | [Ayuda](https://support.bark.us/en/articles/13461011-will-my-child-know-that-bark-is-installed), [Play](https://play.google.com/store/apps/details?id=com.pt.bark) |
+| **OneLocator** | Comparar su certificado con el de Google Play, y prueba de que no puede ocultarse | Comparte la ubicación con contactos invitados. Su web describe una notificación permanente | Todo lo que se sabe procede del fabricante | [Privacidad](https://locatorprivacy.com/) |
+| **Bark** | Su certificado actual, y qué app usa hoy `com.pt.bark`: Play la llama «Bark for Chromebooks» | Control parental. El fabricante dice que los hijos sabrán que está | Lee mensajes por accesibilidad. No consta una notificación permanente. Encaja mejor en supervisión | [Ayuda](https://support.bark.us/en/articles/13461011-will-my-child-know-that-bark-is-installed), [Play](https://play.google.com/store/apps/details?id=com.pt.bark) |
 | **Where's My Droid** | Si la versión de su web usa otro paquete | Encontrar tu teléfono. La de Play no se oculta | La de su web quita el icono y se abre desde una falsa calculadora | [Ocultar icono](https://www.wheresmydroid.com/support-content.html?t=hideicon) |
 | **Cerberus** | Qué paquete lleva la versión disfrazada | Antirrobo. `com.lsdroid.cerberus.persona2` es el más cercano a pasar | Su web ofrece una versión disfrazada de componente del sistema | [Descargas](https://www.cerberusapp.com/downloads/en) |
 | **TrackView** | Algún aviso a quien lleva el teléfono | Cámara de casa y localizar a la familia | Cámara, micrófono y grabación a distancia | [Preguntas](https://trackview.net/faq.html) |

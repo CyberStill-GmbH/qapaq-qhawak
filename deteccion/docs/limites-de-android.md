@@ -1,6 +1,6 @@
 # Qué se puede leer en Android
 
-Lo que hace [`recolector-android`](../recolector-android). «Emulador» significa comprobado en el CI con emuladores de API 26, 28, 29, 30, 33, 35 y 36 y una [app sintética](../recolector-android/app-sintetica). «AOSP» significa leído en el código público. **Nada se ha comprobado en un teléfono**, y los fabricantes pueden cambiarlo.
+Lo que hace [`recolector-android`](../recolector-android). «Emulador» significa comprobado en el CI con emuladores de API 26 y 28 a 37 y una [app sintética](../recolector-android/app-sintetica). «AOSP» significa leído en el código público. **Nada se ha comprobado en un teléfono**, y los fabricantes pueden cambiarlo.
 
 ## Accesos
 
@@ -28,7 +28,10 @@ Se prueba en emulador con la imagen `android-37.0`, **con la interfaz del sistem
 - **Puede llegar cortada.** Si la ficha de una app no cabe en la respuesta, Android 8 a 13 entrega solo una parte sin avisar, y desde Android 14 falla entera. El recolector la cruza con los paquetes de cada identificador de usuario. Si falta alguna app en la primera, revisa la suma de ambas y no da el inventario por completo.
 - **Android no describe las bibliotecas compartidas.** Solo salen en la segunda lista, y `Resumen.sinFicha` las cuenta. Desde Android 13 una app con servicios puede declararse biblioteca (`sdk-library`). Por eso se revisa si aparece en alguna lista de accesos, tiene un componente conocido o un permiso sensible. Una que no muestre nada de eso queda solo en la cuenta, igual que las apps ocultas por la administración.
 - **Hay nombres que las herramientas de Android rechazan y el teléfono instala**, como `a..b`. El contrato los admite. Si aun así apareciera uno que no se puede enviar, `Resumen.sinDescribir` lo cuenta.
-- **Los permisos de un usuario compartido** (`sharedUserId`) son de todas sus apps. Se atribuyen a cada una.
+- **Los permisos de un usuario compartido** (`sharedUserId`) son de todas sus apps. Se atribuyen a cada una. Comprobado en emulador con dos apps: la segunda no pide los SMS y los tiene.
+
+- **Una etiqueta enorme no detiene la revisión.** Se recorta a 200 caracteres o, si no cabe en memoria, queda sin leer. En el emulador de Android 10 hizo caer al propio Android al instalarla. Desde Android 15 se rechaza. La repetición con `etiquetas = false` termina en todas las versiones.
+- **Android 12 y 12L (API 31 y 32) se comportan como Android 13** en el origen y en la accesibilidad. La versión mínima del proyecto es la 8 (API 26) y también se prueba. La API 27 no.
 
 ## Origen
 

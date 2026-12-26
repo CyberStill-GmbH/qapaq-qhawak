@@ -1,6 +1,6 @@
 # Medición de falsos positivos
 
-**Sin hacer.** La herramienta existe y funciona en emulador. Falta medir en teléfonos. ESP-02, TRO-01 y ACC-01 siguen experimentales hasta completarla.
+**Sin hacer.** La herramienta existe y funciona en emulador. Falta medir en teléfonos. ESP-02, ESP-08, TRO-01, TRO-02, ACC-01 y ACC-02 siguen experimentales hasta completarla.
 
 ## Para activar una regla
 
@@ -15,7 +15,7 @@ El umbral se propondrá después de medir, no antes.
 Categorías: gestores de contraseñas, lectores de pantalla, asistencia remota, bloqueadores de llamadas, automatización, control parental y MDM.
 
 - Elegir cada app por su ficha oficial. **Nunca malware real.**
-- Concederle los accesos que pide para su uso normal. Una app sin accesibilidad activa no cuenta para ninguna de las tres reglas.
+- Concederle los accesos que pide para su uso normal. Una app sin accesibilidad activa no cuenta para ninguna, salvo ESP-08.
 - Repetir con cada origen disponible: Play, tienda del fabricante y archivo de la web oficial.
 - Incluir varias versiones de Android y al menos dos fabricantes.
 
@@ -69,7 +69,7 @@ Hacen falta `adb`, `gh` y Rust en el ordenador, y la depuración USB activada en
 
 ## Qué contiene el archivo
 
-Las observaciones de las apps con accesibilidad, lectura de notificaciones o administración sin descartar, y las que instalaron a otras. De las demás, solo cuántas son. También el nivel de API, el parche de seguridad, tiempos y memoria. No incluye modelo, número de serie, cuentas ni otro identificador. **Sí muestra nombres de apps de la persona**: no debe salir del equipo ni subirse al repositorio.
+Las observaciones de las apps con accesibilidad, lectura de notificaciones o administración en uso, las que las instalaron y las que se pidan. Son 60 como máximo; si hay más, no se exporta nada. De las demás, solo cuántas son, y en `sin_leer`, de cuántas no se pudo leer ningún acceso. También el nivel de API, el parche de seguridad, tiempos y memoria. No incluye modelo, número de serie, cuentas ni otro identificador. **Sí muestra nombres de apps de la persona**: no debe salir del equipo ni subirse al repositorio.
 
 Se puede pedir una app concreta con `-e paquetes nombre.del.paquete`.
 
@@ -92,4 +92,6 @@ Son hipótesis para diseñar la prueba, no resultados.
 
 - **TRO-01:** automatización y asistencia remota instaladas desde un archivo, con lectura de notificaciones.
 - **ESP-02:** agentes de empresa instalados a mano, que no muestran icono.
+- **TRO-02:** lo mismo que TRO-01, y además apps de mensajes y relojes instalados desde un archivo.
+- **ACC-02:** apps instaladas por ADB, y herramientas de desarrollo.
 - **ACC-01:** muchas apps útiles de Play. Al ser informativa, importa sobre todo cuántas veces aparece por teléfono.

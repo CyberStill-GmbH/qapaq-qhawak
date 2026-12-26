@@ -4,7 +4,7 @@
 
 ## Contexto
 
-ESP-02, TRO-01 y ACC-01 describen combinaciones que también usan apps legítimas. No deben llegar al público sin medirlas.
+ESP-02, TRO-01, TRO-02, ACC-01 y ACC-02 describen combinaciones que también usan apps legítimas. No deben llegar al público sin medirlas.
 
 ## Decisión
 
