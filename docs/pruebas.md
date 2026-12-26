@@ -3,10 +3,11 @@
 ## Pruebas en el equipo de compilación
 
 ```sh
+cargo fmt --manifest-path nucleo/Cargo.toml --all -- --check
 cargo test --locked --manifest-path nucleo/Cargo.toml
 cargo clippy --locked --manifest-path nucleo/Cargo.toml --workspace --all-targets -- -D warnings
 python3 scripts/comprobar_dependencias.py
-./gradlew :android:app:assemblePersonalDebug :android:app:assembleGestionadaDebug :android:app:assemblePersonalDebugAndroidTest :android:core:diseno:verifyPaparazziDebug :android:app:lintPersonalDebug :android:app:lintGestionadaDebug
+./gradlew :android:app:assemblePersonalDebug :android:app:assembleGestionadaDebug :android:app:assemblePersonalDebugAndroidTest :android:core:diseno:verifyPaparazziDebug :android:core:navegacion:testDebugUnitTest :android:app:lintPersonalDebug :android:app:lintGestionadaDebug
 python3 scripts/comprobar_manifiesto.py
 ```
 

@@ -52,7 +52,7 @@ Estos puntos no bloquean la fase 2, pero las pantallas futuras los van a necesit
 - `PestanasSubrayadas` con subrayado y toque.
 - `CampoTexto` con tokens de superficie de campo, iconos y visibilidad de contraseña.
 - Movimiento de 150–300 ms y respeto de «quitar animaciones».
-- Uso de `fondoAlerta` en P11. `FLAG_SECURE` ya está en `MainActivity`.
+- Uso de `fondoAlerta` en P11. `FLAG_SECURE` se activa al entrar en P04, P11 y P13.
 
 ## Navegación y flujo de entrada
 

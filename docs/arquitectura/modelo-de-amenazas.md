@@ -13,7 +13,7 @@ Alcance: la app Android en el teléfono. No hay portal ni backend en esta etapa.
 | STRIDE | Escenario | Mitigación actual o prevista |
 |---|---|---|
 | Spoofing | App maliciosa local suplanta un paquete conocido | Coincidencia exacta de paquete; Qhawak propia exige también el certificado de firma. El catálogo no autentica al editor. |
-| Tampering | Teléfono vigilado altera lecturas o superpone la UI | Lecturas incompletas se muestran como no comprobables. La actividad usa `FLAG_SECURE` y rechaza toques cuando la ventana está cubierta. |
+| Tampering | Teléfono vigilado altera lecturas o superpone la UI | Lecturas incompletas se muestran como no comprobables. `FLAG_SECURE` se activa en P04, P11 y P13, también en diálogos. La actividad rechaza toques cuando la ventana está cubierta. |
 | Repudiation | No queda rastro de una revisión | La última revisión se guarda en el dispositivo. No hay telemetría. |
 | Information disclosure | Robo del equipo o copia entre dispositivos | `allowBackup=false` y reglas de extracción que excluyen todo. Inventario completo nunca se envía. |
 | Denial of service | Revisión concurrente o proceso muerto | Una sola revisión a la vez; el estado se restaura desde el almacén local. |
