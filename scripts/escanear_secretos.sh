@@ -7,13 +7,18 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*'
 echo "Ramas remotas:"
-git branch -r
+git for-each-ref --format='%(refname:short)' refs/remotes/origin
 REMOTOS="$(git rev-list --remotes=origin --count)"
 TODOS="$(git rev-list --all --count)"
+FALTAN="$(git rev-list --remotes=origin --not --all --count)"
 echo "Commits alcanzables desde origin: ${REMOTOS}"
 echo "Commits alcanzables desde todas las refs: ${TODOS}"
-if [[ "$REMOTOS" -ne "$TODOS" ]]; then
-  echo "El historial local no coincide con todas las ramas remotas"
+if [[ "$FALTAN" -ne 0 ]]; then
+  echo "Faltan ${FALTAN} commits de las ramas remotas en el historial local"
+  exit 1
+fi
+if [[ "$TODOS" -lt "$REMOTOS" ]]; then
+  echo "El historial local no contiene todos los commits de las ramas remotas"
   exit 1
 fi
 curl -fsSL -o "$TMP/$ARCHIVO" "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/${ARCHIVO}"
@@ -32,7 +37,11 @@ if [[ -z "$ESCANEADOS" ]]; then
   exit 1
 fi
 echo "Gitleaks recorrió ${ESCANEADOS} commits"
-if [[ "$ESCANEADOS" -ne "$REMOTOS" ]]; then
+if [[ "$ESCANEADOS" -ne "$TODOS" ]]; then
+  echo "Gitleaks no recorrió todos los commits del historial local"
+  exit 1
+fi
+if [[ "$ESCANEADOS" -lt "$REMOTOS" ]]; then
   echo "Gitleaks no recorrió todos los commits de las ramas remotas"
   exit 1
 fi

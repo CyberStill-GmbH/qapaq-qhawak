@@ -25,7 +25,7 @@ Paparazzi compara las previas de botones y tarjetas en `android/core/diseno`. El
 
 `allowBackup=false`. `dataExtractionRules` excluye `root`, `file`, `database`, `sharedpref` y `external` en copia en la nube y en transferencia entre dispositivos. `fullBackupContent` excluye los mismos dominios.
 
-Gitleaks 8.30.1 recorre todo el historial. El script trae todas las ramas de `origin`, exige que el número de commits escaneados coincida con `git rev-list --remotes=origin` y comprueba el sha256 `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb` del archivo `gitleaks_8.30.1_linux_x64.tar.gz`. Si hay un hallazgo, CI informa regla, archivo, línea y commit, sin el valor.
+Gitleaks 8.30.1 recorre todo el historial. El script trae todas las ramas de `origin`, exige que ningún commit de esas ramas falte en el historial local y que el número de commits escaneados coincida con `git rev-list --all`. En un evento `pull_request`, ese total puede incluir el commit de merge de la PR, además de todos los commits de las ramas remotas. El script comprueba el sha256 `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb` del archivo `gitleaks_8.30.1_linux_x64.tar.gz`. Si hay un hallazgo, CI informa regla, archivo, línea y commit, sin el valor.
 
 `RUSTSEC-2026-0374` afecta a `basic-toml` 0.1.10. `cargo tree -i basic-toml` lo muestra bajo `askama_derive`, proc-macro de `uniffi_bindgen`. La excepción está solo para ese aviso en `.cargo/audit.toml` y `nucleo/.cargo/audit.toml`, con revisión prevista el 2027-03-26.
 
