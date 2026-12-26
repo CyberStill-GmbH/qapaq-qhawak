@@ -11,6 +11,8 @@ lab=pe.qapaq.qhawak.laboratorio
 app=pe.qapaq.qhawak.sintetica
 medicion=$resultados/medicion.jsonl
 fallos=0
+# Dice si lo que falló fue el sistema del emulador.
+trap 'adb logcat -b crash -d > "$resultados/fallos-del-sistema.txt" 2>&1 || true' EXIT
 
 if [[ $(adb shell getprop ro.kernel.qemu | tr -d '\r') != 1 && $(adb shell getprop ro.boot.qemu | tr -d '\r') != 1 ]]; then
     echo 'Esto no es un emulador'
@@ -73,10 +75,7 @@ fi
 for apk in laboratorio-debug app-sintetica-debug; do
     for intento in 1 2 3 4 5; do
         adb install -t -r "$apks/$apk.apk" && break
-        if ((intento == 5)); then
-            adb logcat -b crash -d | tail -n 80
-            exit 1
-        fi
+        ((intento < 5)) || exit 1
         sleep 20
     done
 done
@@ -223,7 +222,10 @@ if adb install -t -r "$apks/hostil-biblioteca.apk"; then
     sleep 3
     adb shell settings put secure enabled_accessibility_services "$nombre/pe.qapaq.biblioteca.Nada"
     exportar
-    adb shell settings get secure enabled_accessibility_services
+    cp "$medicion" "$resultados/medicion-biblioteca.jsonl"
+    adb shell dumpsys package "$nombre" > "$resultados/biblioteca.txt"
+    # Si Android no la describe, su versión no se puede leer: solo así se prueba lo que interesa.
+    echo "nota   version_codigo = $(dato "$nombre" version_codigo)"
     espera 'biblioteca: no desaparece' "$(jq -r 'select(.paquete // "" | startswith("pe.qapaq.biblioteca")) | .paquete' "$medicion")" "$nombre"
     adb shell settings delete secure enabled_accessibility_services
     sleep 3
