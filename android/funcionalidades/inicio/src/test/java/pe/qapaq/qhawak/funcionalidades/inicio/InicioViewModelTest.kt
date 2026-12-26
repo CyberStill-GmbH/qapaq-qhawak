@@ -81,6 +81,24 @@ class InicioViewModelTest {
     }
 
     @Test
+    fun cancelarLaPrimeraRevisionDejaInicioSinResultadoInventado() = runTest(dispatcher) {
+        val vm = modelo(
+            recolectar = {
+                delay(1_000)
+                observacion()
+            },
+        )
+        advanceUntilIdle()
+        vm.revisar()
+        dispatcher.scheduler.runCurrent()
+        assertEquals(true, vm.estado.value.primeraRevision)
+        vm.cancelar()
+        advanceUntilIdle()
+        assertEquals(false, vm.estado.value.cargando)
+        assertEquals(null, vm.estado.value.resumen)
+    }
+
+    @Test
     fun revisionCorrectaGuardaElResumenDelNucleo() = runTest(dispatcher) {
         var guardado: ResumenPuente? = null
         val vm = modelo(guardar = { resumen, _ -> guardado = resumen })

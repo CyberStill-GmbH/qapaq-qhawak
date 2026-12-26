@@ -4,8 +4,11 @@ mod conversion;
 
 use std::sync::Mutex;
 
+use std::sync::atomic::{AtomicU8, Ordering};
+
 use aplicacion::{
-    ejecutar_revision, obtener_resumen, ErrorAplicacion, Reloj, RepositorioHallazgos,
+    ejecutar_revision_con, obtener_resumen, ErrorAplicacion, EtapaRevision, MotorDeteccionActual,
+    ObservadorEtapa, Reloj, RepositorioHallazgos,
 };
 use dominio::Hallazgo;
 
@@ -45,6 +48,15 @@ impl Reloj for RelojSistema {
 }
 
 static REPO: Mutex<RepoMemoria> = Mutex::new(RepoMemoria { datos: None });
+static ETAPA: AtomicU8 = AtomicU8::new(0);
+
+struct ObservadorAtomico;
+
+impl ObservadorEtapa for ObservadorAtomico {
+    fn etapa(&self, etapa: EtapaRevision) {
+        ETAPA.store(etapa.codigo(), Ordering::SeqCst);
+    }
+}
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum ErrorPuente {
@@ -72,8 +84,23 @@ pub fn ejecutar_revision_ffi(observacion: ObservacionFfi) -> Result<ResumenFfi, 
         .hacia_dominio()
         .map_err(|mensaje| ErrorPuente::Fallo { mensaje })?;
     let mut repo = bloquear_repo()?;
-    let resultado = ejecutar_revision(observacion, &mut *repo, &RelojSistema)?;
-    Ok(ResumenFfi::desde(&resultado.resumen))
+    ETAPA.store(EtapaRevision::Evaluando.codigo(), Ordering::SeqCst);
+    let resultado = ejecutar_revision_con(
+        observacion,
+        &mut *repo,
+        &RelojSistema,
+        &MotorDeteccionActual,
+        &ObservadorAtomico,
+    );
+    if resultado.is_err() {
+        ETAPA.store(EtapaRevision::Inactiva.codigo(), Ordering::SeqCst);
+    }
+    Ok(ResumenFfi::desde(&resultado?.resumen))
+}
+
+#[uniffi::export]
+pub fn etapa_revision_ffi() -> u8 {
+    ETAPA.load(Ordering::SeqCst)
 }
 
 #[uniffi::export]

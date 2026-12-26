@@ -47,27 +47,67 @@ pub struct ResultadoRevision {
     pub resumen: ResumenRevision,
 }
 
+/// Etapas reales de `EjecutarRevision`. El núcleo no informa total ni avance numérico.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EtapaRevision {
+    Inactiva,
+    Evaluando,
+    Guardando,
+    Terminada,
+}
+
+impl EtapaRevision {
+    pub fn codigo(self) -> u8 {
+        match self {
+            Self::Inactiva => 0,
+            Self::Evaluando => 1,
+            Self::Guardando => 2,
+            Self::Terminada => 3,
+        }
+    }
+}
+
+pub trait ObservadorEtapa {
+    fn etapa(&self, etapa: EtapaRevision);
+}
+
+pub struct SinObservador;
+
+impl ObservadorEtapa for SinObservador {
+    fn etapa(&self, _etapa: EtapaRevision) {}
+}
+
 pub fn ejecutar_revision<R: RepositorioHallazgos, C: Reloj>(
     observacion: ObservacionDispositivo,
     repo: &mut R,
     reloj: &C,
 ) -> Result<ResultadoRevision, ErrorAplicacion> {
-    ejecutar_revision_con(observacion, repo, reloj, &MotorDeteccionActual)
+    ejecutar_revision_con(observacion, repo, reloj, &MotorDeteccionActual, &SinObservador)
 }
 
-pub fn ejecutar_revision_con<R: RepositorioHallazgos, C: Reloj, M: MotorDeteccion>(
+pub fn ejecutar_revision_con<R, C, M, O>(
     observacion: ObservacionDispositivo,
     repo: &mut R,
     reloj: &C,
     motor: &M,
-) -> Result<ResultadoRevision, ErrorAplicacion> {
+    observador: &O,
+) -> Result<ResultadoRevision, ErrorAplicacion>
+where
+    R: RepositorioHallazgos,
+    C: Reloj,
+    M: MotorDeteccion,
+    O: ObservadorEtapa,
+{
     if observacion.instante_epoch_ms <= 0 {
         return Err(ErrorAplicacion::Dominio(ErrorDominio::RelojInvalido));
     }
     let _ = reloj.ahora_epoch_ms();
+    observador.etapa(EtapaRevision::Evaluando);
     let hallazgos = motor.evaluar(&observacion)?;
+    observador.etapa(EtapaRevision::Guardando);
     repo.guardar(observacion.instante_epoch_ms, &hallazgos)?;
     let resumen = construir_resumen(observacion.instante_epoch_ms, &hallazgos, false);
+    observador.etapa(EtapaRevision::Terminada);
     Ok(ResultadoRevision { hallazgos, resumen })
 }
 
@@ -157,5 +197,33 @@ mod tests {
         assert_eq!(actuales, dominio);
         assert!(actuales.iter().any(|h| h.id == "depuracion-usb"));
         assert!(actuales.iter().all(|h| !h.abre_alerta_espia));
+    }
+
+    #[test]
+    fn ejecutar_revision_informa_evaluar_guardar_y_terminar() {
+        struct Registro(std::cell::RefCell<Vec<EtapaRevision>>);
+        impl ObservadorEtapa for Registro {
+            fn etapa(&self, etapa: EtapaRevision) {
+                self.0.borrow_mut().push(etapa);
+            }
+        }
+        let mut repo = RepoMemoria { datos: None };
+        let registro = Registro(std::cell::RefCell::new(Vec::new()));
+        ejecutar_revision_con(
+            observacion(),
+            &mut repo,
+            &RelojFijo,
+            &MotorDeteccionActual,
+            &registro,
+        )
+        .expect("revision");
+        assert_eq!(
+            registro.0.into_inner(),
+            vec![
+                EtapaRevision::Evaluando,
+                EtapaRevision::Guardando,
+                EtapaRevision::Terminada
+            ]
+        );
     }
 }

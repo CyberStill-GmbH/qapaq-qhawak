@@ -81,7 +81,7 @@ Inicio usa `margen`, `entreTarjetas` y `logoFinancieraAlto`. La campana y el atr
 
 ## Movimiento
 
-`MovimientoQhawak` declara 150 ms, 220 ms y 300 ms. Ningún composable lee esas constantes. No hay código que consulte la opción del sistema de quitar animaciones.
+`MovimientoQhawak` declara rápido 150 ms, normal 220 ms y amplio 300 ms. `CurvaQhawak` usa las curvas de Material 3. Las transiciones, los botones y los conteos leen esas duraciones. Si la escala de animación del sistema es 0, el cambio es inmediato. El detalle está en [movimiento.md](movimiento.md).
 
 ## Componentes
 

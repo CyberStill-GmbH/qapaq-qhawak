@@ -100,8 +100,10 @@ class RecolectorObservacion(context: Context) {
         else pm.getInstallerPackageName(paquete)
     }
 
-    private fun etiqueta(info: ApplicationInfo): String =
-        consultar { info.loadLabel(pm).toString() } ?: info.packageName
+    private fun etiqueta(info: ApplicationInfo): String {
+        val cruda = consultar { info.loadLabel(pm).toString() } ?: info.packageName
+        return sanitizarNombreApp(cruda, info.packageName)
+    }
 
     @Suppress("DEPRECATION")
     private fun huella(paquete: String): String? = consultar {
