@@ -39,7 +39,7 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | El orden de reglas, señales y archivos no cambia el resultado | `el_orden_no_influye`, `compilar_es_reproducible`, `el_informe_coincide_con_el_ejemplo_del_contrato` |
 | Lo no comprobable no reduce la gravedad ni parece limpio | `lo_no_comprobable_nunca_tranquiliza`, `sin_datos_el_resultado_es_incompleto_y_conserva_la_gravedad` |
 | Una exclusión sin comprobar no descarta ni oculta | `una_exclusion_sin_comprobar_impide_ocultar_otra_regla` |
-| Un dato que falta no lleva a una guía menos prudente | `un_espionaje_sin_comprobar_no_deja_una_guia_menos_prudente`, `lo_no_comprobable_nunca_tranquiliza` |
+| Un dato que falta no lleva a una guía menos prudente | `un_espionaje_sin_comprobar_no_deja_una_guia_menos_prudente`, `una_tienda_sin_comprobar_no_da_una_guia_menos_prudente`, `lo_no_comprobable_nunca_tranquiliza` |
 | Ninguna regla oculta otra más grave, más prudente o de espionaje | `una_regla_no_oculta_otra_mas_grave_mas_prudente_o_de_espionaje`, `la_sustitucion_nunca_deja_el_resultado_vacio` |
 | Sin reglas o con exclusiones no se dice «sin coincidencias» | `sin_reglas_o_con_exclusiones_no_dice_sin_coincidencias` |
 | Cada resultado se explica con señales reales | `cada_resultado_se_explica` |

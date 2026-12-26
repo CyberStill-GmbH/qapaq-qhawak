@@ -34,6 +34,8 @@ jobs:
       - name: Clippy
         run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
       - name: Pruebas
+        env:
+          PROPTEST_CASES: '10000'
         run: cargo test --locked --workspace --all-features
       - name: El motor del teléfono no incluye el lector de YAML
         run: |

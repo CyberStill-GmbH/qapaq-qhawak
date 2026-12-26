@@ -829,3 +829,27 @@ fn esp_01_activa() -> Regla {
     regla.estado = Estado::Activa;
     regla
 }
+
+/// Caso hallado por la prueba de propiedades en el CI: perder la lectura de la tienda cambiaba la guía prudente por
+/// «cortar la conexión», que no dice que no se desinstale.
+#[test]
+fn una_tienda_sin_comprobar_no_da_una_guia_menos_prudente() {
+    let mut troyano = rebajable();
+    troyano.clasificacion = Clasificacion::TroyanoBancario;
+    troyano.guia = Guia::CortarConexionYLlamarAlBanco;
+    let conjunto = ConjuntoReglas::nuevo(1, Canal::Laboratorio, vec![troyano]).unwrap();
+    let mut senales = presentes(&["accesibilidad.activo", "app.instalador_fuera_de_play"]);
+    let tienda = IdSenal::desde_nombre("app.tienda_verificada").unwrap();
+    for (valor, guia) in [
+        (Lectura::Ausente, Guia::CortarConexionYLlamarAlBanco),
+        (Lectura::Presente(()), Guia::Prudente),
+        (
+            Lectura::NoComprobable(dominio::Motivo::ErrorLectura),
+            Guia::Prudente,
+        ),
+    ] {
+        senales.fijar(tienda, valor);
+        let r = conjunto.evaluar(Ambito::App, &senales);
+        assert_eq!(r.hallazgos[0].guia, guia, "{valor:?}");
+    }
+}

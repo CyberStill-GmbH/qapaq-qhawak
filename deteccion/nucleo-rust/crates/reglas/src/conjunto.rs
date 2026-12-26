@@ -254,6 +254,7 @@ fn evaluar_regla(regla: &Regla, senales: &Senales, resultado: &mut ResultadoRegl
     }
     // Solo una tienda comprobada rebaja la regla, y nunca la descarta. La regla rebajada no oculta a otras.
     const TIENDA: IdSenal = IdSenal::Rasgo(Rasgo::TiendaVerificada);
+    let mut guia_sin_rebaja = regla.guia;
     let rebaja = regla
         .tienda_verificada
         .as_ref()
@@ -268,13 +269,15 @@ fn evaluar_regla(regla: &Regla, senales: &Senales, resultado: &mut ResultadoRegl
                     senal: TIENDA,
                     motivo,
                 });
+                // Con la tienda comprobada, la guía sería la prudente: no saberlo no puede dar una menos prudente.
+                guia_sin_rebaja = guia_sin_rebaja.combinar(Guia::Prudente);
                 false
             }
             Lectura::Ausente => false,
         });
     let (clasificacion, guia) = match rebaja {
         Some(_) => (Clasificacion::Revisar, Guia::Prudente),
-        None => (regla.clasificacion, regla.guia),
+        None => (regla.clasificacion, guia_sin_rebaja),
     };
     let gravedad = rebaja.map_or(regla.gravedad, |r| r.gravedad);
     let experimental = regla.estado == Estado::Experimental;
