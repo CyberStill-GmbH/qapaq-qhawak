@@ -5,40 +5,21 @@ public fun paquetesDeAjuste(texto: String?): Set<String> =
     texto.orEmpty().split(':').map { it.substringBefore('/').trim() }.filter(::esPaquete).toSet()
 
 /**
- * Cruza las dos fuentes que ofrece Android sobre los servicios de accesibilidad.
+ * Estado de un acceso que Android guarda en una lista de apps autorizadas: accesibilidad, lectura de notificaciones y
+ * administración.
  *
- * La lista de servicios en marcha puede omitir alguno: Android 8 no devuelve los que no declaran su tipo de
- * respuesta, y una automatización de pruebas la deja vacía. Por eso un servicio autorizado que no aparece en ella
- * no cuenta como inactivo.
+ * Autorizar y activar es lo mismo, porque Android enlaza el servicio o da de alta al administrador en cuanto se
+ * autoriza. [enMarcha] añade los que Android dice tener enlazados. Que falte uno en ella no prueba nada: Android 8 a 13
+ * omite los servicios de accesibilidad que no declaran su tipo de respuesta, y una app podría esconderse así.
  */
-public fun estadoAccesibilidad(
+public fun estadoPorLista(
     paquete: String,
     declarado: Valor,
     autorizados: Lectura<Set<String>>,
-    enMarcha: Lectura<Set<String>>,
+    enMarcha: Lectura<Set<String>> = Lectura.Ausente,
 ): EstadoCapacidad {
-    val activo = enMarcha is Lectura.Presente && paquete in enMarcha.valor
-    val concedido = if (activo) valor(true) else pertenencia(paquete, autorizados)
-    return EstadoCapacidad(
-        declarado = if (concedido is Lectura.Presente) valor(true) else declarado,
-        concedido = concedido,
-        activo = when {
-            activo -> valor(true)
-            // Sin autorización, Android no lo enlaza.
-            concedido is Lectura.Ausente -> Lectura.Ausente
-            concedido is Lectura.NoComprobable -> concedido
-            enMarcha is Lectura.NoComprobable -> enMarcha
-            else -> Lectura.NoComprobable(Motivo.RESTRINGIDO_POR_SISTEMA)
-        },
-    )
-}
-
-/**
- * Para la lectura de notificaciones y la administración, autorizar y activar es lo mismo: Android enlaza el servicio
- * o da de alta al administrador en cuanto se autoriza.
- */
-public fun estadoPorLista(paquete: String, declarado: Valor, autorizados: Lectura<Set<String>>): EstadoCapacidad {
-    val concedido = pertenencia(paquete, autorizados)
+    val vista = enMarcha is Lectura.Presente && paquete in enMarcha.valor
+    val concedido = if (vista) valor(true) else pertenencia(paquete, autorizados)
     return EstadoCapacidad(
         declarado = if (concedido is Lectura.Presente) valor(true) else declarado,
         concedido = concedido,

@@ -20,7 +20,6 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.Origen
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Rasgo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Valor
 import pe.qapaq.qhawak.deteccion.recolector.modelo.esPaquete
-import pe.qapaq.qhawak.deteccion.recolector.modelo.estadoAccesibilidad
 import pe.qapaq.qhawak.deteccion.recolector.modelo.estadoPorLista
 import pe.qapaq.qhawak.deteccion.recolector.modelo.estadoSinActividad
 import pe.qapaq.qhawak.deteccion.recolector.modelo.gestionadaPorMdm
@@ -159,7 +158,7 @@ internal class LectorDeApp(
 
         return Capacidad.entries.associateWith { capacidad ->
             when (capacidad) {
-                Capacidad.ACCESIBILIDAD -> estadoAccesibilidad(
+                Capacidad.ACCESIBILIDAD -> estadoPorLista(
                     paquete,
                     servicios.contiene(permission.BIND_ACCESSIBILITY_SERVICE),
                     estado.accesibilidadAutorizada,

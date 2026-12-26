@@ -10,7 +10,6 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.EstadoCapacidad
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Motivo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.esPaquete
-import pe.qapaq.qhawak.deteccion.recolector.modelo.estadoAccesibilidad
 import pe.qapaq.qhawak.deteccion.recolector.modelo.estadoPorLista
 import pe.qapaq.qhawak.deteccion.recolector.modelo.estadoSinActividad
 import pe.qapaq.qhawak.deteccion.recolector.modelo.gestionadaPorMdm
@@ -27,23 +26,20 @@ class AccesosTest {
     private val sin = Lectura.Presente(emptySet<String>())
 
     @Test
-    fun `un servicio de accesibilidad en marcha esta activo aunque falle la otra lectura`() {
+    fun `basta con que una de las dos fuentes lo muestre`() {
+        for (enMarcha in listOf(con, sin, fallo)) {
+            assertEquals(EstadoCapacidad(si, si, si), estadoPorLista(APP, si, con, enMarcha))
+        }
         for (autorizados in listOf(con, sin, fallo)) {
-            assertEquals(EstadoCapacidad(si, si, si), estadoAccesibilidad(APP, fallo, autorizados, con))
+            assertEquals(EstadoCapacidad(si, si, si), estadoPorLista(APP, fallo, autorizados, con))
         }
     }
 
     @Test
-    fun `autorizado y ausente de la lista en marcha no cuenta como inactivo`() {
-        assertEquals(EstadoCapacidad(si, si, restringido), estadoAccesibilidad(APP, si, con, sin))
-        assertEquals(EstadoCapacidad(si, si, fallo), estadoAccesibilidad(APP, si, con, fallo))
-    }
-
-    @Test
     fun `solo la falta de autorizacion prueba que esta inactivo`() {
-        assertEquals(EstadoCapacidad(si, no, no), estadoAccesibilidad(APP, si, sin, sin))
-        assertEquals(EstadoCapacidad(si, no, no), estadoAccesibilidad(APP, si, sin, fallo))
-        assertEquals(EstadoCapacidad(si, fallo, fallo), estadoAccesibilidad(APP, si, fallo, sin))
+        assertEquals(EstadoCapacidad(si, no, no), estadoPorLista(APP, si, sin, sin))
+        assertEquals(EstadoCapacidad(si, no, no), estadoPorLista(APP, si, sin, fallo))
+        assertEquals(EstadoCapacidad(si, fallo, fallo), estadoPorLista(APP, si, fallo, sin))
     }
 
     @Test

@@ -54,9 +54,9 @@ class ExportarMedicion : Instrumentation() {
     private fun exportar(): String {
         val archivo = File(targetContext.filesDir, "medicion.jsonl")
         archivo.delete()
-        val memoriaAntes = Debug.getPss()
+        val antes = memoria()
         val primera = Pasada()
-        val memoriaDespues = Debug.getPss()
+        val despues = memoria()
         val siguientes = List(REPETICIONES) { Pasada().total }
         if (primera.final != Final.COMPLETA) return "Falló: la recolección no terminó"
 
@@ -71,7 +71,8 @@ class ExportarMedicion : Instrumentation() {
             """"ms_primera":${primera.total},"ms_siguientes":$siguientes,""" +
             """"ms_app_mediana":${tiempos[tiempos.size / 2]},"ms_app_p95":${tiempos[tiempos.size * 95 / 100]},""" +
             """"ms_app_maximo":${tiempos.last()},"kb_monticulo_maximo":${primera.monticuloKb},""" +
-            """"kb_pss_antes":$memoriaAntes,"kb_pss_despues":$memoriaDespues}"""
+            """"kb_pss":[${antes.totalPss},${despues.totalPss}],""" +
+            """"kb_propios":[${antes.totalPrivateDirty},${despues.totalPrivateDirty}]}"""
         val lineas = listOf(medicion, escribirObservacionDispositivo(primera.telefono)) +
             elegidas.map(::escribirObservacionApp)
         archivo.writeText(lineas.joinToString("\n", postfix = "\n"))
@@ -111,6 +112,9 @@ class ExportarMedicion : Instrumentation() {
             .any { capacidades.getValue(it).activo !is Lectura.Ausente }
 
     private fun Lectura<String>.dato(): String? = (this as? Lectura.Presente)?.valor
+
+    /** El PSS incluye los recursos de otras apps, que Android puede soltar. Los propios no. */
+    private fun memoria() = Debug.MemoryInfo().also(Debug::getMemoryInfo)
 
     private fun esEmulador() = Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish"
 

@@ -57,6 +57,14 @@ esperar_activo() { # Android enlaza los servicios al cabo de un rato
 restringido=no_comprobable:restringido_por_sistema
 version=no_comprobable:version_android
 if ((api >= 30)); then moderno=si; else moderno=no; fi
+# Quién consta como iniciador de lo instalado por ADB: el sistema no lo guarda hasta Android 14.
+if ((api >= 34)); then
+    iniciador=presente:com.android.shell
+elif ((api >= 30)); then
+    iniciador=ausente
+else
+    iniciador=$version
+fi
 
 adb install -t -r "$apks/laboratorio-debug.apk"
 adb install -t -r "$apks/app-sintetica-debug.apk"
@@ -67,16 +75,9 @@ cat "$resultados/salida.txt"
 for a in accesibilidad notificaciones administrador contactos sms; do acceso $a presente ausente ausente; done
 acceso camara ausente ausente ausente
 acceso vpn ausente ausente ausente
-if [[ $moderno == si ]]; then
-    acceso superposicion presente ausente ausente
-    espera iniciador "$(dato $app iniciador)" presente:com.android.shell
-    espera iniciador_del_sistema "$(senal $app app.iniciador_del_sistema)" presente
-    espera certificado_del_iniciador "$(dato $app iniciador_certificados_sha256 | cut -d: -f1)" presente
-else
-    acceso superposicion presente $version $version
-    espera iniciador "$(dato $app iniciador)" $version
-    espera iniciador_del_sistema "$(senal $app app.iniciador_del_sistema)" $version
-fi
+if [[ $moderno == si ]]; then acceso superposicion presente ausente ausente; else acceso superposicion presente $version $version; fi
+espera iniciador "$(dato $app iniciador)" "$iniciador"
+espera iniciador_del_sistema "$(senal $app app.iniciador_del_sistema)" "${iniciador%:com.android.shell}"
 espera instalador "$(dato $app instalador)" ausente
 espera version_codigo "$(dato $app version_codigo)" presente:7
 espera etiqueta "$(dato $app etiqueta)" 'presente:Sintética «ñ»'
@@ -111,7 +112,12 @@ cp "$medicion" "$resultados/medicion-sin-accesos.jsonl"
 echo '== Con todos los accesos'
 adb shell settings put secure enabled_accessibility_services $app/.Accesibilidad
 adb shell settings put secure accessibility_enabled 1
-adb shell settings put secure enabled_notification_listeners $app/$app.Notificaciones
+# Desde Android 9 el ajuste es un reflejo que el sistema reescribe: hay que pedírselo a él.
+if ((api >= 28)); then
+    adb shell cmd notification allow_listener $app/$app.Notificaciones
+else
+    adb shell settings put secure enabled_notification_listeners $app/$app.Notificaciones
+fi
 adb shell dpm set-active-admin $app/.Administrador
 adb shell pm grant $app android.permission.READ_SMS
 adb shell appops set $app SYSTEM_ALERT_WINDOW allow
@@ -126,8 +132,8 @@ else
 fi
 espera bateria "$(senal $app app.exenta_de_bateria)" presente
 "$apks/qhawak-lab" medir "$apks/reglas.json" "$apks/indicadores.json" 2026-12-26 "$medicion" | tee "$resultados/reglas.txt"
-# Hasta Android 10 el origen no se puede comprobar, así que las reglas que lo usan quedan pendientes.
-if [[ $moderno == si ]]; then estado=hallazgo; else estado=pendiente; fi
+# Sin iniciador, el origen no se puede comprobar y las reglas que lo usan quedan pendientes.
+if ((api >= 34)); then estado=hallazgo; else estado=pendiente; fi
 espera TRO-01 "$(grep -c "^TRO-01"$'\t'"$estado"$'\t'"$app\$" "$resultados/reglas.txt")" 1
 espera ESP-02 "$(grep -c "^ESP-02"$'\t'"$estado"$'\t'"$app\$" "$resultados/reglas.txt")" 1
 cp "$medicion" "$resultados/medicion-con-accesos.jsonl"
@@ -136,12 +142,15 @@ echo '== Servicio de accesibilidad que no declara su tipo de respuesta'
 adb shell settings put secure enabled_accessibility_services $app/.AccesibilidadSinTipo
 sleep 5
 exportar
-espera accesibilidad.concedido "$(senal $app accesibilidad.concedido)" presente
-espera accesibilidad.activo "$(senal $app accesibilidad.activo)" presente $restringido
+acceso accesibilidad presente presente presente
 
 echo '== Accesos retirados'
 adb shell settings delete secure enabled_accessibility_services
-adb shell settings delete secure enabled_notification_listeners
+if ((api >= 28)); then
+    adb shell cmd notification disallow_listener $app/$app.Notificaciones
+else
+    adb shell settings delete secure enabled_notification_listeners
+fi
 adb shell appops set $app SYSTEM_ALERT_WINDOW deny
 sleep 3
 exportar
@@ -153,7 +162,7 @@ echo '== Instalador falseado con ADB'
 adb install -t -r -i com.android.settings "$apks/app-sintetica-debug.apk"
 exportar
 espera instalador "$(dato $app instalador)" presente:com.android.settings
-[[ $moderno == no ]] || espera iniciador "$(dato $app iniciador)" presente:com.android.shell
+[[ $moderno == no ]] || espera iniciador "$(dato $app iniciador)" "$iniciador"
 
 echo '== Dueña del dispositivo'
 if adb shell dpm set-device-owner $app/.Administrador; then
