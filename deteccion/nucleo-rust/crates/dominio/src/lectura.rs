@@ -13,6 +13,7 @@ enumeracion! {
         Cancelado => "cancelado", "La revisión se canceló antes de leer el dato";
         NoInformada => "no_informada", "La observación no incluye el dato";
         InstaladorNoRegistrado => "instalador_no_registrado", "Android no registra qué app hizo la instalación";
+        CertificadoSinPublicar => "certificado_sin_publicar", "El paquete es de una app conocida, pero la fuente no publica su certificado";
         PrimeraRevision => "primera_revision", "Es la primera revisión y aún no hay con qué comparar";
         RegistroAusente => "registro_ausente", "No hay un registro anterior de esta app";
         RegistroDanado => "registro_danado", "El registro anterior está dañado o no se pudo leer";
@@ -26,6 +27,7 @@ impl Motivo {
             self,
             Self::NoInformada
                 | Self::InstaladorNoRegistrado
+                | Self::CertificadoSinPublicar
                 | Self::PrimeraRevision
                 | Self::RegistroAusente
                 | Self::RegistroDanado

@@ -3,13 +3,13 @@
 use std::fmt;
 
 use aplicacion::EvaluadorReglas;
-use dominio::{IdSenal, Lectura, Motivo, Senales};
+use dominio::{Ambito, IdSenal, Lectura, Motivo, Senales};
 
-use crate::conjunto::ConjuntoReglas;
+use crate::conjunto::{Canal, ConjuntoReglas};
 use crate::error::ErrorRegla;
-use crate::formato::{PruebaTexto, ReglaTexto};
+use crate::formato::{EscenariosTexto, PruebaTexto, ReglaTexto};
 use crate::limites;
-use crate::regla::{Condicion, Regla};
+use crate::regla::{Condicion, Estado, Regla};
 
 /// Bytes de un archivo YAML.
 pub const ARCHIVO_BYTES: usize = 64 * 1024;
@@ -31,6 +31,8 @@ pub enum Causa {
     PruebaInvalida(String),
     /// Una prueba no dio lo esperado.
     PruebaFallida(String),
+    /// Un escenario no dio lo esperado. Incluye el resultado real.
+    EscenarioFallido(&'static str, &'static str),
 }
 
 /// Fallo al compilar.
@@ -55,15 +57,20 @@ impl fmt::Display for ErrorCompilacion {
             Causa::FaltaCaso(caso) => write!(f, "falta una prueba con caso «{caso}»"),
             Causa::PruebaInvalida(nombre) => write!(f, "prueba mal escrita: {nombre}"),
             Causa::PruebaFallida(nombre) => write!(f, "prueba fallida: {nombre}"),
+            Causa::EscenarioFallido(nombre, real) => {
+                write!(f, "el escenario {nombre} da «{real}»")
+            }
         }
     }
 }
 
 impl std::error::Error for ErrorCompilacion {}
 
-/// Compila archivos `(nombre, contenido)`. El orden de los archivos no influye en el resultado.
+/// Compila archivos `(nombre, contenido)`. El orden de los archivos no influye en el resultado. Todas las reglas se
+/// validan y se prueban; las experimentales se dejan fuera del canal de publicación.
 pub fn compilar<'a>(
     version: u64,
+    canal: Canal,
     archivos: impl IntoIterator<Item = (&'a str, &'a [u8])>,
 ) -> Result<ConjuntoReglas, ErrorCompilacion> {
     let mut reglas = Vec::new();
@@ -74,10 +81,20 @@ pub fn compilar<'a>(
         })?;
         reglas.push(regla);
     }
-    ConjuntoReglas::nuevo(version, reglas).map_err(|error| ErrorCompilacion {
+    let del_conjunto = |error| ErrorCompilacion {
         archivo: String::new(),
         causa: Causa::Regla(error),
-    })
+    };
+    let completo =
+        ConjuntoReglas::nuevo(version, Canal::Laboratorio, reglas).map_err(del_conjunto)?;
+    if canal == Canal::Laboratorio {
+        return Ok(completo);
+    }
+    let activas = completo
+        .reglas()
+        .iter()
+        .filter(|r| r.estado == Estado::Activa);
+    ConjuntoReglas::nuevo(version, canal, activas.cloned().collect()).map_err(del_conjunto)
 }
 
 fn compilar_archivo(archivo: &str, bytes: &[u8]) -> Result<Regla, Causa> {
@@ -90,9 +107,11 @@ fn compilar_archivo(archivo: &str, bytes: &[u8]) -> Result<Regla, Causa> {
         return Err(Causa::NombreDistinto);
     }
     let pruebas = texto.pruebas.take().unwrap_or_default();
+    let escenarios = texto.escenarios.take();
     let regla = texto.convertir().map_err(Causa::Regla)?;
     regla.validar().map_err(Causa::Regla)?;
     probar(&regla, &pruebas)?;
+    probar_escenarios(&regla, escenarios)?;
     Ok(regla)
 }
 
@@ -105,10 +124,7 @@ fn probar(regla: &Regla, pruebas: &[PruebaTexto]) -> Result<(), Causa> {
     if pruebas.len() > limites::LISTA {
         return Err(Causa::PruebaInvalida("demasiadas pruebas".to_owned()));
     }
-    // Se prueba sola: las sustituciones dependen de otras reglas.
-    let mut sola = regla.clone();
-    sola.sustituye.clear();
-    let conjunto = ConjuntoReglas::nuevo(1, vec![sola]).map_err(Causa::Regla)?;
+    let conjunto = sola(regla)?;
     for prueba in pruebas {
         let invalida = || Causa::PruebaInvalida(prueba.nombre.clone());
         let senales = senales_de_prueba(regla, prueba).ok_or_else(invalida)?;
@@ -123,6 +139,71 @@ fn probar(regla: &Regla, pruebas: &[PruebaTexto]) -> Result<(), Causa> {
         };
         if !esperado {
             return Err(Causa::PruebaFallida(prueba.nombre.clone()));
+        }
+    }
+    Ok(())
+}
+
+/// La regla sin sus sustituciones, que dependen de otras.
+fn sola(regla: &Regla) -> Result<ConjuntoReglas, Causa> {
+    let mut regla = regla.clone();
+    regla.sustituye.clear();
+    ConjuntoReglas::nuevo(1, Canal::Laboratorio, vec![regla]).map_err(Causa::Regla)
+}
+
+/// App oculta e instalada fuera de Play que cumple a la vez ESP-02 y TRO-01.
+const ESPIA_Y_TROYANO: [&str; 6] = [
+    "accesibilidad.activo",
+    "superposicion.declarado",
+    "notificaciones.activo",
+    "sms.concedido",
+    "app.sin_icono_visible",
+    "app.instalador_fuera_de_play",
+];
+
+/// Cada regla de apps declara qué hace ante tres apps de referencia, iguales para todas.
+fn probar_escenarios(regla: &Regla, declarados: Option<EscenariosTexto>) -> Result<(), Causa> {
+    let declarados = match (regla.ambito(), declarados) {
+        (Ambito::App, Some(declarados)) => declarados,
+        (Ambito::App, None) => return Err(Causa::FaltaCaso("escenarios")),
+        (Ambito::Dispositivo, None) => return Ok(()),
+        (Ambito::Dispositivo, Some(_)) => {
+            return Err(Causa::PruebaInvalida("escenarios".to_owned()));
+        }
+    };
+    let conjunto = sola(regla)?;
+    for (nombre, esperado, extra) in [
+        ("espia_y_troyano", declarados.espia_y_troyano, None),
+        (
+            "tienda_fabricante",
+            declarados.tienda_fabricante,
+            Some("app.tienda_verificada"),
+        ),
+        (
+            "supervision_con_accesos",
+            declarados.supervision_con_accesos,
+            Some("identidad.supervision_confirmada"),
+        ),
+    ] {
+        let mut senales = Senales::default();
+        for id in IdSenal::todas() {
+            let texto = id.nombre();
+            let presente = ESPIA_Y_TROYANO.iter().chain(&extra).any(|n| *n == texto);
+            let valor = if presente {
+                Lectura::Presente(())
+            } else {
+                Lectura::Ausente
+            };
+            senales.fijar(id, valor);
+        }
+        let resultado = conjunto.evaluar(Ambito::App, &senales);
+        let real = match resultado.hallazgos.first() {
+            Some(h) if h.rebajado => "rebajada",
+            Some(_) => "detecta",
+            None => "no_aplica",
+        };
+        if esperado != real {
+            return Err(Causa::EscenarioFallido(nombre, real));
         }
     }
     Ok(())
@@ -179,6 +260,7 @@ fn describir_regla(regla: &Regla, texto: &mut String) {
     };
     let filas = [
         ("Versión", regla.version.to_string()),
+        ("Estado", regla.estado.nombre().to_owned()),
         (
             "Clasificación",
             regla.clasificacion.descripcion().to_owned(),
@@ -209,6 +291,14 @@ fn describir_regla(regla: &Regla, texto: &mut String) {
     ));
     for (campo, valor) in filas {
         texto.push_str(&format!("| {campo} | {valor} |\n"));
+    }
+    if let Some(rebaja) = &regla.tienda_verificada {
+        texto.push_str(&format!(
+            "\nDesde una tienda del fabricante verificada pasa a «{}», gravedad {} y guía prudente: {}\n",
+            rebaja.titulo,
+            rebaja.gravedad.nombre(),
+            rebaja.explicacion
+        ));
     }
     texto.push_str("\nFalsos positivos conocidos:\n\n");
     for causa in &regla.falsos_positivos {

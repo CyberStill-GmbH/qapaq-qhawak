@@ -1,6 +1,7 @@
 # Regla sintética para probar el motor. No es una regla de detección y no se distribuye.
 id: PRU-03
 version: 1
+estado: activa
 titulo: Depuración disponible
 clasificacion: configuracion_de_riesgo
 gravedad: media

@@ -1,6 +1,7 @@
 # Regla sintética para probar el motor. No es una regla de detección y no se distribuye.
 id: PRU-02
 version: 1
+estado: activa
 titulo: Servicio de accesibilidad activo
 clasificacion: revisar
 gravedad: media
@@ -21,3 +22,7 @@ pruebas:
   - nombre: lectura fallida
     caso: incompleto
     senales: [{ senal: accesibilidad.activo, estado: no_comprobable }]
+escenarios:
+  espia_y_troyano: detecta
+  tienda_fabricante: detecta
+  supervision_con_accesos: detecta

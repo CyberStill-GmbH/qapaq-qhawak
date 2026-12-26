@@ -14,6 +14,16 @@
     "estado": "presente",
     "valor": "pe.ejemplo.tienda"
   },
+  "iniciador": {
+    "estado": "presente",
+    "valor": "pe.ejemplo.tienda"
+  },
+  "iniciador_certificados_sha256": {
+    "estado": "presente",
+    "valor": [
+      "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+    ]
+  },
   "certificados_sha256": {
     "estado": "presente",
     "valor": [
@@ -221,6 +231,10 @@
     {
       "senal": "app.servicio_en_primer_plano",
       "estado": "ausente"
+    },
+    {
+      "senal": "app.iniciador_del_sistema",
+      "estado": "presente"
     }
   ]
 }

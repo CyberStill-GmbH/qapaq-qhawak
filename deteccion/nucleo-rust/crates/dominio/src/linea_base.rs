@@ -224,6 +224,8 @@ mod tests {
             version_codigo: Lectura::Presente(1),
             etiqueta: Lectura::Ausente,
             instalador: Lectura::Ausente,
+            iniciador: Lectura::NoComprobable(Motivo::NoInformada),
+            iniciador_certificados_sha256: Lectura::NoComprobable(Motivo::NoInformada),
             certificados_sha256: Lectura::Presente(BTreeSet::from([huella])),
             certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),
             senales,
@@ -295,18 +297,5 @@ mod tests {
         let base = RegistroApp::nuevo(&app("a", SI), hoy());
         let sin = base.actualizar(&app("a", Lectura::Ausente), hoy());
         assert_eq!(sin.comparar(&app("a", SI)).permisos_declarados, SI);
-    }
-
-    #[test]
-    fn un_instalador_sin_registrar_no_demuestra_origen() {
-        let mut a = app("a", SI);
-        assert_eq!(
-            a.instalador_fuera_de_play(),
-            Lectura::NoComprobable(Motivo::InstaladorNoRegistrado)
-        );
-        a.instalador = Lectura::Presente(Paquete::nuevo(INSTALADOR_PLAY).unwrap());
-        assert_eq!(a.instalador_fuera_de_play(), Lectura::Ausente);
-        a.instalador = Lectura::Presente(Paquete::nuevo("pe.otra.tienda").unwrap());
-        assert_eq!(a.instalador_fuera_de_play(), SI);
     }
 }

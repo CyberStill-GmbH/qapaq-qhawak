@@ -3,7 +3,8 @@
 use std::collections::BTreeSet;
 
 use dominio::{
-    Ambito, Clasificacion, Confianza, Gravedad, Guia, IdRegla, IdSenal, Lectura, Senales,
+    Ambito, Clasificacion, Confianza, Gravedad, Guia, IdRegla, IdSenal, Identidad, Lectura, Rasgo,
+    Senales,
 };
 
 use crate::error::ErrorRegla;
@@ -77,6 +78,51 @@ impl Condicion {
     }
 }
 
+/// Única regla que puede usar la identidad confirmada de una app de espionaje.
+pub const REGLA_DE_IDENTIDAD: &str = "ESP-01";
+
+const ESPIONAJE: IdSenal = IdSenal::Identidad(Identidad::EspionajeConfirmado);
+const SUPERVISION: IdSenal = IdSenal::Identidad(Identidad::SupervisionConfirmada);
+const FUERA_DE_PLAY: IdSenal = IdSenal::Rasgo(Rasgo::InstaladorFueraDePlay);
+
+/// Madurez de una regla.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Estado {
+    /// Sin medir con apps reales. No se publica.
+    Experimental,
+    /// Aprobada para publicarse.
+    Activa,
+}
+
+impl Estado {
+    /// Nombre estable.
+    pub const fn nombre(self) -> &'static str {
+        match self {
+            Self::Experimental => "experimental",
+            Self::Activa => "activa",
+        }
+    }
+
+    /// Busca por nombre exacto.
+    pub fn desde_nombre(nombre: &str) -> Option<Self> {
+        [Self::Experimental, Self::Activa]
+            .into_iter()
+            .find(|e| e.nombre() == nombre)
+    }
+}
+
+/// Cómo se presenta la regla si la app viene de una tienda verificada. La clasificación pasa a «revisar» y la
+/// guía a la prudente.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rebaja {
+    /// Título.
+    pub titulo: String,
+    /// Explicación.
+    pub explicacion: String,
+    /// Gravedad. No supera la de la regla.
+    pub gravedad: Gravedad,
+}
+
 /// Regla de detección.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Regla {
@@ -84,6 +130,8 @@ pub struct Regla {
     pub id: IdRegla,
     /// Versión, desde 1.
     pub version: u32,
+    /// Madurez.
+    pub estado: Estado,
     /// Título para las personas.
     pub titulo: String,
     /// Qué puede ser.
@@ -106,6 +154,8 @@ pub struct Regla {
     pub salvo: Vec<IdSenal>,
     /// Reglas más generales que dejan de mostrarse si esta se cumple.
     pub sustituye: Vec<IdRegla>,
+    /// Rebaja si la instaló una tienda verificada.
+    pub tienda_verificada: Option<Rebaja>,
 }
 
 impl Regla {
@@ -134,6 +184,8 @@ impl Regla {
         if self.salvo.iter().any(|s| senales.contains(s)) {
             return Err(ErrorRegla::ExclusionContradictoria);
         }
+        self.validar_identidad(&senales)?;
+        self.validar_rebaja(&senales)?;
         if !self.clasificacion.admite(self.guia) {
             return Err(ErrorRegla::GuiaIncompatible);
         }
@@ -147,11 +199,66 @@ impl Regla {
             return Err(ErrorRegla::SinTecnica);
         }
         if self.clasificacion == Clasificacion::SoftwareEspia
+            && !self.es_identidad_confirmada()
             && (ambito != Ambito::App || self.basta_un_acceso(&senales))
         {
             return Err(ErrorRegla::EspionajeSinRespaldo);
         }
         Ok(())
+    }
+
+    /// La evidencia de identidad no es una señal más: cada dato solo sirve para lo que demuestra, y nunca para
+    /// descartar otra regla.
+    fn validar_identidad(&self, senales: &BTreeSet<IdSenal>) -> Result<(), ErrorRegla> {
+        let es_identidad = |s: &IdSenal| matches!(s, IdSenal::Identidad(_));
+        if self.salvo.iter().any(es_identidad) {
+            return Err(ErrorRegla::IdentidadReservada);
+        }
+        let es_la_regla = self.id.texto() == REGLA_DE_IDENTIDAD;
+        if (es_la_regla || senales.contains(&ESPIONAJE))
+            && !(es_la_regla && self.es_identidad_confirmada())
+        {
+            return Err(ErrorRegla::IdentidadReservada);
+        }
+        if senales.contains(&SUPERVISION)
+            && (self.clasificacion != Clasificacion::AppDeSupervision
+                || self.condicion != Condicion::Senal(SUPERVISION))
+        {
+            return Err(ErrorRegla::IdentidadReservada);
+        }
+        let parcial = senales
+            .iter()
+            .any(|s| es_identidad(s) && ![ESPIONAJE, SUPERVISION].contains(s));
+        if parcial && self.clasificacion != Clasificacion::Revisar {
+            return Err(ErrorRegla::IdentidadReservada);
+        }
+        Ok(())
+    }
+
+    /// ESP-01, exactamente: la identidad confirmada como única condición y sin exclusiones.
+    fn es_identidad_confirmada(&self) -> bool {
+        self.id.texto() == REGLA_DE_IDENTIDAD
+            && self.clasificacion == Clasificacion::SoftwareEspia
+            && self.condicion == Condicion::Senal(ESPIONAJE)
+            && self.salvo.is_empty()
+    }
+
+    fn validar_rebaja(&self, senales: &BTreeSet<IdSenal>) -> Result<(), ErrorRegla> {
+        let Some(rebaja) = &self.tienda_verificada else {
+            return Ok(());
+        };
+        let corresponde = matches!(
+            self.clasificacion,
+            Clasificacion::VigilanciaOControlRemoto | Clasificacion::TroyanoBancario
+        ) && senales.contains(&FUERA_DE_PLAY)
+            && rebaja.gravedad <= self.gravedad
+            && texto_valido(&rebaja.titulo, limites::TITULO)
+            && texto_valido(&rebaja.explicacion, limites::TEXTO);
+        if corresponde {
+            Ok(())
+        } else {
+            Err(ErrorRegla::Rebaja)
+        }
     }
 
     fn validar_textos(&self) -> Result<(), ErrorRegla> {
@@ -206,8 +313,8 @@ impl Regla {
     }
 
     /// ¿Puede ocultar a la otra sin rebajar lo que ve la persona? La relación es transitiva, así que comprobar
-    /// cada par basta para cualquier cadena. Solo una app de supervisión, con el mismo respaldo que se exige a
-    /// un espionaje, puede reemplazar a un posible espionaje o a otra de supervisión.
+    /// cada par basta para cualquier cadena. Nadie oculta una identidad confirmada. Solo una app de
+    /// supervisión, con el mismo respaldo que se exige a un espionaje, puede reemplazar a un posible espionaje o a otra de supervisión.
     pub(crate) fn puede_sustituir(&self, otra: &Self) -> bool {
         let delicada = matches!(
             otra.clasificacion,
@@ -215,7 +322,8 @@ impl Regla {
         );
         let respaldada = self.clasificacion == Clasificacion::AppDeSupervision
             && !self.basta_un_acceso(&self.condicion.senales());
-        self.gravedad >= otra.gravedad
+        !otra.es_identidad_confirmada()
+            && self.gravedad >= otra.gravedad
             && self.guia.combinar(otra.guia) == self.guia
             && (!delicada || respaldada)
     }

@@ -4,7 +4,9 @@
 use aplicacion::EvaluadorReglas;
 use dominio::*;
 use proptest::prelude::*;
-use reglas::{Condicion, ConjuntoReglas, Regla, escribir_paquete, leer_paquete};
+use reglas::{
+    Canal, Condicion, ConjuntoReglas, Estado, Rebaja, Regla, escribir_paquete, leer_paquete,
+};
 
 /// Pocas señales, para que las reglas coincidan a menudo.
 fn senal() -> impl Strategy<Value = IdSenal> {
@@ -16,7 +18,8 @@ fn senal() -> impl Strategy<Value = IdSenal> {
         IdSenal::Rasgo(Rasgo::SinIconoVisible),
         IdSenal::Rasgo(Rasgo::AppDelSistema),
         IdSenal::Rasgo(Rasgo::InstaladorFueraDePlay),
-        IdSenal::Rasgo(Rasgo::CambioCertificado),
+        IdSenal::Rasgo(Rasgo::TiendaVerificada),
+        IdSenal::Identidad(Identidad::SoloPaquete),
     ])
 }
 
@@ -58,14 +61,17 @@ prop_compose! {
             (Clasificacion::SoftwareEspia, Guia::PedirAyudaAntesDeDesinstalar),
             (Clasificacion::AppDeSupervision, Guia::PedirAyudaAntesDeDesinstalar),
             (Clasificacion::TroyanoBancario, Guia::CortarConexionYLlamarAlBanco),
+            (Clasificacion::VigilanciaOControlRemoto, Guia::Prudente),
         ]),
         gravedad in prop::sample::select(Gravedad::TODOS),
         confianza in prop::sample::select(Confianza::TODOS),
         sustituye in prop::collection::btree_set(0..numero.max(1), 0..2),
+        rebaja in prop::option::of(Just(Gravedad::Informativa)),
     ) -> Regla {
         Regla {
             id: IdRegla::nuevo(&format!("PRU-{numero:02}")).unwrap(),
             version: 1,
+            estado: Estado::Activa,
             titulo: "Regla".to_owned(),
             clasificacion,
             gravedad,
@@ -79,11 +85,16 @@ prop_compose! {
             // Solo hacia números menores: nunca hay ciclos.
             sustituye: sustituye.into_iter().filter(|&n| n < numero)
                 .map(|n| IdRegla::nuevo(&format!("PRU-{n:02}")).unwrap()).collect(),
+            tienda_verificada: rebaja.map(|gravedad| Rebaja {
+                titulo: "Rebajada".to_owned(),
+                explicacion: "Explicación".to_owned(),
+                gravedad,
+            }),
         }
     }
 }
 
-/// Ocho reglas válidas. Si una exclusión contradice la condición, se quita.
+/// Ocho reglas válidas. Se quita o cambia lo que el validador rechazaría.
 fn reglas() -> impl Strategy<Value = Vec<Regla>> {
     let estrategias: Vec<_> = (0..8usize).map(regla).collect();
     estrategias.prop_map(|mut reglas| {
@@ -91,11 +102,17 @@ fn reglas() -> impl Strategy<Value = Vec<Regla>> {
             if regla.validar().is_err() {
                 regla.salvo.clear();
             }
-        }
-        // Un espionaje sin respaldo pasa a supervisión, que admite la misma guía.
-        for regla in &mut reglas {
             if regla.validar().is_err() {
+                regla.tienda_verificada = None;
+            }
+            // Un espionaje sin respaldo pasa a supervisión, que admite la misma guía.
+            if regla.validar().is_err() && regla.clasificacion == Clasificacion::SoftwareEspia {
                 regla.clasificacion = Clasificacion::AppDeSupervision;
+            }
+            // Una coincidencia parcial solo admite «revisar».
+            if regla.validar().is_err() {
+                regla.clasificacion = Clasificacion::Revisar;
+                regla.guia = Guia::Prudente;
             }
         }
         // Quita las sustituciones que el conjunto rechazaría.
@@ -106,7 +123,7 @@ fn reglas() -> impl Strategy<Value = Vec<Regla>> {
                 let mut destino = originales.iter().find(|r| r.id == *id).unwrap().clone();
                 destino.sustituye.clear();
                 sola.sustituye = vec![id.clone()];
-                ConjuntoReglas::nuevo(1, vec![sola.clone(), destino]).is_ok()
+                ConjuntoReglas::nuevo(1, Canal::Laboratorio, vec![sola.clone(), destino]).is_ok()
             });
         }
         reglas
@@ -134,8 +151,8 @@ proptest! {
         (reglas, barajadas) in reglas().prop_flat_map(|r| (Just(r.clone()), Just(r).prop_shuffle())),
         (senales, otras) in senales().prop_flat_map(|s| (Just(s.clone()), Just(s).prop_shuffle())),
     ) {
-        let a = ConjuntoReglas::nuevo(1, reglas).unwrap();
-        let b = ConjuntoReglas::nuevo(1, barajadas).unwrap();
+        let a = ConjuntoReglas::nuevo(1, Canal::Laboratorio, reglas).unwrap();
+        let b = ConjuntoReglas::nuevo(1, Canal::Laboratorio, barajadas).unwrap();
         prop_assert_eq!(a.evaluar(Ambito::App, &reunir(&senales)), b.evaluar(Ambito::App, &reunir(&otras)));
         prop_assert_eq!(escribir_paquete(&a).unwrap(), escribir_paquete(&b).unwrap());
     }
@@ -148,7 +165,7 @@ proptest! {
         perdida in any::<prop::sample::Index>(),
         motivo in prop::sample::select(Motivo::TODOS),
     ) {
-        let conjunto = ConjuntoReglas::nuevo(1, reglas).unwrap();
+        let conjunto = ConjuntoReglas::nuevo(1, Canal::Laboratorio, reglas).unwrap();
         let antes = conjunto.evaluar(Ambito::App, &reunir(&senales));
         let mut menos = reunir(&senales);
         menos.fijar(perdida.get(&senales).0, Lectura::NoComprobable(motivo));
@@ -166,7 +183,7 @@ proptest! {
     /// Cada resultado explica sus causas con señales que de verdad están en ese estado.
     #[test]
     fn cada_resultado_se_explica(reglas in reglas(), senales in senales()) {
-        let conjunto = ConjuntoReglas::nuevo(1, reglas).unwrap();
+        let conjunto = ConjuntoReglas::nuevo(1, Canal::Laboratorio, reglas).unwrap();
         let senales = reunir(&senales);
         let r = conjunto.evaluar(Ambito::App, &senales);
         for h in &r.hallazgos {
@@ -188,8 +205,8 @@ proptest! {
         let senales = reunir(&senales);
         let mut sueltas = reglas.clone();
         for r in &mut sueltas { r.sustituye.clear(); }
-        let con = ConjuntoReglas::nuevo(1, reglas).unwrap().evaluar(Ambito::App, &senales);
-        let sin = ConjuntoReglas::nuevo(1, sueltas).unwrap().evaluar(Ambito::App, &senales);
+        let con = ConjuntoReglas::nuevo(1, Canal::Laboratorio, reglas).unwrap().evaluar(Ambito::App, &senales);
+        let sin = ConjuntoReglas::nuevo(1, Canal::Laboratorio, sueltas).unwrap().evaluar(Ambito::App, &senales);
         prop_assert_eq!(con.hallazgos.is_empty(), sin.hallazgos.is_empty());
         // Lo visible conserva la gravedad y la guía de lo que se oculta, y un espionaje no se vuelve genérico.
         prop_assert_eq!(con.gravedad(), sin.gravedad());
@@ -203,13 +220,13 @@ proptest! {
     /// El paquete se lee igual que se escribió.
     #[test]
     fn el_paquete_ida_y_vuelta(reglas in reglas(), version in 1..u64::MAX) {
-        let conjunto = ConjuntoReglas::nuevo(version, reglas).unwrap();
-        prop_assert_eq!(leer_paquete(&escribir_paquete(&conjunto).unwrap()).unwrap(), conjunto);
+        let conjunto = ConjuntoReglas::nuevo(version, Canal::Laboratorio, reglas).unwrap();
+        prop_assert_eq!(leer_paquete(&escribir_paquete(&conjunto).unwrap(), Canal::Laboratorio).unwrap(), conjunto);
     }
 
     /// Bytes arbitrarios no provocan pánicos.
     #[test]
     fn leer_basura_no_falla_de_forma_inesperada(bytes in prop::collection::vec(any::<u8>(), 0..2000)) {
-        let _ = leer_paquete(&bytes);
+        let _ = leer_paquete(&bytes, Canal::Laboratorio);
     }
 }

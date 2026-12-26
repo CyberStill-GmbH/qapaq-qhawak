@@ -1,0 +1,43 @@
+//! Qué dicen los indicadores conocidos sobre una app y de dónde vino.
+
+use crate::catalogo::enumeracion;
+use crate::{Lectura, Motivo, Valor};
+
+enumeracion! {
+    /// Quién instaló la app.
+    Origen {
+        Play => "play", "Google Play";
+        TiendaFabricante => "tienda_fabricante", "Tienda del fabricante, verificada";
+        Otro => "otro", "Otro origen, o una tienda sin verificar";
+        Desconocido => "desconocido", "Android no registra quién la instaló";
+        NoComprobable => "no_comprobable", "No se pudo leer el origen";
+    }
+}
+
+/// Resultado de comparar una app con los indicadores. Lo calcula el motor; el recolector no puede enviarlo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Coincidencias {
+    /// Paquete y certificado son de la misma familia de espionaje.
+    pub espionaje: Valor,
+    /// Paquete y certificado son de la misma familia de supervisión.
+    pub supervision: Valor,
+    /// El certificado es de una familia de espionaje, sin identidad confirmada.
+    pub solo_certificado: Valor,
+    /// El paquete es de una familia de espionaje, sin identidad confirmada.
+    pub solo_paquete: Valor,
+    /// La instaló una tienda conocida cuya identidad se comprobó.
+    pub tienda_verificada: Valor,
+}
+
+impl Coincidencias {
+    /// Sin indicadores con los que comparar no se puede afirmar ni descartar nada.
+    pub const fn no_comprobables(motivo: Motivo) -> Self {
+        Self {
+            espionaje: Lectura::NoComprobable(motivo),
+            supervision: Lectura::NoComprobable(motivo),
+            solo_certificado: Lectura::NoComprobable(motivo),
+            solo_paquete: Lectura::NoComprobable(motivo),
+            tienda_verificada: Lectura::NoComprobable(motivo),
+        }
+    }
+}

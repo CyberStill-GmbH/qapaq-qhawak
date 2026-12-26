@@ -3,7 +3,8 @@
 use std::collections::BTreeSet;
 
 use crate::{
-    Fecha, HuellaSha1, HuellaSha256, IdSenal, Lectura, Motivo, Paquete, Rasgo, Senales, Valor,
+    Coincidencias, Fecha, HuellaSha1, HuellaSha256, IdSenal, Identidad, Lectura, Motivo, Origen,
+    Paquete, Rasgo, Senales, Valor,
 };
 
 /// Paquete de Google Play Store como instalador.
@@ -18,8 +19,13 @@ pub struct ObservacionApp {
     pub version_codigo: Lectura<u64>,
     /// Nombre visible. Lo elige la app observada: es texto hostil.
     pub etiqueta: Lectura<String>,
-    /// Instalador registrado. `Ausente` significa que Android respondió que no hay ninguno.
+    /// Instalador registrado. `Ausente` significa que Android respondió que no hay ninguno. Una instalación por
+    /// ADB puede declarar otro.
     pub instalador: Lectura<Paquete>,
+    /// App que pidió la instalación, según el sistema. Sirve para detectar un instalador falseado.
+    pub iniciador: Lectura<Paquete>,
+    /// Certificados del iniciador, según el sistema.
+    pub iniciador_certificados_sha256: Lectura<BTreeSet<HuellaSha256>>,
     /// Certificados de firma vigentes.
     pub certificados_sha256: Lectura<BTreeSet<HuellaSha256>>,
     /// Los mismos certificados en SHA-1, solo para comparar con indicadores externos.
@@ -29,23 +35,90 @@ pub struct ObservacionApp {
 }
 
 impl ObservacionApp {
-    /// Interpreta el instalador. Un instalador sin registrar no demuestra ningún origen.
-    pub fn instalador_fuera_de_play(&self) -> Valor {
+    /// Interpreta quién instaló la app. El instalador registrado puede falsearse, así que solo se cree a Google Play
+    /// si el sistema confirma que lo pidió ella y que viene preinstalada. Sin esa confirmación queda la duda. Una
+    /// tienda que no se pudo verificar cuenta como otro origen.
+    pub fn origen(&self, tienda_verificada: Valor) -> Origen {
+        self.origen_y_duda(tienda_verificada).0
+    }
+
+    /// Origen y, si no se pudo determinar, el motivo.
+    fn origen_y_duda(&self, tienda_verificada: Valor) -> (Origen, Option<Motivo>) {
+        let es_play = |p: &Paquete| p.texto() == INSTALADOR_PLAY;
+        let iniciador_ajeno = self.iniciador.dato().is_some_and(|p| !es_play(p));
         match &self.instalador {
-            Lectura::Presente(p) if p.texto() == INSTALADOR_PLAY => Lectura::Ausente,
-            Lectura::Presente(_) => Lectura::Presente(()),
-            Lectura::Ausente => Lectura::NoComprobable(Motivo::InstaladorNoRegistrado),
-            Lectura::NoComprobable(motivo) => Lectura::NoComprobable(*motivo),
+            Lectura::Presente(p) if es_play(p) && !iniciador_ajeno => {
+                let del_sistema = IdSenal::Rasgo(Rasgo::IniciadorDelSistema);
+                match (&self.iniciador, self.senales.valor(del_sistema)) {
+                    (Lectura::Presente(_), Lectura::Presente(())) => (Origen::Play, None),
+                    // Otra app ocupa el nombre de Google Play.
+                    (Lectura::Presente(_), Lectura::Ausente) => (Origen::Otro, None),
+                    (Lectura::NoComprobable(m), _) => (Origen::NoComprobable, Some(*m)),
+                    (Lectura::Presente(_), Lectura::NoComprobable(m)) => {
+                        (Origen::NoComprobable, Some(m))
+                    }
+                    (Lectura::Ausente, _) => {
+                        (Origen::NoComprobable, Some(Motivo::InstaladorNoRegistrado))
+                    }
+                }
+            }
+            Lectura::Presente(p) if !es_play(p) && tienda_verificada == Lectura::Presente(()) => {
+                (Origen::TiendaFabricante, None)
+            }
+            Lectura::Presente(_) => (Origen::Otro, None),
+            _ if iniciador_ajeno => (Origen::Otro, None),
+            Lectura::Ausente => (Origen::Desconocido, Some(Motivo::InstaladorNoRegistrado)),
+            Lectura::NoComprobable(m) => (Origen::NoComprobable, Some(*m)),
         }
     }
 
-    /// Señales recolectadas más las que se deducen de la propia observación.
-    pub fn senales_completas(&self) -> Senales {
+    /// Señales recolectadas más las que calcula el motor.
+    pub fn senales_completas(&self, coincidencias: &Coincidencias) -> Senales {
+        let (origen, duda) = self.origen_y_duda(coincidencias.tienda_verificada);
+        let si = |condicion| {
+            if condicion {
+                Lectura::Presente(())
+            } else {
+                Lectura::Ausente
+            }
+        };
+        let (play, fuera) = match duda {
+            Some(motivo) => (
+                Lectura::NoComprobable(motivo),
+                Lectura::NoComprobable(motivo),
+            ),
+            None => (si(origen == Origen::Play), si(origen != Origen::Play)),
+        };
         let mut senales = self.senales.clone();
-        senales.fijar(
-            IdSenal::Rasgo(Rasgo::InstaladorFueraDePlay),
-            self.instalador_fuera_de_play(),
-        );
+        for (id, valor) in [
+            (IdSenal::Rasgo(Rasgo::InstaladorFueraDePlay), fuera),
+            (IdSenal::Rasgo(Rasgo::OrigenPlay), play),
+            (
+                IdSenal::Rasgo(Rasgo::TiendaVerificada),
+                match coincidencias.tienda_verificada {
+                    Lectura::Presente(()) => si(origen == Origen::TiendaFabricante),
+                    otra => otra,
+                },
+            ),
+            (
+                IdSenal::Identidad(Identidad::EspionajeConfirmado),
+                coincidencias.espionaje,
+            ),
+            (
+                IdSenal::Identidad(Identidad::SupervisionConfirmada),
+                coincidencias.supervision,
+            ),
+            (
+                IdSenal::Identidad(Identidad::SoloCertificado),
+                coincidencias.solo_certificado,
+            ),
+            (
+                IdSenal::Identidad(Identidad::SoloPaquete),
+                coincidencias.solo_paquete,
+            ),
+        ] {
+            senales.fijar(id, valor);
+        }
         senales
     }
 }
@@ -59,4 +132,115 @@ pub struct ObservacionDispositivo {
     pub parche_seguridad: Lectura<Fecha>,
     /// Señales recolectadas.
     pub senales: Senales,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{INSTALADOR_PLAY, ObservacionApp};
+    use crate::{Coincidencias, IdSenal, Lectura, Motivo, Origen, Paquete, Rasgo, Senales, Valor};
+
+    const SI: Valor = Lectura::Presente(());
+    const NO: Valor = Lectura::Ausente;
+    const TIENDA: &str = "pe.ejemplo.tienda";
+
+    fn app(instalador: Lectura<&str>, iniciador: Lectura<&str>) -> ObservacionApp {
+        let paquete = |lectura| match lectura {
+            Lectura::Presente(t) => Lectura::Presente(Paquete::nuevo(t).unwrap()),
+            Lectura::Ausente => Lectura::Ausente,
+            Lectura::NoComprobable(m) => Lectura::NoComprobable(m),
+        };
+        let duda = Motivo::ErrorLectura;
+        let mut senales = Senales::default();
+        senales.fijar(IdSenal::Rasgo(Rasgo::IniciadorDelSistema), SI);
+        ObservacionApp {
+            paquete: Paquete::nuevo("pe.ejemplo.app").unwrap(),
+            version_codigo: Lectura::NoComprobable(duda),
+            etiqueta: Lectura::Ausente,
+            instalador: paquete(instalador),
+            iniciador: paquete(iniciador),
+            iniciador_certificados_sha256: Lectura::NoComprobable(duda),
+            certificados_sha256: Lectura::NoComprobable(duda),
+            certificados_sha1: Lectura::NoComprobable(duda),
+            senales,
+        }
+    }
+
+    #[test]
+    fn distingue_los_cinco_origenes() {
+        let duda = Lectura::NoComprobable(Motivo::ErrorLectura);
+        let play = Lectura::Presente(INSTALADOR_PLAY);
+        let tienda = Lectura::Presente(TIENDA);
+        let adb = Lectura::Presente("com.android.shell");
+        for (instalador, iniciador, verificada, esperado) in [
+            (play, play, NO, Origen::Play),
+            // Sin saber quién lo pidió, el instalador puede ser falso.
+            (play, duda, NO, Origen::NoComprobable),
+            (play, NO_PAQUETE, NO, Origen::NoComprobable),
+            // ADB puede declarar Play como instalador, pero el sistema anota quién lo pidió.
+            (play, adb, NO, Origen::Otro),
+            (play, adb, SI, Origen::Otro),
+            (tienda, tienda, SI, Origen::TiendaFabricante),
+            (tienda, tienda, NO, Origen::Otro),
+            (tienda, tienda, duda_valor(), Origen::Otro),
+            (NO_PAQUETE, duda, NO, Origen::Desconocido),
+            (NO_PAQUETE, play, NO, Origen::Desconocido),
+            (NO_PAQUETE, adb, NO, Origen::Otro),
+            (duda, duda, NO, Origen::NoComprobable),
+            (duda, adb, NO, Origen::Otro),
+        ] {
+            assert_eq!(
+                app(instalador, iniciador).origen(verificada),
+                esperado,
+                "{instalador:?} {iniciador:?} {verificada:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn google_play_se_confirma_con_el_sistema() {
+        let play = Lectura::Presente(INSTALADOR_PLAY);
+        for (del_sistema, esperado) in [
+            (SI, Origen::Play),
+            (NO, Origen::Otro),
+            (duda_valor(), Origen::NoComprobable),
+        ] {
+            let mut app = app(play, play);
+            app.senales
+                .fijar(IdSenal::Rasgo(Rasgo::IniciadorDelSistema), del_sistema);
+            assert_eq!(app.origen(NO), esperado);
+        }
+    }
+
+    const NO_PAQUETE: Lectura<&str> = Lectura::Ausente;
+
+    fn duda_valor() -> Valor {
+        Lectura::NoComprobable(Motivo::ErrorLectura)
+    }
+
+    #[test]
+    fn un_instalador_sin_registrar_no_demuestra_origen() {
+        let coincidencias = Coincidencias {
+            tienda_verificada: NO,
+            ..Coincidencias::no_comprobables(Motivo::NoInformada)
+        };
+        let leer = |instalador| {
+            let iniciador = match instalador {
+                Lectura::Presente(_) => instalador,
+                _ => Lectura::Ausente,
+            };
+            let senales = app(instalador, iniciador).senales_completas(&coincidencias);
+            [Rasgo::InstaladorFueraDePlay, Rasgo::OrigenPlay]
+                .map(|r| senales.valor(IdSenal::Rasgo(r)))
+        };
+        assert_eq!(leer(Lectura::Presente(INSTALADOR_PLAY)), [NO, SI]);
+        assert_eq!(leer(Lectura::Presente(TIENDA)), [SI, NO]);
+        assert_eq!(
+            leer(Lectura::Ausente),
+            [Lectura::NoComprobable(Motivo::InstaladorNoRegistrado); 2]
+        );
+        assert_eq!(
+            leer(Lectura::NoComprobable(Motivo::VersionAndroid)),
+            [Lectura::NoComprobable(Motivo::VersionAndroid); 2]
+        );
+    }
 }

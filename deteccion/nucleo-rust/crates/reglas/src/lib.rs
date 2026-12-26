@@ -12,15 +12,15 @@ mod evaluacion;
 mod formato;
 mod regla;
 
-pub use conjunto::ConjuntoReglas;
+pub use conjunto::{Canal, ConjuntoReglas};
 pub use error::{ErrorPaquete, ErrorRegla};
 pub use formato::{FORMATO, escribir_paquete, leer_paquete};
-pub use regla::{Condicion, Regla};
+pub use regla::{Condicion, Estado, REGLA_DE_IDENTIDAD, Rebaja, Regla};
 
 /// Límites de reglas y paquetes. Se aplican al compilar y otra vez en el teléfono.
 pub mod limites {
     /// Bytes de un paquete compilado.
-    pub const PAQUETE_BYTES: usize = 1024 * 1024;
+    pub const PAQUETE_BYTES: usize = 512 * 1024;
     /// Reglas por conjunto.
     pub const REGLAS: usize = 500;
     /// Profundidad de una condición.

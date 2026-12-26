@@ -15,7 +15,7 @@ aplicacion.workspace = true
 dominio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-serde-saphyr = { version = "=3.1.0", default-features = false, features = ["deserialize"], optional = true }
+serde-saphyr = { workspace = true, optional = true }
 
 [dev-dependencies]
 proptest.workspace = true

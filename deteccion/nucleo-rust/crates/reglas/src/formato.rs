@@ -3,13 +3,13 @@
 use dominio::{Clasificacion, Confianza, Gravedad, Guia, IdRegla, IdSenal};
 use serde::{Deserialize, Serialize};
 
-use crate::conjunto::ConjuntoReglas;
+use crate::conjunto::{Canal, ConjuntoReglas};
 use crate::error::{ErrorPaquete, ErrorRegla};
 use crate::limites;
-use crate::regla::{Condicion, Regla};
+use crate::regla::{Condicion, Estado, Rebaja, Regla};
 
 /// Versión del formato compilado.
-pub const FORMATO: u64 = 1;
+pub const FORMATO: u64 = 2;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -47,11 +47,29 @@ pub(crate) struct PruebaTexto {
     pub(crate) senales: Vec<SenalPrueba>,
 }
 
+/// Qué debe hacer la regla ante cada app de referencia. Solo existe en los YAML.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct EscenariosTexto {
+    pub(crate) espia_y_troyano: String,
+    pub(crate) tienda_fabricante: String,
+    pub(crate) supervision_con_accesos: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RebajaTexto {
+    titulo: String,
+    explicacion: String,
+    gravedad: String,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ReglaTexto {
     pub(crate) id: String,
     version: u32,
+    estado: String,
     titulo: String,
     clasificacion: String,
     gravedad: String,
@@ -67,7 +85,11 @@ pub(crate) struct ReglaTexto {
     #[serde(default)]
     sustituye: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    tienda_verificada: Option<RebajaTexto>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) pruebas: Option<Vec<PruebaTexto>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) escenarios: Option<EscenariosTexto>,
 }
 
 #[derive(Deserialize)]
@@ -80,6 +102,7 @@ struct Cabecera {
 struct PaqueteTexto {
     formato: u64,
     version: u64,
+    canal: String,
     reglas: Vec<ReglaTexto>,
 }
 
@@ -136,6 +159,7 @@ impl ReglaTexto {
         Ok(Regla {
             id: id(&self.id)?,
             version: self.version,
+            estado: Estado::desde_nombre(&self.estado).ok_or(campo("estado"))?,
             titulo: self.titulo,
             clasificacion: Clasificacion::desde_nombre(&self.clasificacion)
                 .ok_or(campo("clasificacion"))?,
@@ -156,6 +180,16 @@ impl ReglaTexto {
                 .iter()
                 .map(|texto| id(texto))
                 .collect::<Result<_, _>>()?,
+            tienda_verificada: self
+                .tienda_verificada
+                .map(|r| {
+                    Ok(Rebaja {
+                        gravedad: Gravedad::desde_nombre(&r.gravedad).ok_or(campo("gravedad"))?,
+                        titulo: r.titulo,
+                        explicacion: r.explicacion,
+                    })
+                })
+                .transpose()?,
         })
     }
 }
@@ -165,6 +199,7 @@ impl From<&Regla> for ReglaTexto {
         Self {
             id: r.id.texto().to_owned(),
             version: r.version,
+            estado: r.estado.nombre().to_owned(),
             titulo: r.titulo.clone(),
             clasificacion: r.clasificacion.nombre().to_owned(),
             gravedad: r.gravedad.nombre().to_owned(),
@@ -176,7 +211,13 @@ impl From<&Regla> for ReglaTexto {
             condicion: CondicionTexto::from(&r.condicion),
             salvo: r.salvo.iter().map(|s| s.nombre()).collect(),
             sustituye: r.sustituye.iter().map(|s| s.texto().to_owned()).collect(),
+            tienda_verificada: r.tienda_verificada.as_ref().map(|t| RebajaTexto {
+                titulo: t.titulo.clone(),
+                explicacion: t.explicacion.clone(),
+                gravedad: t.gravedad.nombre().to_owned(),
+            }),
             pruebas: None,
+            escenarios: None,
         }
     }
 }
@@ -186,6 +227,7 @@ pub fn escribir_paquete(conjunto: &ConjuntoReglas) -> Result<Vec<u8>, ErrorPaque
     let paquete = PaqueteTexto {
         formato: FORMATO,
         version: conjunto.version(),
+        canal: conjunto.canal().nombre().to_owned(),
         reglas: conjunto.reglas().iter().map(ReglaTexto::from).collect(),
     };
     let mut bytes = serde_json::to_vec(&paquete).map_err(|_| ErrorPaquete::Escritura)?;
@@ -196,8 +238,9 @@ pub fn escribir_paquete(conjunto: &ConjuntoReglas) -> Result<Vec<u8>, ErrorPaque
     Ok(bytes)
 }
 
-/// Lee un paquete sin confiar en que lo produjo el compilador: repite todas las validaciones.
-pub fn leer_paquete(bytes: &[u8]) -> Result<ConjuntoReglas, ErrorPaquete> {
+/// Lee un paquete sin confiar en que lo produjo el compilador: repite todas las validaciones. `canal` es el de la
+/// app que lo carga: un paquete de laboratorio no entra en una publicada.
+pub fn leer_paquete(bytes: &[u8], canal: Canal) -> Result<ConjuntoReglas, ErrorPaquete> {
     if bytes.len() > limites::PAQUETE_BYTES {
         return Err(ErrorPaquete::DemasiadoGrande);
     }
@@ -207,10 +250,17 @@ pub fn leer_paquete(bytes: &[u8]) -> Result<ConjuntoReglas, ErrorPaquete> {
     }
     let paquete: PaqueteTexto =
         serde_json::from_slice(bytes).map_err(|_| ErrorPaquete::Estructura)?;
+    if paquete.canal != canal.nombre() {
+        return Err(ErrorPaquete::CanalDistinto);
+    }
     if paquete.reglas.len() > limites::REGLAS {
         return Err(ErrorRegla::Conjunto.into());
     }
-    if paquete.reglas.iter().any(|r| r.pruebas.is_some()) {
+    if paquete
+        .reglas
+        .iter()
+        .any(|r| r.pruebas.is_some() || r.escenarios.is_some())
+    {
         return Err(ErrorPaquete::ConPruebas);
     }
     let reglas = paquete
@@ -218,7 +268,7 @@ pub fn leer_paquete(bytes: &[u8]) -> Result<ConjuntoReglas, ErrorPaquete> {
         .into_iter()
         .map(ReglaTexto::convertir)
         .collect::<Result<Vec<_>, _>>()?;
-    let conjunto = ConjuntoReglas::nuevo(paquete.version, reglas)?;
+    let conjunto = ConjuntoReglas::nuevo(paquete.version, canal, reglas)?;
     if escribir_paquete(&conjunto)? != bytes {
         return Err(ErrorPaquete::NoCanonico);
     }

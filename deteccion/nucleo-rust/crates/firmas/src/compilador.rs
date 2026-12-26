@@ -1,0 +1,490 @@
+//! Importa los YAML de indicadores. Solo para el equipo de compilación.
+//!
+//! Falla ante cualquier clave desconocida, duplicado o dato con formato inválido. Las rarezas conocidas de la fuente
+//! se declaran una por una en `fuente.yaml`; declarar una que ya no existe también es un error.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+
+use dominio::{Fecha, Huella, HuellaSha1, Paquete};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+
+use crate::indicadores::{Familia, Indicadores, Tienda, Tipo};
+use crate::limites;
+use crate::publicos::es_publico;
+
+/// Bytes de cada archivo de origen.
+pub const ARCHIVO_BYTES: usize = 1024 * 1024;
+
+/// Contenido de los archivos de origen.
+#[derive(Debug, Clone, Copy)]
+pub struct Fuentes<'a> {
+    /// `ioc.yaml`, familias de espionaje.
+    pub espionaje: &'a [u8],
+    /// `watchware.yaml`, familias de supervisión.
+    pub supervision: &'a [u8],
+    /// `fuente.yaml`, procedencia y rarezas admitidas.
+    pub fuente: &'a [u8],
+    /// `tiendas.yaml`.
+    pub tiendas: &'a [u8],
+}
+
+/// Por qué se detuvo la importación. Los archivos son públicos, así que el error puede citar su contenido.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ErrorImportacion {
+    /// Archivo.
+    pub archivo: &'static str,
+    /// Motivo.
+    pub motivo: String,
+}
+
+impl fmt::Display for ErrorImportacion {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.archivo, self.motivo)
+    }
+}
+
+impl std::error::Error for ErrorImportacion {}
+
+/// Cuántas familias publican cada dato.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Totales {
+    /// Familias.
+    pub familias: usize,
+    /// Con paquete y certificado: las únicas que pueden confirmarse.
+    pub paquete_y_certificado: usize,
+    /// Solo con paquetes.
+    pub solo_paquete: usize,
+    /// Solo con certificados.
+    pub solo_certificado: usize,
+    /// Sin ninguno de los dos.
+    pub ninguno: usize,
+}
+
+const IOC: &str = "ioc.yaml";
+const WATCHWARE: &str = "watchware.yaml";
+const FUENTE: &str = "fuente.yaml";
+const TIENDAS: &str = "tiendas.yaml";
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields, default)]
+struct C2Yaml {
+    ip: Vec<String>,
+    ips: Vec<String>,
+    domains: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FamiliaYaml {
+    name: String,
+    #[serde(rename = "type")]
+    tipo: String,
+    #[serde(default)]
+    names: Vec<String>,
+    #[serde(default)]
+    packages: Vec<String>,
+    #[serde(default)]
+    certificates: Vec<String>,
+    #[serde(default)]
+    certificate_cname_re: Vec<String>,
+    #[serde(default)]
+    certificate_organizations: Vec<String>,
+    #[serde(default)]
+    ios_bundles: Vec<String>,
+    #[serde(default)]
+    websites: Vec<String>,
+    #[serde(default)]
+    distribution: Vec<String>,
+    #[serde(default)]
+    c2: C2Yaml,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FuenteYaml {
+    repositorio: String,
+    commit: String,
+    importado: String,
+    licencia: String,
+    atribucion: String,
+    en_las_dos_listas: Vec<String>,
+    paquetes_en_varias_familias: Vec<String>,
+    certificados_en_varias_familias: Vec<String>,
+    sitios_en_las_dos_listas: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TiendaYaml {
+    paquete: String,
+    #[serde(default)]
+    certificados_sha256: Vec<String>,
+    #[serde(default)]
+    admite_app_del_sistema: bool,
+    fuente: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TiendasYaml {
+    tiendas: Vec<TiendaYaml>,
+}
+
+struct FamiliaLeida {
+    nombre: String,
+    sitios: BTreeSet<String>,
+    paquetes: BTreeSet<Paquete>,
+    certificados: BTreeSet<HuellaSha1>,
+}
+
+impl FamiliaLeida {
+    /// Nombre sin distinguir mayúsculas: «WiseMo» y «Wisemo» son la misma familia.
+    fn clave(&self) -> String {
+        self.nombre.to_lowercase()
+    }
+}
+
+/// Importa las fuentes y las valida.
+pub fn importar(version: u64, fuentes: Fuentes<'_>) -> Result<Indicadores, ErrorImportacion> {
+    let espionaje = leer_familias(IOC, "stalkerware", fuentes.espionaje)?;
+    let mut supervision = leer_familias(WATCHWARE, "watchware", fuentes.supervision)?;
+    let fuente: FuenteYaml = leer_yaml(FUENTE, fuentes.fuente)?;
+    validar_procedencia(&fuente)?;
+
+    let de_supervision: BTreeSet<String> = supervision.iter().map(FamiliaLeida::clave).collect();
+    let compartidos = validar_rarezas(&espionaje, &supervision, &de_supervision, &fuente)?;
+    let paquetes_de_supervision: BTreeSet<Paquete> = supervision
+        .iter()
+        .flat_map(|f| f.paquetes.iter().cloned())
+        .collect();
+
+    let mut familias = Vec::new();
+    for mut familia in espionaje {
+        // La misma familia en las dos listas: todos sus datos valen para reconocerla como supervisión.
+        if let Some(misma) = supervision
+            .iter_mut()
+            .find(|s| s.clave() == familia.clave())
+        {
+            misma.paquetes.extend(familia.paquetes.iter().cloned());
+            misma.certificados.append(&mut familia.certificados);
+            familias.push((Tipo::EspionajeYSupervision, familia));
+            continue;
+        }
+        let tambien_supervision = !familia.paquetes.is_disjoint(&paquetes_de_supervision);
+        let tipo = if tambien_supervision {
+            Tipo::EspionajeYSupervision
+        } else {
+            Tipo::Espionaje
+        };
+        familia
+            .certificados
+            .retain(|c| !compartidos.contains(c) && !es_publico(c));
+        familias.push((tipo, familia));
+    }
+    // En supervisión el paquete ya distingue a la familia y no se abre P11: solo se excluyen los públicos.
+    familias.extend(supervision.into_iter().map(|mut familia| {
+        familia.certificados.retain(|c| !es_publico(c));
+        (Tipo::Supervision, familia)
+    }));
+    let familias = familias
+        .into_iter()
+        .filter(|(_, f)| !f.paquetes.is_empty() || !f.certificados.is_empty())
+        .map(|(tipo, f)| Familia {
+            tipo,
+            paquetes: f.paquetes,
+            certificados: f.certificados,
+        })
+        .collect();
+    let tiendas = leer_tiendas(fuentes.tiendas)?;
+    Indicadores::nuevo(version, fuente.atribucion, familias, tiendas)
+        .map_err(|error| fallo(FUENTE, error.to_string()))
+}
+
+/// Cuenta los datos de `ioc.yaml` y de `watchware.yaml`, en ese orden.
+pub fn contar(fuentes: Fuentes<'_>) -> Result<[Totales; 2], ErrorImportacion> {
+    let contar = |familias: Vec<FamiliaLeida>| {
+        let mut totales = Totales::default();
+        for f in &familias {
+            totales.familias += 1;
+            *match (f.paquetes.is_empty(), f.certificados.is_empty()) {
+                (false, false) => &mut totales.paquete_y_certificado,
+                (false, true) => &mut totales.solo_paquete,
+                (true, false) => &mut totales.solo_certificado,
+                (true, true) => &mut totales.ninguno,
+            } += 1;
+        }
+        totales
+    };
+    Ok([
+        contar(leer_familias(IOC, "stalkerware", fuentes.espionaje)?),
+        contar(leer_familias(WATCHWARE, "watchware", fuentes.supervision)?),
+    ])
+}
+
+fn fallo(archivo: &'static str, motivo: impl Into<String>) -> ErrorImportacion {
+    ErrorImportacion {
+        archivo,
+        motivo: motivo.into(),
+    }
+}
+
+/// El analizador rechaza claves desconocidas, claves repetidas y tipos inesperados.
+fn leer_yaml<T: DeserializeOwned>(
+    archivo: &'static str,
+    bytes: &[u8],
+) -> Result<T, ErrorImportacion> {
+    if bytes.len() > ARCHIVO_BYTES {
+        return Err(fallo(archivo, format!("supera {ARCHIVO_BYTES} bytes")));
+    }
+    serde_saphyr::from_slice(bytes).map_err(|e| fallo(archivo, e.to_string()))
+}
+
+fn leer_familias(
+    archivo: &'static str,
+    tipo: &str,
+    bytes: &[u8],
+) -> Result<Vec<FamiliaLeida>, ErrorImportacion> {
+    let familias: Vec<FamiliaYaml> = leer_yaml(archivo, bytes)?;
+    if familias.is_empty() || familias.len() > limites::FAMILIAS {
+        return Err(fallo(archivo, "lista vacía o demasiado larga"));
+    }
+    let mut nombres = BTreeSet::new();
+    familias
+        .into_iter()
+        .map(|familia| {
+            let nombre = familia.name.clone();
+            if !nombres.insert(nombre.to_lowercase()) {
+                return Err(fallo(archivo, format!("familia repetida: {nombre}")));
+            }
+            validar_familia(familia, tipo)
+                .map_err(|motivo| fallo(archivo, format!("{nombre}: {motivo}")))
+        })
+        .collect()
+}
+
+fn validar_familia(familia: FamiliaYaml, tipo: &str) -> Result<FamiliaLeida, String> {
+    if !texto_valido(&familia.name) {
+        return Err("nombre inválido".to_owned());
+    }
+    if familia.tipo != tipo {
+        return Err(format!("tipo inesperado: {}", familia.tipo));
+    }
+    // No se usan, pero un dato mal formado indica que la fuente cambió o que se leyó mal.
+    let texto: fn(&str) -> bool = texto_valido;
+    for (campo, lista, valido) in [
+        ("names", &familia.names, texto),
+        ("certificate_cname_re", &familia.certificate_cname_re, texto),
+        (
+            "certificate_organizations",
+            &familia.certificate_organizations,
+            texto,
+        ),
+        ("ios_bundles", &familia.ios_bundles, segmentos_validos),
+        ("websites", &familia.websites, sitio_valido),
+        ("distribution", &familia.distribution, enlace_o_sitio),
+        ("c2.domains", &familia.c2.domains, sitio_valido),
+        ("c2.ip", &familia.c2.ip, ip_valida),
+        ("c2.ips", &familia.c2.ips, ip_valida),
+    ] {
+        sin_repetir(campo, lista)?;
+        if let Some(malo) = lista.iter().find(|t| !valido(t)) {
+            return Err(format!("{campo} con formato inválido: {malo}"));
+        }
+    }
+    sin_repetir("packages", &familia.packages)?;
+    sin_repetir("certificates", &familia.certificates)?;
+    let paquetes = familia
+        .packages
+        .iter()
+        .map(|t| Paquete::nuevo(t).map_err(|_| format!("paquete inválido: {t}")))
+        .collect::<Result<_, _>>()?;
+    let certificados = familia
+        .certificates
+        .iter()
+        .map(|t| certificado(t).ok_or_else(|| format!("certificado inválido: {t}")))
+        .collect::<Result<_, _>>()?;
+    Ok(FamiliaLeida {
+        nombre: familia.name,
+        sitios: familia.websites.iter().map(|s| s.to_lowercase()).collect(),
+        paquetes,
+        certificados,
+    })
+}
+
+/// La fuente publica las huellas SHA-1 en mayúsculas.
+fn certificado(texto: &str) -> Option<HuellaSha1> {
+    if texto.bytes().any(|b| b.is_ascii_lowercase()) {
+        return None;
+    }
+    Huella::desde_hex(&texto.to_ascii_lowercase()).ok()
+}
+
+fn sin_repetir(campo: &str, lista: &[String]) -> Result<(), String> {
+    let mut vistos = BTreeSet::new();
+    match lista.iter().find(|t| !vistos.insert(t.as_str())) {
+        Some(repetido) => Err(format!("{campo} repetido: {repetido}")),
+        None => Ok(()),
+    }
+}
+
+fn texto_valido(texto: &str) -> bool {
+    !texto.is_empty()
+        && texto.trim() == texto
+        && texto.chars().count() <= 200
+        && !texto.chars().any(char::is_control)
+}
+
+fn ip_valida(texto: &str) -> bool {
+    texto.parse::<std::net::IpAddr>().is_ok()
+}
+
+fn segmentos_validos(texto: &str) -> bool {
+    let valido = |parte: &str| {
+        !parte.is_empty()
+            && parte
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    };
+    texto.len() <= 253 && texto.contains('.') && texto.split('.').all(valido)
+}
+
+/// Dominio o dirección IP, sin protocolo ni ruta.
+fn sitio_valido(texto: &str) -> bool {
+    segmentos_validos(texto) || ip_valida(texto)
+}
+
+/// Un sitio, o un enlace http(s) a uno.
+fn enlace_o_sitio(texto: &str) -> bool {
+    let resto = texto
+        .strip_prefix("https://")
+        .or_else(|| texto.strip_prefix("http://"));
+    match resto {
+        Some(resto) => {
+            let servidor = resto.split('/').next().unwrap_or_default();
+            sitio_valido(servidor) && resto.bytes().all(|b| b.is_ascii_graphic())
+        }
+        None => sitio_valido(texto),
+    }
+}
+
+/// Compara las rarezas encontradas con las declaradas y devuelve los certificados compartidos. Una familia que figura
+/// en las dos listas con el mismo nombre es una sola.
+fn validar_rarezas(
+    espionaje: &[FamiliaLeida],
+    supervision: &[FamiliaLeida],
+    de_supervision: &BTreeSet<String>,
+    fuente: &FuenteYaml,
+) -> Result<BTreeSet<HuellaSha1>, ErrorImportacion> {
+    let mut por_paquete: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
+    let mut por_certificado: BTreeMap<HuellaSha1, BTreeSet<String>> = BTreeMap::new();
+    for familia in espionaje.iter().chain(supervision) {
+        for paquete in &familia.paquetes {
+            let familias = por_paquete.entry(paquete.texto()).or_default();
+            familias.insert(familia.clave());
+        }
+        for &certificado in &familia.certificados {
+            let familias = por_certificado.entry(certificado).or_default();
+            familias.insert(familia.clave());
+        }
+    }
+    let en_las_dos = espionaje
+        .iter()
+        .filter(|f| de_supervision.contains(&f.clave()))
+        .map(|f| f.nombre.clone());
+    // Dos familias con el mismo sitio pueden ser la misma con otro nombre.
+    let sitios = espionaje.iter().flat_map(|e| {
+        supervision
+            .iter()
+            .filter(|s| s.clave() != e.clave())
+            .flat_map(|s| s.sitios.intersection(&e.sitios).cloned())
+    });
+    let paquetes = por_paquete
+        .iter()
+        .filter(|(_, familias)| familias.len() > 1)
+        .map(|(paquete, _)| (*paquete).to_owned());
+    let compartidos: BTreeSet<HuellaSha1> = por_certificado
+        .iter()
+        .filter(|(_, familias)| familias.len() > 1)
+        .map(|(certificado, _)| *certificado)
+        .collect();
+    comparar_rarezas(
+        "en_las_dos_listas",
+        en_las_dos.collect(),
+        &fuente.en_las_dos_listas,
+    )?;
+    comparar_rarezas(
+        "sitios_en_las_dos_listas",
+        sitios.collect(),
+        &fuente.sitios_en_las_dos_listas,
+    )?;
+    comparar_rarezas(
+        "paquetes_en_varias_familias",
+        paquetes.collect(),
+        &fuente.paquetes_en_varias_familias,
+    )?;
+    comparar_rarezas(
+        "certificados_en_varias_familias",
+        compartidos
+            .iter()
+            .map(|c| c.to_string().to_uppercase())
+            .collect(),
+        &fuente.certificados_en_varias_familias,
+    )?;
+    Ok(compartidos)
+}
+
+/// Lo encontrado debe ser exactamente lo declarado.
+fn comparar_rarezas(
+    campo: &str,
+    encontradas: BTreeSet<String>,
+    declaradas: &[String],
+) -> Result<(), ErrorImportacion> {
+    sin_repetir(campo, declaradas).map_err(|motivo| fallo(FUENTE, motivo))?;
+    let declaradas: BTreeSet<String> = declaradas.iter().cloned().collect();
+    if let Some(nueva) = encontradas.difference(&declaradas).next() {
+        return Err(fallo(FUENTE, format!("{campo}: sin declarar {nueva}")));
+    }
+    if let Some(sobra) = declaradas.difference(&encontradas).next() {
+        return Err(fallo(FUENTE, format!("{campo}: ya no existe {sobra}")));
+    }
+    Ok(())
+}
+
+fn validar_procedencia(fuente: &FuenteYaml) -> Result<(), ErrorImportacion> {
+    let campos = [
+        ("repositorio", fuente.repositorio.starts_with("https://")),
+        ("commit", Huella::<20>::desde_hex(&fuente.commit).is_ok()),
+        ("importado", Fecha::desde_texto(&fuente.importado).is_ok()),
+        ("licencia", fuente.licencia == "CC-BY-4.0"),
+    ];
+    match campos.iter().find(|(_, valido)| !valido) {
+        Some((campo, _)) => Err(fallo(FUENTE, format!("{campo} inválido"))),
+        None => Ok(()),
+    }
+}
+
+fn leer_tiendas(bytes: &[u8]) -> Result<Vec<Tienda>, ErrorImportacion> {
+    let yaml: TiendasYaml = leer_yaml(TIENDAS, bytes)?;
+    yaml.tiendas.iter().map(leer_tienda).collect()
+}
+
+fn leer_tienda(tienda: &TiendaYaml) -> Result<Tienda, ErrorImportacion> {
+    let mal = |motivo: &str| fallo(TIENDAS, format!("{}: {motivo}", tienda.paquete));
+    let con_dominio = |t: &str| t.starts_with("https://") && t.contains('.') && enlace_o_sitio(t);
+    if !con_dominio(&tienda.fuente) {
+        return Err(mal("falta la fuente oficial"));
+    }
+    sin_repetir("certificados_sha256", &tienda.certificados_sha256).map_err(|m| mal(&m))?;
+    let certificados = tienda
+        .certificados_sha256
+        .iter()
+        .map(|t| Huella::desde_hex(t).map_err(|_| mal("certificado inválido")))
+        .collect::<Result<_, _>>()?;
+    Ok(Tienda {
+        paquete: Paquete::nuevo(&tienda.paquete).map_err(|_| mal("paquete inválido"))?,
+        certificados,
+        admite_app_del_sistema: tienda.admite_app_del_sistema,
+    })
+}

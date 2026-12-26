@@ -21,6 +21,12 @@ pub enum ErrorRegla {
     SinTecnica,
     /// Bastaría un solo acceso, aunque se sumen origen, rasgos y cambios, para hablar de espionaje.
     EspionajeSinRespaldo,
+    /// Una regla usa la evidencia de identidad reservada a otra, o ESP-01 no es exactamente la esperada.
+    IdentidadReservada,
+    /// La rebaja por tienda verificada no corresponde a la regla.
+    Rebaja,
+    /// Una regla experimental en un conjunto de publicación.
+    ExperimentalEnPublicacion,
     /// Dos reglas comparten identificador.
     IdRepetido,
     /// `sustituye` apunta a una regla que no existe o de otro ámbito.
@@ -46,6 +52,9 @@ impl fmt::Display for ErrorRegla {
             Self::EspionajeSinRespaldo => {
                 "clasificar como software espía exige al menos dos accesos distintos"
             }
+            Self::IdentidadReservada => "usa una evidencia de identidad reservada a otra regla",
+            Self::Rebaja => "la rebaja por tienda verificada no corresponde a la regla",
+            Self::ExperimentalEnPublicacion => "una regla experimental no puede publicarse",
             Self::IdRepetido => "identificador de regla repetido",
             Self::SustituyeDesconocida => "sustituye a una regla inexistente o de otro ámbito",
             Self::SustitucionInsegura => "oculta una regla más grave, más prudente o de espionaje",
@@ -67,6 +76,8 @@ pub enum ErrorPaquete {
     Estructura,
     /// Es de un formato que este motor no entiende.
     FormatoDesconocido(u64),
+    /// Es de otro canal.
+    CanalDistinto,
     /// Una regla no es válida.
     Regla(ErrorRegla),
     /// Incluye pruebas, que solo existen en los YAML.
@@ -83,6 +94,7 @@ impl fmt::Display for ErrorPaquete {
             Self::DemasiadoGrande => f.write_str("el paquete de reglas es demasiado grande"),
             Self::Estructura => f.write_str("estructura del paquete no válida"),
             Self::FormatoDesconocido(v) => write!(f, "formato de paquete {v} desconocido"),
+            Self::CanalDistinto => f.write_str("el paquete es de otro canal"),
             Self::Regla(error) => write!(f, "regla no válida: {error}"),
             Self::ConPruebas => f.write_str("el paquete incluye pruebas"),
             Self::NoCanonico => f.write_str("el paquete no tiene la forma canónica"),

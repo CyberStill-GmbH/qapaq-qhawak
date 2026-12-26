@@ -13,8 +13,8 @@ use dominio::{
 };
 use reglas::compilador::{ARCHIVO_BYTES, Causa, catalogo, compilar};
 use reglas::{
-    Condicion, ConjuntoReglas, ErrorPaquete, ErrorRegla, Regla, escribir_paquete, leer_paquete,
-    limites,
+    Canal, Condicion, ConjuntoReglas, ErrorPaquete, ErrorRegla, Estado, REGLA_DE_IDENTIDAD, Rebaja,
+    Regla, escribir_paquete, leer_paquete, limites,
 };
 
 const PRU_01: &str = include_str!("datos/PRU-01.yaml");
@@ -24,6 +24,7 @@ const PRU_03: &str = include_str!("datos/PRU-03.yaml");
 fn conjunto() -> ConjuntoReglas {
     compilar(
         5,
+        Canal::Laboratorio,
         [
             ("PRU-03.yaml", PRU_03.as_bytes()),
             ("PRU-01.yaml", PRU_01.as_bytes()),
@@ -37,7 +38,7 @@ fn conjunto() -> ConjuntoReglas {
 fn alterada(antes: &str, despues: &str) -> Causa {
     assert!(PRU_02.contains(antes), "{antes}");
     let texto = PRU_02.replacen(antes, despues, 1);
-    compilar(1, [("PRU-02.yaml", texto.as_bytes())])
+    compilar(1, Canal::Laboratorio, [("PRU-02.yaml", texto.as_bytes())])
         .unwrap_err()
         .causa
 }
@@ -122,6 +123,7 @@ fn compilar_es_reproducible() {
     let a = escribir_paquete(&conjunto()).unwrap();
     let b = compilar(
         5,
+        Canal::Laboratorio,
         [
             ("PRU-02.yaml", PRU_02.as_bytes()),
             ("PRU-01.yaml", PRU_01.as_bytes()),
@@ -130,7 +132,7 @@ fn compilar_es_reproducible() {
     )
     .unwrap();
     assert_eq!(a, escribir_paquete(&b).unwrap());
-    assert_eq!(leer_paquete(&a).unwrap(), b);
+    assert_eq!(leer_paquete(&a, Canal::Laboratorio).unwrap(), b);
 }
 
 #[test]
@@ -150,11 +152,11 @@ fn rechaza_yaml_mal_escrito() {
     assert!(matches!(alterada("gravedad: media\n", ""), Causa::Yaml(_)));
     assert_eq!(alterada("PRU-02", "PRU-09"), Causa::NombreDistinto);
     let grande = format!("{PRU_02}#{}", "x".repeat(ARCHIVO_BYTES));
-    let error = compilar(1, [("PRU-02.yaml", grande.as_bytes())]).unwrap_err();
+    let error = compilar(1, Canal::Laboratorio, [("PRU-02.yaml", grande.as_bytes())]).unwrap_err();
     assert_eq!(error.causa, Causa::DemasiadoGrande);
     // Expansión de alias: el analizador o los límites de la regla deben detenerla.
     let bomba = "a: &a [x,x,x,x,x,x,x,x,x]\nb: &b [*a,*a,*a,*a,*a,*a,*a,*a,*a]\nc: &c [*b,*b,*b,*b,*b,*b,*b,*b,*b]\nd: &d [*c,*c,*c,*c,*c,*c,*c,*c,*c]\ne: [*d,*d,*d,*d,*d,*d,*d,*d,*d]\n";
-    assert!(compilar(1, [("a.yaml", bomba.as_bytes())]).is_err());
+    assert!(compilar(1, Canal::Laboratorio, [("a.yaml", bomba.as_bytes())]).is_err());
 }
 
 #[test]
@@ -246,6 +248,7 @@ fn una_sustitucion_ciclica_se_rechaza() {
         .replace("guia: revisar_en_ajustes", "guia: prudente");
     let error = compilar(
         1,
+        Canal::Laboratorio,
         [
             ("PRU-01.yaml", PRU_01.as_bytes()),
             ("PRU-02.yaml", general.as_bytes()),
@@ -282,7 +285,7 @@ fn software_espia_exige_dos_accesos_distintos() {
     let validar = |condicion| {
         let mut regla = espia("PRU-10");
         regla.condicion = condicion;
-        ConjuntoReglas::nuevo(1, vec![regla]).map(drop)
+        ConjuntoReglas::nuevo(1, Canal::Laboratorio, vec![regla]).map(drop)
     };
     let debiles = [
         senal("accesibilidad.activo"),
@@ -330,12 +333,12 @@ fn software_espia_exige_dos_accesos_distintos() {
 
 #[test]
 fn un_paquete_manipulado_tampoco_rebaja_el_minimo_de_espionaje() {
-    let bueno = ConjuntoReglas::nuevo(1, vec![espia("PRU-10")]).unwrap();
+    let bueno = ConjuntoReglas::nuevo(1, Canal::Laboratorio, vec![espia("PRU-10")]).unwrap();
     let texto = String::from_utf8(escribir_paquete(&bueno).unwrap()).unwrap();
     let malo = texto.replacen("sms.activo", "app.cambio_permisos_concedidos", 1);
     assert_ne!(malo, texto);
     assert_eq!(
-        leer_paquete(malo.as_bytes()),
+        leer_paquete(malo.as_bytes(), Canal::Laboratorio),
         Err(ErrorPaquete::Regla(ErrorRegla::EspionajeSinRespaldo))
     );
 }
@@ -344,7 +347,7 @@ fn un_paquete_manipulado_tampoco_rebaja_el_minimo_de_espionaje() {
 fn una_regla_no_oculta_otra_mas_grave_mas_prudente_o_de_espionaje() {
     let probar = |mut nueva: Regla, vieja: Regla| {
         nueva.sustituye = vec![vieja.id.clone()];
-        ConjuntoReglas::nuevo(1, vec![nueva, vieja]).map(drop)
+        ConjuntoReglas::nuevo(1, Canal::Laboratorio, vec![nueva, vieja]).map(drop)
     };
     let ajustes =
         |id, gravedad| regla(id, Clasificacion::Revisar, Guia::RevisarEnAjustes, gravedad);
@@ -392,7 +395,10 @@ fn una_regla_no_oculta_otra_mas_grave_mas_prudente_o_de_espionaje() {
     let mut intermedia = supervision("PRU-10", critica);
     intermedia.sustituye = vec![IdRegla::nuevo("PRU-11").unwrap()];
     let cadena = vec![generica, intermedia, espia("PRU-11")];
-    assert_eq!(ConjuntoReglas::nuevo(1, cadena).map(drop), insegura);
+    assert_eq!(
+        ConjuntoReglas::nuevo(1, Canal::Laboratorio, cadena).map(drop),
+        insegura
+    );
 }
 
 #[test]
@@ -415,7 +421,7 @@ fn una_cadena_de_sustituciones_nombra_todas_las_ocultas() {
         nueva("PRU-11", &["PRU-12"]),
         nueva("PRU-12", &[]),
     ];
-    let r = ConjuntoReglas::nuevo(1, reglas)
+    let r = ConjuntoReglas::nuevo(1, Canal::Laboratorio, reglas)
         .unwrap()
         .evaluar(Ambito::App, &presentes(&["accesibilidad.activo"]));
     assert_eq!(r.hallazgos.len(), 1);
@@ -437,7 +443,8 @@ fn un_espionaje_sin_comprobar_no_deja_una_guia_menos_prudente() {
         Gravedad::Alta,
     );
     troyano.condicion = senal("superposicion.declarado");
-    let conjunto = ConjuntoReglas::nuevo(1, vec![espia("PRU-10"), troyano]).unwrap();
+    let conjunto =
+        ConjuntoReglas::nuevo(1, Canal::Laboratorio, vec![espia("PRU-10"), troyano]).unwrap();
     let mut senales = presentes(&[
         "accesibilidad.activo",
         "sms.activo",
@@ -454,17 +461,19 @@ fn un_espionaje_sin_comprobar_no_deja_una_guia_menos_prudente() {
 
 #[test]
 fn sin_reglas_o_con_exclusiones_no_dice_sin_coincidencias() {
-    let vacio = ConjuntoReglas::nuevo(1, vec![]).unwrap();
+    let vacio = ConjuntoReglas::nuevo(1, Canal::Laboratorio, vec![]).unwrap();
     assert_eq!(
         vacio.evaluar(Ambito::App, &Senales::default()).veredicto(),
         Veredicto::SinReglas
     );
     let mut regla = espia("PRU-10");
     regla.salvo = vec![IdSenal::desde_nombre("app.app_del_sistema").unwrap()];
-    let r = ConjuntoReglas::nuevo(1, vec![regla]).unwrap().evaluar(
-        Ambito::App,
-        &presentes(&["accesibilidad.activo", "sms.activo", "app.app_del_sistema"]),
-    );
+    let r = ConjuntoReglas::nuevo(1, Canal::Laboratorio, vec![regla])
+        .unwrap()
+        .evaluar(
+            Ambito::App,
+            &presentes(&["accesibilidad.activo", "sms.activo", "app.app_del_sistema"]),
+        );
     assert_eq!(r.veredicto(), Veredicto::ConExclusiones);
 }
 
@@ -472,11 +481,11 @@ fn sin_reglas_o_con_exclusiones_no_dice_sin_coincidencias() {
 fn el_paquete_se_valida_aunque_se_haya_compilado() {
     let bytes = escribir_paquete(&conjunto()).unwrap();
     let texto = String::from_utf8(bytes.clone()).unwrap();
-    let leer = |t: String| leer_paquete(t.as_bytes()).unwrap_err();
+    let leer = |t: String| leer_paquete(t.as_bytes(), Canal::Laboratorio).unwrap_err();
 
     assert_eq!(
-        leer(texto.replacen("\"formato\":1", "\"formato\":2", 1)),
-        ErrorPaquete::FormatoDesconocido(2)
+        leer(texto.replacen("\"formato\":2", "\"formato\":3", 1)),
+        ErrorPaquete::FormatoDesconocido(3)
     );
     assert_eq!(
         leer(texto.replacen("\"version\":5", "\"version\":0", 1)),
@@ -492,11 +501,14 @@ fn el_paquete_se_valida_aunque_se_haya_compilado() {
         ErrorPaquete::ConPruebas
     );
     assert_eq!(
-        leer_paquete(&vec![b' '; limites::PAQUETE_BYTES + 1]),
+        leer_paquete(&vec![b' '; limites::PAQUETE_BYTES + 1], Canal::Laboratorio),
         Err(ErrorPaquete::DemasiadoGrande)
     );
     for corte in 0..bytes.len() {
-        assert!(leer_paquete(&bytes[..corte]).is_err(), "{corte}");
+        assert!(
+            leer_paquete(&bytes[..corte], Canal::Laboratorio).is_err(),
+            "{corte}"
+        );
     }
 }
 
@@ -504,7 +516,10 @@ fn el_paquete_se_valida_aunque_se_haya_compilado() {
 fn limita_la_cantidad_de_reglas() {
     let una = conjunto().reglas()[1].clone();
     let reglas = vec![una; limites::REGLAS + 1];
-    assert_eq!(ConjuntoReglas::nuevo(1, reglas), Err(ErrorRegla::Conjunto));
+    assert_eq!(
+        ConjuntoReglas::nuevo(1, Canal::Laboratorio, reglas),
+        Err(ErrorRegla::Conjunto)
+    );
 }
 
 #[test]
@@ -512,6 +527,229 @@ fn el_catalogo_se_genera_de_las_reglas() {
     let texto = catalogo(&conjunto());
     assert!(texto.contains("## PRU-01 · Accesibilidad activa junto a SMS"));
     assert!(texto.contains("(`accesibilidad.activo` y `app.sin_icono_visible` y (`sms.concedido` o `notificaciones.activo`))"));
-    let vacio = catalogo(&compilar(1, []).unwrap());
+    let vacio = catalogo(&compilar(1, Canal::Laboratorio, []).unwrap());
     assert!(vacio.contains("Todavía no hay reglas"));
+}
+
+const IDENTIDAD: &str = "identidad.espionaje_confirmado";
+
+/// ESP-01 tal como debe ser.
+fn esp_01() -> Regla {
+    let mut regla = espia(REGLA_DE_IDENTIDAD);
+    regla.condicion = senal(IDENTIDAD);
+    regla
+}
+
+fn validar(regla: Regla) -> Result<(), ErrorRegla> {
+    ConjuntoReglas::nuevo(1, Canal::Laboratorio, vec![regla]).map(drop)
+}
+
+/// La excepción al mínimo de dos accesos es solo de ESP-01, y solo con su evidencia.
+#[test]
+fn la_identidad_confirmada_es_exclusiva_de_esp_01() {
+    let reservada = Err(ErrorRegla::IdentidadReservada);
+    assert_eq!(validar(esp_01()), Ok(()));
+
+    // Otra regla no puede usarla, ni sola, ni combinada, ni para descartarse, ni con otra clasificación.
+    let mut otra = esp_01();
+    otra.id = IdRegla::nuevo("ESP-09").unwrap();
+    assert_eq!(validar(otra.clone()), reservada);
+    otra.condicion = Condicion::Alguna(vec![senal(IDENTIDAD), espia("PRU-10").condicion]);
+    assert_eq!(validar(otra), reservada);
+    let mut generica = conjunto().reglas()[1].clone();
+    generica.salvo = vec![IdSenal::desde_nombre(IDENTIDAD).unwrap()];
+    assert_eq!(validar(generica.clone()), reservada);
+    generica.salvo.clear();
+    generica.condicion = senal(IDENTIDAD);
+    assert_eq!(validar(generica), reservada);
+
+    // ESP-01 no puede pedir menos, admitir exclusiones ni clasificarse de otro modo.
+    for condicion in [
+        senal("identidad.solo_paquete"),
+        senal("accesibilidad.activo"),
+        espia("PRU-10").condicion,
+        Condicion::Alguna(vec![senal(IDENTIDAD), senal("sms.activo")]),
+    ] {
+        let mut regla = esp_01();
+        regla.condicion = condicion;
+        assert_eq!(validar(regla), reservada);
+    }
+    let mut excluida = esp_01();
+    excluida.salvo = vec![IdSenal::desde_nombre("app.app_del_sistema").unwrap()];
+    assert_eq!(validar(excluida), reservada);
+    let mut supervision = esp_01();
+    supervision.clasificacion = Clasificacion::AppDeSupervision;
+    assert_eq!(validar(supervision), reservada);
+}
+
+#[test]
+fn un_paquete_manipulado_no_extiende_la_excepcion() {
+    let bueno = ConjuntoReglas::nuevo(1, Canal::Laboratorio, vec![esp_01()]).unwrap();
+    let texto = String::from_utf8(escribir_paquete(&bueno).unwrap()).unwrap();
+    for (antes, despues) in [
+        ("\"ESP-01\"", "\"ESP-02\""),
+        (IDENTIDAD, "identidad.solo_paquete"),
+        (IDENTIDAD, "sms.concedido"),
+        ("\"salvo\":[]", "\"salvo\":[\"app.app_del_sistema\"]"),
+    ] {
+        let malo = texto.replacen(antes, despues, 1);
+        assert_ne!(malo, texto);
+        assert_eq!(
+            leer_paquete(malo.as_bytes(), Canal::Laboratorio),
+            Err(ErrorPaquete::Regla(ErrorRegla::IdentidadReservada)),
+            "{despues}"
+        );
+    }
+}
+
+/// Una coincidencia parcial solo permite pedir una revisión, y la supervisión no se mezcla con otras señales.
+#[test]
+fn las_demas_identidades_solo_sirven_para_lo_que_demuestran() {
+    let reservada = Err(ErrorRegla::IdentidadReservada);
+    let con_accesos =
+        |nombre: &str| Condicion::Todas(vec![senal(nombre), espia("PRU-10").condicion]);
+    let mut parcial = espia("PRU-10");
+    parcial.condicion = con_accesos("identidad.solo_certificado");
+    assert_eq!(validar(parcial), reservada);
+    let mut mezclada = espia("PRU-10");
+    mezclada.clasificacion = Clasificacion::AppDeSupervision;
+    mezclada.condicion = con_accesos("identidad.supervision_confirmada");
+    assert_eq!(validar(mezclada.clone()), reservada);
+    mezclada.condicion = senal("identidad.supervision_confirmada");
+    assert_eq!(validar(mezclada), Ok(()));
+}
+
+#[test]
+fn nadie_oculta_una_identidad_confirmada() {
+    let guia = Guia::PedirAyudaAntesDeDesinstalar;
+    let clase = Clasificacion::AppDeSupervision;
+    let mut supervision = regla("PRU-10", clase, guia, Gravedad::Critica);
+    supervision.condicion = espia("PRU-10").condicion;
+    supervision.sustituye = vec![IdRegla::nuevo(REGLA_DE_IDENTIDAD).unwrap()];
+    let reglas = vec![supervision, esp_01()];
+    assert_eq!(
+        ConjuntoReglas::nuevo(1, Canal::Laboratorio, reglas).map(drop),
+        Err(ErrorRegla::SustitucionInsegura)
+    );
+}
+
+/// Vigilancia con rebaja, que además sustituye a otra regla.
+fn rebajable() -> Regla {
+    let vigilancia = Clasificacion::VigilanciaOControlRemoto;
+    let mut regla = regla("PRU-10", vigilancia, Guia::Prudente, Gravedad::Alta);
+    regla.condicion = Condicion::Todas(vec![
+        senal("accesibilidad.activo"),
+        senal("app.instalador_fuera_de_play"),
+    ]);
+    regla.tienda_verificada = Some(Rebaja {
+        titulo: "Rebajada".to_owned(),
+        explicacion: "Viene de una tienda verificada.".to_owned(),
+        gravedad: Gravedad::Media,
+    });
+    regla
+}
+
+#[test]
+fn una_tienda_verificada_rebaja_pero_no_descarta() {
+    let mut especifica = rebajable();
+    especifica.sustituye = vec![IdRegla::nuevo("PRU-02").unwrap()];
+    let general = conjunto().reglas()[1].clone();
+    let conjunto = ConjuntoReglas::nuevo(1, Canal::Laboratorio, vec![especifica, general]).unwrap();
+    let mut senales = presentes(&["accesibilidad.activo", "app.instalador_fuera_de_play"]);
+    let tienda = IdSenal::desde_nombre("app.tienda_verificada").unwrap();
+
+    let normal = conjunto.evaluar(Ambito::App, &senales);
+    assert_eq!(normal.hallazgos.len(), 1);
+    assert_eq!(normal.gravedad(), Some(Gravedad::Alta));
+    assert!(!normal.hallazgos[0].rebajado);
+
+    // Rebajada: sigue visible, con guía prudente, y ya no oculta a la general.
+    senales.fijar(tienda, Lectura::Presente(()));
+    let rebajada = conjunto.evaluar(Ambito::App, &senales);
+    assert_eq!(rebajada.hallazgos.len(), 2);
+    let h = rebajada.hallazgos.iter().find(|h| h.rebajado).unwrap();
+    assert_eq!(h.clasificacion, Clasificacion::Revisar);
+    assert_eq!((h.guia, h.gravedad), (Guia::Prudente, Gravedad::Media));
+    assert_eq!(h.titulo, "Rebajada");
+    assert!(h.causas.contains(&tienda));
+
+    // Sin poder verificar la tienda no hay rebaja, y se indica qué faltó.
+    senales.fijar(
+        tienda,
+        Lectura::NoComprobable(dominio::Motivo::ErrorLectura),
+    );
+    let duda = conjunto.evaluar(Ambito::App, &senales);
+    assert_eq!(duda.gravedad(), Some(Gravedad::Alta));
+    assert_eq!(duda.hallazgos[0].sin_comprobar[0].senal, tienda);
+}
+
+#[test]
+fn la_rebaja_solo_vale_donde_tiene_sentido() {
+    let casos: [fn(&mut Regla); 4] = [
+        |r| r.condicion = senal("accesibilidad.activo"),
+        |r| r.gravedad = Gravedad::Baja,
+        |r| {
+            r.clasificacion = Clasificacion::Revisar;
+        },
+        |r| {
+            if let Some(rebaja) = &mut r.tienda_verificada {
+                rebaja.titulo = " ".to_owned();
+            }
+        },
+    ];
+    assert_eq!(validar(rebajable()), Ok(()));
+    for cambiar in casos {
+        let mut regla = rebajable();
+        cambiar(&mut regla);
+        assert_eq!(validar(regla), Err(ErrorRegla::Rebaja));
+    }
+}
+
+#[test]
+fn lo_experimental_no_se_publica() {
+    let archivos = [
+        ("PRU-01.yaml", PRU_01.as_bytes()),
+        ("PRU-02.yaml", PRU_02.as_bytes()),
+        ("PRU-03.yaml", PRU_03.as_bytes()),
+    ];
+    let publicado = compilar(1, Canal::Publicacion, archivos).unwrap();
+    let ids: Vec<_> = publicado.reglas().iter().map(|r| r.id.texto()).collect();
+    assert_eq!(ids, ["PRU-02", "PRU-03"]);
+
+    let experimental = conjunto().reglas()[0].clone();
+    assert_eq!(experimental.estado, Estado::Experimental);
+    assert_eq!(
+        ConjuntoReglas::nuevo(1, Canal::Publicacion, vec![experimental]).map(drop),
+        Err(ErrorRegla::ExperimentalEnPublicacion)
+    );
+
+    // Una app publicada no carga un paquete de laboratorio, ni aunque le cambien la etiqueta.
+    let laboratorio = escribir_paquete(&conjunto()).unwrap();
+    assert_eq!(
+        leer_paquete(&laboratorio, Canal::Publicacion),
+        Err(ErrorPaquete::CanalDistinto)
+    );
+    let disfrazado =
+        String::from_utf8(laboratorio)
+            .unwrap()
+            .replacen("\"laboratorio\"", "\"publicacion\"", 1);
+    assert_eq!(
+        leer_paquete(disfrazado.as_bytes(), Canal::Publicacion),
+        Err(ErrorPaquete::Regla(ErrorRegla::ExperimentalEnPublicacion))
+    );
+}
+
+#[test]
+fn cada_regla_declara_los_tres_escenarios() {
+    let (sin, _) = PRU_02.split_once("escenarios:").unwrap();
+    let error = compilar(1, Canal::Laboratorio, [("PRU-02.yaml", sin.as_bytes())]).unwrap_err();
+    assert_eq!(error.causa, Causa::FaltaCaso("escenarios"));
+    assert_eq!(
+        alterada("tienda_fabricante: detecta", "tienda_fabricante: rebajada"),
+        Causa::EscenarioFallido("tienda_fabricante", "detecta")
+    );
+    assert!(matches!(
+        alterada("  tienda_fabricante: detecta\n", ""),
+        Causa::Yaml(_)
+    ));
 }

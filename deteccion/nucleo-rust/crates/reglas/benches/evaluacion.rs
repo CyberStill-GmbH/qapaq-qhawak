@@ -14,13 +14,14 @@ use aplicacion::contrato::leer_observacion_app;
 use dominio::{
     Ambito, Clasificacion, Confianza, Gravedad, Guia, IdRegla, IdSenal, Lectura, Senales,
 };
-use reglas::{Condicion, ConjuntoReglas, Regla, escribir_paquete, leer_paquete};
+use reglas::{Canal, Condicion, ConjuntoReglas, Estado, Regla, escribir_paquete, leer_paquete};
 
 fn regla(numero: usize, senales: &[IdSenal]) -> Regla {
     let toma = |i: usize| Condicion::Senal(senales[(numero * 7 + i * 5) % senales.len()]);
     Regla {
         id: IdRegla::nuevo(&format!("PRU-{numero:03}")).unwrap(),
         version: 1,
+        estado: Estado::Activa,
         titulo: "Regla sintética".to_owned(),
         clasificacion: Clasificacion::Revisar,
         gravedad: Gravedad::Media,
@@ -42,6 +43,7 @@ fn regla(numero: usize, senales: &[IdSenal]) -> Regla {
         ]),
         salvo: vec![],
         sustituye: vec![],
+        tienda_verificada: None,
     }
 }
 
@@ -64,7 +66,7 @@ fn medir(nombre: &str, mut operacion: impl FnMut()) {
 
 fn main() {
     let ids: Vec<_> = IdSenal::todas()
-        .filter(|s| s.ambito() == Ambito::App)
+        .filter(|s| s.ambito() == Ambito::App && !matches!(s, IdSenal::Identidad(_)))
         .collect();
     let mut senales = Senales::default();
     for (i, &id) in ids.iter().enumerate() {
@@ -91,11 +93,11 @@ fn main() {
 
     for cantidad in [20, 100, 500] {
         let reglas: Vec<_> = (0..cantidad).map(|n| regla(n, &ids)).collect();
-        let conjunto = ConjuntoReglas::nuevo(1, reglas).unwrap();
+        let conjunto = ConjuntoReglas::nuevo(1, Canal::Laboratorio, reglas).unwrap();
         let paquete = escribir_paquete(&conjunto).unwrap();
         println!("\n{cantidad} reglas · paquete de {} bytes", paquete.len());
         medir("  leer y validar el paquete", || {
-            black_box(leer_paquete(black_box(&paquete)).unwrap());
+            black_box(leer_paquete(black_box(&paquete), Canal::Laboratorio).unwrap());
         });
         medir("  evaluar 1 app", || {
             black_box(conjunto.evaluar(Ambito::App, black_box(&senales)));

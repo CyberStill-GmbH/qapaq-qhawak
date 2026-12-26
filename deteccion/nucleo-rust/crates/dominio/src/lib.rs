@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 mod catalogo;
+mod coincidencia;
 mod hallazgo;
 mod identidad;
 mod lectura;
@@ -12,6 +13,7 @@ mod linea_base;
 mod observacion;
 mod senal;
 
+pub use coincidencia::{Coincidencias, Origen};
 pub use hallazgo::{
     Clasificacion, Confianza, Gravedad, Guia, Hallazgo, IdRegla, ReferenciaRegla, ReglaExcluida,
     ReglaSinComprobar, ResultadoReglas, SenalSinComprobar, Veredicto,
@@ -20,4 +22,4 @@ pub use identidad::{DatoInvalido, Fecha, Huella, HuellaSha1, HuellaSha256, Paque
 pub use lectura::{Lectura, Motivo, Valor};
 pub use linea_base::{CambiosApp, LineaBase, PermisoGuardado, RegistroApp};
 pub use observacion::{INSTALADOR_PLAY, ObservacionApp, ObservacionDispositivo};
-pub use senal::{Ambito, Capacidad, IdSenal, Nivel, Rasgo, SenalDispositivo, Senales};
+pub use senal::{Ambito, Capacidad, IdSenal, Identidad, Nivel, Rasgo, SenalDispositivo, Senales};

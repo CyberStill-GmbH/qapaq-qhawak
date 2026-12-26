@@ -4,12 +4,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use dominio::{
-    Ambito, CambiosApp, Fecha, LineaBase, Motivo, ObservacionApp, ObservacionDispositivo, Paquete,
-    RegistroApp, ResultadoReglas,
+    Ambito, CambiosApp, Fecha, LineaBase, Motivo, ObservacionApp, ObservacionDispositivo, Origen,
+    Paquete, RegistroApp, ResultadoReglas,
 };
 
 use crate::MAXIMO_APPS;
-use crate::puertos::{AlmacenLineaBase, ErrorAlmacen, EstadoLineaBase, EvaluadorReglas};
+use crate::puertos::{
+    AlmacenLineaBase, CatalogoIndicadores, ErrorAlmacen, EstadoLineaBase, EvaluadorReglas,
+};
 
 /// Datos de una revisión.
 #[derive(Debug, Clone)]
@@ -55,6 +57,8 @@ impl ReferenciaLineaBase {
 pub struct InformeApp {
     /// App revisada.
     pub paquete: Paquete,
+    /// Quién la instaló.
+    pub origen: Origen,
     /// Diferencias con la línea base, las use o no alguna regla.
     pub cambios: CambiosApp,
     /// Lo observado en esta revisión. Es lo único que [`aceptar_cambios`] puede aceptar. `None` si no se pudo
@@ -73,10 +77,23 @@ pub struct InformeRevision {
     pub linea_base: ReferenciaLineaBase,
     /// La línea base quedó guardada para la próxima revisión.
     pub linea_base_guardada: bool,
+    /// Versión de los indicadores usados.
+    pub version_indicadores: u64,
     /// Apps ordenadas por paquete.
     pub apps: Vec<InformeApp>,
     /// Resultado del dispositivo, si se observó.
     pub dispositivo: Option<ResultadoReglas>,
+}
+
+impl InformeRevision {
+    /// Alguna regla no pudo comprobarse por falta de datos. Cada resultado indica cuáles.
+    pub fn incompleta(&self) -> bool {
+        self.apps
+            .iter()
+            .map(|a| &a.resultado)
+            .chain(&self.dispositivo)
+            .any(ResultadoReglas::incompleto)
+    }
 }
 
 /// La solicitud no puede atenderse.
@@ -102,6 +119,7 @@ impl std::error::Error for ErrorRevision {}
 /// Revisa apps y dispositivo, y actualiza la línea base. Un fallo del almacén no impide evaluar las reglas.
 pub fn revisar(
     evaluador: &impl EvaluadorReglas,
+    indicadores: &impl CatalogoIndicadores,
     almacen: &mut impl AlmacenLineaBase,
     solicitud: SolicitudRevision,
 ) -> Result<InformeRevision, ErrorRevision> {
@@ -152,11 +170,14 @@ pub fn revisar(
             }
             None => visto.clone(),
         };
-        let mut senales = app.senales_completas();
+        let coincidencias = indicadores.comparar(&app);
+        let origen = app.origen(coincidencias.tienda_verificada);
+        let mut senales = app.senales_completas(&coincidencias);
         cambios.anotar(&mut senales);
         base.apps.insert(paquete.clone(), siguiente);
         informes.push(InformeApp {
             paquete,
+            origen,
             cambios,
             visto: (referencia != ReferenciaLineaBase::Ilegible).then_some(visto),
             resultado: evaluador.evaluar(Ambito::App, &senales),
@@ -172,6 +193,7 @@ pub fn revisar(
         fecha: hoy,
         linea_base: referencia,
         linea_base_guardada,
+        version_indicadores: indicadores.version(),
         apps: informes,
         dispositivo: dispositivo.map(|d| evaluador.evaluar(Ambito::Dispositivo, &d.senales)),
     })

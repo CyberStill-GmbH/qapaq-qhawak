@@ -6,8 +6,9 @@ use std::collections::BTreeSet;
 
 use aplicacion::contrato::{ErrorContrato, escribir_informe, escribir_linea_base, leer_linea_base};
 use aplicacion::{
-    AlmacenLineaBase, ErrorAceptar, ErrorAlmacen, ErrorRevision, EstadoLineaBase, EvaluadorReglas,
-    InformeApp, ReferenciaLineaBase, SolicitudRevision, aceptar_cambios, borrar_datos, revisar,
+    AlmacenLineaBase, CatalogoIndicadores, ErrorAceptar, ErrorAlmacen, ErrorRevision,
+    EstadoLineaBase, EvaluadorReglas, InformeApp, ReferenciaLineaBase, SolicitudRevision,
+    aceptar_cambios, borrar_datos, revisar,
 };
 use dominio::*;
 use proptest::prelude::*;
@@ -21,6 +22,18 @@ impl EvaluadorReglas for Espia {
     fn evaluar(&self, _: Ambito, senales: &Senales) -> ResultadoReglas {
         self.0.borrow_mut().push(senales.clone());
         ResultadoReglas::default()
+    }
+}
+
+/// Sin indicadores: nada se confirma ni se descarta.
+struct SinIndicadores;
+
+impl CatalogoIndicadores for SinIndicadores {
+    fn version(&self) -> u64 {
+        1
+    }
+    fn comparar(&self, _: &ObservacionApp) -> Coincidencias {
+        Coincidencias::no_comprobables(Motivo::NoInformada)
     }
 }
 
@@ -83,6 +96,8 @@ fn app(nombre: &str, certificado: char) -> ObservacionApp {
         version_codigo: Lectura::Presente(7),
         etiqueta: Lectura::Presente("Nombre privado".to_owned()),
         instalador: Lectura::Presente(paquete("com.android.vending")),
+        iniciador: Lectura::NoComprobable(Motivo::NoInformada),
+        iniciador_certificados_sha256: Lectura::NoComprobable(Motivo::NoInformada),
         certificados_sha256: Lectura::Presente(BTreeSet::from([huella])),
         certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),
         senales,
@@ -101,7 +116,7 @@ fn solicitud(apps: Vec<ObservacionApp>) -> SolicitudRevision {
 /// Señales de cambio que recibió el evaluador para la única app revisada.
 fn cambios(almacen: &mut Memoria, app: ObservacionApp) -> (ReferenciaLineaBase, [Valor; 3]) {
     let espia = Espia::default();
-    let informe = revisar(&espia, almacen, solicitud(vec![app])).unwrap();
+    let informe = revisar(&espia, &SinIndicadores, almacen, solicitud(vec![app])).unwrap();
     let vistas = espia.0.borrow();
     let leer = |r| vistas[0].valor(IdSenal::Rasgo(r));
     let valores = [
@@ -150,6 +165,7 @@ fn un_fallo_de_lectura_no_sobrescribe_la_linea_base() {
     almacen.estado = Err(ErrorAlmacen::Lectura);
     let informe = revisar(
         &Espia::default(),
+        &SinIndicadores,
         &mut almacen,
         solicitud(vec![app("pe.a", 'a')]),
     );
@@ -165,6 +181,7 @@ fn un_fallo_al_guardar_se_informa_y_no_impide_evaluar() {
     almacen.falla_al_guardar = true;
     let informe = revisar(
         &Espia::default(),
+        &SinIndicadores,
         &mut almacen,
         solicitud(vec![app("pe.a", 'a')]),
     );
@@ -174,10 +191,15 @@ fn un_fallo_al_guardar_se_informa_y_no_impide_evaluar() {
 }
 
 fn informe(almacen: &mut Memoria, app: ObservacionApp) -> InformeApp {
-    revisar(&Espia::default(), almacen, solicitud(vec![app]))
-        .unwrap()
-        .apps
-        .remove(0)
+    revisar(
+        &Espia::default(),
+        &SinIndicadores,
+        almacen,
+        solicitud(vec![app]),
+    )
+    .unwrap()
+    .apps
+    .remove(0)
 }
 
 fn con_sms(certificado: char) -> ObservacionApp {
@@ -245,7 +267,7 @@ fn el_informe_escribe_los_cambios_en_duda() {
     almacen.estado = Ok(EstadoLineaBase::Danada);
     informe(&mut almacen, con_sms('b'));
     let segunda = solicitud(vec![con_sms('b')]);
-    let segunda = revisar(&Espia::default(), &mut almacen, segunda).unwrap();
+    let segunda = revisar(&Espia::default(), &SinIndicadores, &mut almacen, segunda).unwrap();
     assert_eq!(segunda.linea_base, ReferenciaLineaBase::Disponible);
     let json = escribir_informe(&segunda).unwrap();
     let json: serde_json::Value = serde_json::from_slice(&json).unwrap();
@@ -281,7 +303,13 @@ fn una_app_revisada_conserva_su_registro_aunque_falte_en_el_inventario() {
     informe(&mut almacen, app("pe.a", 'a'));
     let mut contradictoria = solicitud(vec![app("pe.a", 'b')]);
     contradictoria.inventario = Some(BTreeSet::new());
-    let r = revisar(&Espia::default(), &mut almacen, contradictoria).unwrap();
+    let r = revisar(
+        &Espia::default(),
+        &SinIndicadores,
+        &mut almacen,
+        contradictoria,
+    )
+    .unwrap();
     assert_eq!(r.apps[0].cambios.certificado, SI);
 }
 
@@ -289,13 +317,25 @@ fn una_app_revisada_conserva_su_registro_aunque_falte_en_el_inventario() {
 fn al_desinstalar_se_borra_el_registro_solo_con_inventario_completo() {
     let mut almacen = Memoria::nueva();
     let dos = vec![app("pe.a", 'a'), app("pe.b", 'a')];
-    revisar(&Espia::default(), &mut almacen, solicitud(dos)).unwrap();
+    revisar(
+        &Espia::default(),
+        &SinIndicadores,
+        &mut almacen,
+        solicitud(dos),
+    )
+    .unwrap();
     // Revisión incremental sin inventario: no se sabe si «pe.b» sigue instalada.
-    revisar(&Espia::default(), &mut almacen, solicitud(vec![])).unwrap();
+    revisar(
+        &Espia::default(),
+        &SinIndicadores,
+        &mut almacen,
+        solicitud(vec![]),
+    )
+    .unwrap();
     assert_eq!(almacen.base().apps.len(), 2);
     let mut completa = solicitud(vec![]);
     completa.inventario = Some(BTreeSet::from([paquete("pe.a")]));
-    revisar(&Espia::default(), &mut almacen, completa).unwrap();
+    revisar(&Espia::default(), &SinIndicadores, &mut almacen, completa).unwrap();
     assert_eq!(
         almacen.base().apps.keys().collect::<Vec<_>>(),
         [&paquete("pe.a")]
@@ -309,14 +349,19 @@ fn rechaza_apps_repetidas_y_exceso_de_apps() {
     let mut almacen = Memoria::nueva();
     let repetidas = solicitud(vec![app("pe.a", 'a'), app("pe.a", 'b')]);
     assert_eq!(
-        revisar(&Espia::default(), &mut almacen, repetidas),
+        revisar(&Espia::default(), &SinIndicadores, &mut almacen, repetidas),
         Err(ErrorRevision::AppDuplicada)
     );
     let muchas = (0..=aplicacion::MAXIMO_APPS)
         .map(|n| app(&format!("pe.a{n}"), 'a'))
         .collect();
     assert_eq!(
-        revisar(&Espia::default(), &mut almacen, solicitud(muchas)),
+        revisar(
+            &Espia::default(),
+            &SinIndicadores,
+            &mut almacen,
+            solicitud(muchas)
+        ),
         Err(ErrorRevision::DemasiadasApps)
     );
     assert_eq!(almacen.leer(), Ok(EstadoLineaBase::NoCreada));

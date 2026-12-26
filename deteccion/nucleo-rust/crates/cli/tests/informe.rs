@@ -19,16 +19,37 @@ fn lab(argumentos: &[&str]) -> Output {
 fn el_informe_coincide_con_el_ejemplo_del_contrato() {
     let paquete = std::env::temp_dir().join(format!("qhawak-paquete-{}.json", std::process::id()));
     let paquete = paquete.to_str().unwrap();
+    let indicadores =
+        std::env::temp_dir().join(format!("qhawak-indicadores-{}.json", std::process::id()));
+    let indicadores = indicadores.to_str().unwrap();
+    let firmas = raiz().join("../firmas/tests/datos");
     let yaml = raiz().join("../reglas/tests/datos");
     let ejemplos = raiz().join("../../../contratos/v1/ejemplos/validos");
     let ejemplo = |nombre: &str| ejemplos.join(nombre).to_str().unwrap().to_owned();
 
     assert!(
-        lab(&["compilar", yaml.to_str().unwrap(), "3", paquete])
+        lab(&[
+            "compilar",
+            yaml.to_str().unwrap(),
+            "3",
+            "laboratorio",
+            paquete
+        ])
+        .status
+        .success()
+    );
+    assert!(
+        lab(&["indicadores", firmas.to_str().unwrap(), "2", indicadores])
             .status
             .success()
     );
-    assert!(lab(&["verificar", paquete]).status.success());
+    let verificar = |canal| {
+        lab(&["verificar", paquete, indicadores, canal])
+            .status
+            .success()
+    };
+    assert!(verificar("laboratorio"));
+    assert!(!verificar("publicacion"));
     let archivos = [
         "app-completa.json",
         "app-incompleta.json",
@@ -36,7 +57,7 @@ fn el_informe_coincide_con_el_ejemplo_del_contrato() {
     ]
     .map(ejemplo);
     let evaluar = |orden: [usize; 3]| {
-        let mut argumentos = vec!["evaluar", paquete, "2026-12-26"];
+        let mut argumentos = vec!["evaluar", paquete, indicadores, "2026-12-26"];
         argumentos.extend(
             orden
                 .iter()
@@ -54,13 +75,14 @@ fn el_informe_coincide_con_el_ejemplo_del_contrato() {
         "el orden de las entradas influye"
     );
     std::fs::remove_file(paquete).unwrap();
+    std::fs::remove_file(indicadores).unwrap();
     assert_eq!(informe, std::fs::read(ejemplo("informe.json")).unwrap());
 }
 
 #[test]
 fn una_entrada_invalida_termina_con_error_sin_informe() {
     let malo = raiz().join("../../../contratos/v1/ejemplos/invalidos/paquete-invalido.json");
-    let salida = lab(&["verificar", malo.to_str().unwrap()]);
+    let salida = lab(&["verificar", malo.to_str().unwrap(), malo.to_str().unwrap()]);
     assert_eq!(salida.status.code(), Some(2));
     assert!(salida.stdout.is_empty());
 }

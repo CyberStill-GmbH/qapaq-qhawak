@@ -1,0 +1,10 @@
+# Datos sintéticos.
+repositorio: https://ejemplo.test/indicadores
+commit: "0000000000000000000000000000000000000000"
+importado: 2026-12-26
+licencia: CC-BY-4.0
+atribucion: Indicadores sintéticos de prueba.
+en_las_dos_listas: [Doble]
+sitios_en_las_dos_listas: []
+paquetes_en_varias_familias: [pe.ejemplo.espia.dos]
+certificados_en_varias_familias: [CFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCF]

@@ -1,0 +1,6 @@
+# Datos sintéticos.
+tiendas:
+  - paquete: pe.ejemplo.tienda
+    certificados_sha256: [d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1]
+    admite_app_del_sistema: true
+    fuente: https://ejemplo.test/tienda

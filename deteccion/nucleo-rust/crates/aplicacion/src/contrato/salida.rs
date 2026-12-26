@@ -47,6 +47,8 @@ struct HallazgoSalida<'a> {
     falsos_positivos: &'a [String],
     tecnicas_mitre: &'a [String],
     sustituye: Vec<&'a str>,
+    experimental: bool,
+    rebajado: bool,
 }
 
 #[derive(Serialize)]
@@ -57,6 +59,8 @@ struct ReglaSinComprobarSalida<'a> {
     gravedad: &'static str,
     presentes: Vec<SenalSalida>,
     faltan: Vec<SinComprobarSalida>,
+    experimental: bool,
+    rebajado: bool,
 }
 
 #[derive(Serialize)]
@@ -70,15 +74,19 @@ struct ResultadoSalida<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     paquete: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    origen: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     cambios: Option<Vec<SenalSalida>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     cambios_sin_comprobar: Option<Vec<SinComprobarSalida>>,
     version_reglas: u64,
     reglas_evaluadas: usize,
     veredicto: &'static str,
+    incompleto: bool,
     gravedad: Option<&'static str>,
     gravedad_sin_comprobar: Option<&'static str>,
     guia: Option<&'static str>,
+    guia_pasos: &'static [&'static str],
     hallazgos: Vec<HallazgoSalida<'a>>,
     reglas_sin_comprobar: Vec<ReglaSinComprobarSalida<'a>>,
     reglas_excluidas: Vec<ReglaExcluidaSalida<'a>>,
@@ -92,6 +100,8 @@ struct InformeSalida<'a> {
     fecha: String,
     linea_base: &'static str,
     linea_base_guardada: bool,
+    version_indicadores: u64,
+    incompleta: bool,
     apps: Vec<ResultadoSalida<'a>>,
     dispositivo: Option<ResultadoSalida<'a>>,
 }
@@ -105,6 +115,8 @@ pub fn escribir_informe(informe: &InformeRevision) -> Result<Vec<u8>, ErrorContr
         fecha: informe.fecha.to_string(),
         linea_base: informe.linea_base.nombre(),
         linea_base_guardada: informe.linea_base_guardada,
+        version_indicadores: informe.version_indicadores,
+        incompleta: informe.incompleta(),
         apps: informe.apps.iter().map(informe_app).collect(),
         dispositivo: informe.dispositivo.as_ref().map(resultado),
     })
@@ -132,6 +144,7 @@ fn informe_app(app: &InformeApp) -> ResultadoSalida<'_> {
     let (cambios, cambios_sin_comprobar) = cambios(app.cambios);
     ResultadoSalida {
         paquete: Some(app.paquete.texto()),
+        origen: Some(app.origen.nombre()),
         cambios: Some(cambios),
         cambios_sin_comprobar: Some(cambios_sin_comprobar),
         ..resultado(&app.resultado)
@@ -141,14 +154,17 @@ fn informe_app(app: &InformeApp) -> ResultadoSalida<'_> {
 fn resultado(r: &ResultadoReglas) -> ResultadoSalida<'_> {
     ResultadoSalida {
         paquete: None,
+        origen: None,
         cambios: None,
         cambios_sin_comprobar: None,
         version_reglas: r.version_reglas,
         reglas_evaluadas: r.reglas_evaluadas,
         veredicto: r.veredicto().nombre(),
+        incompleto: r.incompleto(),
         gravedad: r.gravedad().map(|g| g.nombre()),
         gravedad_sin_comprobar: r.gravedad_sin_comprobar().map(|g| g.nombre()),
         guia: r.guia().map(|g| g.nombre()),
+        guia_pasos: r.guia().map_or(&[], |g| g.pasos()),
         hallazgos: r.hallazgos.iter().map(hallazgo).collect(),
         reglas_sin_comprobar: r
             .sin_comprobar
@@ -160,6 +176,8 @@ fn resultado(r: &ResultadoReglas) -> ResultadoSalida<'_> {
                 gravedad: s.gravedad.nombre(),
                 presentes: senales(&s.presentes),
                 faltan: sin_comprobar(&s.faltan),
+                experimental: s.experimental,
+                rebajado: s.rebajado,
             })
             .collect(),
         reglas_excluidas: r
@@ -187,6 +205,8 @@ fn hallazgo(h: &Hallazgo) -> HallazgoSalida<'_> {
         falsos_positivos: &h.falsos_positivos,
         tecnicas_mitre: &h.tecnicas,
         sustituye: h.sustituye.iter().map(|id| id.texto()).collect(),
+        experimental: h.experimental,
+        rebajado: h.rebajado,
     }
 }
 

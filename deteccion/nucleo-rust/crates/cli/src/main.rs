@@ -10,18 +10,22 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use aplicacion::CatalogoIndicadores;
 use aplicacion::contrato::{self, ErrorContrato};
 use aplicacion::{SolicitudRevision, revisar};
 use dominio::Fecha;
-use reglas::{ConjuntoReglas, compilador, escribir_paquete, leer_paquete};
+use firmas::compilador::{Fuentes, contar, importar};
+use firmas::{Indicadores, escribir_indicadores, leer_indicadores};
+use reglas::{Canal, ConjuntoReglas, ErrorPaquete, compilador, escribir_paquete, leer_paquete};
 
 use almacen::AlmacenEnArchivo;
 
 const USO: &str = "Uso:
-  qhawak-lab compilar <carpeta-yaml> <version> <paquete.json>
-  qhawak-lab verificar <paquete.json>
+  qhawak-lab compilar <carpeta-yaml> <version> <laboratorio|publicacion> <reglas.json>
+  qhawak-lab indicadores <carpeta-firmas> <version> <indicadores.json>
+  qhawak-lab verificar <reglas.json> <indicadores.json> <laboratorio|publicacion>
   qhawak-lab catalogo <carpeta-yaml>
-  qhawak-lab evaluar <paquete.json> <AAAA-MM-DD> [--linea-base <archivo>] [--inventario-completo] <observacion.json>...";
+  qhawak-lab evaluar <reglas.json> <indicadores.json> <AAAA-MM-DD> [--linea-base <archivo>] [--inventario-completo] <observacion.json>...";
 
 type Resultado<T> = Result<T, Box<dyn Error>>;
 
@@ -39,29 +43,50 @@ fn main() -> ExitCode {
 fn ejecutar(argumentos: &[String]) -> Resultado<()> {
     let argumentos: Vec<&str> = argumentos.iter().map(String::as_str).collect();
     match argumentos.as_slice() {
-        ["compilar", carpeta, version, salida] => {
-            let conjunto = compilar(Path::new(carpeta), version.parse()?)?;
+        ["compilar", carpeta, version, canal, salida] => {
+            let canal = Canal::desde_nombre(canal).ok_or(USO)?;
+            let conjunto = compilar(Path::new(carpeta), version.parse()?, canal)?;
+            if conjunto.reglas().is_empty() {
+                return Err("ninguna regla para ese canal".into());
+            }
             std::fs::write(salida, escribir_paquete(&conjunto)?)?;
             println!("{} reglas compiladas", conjunto.reglas().len());
             Ok(())
         }
-        ["verificar", paquete] => {
-            let conjunto = abrir_paquete(Path::new(paquete))?;
+        ["indicadores", carpeta, version, salida] => {
+            let indicadores = importar_carpeta(Path::new(carpeta), version.parse()?)?;
+            std::fs::write(salida, escribir_indicadores(&indicadores)?)?;
+            Ok(())
+        }
+        ["verificar", reglas, indicadores, canal] => {
+            let canal = Canal::desde_nombre(canal).ok_or(USO)?;
+            let bytes = leer(Path::new(reglas), reglas::limites::PAQUETE_BYTES)?;
+            let conjunto = leer_paquete(&bytes, canal)?;
+            let indicadores = abrir_indicadores(Path::new(indicadores))?;
             println!(
-                "Paquete válido: versión {}, {} reglas",
+                "Reglas válidas: versión {}, canal {}, {} reglas",
                 conjunto.version(),
+                conjunto.canal().nombre(),
                 conjunto.reglas().len()
+            );
+            println!(
+                "Indicadores válidos: versión {}, {} familias, {} tiendas",
+                indicadores.version(),
+                indicadores.familias().len(),
+                indicadores.tiendas().len()
             );
             Ok(())
         }
         ["catalogo", carpeta] => {
             print!(
                 "{}",
-                compilador::catalogo(&compilar(Path::new(carpeta), 1)?)
+                compilador::catalogo(&compilar(Path::new(carpeta), 1, Canal::Laboratorio)?)
             );
             Ok(())
         }
-        ["evaluar", paquete, fecha, resto @ ..] => evaluar(paquete, fecha, resto),
+        ["evaluar", reglas, indicadores, fecha, resto @ ..] => {
+            evaluar(reglas, indicadores, fecha, resto)
+        }
         _ => Err(USO.into()),
     }
 }
@@ -75,11 +100,50 @@ fn leer(ruta: &Path, limite: usize) -> std::io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn abrir_paquete(ruta: &Path) -> Resultado<ConjuntoReglas> {
-    Ok(leer_paquete(&leer(ruta, reglas::limites::PAQUETE_BYTES)?)?)
+/// El laboratorio abre los dos canales. La app debe exigir el suyo.
+fn abrir_reglas(ruta: &Path) -> Resultado<ConjuntoReglas> {
+    let bytes = leer(ruta, reglas::limites::PAQUETE_BYTES)?;
+    match leer_paquete(&bytes, Canal::Laboratorio) {
+        Err(ErrorPaquete::CanalDistinto) => Ok(leer_paquete(&bytes, Canal::Publicacion)?),
+        otro => Ok(otro?),
+    }
 }
 
-fn compilar(carpeta: &Path, version: u64) -> Resultado<ConjuntoReglas> {
+fn abrir_indicadores(ruta: &Path) -> Resultado<Indicadores> {
+    Ok(leer_indicadores(&leer(
+        ruta,
+        firmas::limites::PAQUETE_BYTES,
+    )?)?)
+}
+
+fn importar_carpeta(carpeta: &Path, version: u64) -> Resultado<Indicadores> {
+    let abrir = |ruta: PathBuf| leer(&ruta, firmas::compilador::ARCHIVO_BYTES);
+    let fuente = carpeta.join("stalkerware-indicators");
+    let (espionaje, supervision, procedencia, tiendas) = (
+        abrir(fuente.join("ioc.yaml"))?,
+        abrir(fuente.join("watchware.yaml"))?,
+        abrir(fuente.join("fuente.yaml"))?,
+        abrir(carpeta.join("tiendas.yaml"))?,
+    );
+    let fuentes = Fuentes {
+        espionaje: &espionaje,
+        supervision: &supervision,
+        fuente: &procedencia,
+        tiendas: &tiendas,
+    };
+    for (nombre, t) in ["Espionaje", "Supervisión"]
+        .into_iter()
+        .zip(contar(fuentes)?)
+    {
+        println!(
+            "{nombre}: {} familias; {} con paquete y certificado, {} solo paquete, {} solo certificado, {} sin ninguno",
+            t.familias, t.paquete_y_certificado, t.solo_paquete, t.solo_certificado, t.ninguno
+        );
+    }
+    Ok(importar(version, fuentes)?)
+}
+
+fn compilar(carpeta: &Path, version: u64, canal: Canal) -> Resultado<ConjuntoReglas> {
     let mut archivos = Vec::new();
     for entrada in std::fs::read_dir(carpeta)? {
         let ruta = entrada?.path();
@@ -98,11 +162,12 @@ fn compilar(carpeta: &Path, version: u64) -> Resultado<ConjuntoReglas> {
     // Ordenar hace que, si hay varios errores, siempre se informe el mismo.
     archivos.sort();
     let archivos = archivos.iter().map(|(n, b)| (n.as_str(), b.as_slice()));
-    Ok(compilador::compilar(version, archivos)?)
+    Ok(compilador::compilar(version, canal, archivos)?)
 }
 
-fn evaluar(paquete: &str, fecha: &str, resto: &[&str]) -> Resultado<()> {
-    let conjunto = abrir_paquete(Path::new(paquete))?;
+fn evaluar(reglas: &str, indicadores: &str, fecha: &str, resto: &[&str]) -> Resultado<()> {
+    let conjunto = abrir_reglas(Path::new(reglas))?;
+    let indicadores = abrir_indicadores(Path::new(indicadores))?;
     let mut linea_base: Option<PathBuf> = None;
     let mut inventario_completo = false;
     let mut apps = Vec::new();
@@ -140,6 +205,7 @@ fn evaluar(paquete: &str, fecha: &str, resto: &[&str]) -> Resultado<()> {
     };
     let informe = revisar(
         &conjunto,
+        &indicadores,
         &mut AlmacenEnArchivo::nuevo(linea_base),
         solicitud,
     )?;

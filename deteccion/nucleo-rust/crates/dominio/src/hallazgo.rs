@@ -44,7 +44,7 @@ enumeracion! {
         RevisarEnAjustes => "revisar_en_ajustes", "Comprobar en Ajustes si se reconoce y se autorizó";
         PedirAyudaAntesDeDesinstalar => "pedir_ayuda_antes_de_desinstalar", "Pedir ayuda antes de desinstalar: hacerlo puede alertar a quien la instaló";
         CortarConexionYLlamarAlBanco => "cortar_conexion_y_llamar_al_banco", "Cortar la conexión y llamar al banco desde otro teléfono";
-        Prudente => "prudente", "No desinstalar todavía, usar otro teléfono, pedir ayuda y, si hubo movimientos extraños, llamar al banco";
+        Prudente => "prudente", "No usar el banco en este teléfono, revisar las cuentas desde otro, pedir ayuda y no desinstalar todavía";
     }
 }
 
@@ -72,6 +72,28 @@ impl Guia {
             (a, b) if a == b => a,
             (Self::RevisarEnAjustes, guia) | (guia, Self::RevisarEnAjustes) => guia,
             _ => Self::Prudente,
+        }
+    }
+
+    /// Pasos para la persona, en el orden en que debe darlos.
+    pub const fn pasos(self) -> &'static [&'static str] {
+        match self {
+            Self::RevisarEnAjustes => &["Comprueba en Ajustes si lo reconoces y si lo necesitas."],
+            Self::PedirAyudaAntesDeDesinstalar => &[
+                "No desinstales la app todavía: hacerlo puede avisar a quien la instaló.",
+                "Pide ayuda desde otro teléfono.",
+            ],
+            Self::CortarConexionYLlamarAlBanco => &[
+                "Corta la conexión: activa el modo avión y apaga el wifi.",
+                "Llama a tu banco desde otro teléfono.",
+                "No escribas claves en este teléfono.",
+            ],
+            Self::Prudente => &[
+                "No uses apps bancarias ni escribas claves en este teléfono.",
+                "Desde otro teléfono, revisa tus cuentas y llama al banco si ves algo raro.",
+                "Pide ayuda a Seguridad.",
+                "No desinstales la app todavía.",
+            ],
         }
     }
 }
@@ -153,6 +175,10 @@ pub struct Hallazgo {
     pub sin_comprobar: Vec<SenalSinComprobar>,
     /// Reglas cumplidas que este hallazgo oculta, directa o indirectamente.
     pub sustituye: Vec<IdRegla>,
+    /// La regla aún no se ha medido con apps reales.
+    pub experimental: bool,
+    /// Se rebajó porque la app viene de una tienda verificada.
+    pub rebajado: bool,
 }
 
 /// Regla que podría cumplirse, pero depende de señales no comprobables. No es un resultado limpio.
@@ -170,6 +196,10 @@ pub struct ReglaSinComprobar {
     pub presentes: Vec<IdSenal>,
     /// Señales que faltan.
     pub faltan: Vec<SenalSinComprobar>,
+    /// La regla aún no se ha medido con apps reales.
+    pub experimental: bool,
+    /// Se rebajó porque la app viene de una tienda verificada.
+    pub rebajado: bool,
 }
 
 /// Regla que se cumple o podría cumplirse, descartada por una exclusión comprobada.
@@ -225,6 +255,11 @@ pub struct ResultadoReglas {
 }
 
 impl ResultadoReglas {
+    /// Alguna regla quedó sin comprobar, haya o no hallazgos.
+    pub fn incompleto(&self) -> bool {
+        !self.sin_comprobar.is_empty()
+    }
+
     /// Resumen del resultado.
     pub fn veredicto(&self) -> Veredicto {
         if !self.hallazgos.is_empty() {
@@ -277,6 +312,16 @@ mod tests {
                 assert_eq!(a.combinar(b), b.combinar(a));
                 assert_eq!(a.combinar(b).combinar(a), a.combinar(b));
             }
+        }
+    }
+
+    #[test]
+    fn la_guia_prudente_sigue_el_orden_aprobado() {
+        let claves = ["claves", "otro teléfono", "Seguridad", "desinstales"];
+        let pasos = Guia::Prudente.pasos();
+        assert_eq!(pasos.len(), claves.len());
+        for (paso, clave) in pasos.iter().zip(claves) {
+            assert!(paso.contains(clave), "{paso}");
         }
     }
 

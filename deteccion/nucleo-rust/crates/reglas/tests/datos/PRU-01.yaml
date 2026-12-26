@@ -1,6 +1,7 @@
 # Regla sintética para probar el motor. No es una regla de detección y no se distribuye.
 id: PRU-01
 version: 2
+estado: experimental
 titulo: Accesibilidad activa junto a SMS
 clasificacion: vigilancia_o_control_remoto
 gravedad: alta
@@ -57,3 +58,7 @@ pruebas:
       - { senal: accesibilidad.activo, estado: presente }
       - { senal: app.sin_icono_visible, estado: presente }
       - { senal: sms.concedido, estado: no_comprobable }
+escenarios:
+  espia_y_troyano: detecta
+  tienda_fabricante: detecta
+  supervision_con_accesos: detecta

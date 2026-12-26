@@ -9,7 +9,9 @@ pub use casos::{
     ErrorAceptar, ErrorRevision, InformeApp, InformeRevision, ReferenciaLineaBase,
     SolicitudRevision, aceptar_cambios, borrar_datos, revisar,
 };
-pub use puertos::{AlmacenLineaBase, ErrorAlmacen, EstadoLineaBase, EvaluadorReglas};
+pub use puertos::{
+    AlmacenLineaBase, CatalogoIndicadores, ErrorAlmacen, EstadoLineaBase, EvaluadorReglas,
+};
 
 /// Máximo de apps por revisión y de registros en la línea base.
 pub const MAXIMO_APPS: usize = 2000;

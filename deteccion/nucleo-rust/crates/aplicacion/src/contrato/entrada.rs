@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use dominio::{
-    Ambito, Fecha, Huella, IdSenal, Lectura, ObservacionApp, ObservacionDispositivo, Paquete,
-    Senales, Valor,
+    Ambito, Fecha, Huella, IdSenal, Lectura, Motivo, ObservacionApp, ObservacionDispositivo,
+    Paquete, Senales, Valor,
 };
 use serde::Deserialize;
 
@@ -30,6 +30,10 @@ struct AppJson {
     version_codigo: LecturaJson<u64>,
     etiqueta: LecturaJson<String>,
     instalador: LecturaJson<String>,
+    #[serde(default, deserialize_with = "sin_null")]
+    iniciador: Option<LecturaJson<String>>,
+    #[serde(default, deserialize_with = "sin_null")]
+    iniciador_certificados_sha256: Option<LecturaJson<Vec<String>>>,
     certificados_sha256: LecturaJson<Vec<String>>,
     certificados_sha1: LecturaJson<Vec<String>>,
     senales: Vec<SenalJson>,
@@ -65,6 +69,13 @@ pub fn leer_observacion_app(bytes: &[u8]) -> Result<ObservacionApp, ErrorContrat
         instalador: json
             .instalador
             .convertir("instalador", |texto| Ok(Paquete::nuevo(&texto)?))?,
+        iniciador: opcional(json.iniciador, |l| {
+            l.convertir("iniciador", |texto| Ok(Paquete::nuevo(&texto)?))
+        })?,
+        iniciador_certificados_sha256: opcional(json.iniciador_certificados_sha256, |l| {
+            const CAMPO: &str = "iniciador_certificados_sha256";
+            l.convertir(CAMPO, |t| huellas(&t, CAMPO))
+        })?,
         certificados_sha256: siempre_existe(
             json.certificados_sha256
                 .convertir("certificados_sha256", |t| {
@@ -97,6 +108,14 @@ pub fn leer_observacion_dispositivo(bytes: &[u8]) -> Result<ObservacionDispositi
         )?,
         senales: senales(json.senales, Ambito::Dispositivo)?,
     })
+}
+
+/// Un campo opcional que falta no se comprobó.
+fn opcional<T, U>(
+    json: Option<LecturaJson<T>>,
+    convertir: impl FnOnce(LecturaJson<T>) -> Result<Lectura<U>, ErrorContrato>,
+) -> Result<Lectura<U>, ErrorContrato> {
+    json.map_or(Ok(Lectura::NoComprobable(Motivo::NoInformada)), convertir)
 }
 
 /// Toda app instalada tiene versión y firma: si no se leyeron, el dato es no comprobable, no ausente.

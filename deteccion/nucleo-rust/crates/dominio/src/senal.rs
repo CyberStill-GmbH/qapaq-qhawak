@@ -44,10 +44,23 @@ enumeracion! {
         ArranqueAutomatico => "arranque_automatico", "Pide iniciarse al encender el teléfono";
         ExentaDeBateria => "exenta_de_bateria", "Está exenta del ahorro de batería";
         ServicioEnPrimerPlano => "servicio_en_primer_plano", "Declara servicios que siguen activos";
-        InstaladorFueraDePlay => "instalador_fuera_de_play", "El instalador registrado no es Google Play";
+        IniciadorDelSistema => "iniciador_del_sistema", "La app que la instaló viene preinstalada con el sistema";
+        InstaladorFueraDePlay => "instalador_fuera_de_play", "No consta que venga de Google Play";
+        OrigenPlay => "origen_play", "Consta como instalada desde Google Play";
+        TiendaVerificada => "tienda_verificada", "La instaló la tienda del fabricante, verificada";
         CambioCertificado => "cambio_certificado", "Cambió el certificado que la firma";
         CambioPermisosDeclarados => "cambio_permisos_declarados", "Pide accesos sensibles que antes no pedía";
         CambioPermisosConcedidos => "cambio_permisos_concedidos", "Tiene accesos sensibles que antes no tenía";
+    }
+}
+
+enumeracion! {
+    /// Coincidencias con indicadores conocidos. Es un tipo de evidencia propio, que calcula el motor.
+    Identidad {
+        EspionajeConfirmado => "espionaje_confirmado", "Su paquete y su certificado son los de una app de espionaje conocida";
+        SupervisionConfirmada => "supervision_confirmada", "Su paquete y su certificado son los de una app de supervisión conocida";
+        SoloCertificado => "solo_certificado", "Su certificado es el de una app de espionaje conocida";
+        SoloPaquete => "solo_paquete", "Su nombre de paquete es el de una app de espionaje conocida";
     }
 }
 
@@ -72,13 +85,16 @@ pub enum Ambito {
     Dispositivo,
 }
 
-/// Identificador de señal. Su texto es `capacidad.nivel`, `app.rasgo` o `dispositivo.senal`.
+/// Identificador de señal. Su texto es `capacidad.nivel`, `app.rasgo`, `identidad.dato` o
+/// `dispositivo.senal`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum IdSenal {
     /// Acceso sensible y su nivel.
     Capacidad(Capacidad, Nivel),
     /// Otro hecho de la app.
     Rasgo(Rasgo),
+    /// Coincidencia con un indicador conocido.
+    Identidad(Identidad),
     /// Hecho del dispositivo.
     Dispositivo(SenalDispositivo),
 }
@@ -91,6 +107,7 @@ impl IdSenal {
             .flat_map(|&c| Nivel::TODOS.iter().map(move |&n| Self::Capacidad(c, n)));
         capacidades
             .chain(Rasgo::TODOS.iter().map(|&r| Self::Rasgo(r)))
+            .chain(Identidad::TODOS.iter().map(|&i| Self::Identidad(i)))
             .chain(
                 SenalDispositivo::TODOS
                     .iter()
@@ -103,6 +120,7 @@ impl IdSenal {
         match self {
             Self::Capacidad(c, n) => format!("{}.{}", c.nombre(), n.nombre()),
             Self::Rasgo(r) => format!("app.{}", r.nombre()),
+            Self::Identidad(i) => format!("identidad.{}", i.nombre()),
             Self::Dispositivo(s) => format!("dispositivo.{}", s.nombre()),
         }
     }
@@ -112,6 +130,7 @@ impl IdSenal {
         match self {
             Self::Capacidad(c, n) => format!("{}: {}", c.descripcion(), n.descripcion()),
             Self::Rasgo(r) => r.descripcion().to_owned(),
+            Self::Identidad(i) => i.descripcion().to_owned(),
             Self::Dispositivo(s) => s.descripcion().to_owned(),
         }
     }
@@ -121,6 +140,7 @@ impl IdSenal {
         let (grupo, resto) = nombre.split_once('.')?;
         match grupo {
             "app" => Rasgo::desde_nombre(resto).map(Self::Rasgo),
+            "identidad" => Identidad::desde_nombre(resto).map(Self::Identidad),
             "dispositivo" => SenalDispositivo::desde_nombre(resto).map(Self::Dispositivo),
             _ => Some(Self::Capacidad(
                 Capacidad::desde_nombre(grupo)?,
@@ -132,7 +152,7 @@ impl IdSenal {
     /// Ámbito al que pertenece.
     pub const fn ambito(self) -> Ambito {
         match self {
-            Self::Capacidad(..) | Self::Rasgo(_) => Ambito::App,
+            Self::Capacidad(..) | Self::Rasgo(_) | Self::Identidad(_) => Ambito::App,
             Self::Dispositivo(_) => Ambito::Dispositivo,
         }
     }
@@ -141,12 +161,15 @@ impl IdSenal {
     pub const fn es_derivada(self) -> bool {
         matches!(
             self,
-            Self::Rasgo(
-                Rasgo::InstaladorFueraDePlay
-                    | Rasgo::CambioCertificado
-                    | Rasgo::CambioPermisosDeclarados
-                    | Rasgo::CambioPermisosConcedidos
-            )
+            Self::Identidad(_)
+                | Self::Rasgo(
+                    Rasgo::InstaladorFueraDePlay
+                        | Rasgo::OrigenPlay
+                        | Rasgo::TiendaVerificada
+                        | Rasgo::CambioCertificado
+                        | Rasgo::CambioPermisosDeclarados
+                        | Rasgo::CambioPermisosConcedidos
+                )
         )
     }
 
@@ -154,7 +177,7 @@ impl IdSenal {
     pub const fn capacidad(self) -> Option<Capacidad> {
         match self {
             Self::Capacidad(capacidad, _) => Some(capacidad),
-            Self::Rasgo(_) | Self::Dispositivo(_) => None,
+            Self::Rasgo(_) | Self::Identidad(_) | Self::Dispositivo(_) => None,
         }
     }
 }

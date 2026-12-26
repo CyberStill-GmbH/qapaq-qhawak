@@ -5,30 +5,60 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use aplicacion::EvaluadorReglas;
 use dominio::{
-    Ambito, Hallazgo, IdRegla, Lectura, ReferenciaRegla, ReglaExcluida, ReglaSinComprobar,
-    ResultadoReglas, SenalSinComprobar, Senales,
+    Ambito, Clasificacion, Guia, Hallazgo, IdRegla, IdSenal, Lectura, Rasgo, ReferenciaRegla,
+    ReglaExcluida, ReglaSinComprobar, ResultadoReglas, SenalSinComprobar, Senales,
 };
 
 use crate::error::ErrorRegla;
 use crate::evaluacion::{Evidencia, Ternario, evaluar_condicion, reunir};
 use crate::limites;
-use crate::regla::Regla;
+use crate::regla::{Estado, Regla};
+
+/// A qué compilación de la app se destina un conjunto.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Canal {
+    /// Laboratorio y desarrollo. Admite reglas experimentales.
+    Laboratorio,
+    /// Lo que reciben las personas. Solo reglas activas.
+    Publicacion,
+}
+
+impl Canal {
+    /// Nombre estable.
+    pub const fn nombre(self) -> &'static str {
+        match self {
+            Self::Laboratorio => "laboratorio",
+            Self::Publicacion => "publicacion",
+        }
+    }
+
+    /// Busca por nombre exacto.
+    pub fn desde_nombre(nombre: &str) -> Option<Self> {
+        [Self::Laboratorio, Self::Publicacion]
+            .into_iter()
+            .find(|c| c.nombre() == nombre)
+    }
+}
 
 /// Reglas validadas y ordenadas por identificador.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConjuntoReglas {
     version: u64,
+    canal: Canal,
     reglas: Vec<Regla>,
 }
 
 impl ConjuntoReglas {
     /// Valida cada regla y las relaciones entre ellas. El orden de entrada no influye.
-    pub fn nuevo(version: u64, mut reglas: Vec<Regla>) -> Result<Self, ErrorRegla> {
+    pub fn nuevo(version: u64, canal: Canal, mut reglas: Vec<Regla>) -> Result<Self, ErrorRegla> {
         if version == 0 || reglas.len() > limites::REGLAS {
             return Err(ErrorRegla::Conjunto);
         }
         for regla in &mut reglas {
             regla.validar()?;
+            if canal == Canal::Publicacion && regla.estado == Estado::Experimental {
+                return Err(ErrorRegla::ExperimentalEnPublicacion);
+            }
             regla.tecnicas.sort();
             regla.salvo.sort();
             regla.sustituye.sort();
@@ -41,12 +71,21 @@ impl ConjuntoReglas {
             return Err(ErrorRegla::IdRepetido);
         }
         comprobar_sustituciones(&reglas)?;
-        Ok(Self { version, reglas })
+        Ok(Self {
+            version,
+            canal,
+            reglas,
+        })
     }
 
     /// Versión del conjunto.
     pub const fn version(&self) -> u64 {
         self.version
+    }
+
+    /// Canal del conjunto.
+    pub const fn canal(&self) -> Canal {
+        self.canal
     }
 
     /// Reglas ordenadas por identificador.
@@ -183,31 +222,63 @@ fn evaluar_regla(regla: &Regla, senales: &Senales, resultado: &mut ResultadoRegl
                 .insert(SenalSinComprobar { senal: id, motivo });
         }
     }
+    // Solo una tienda comprobada rebaja la regla, y nunca la descarta. La regla rebajada no oculta a otras.
+    const TIENDA: IdSenal = IdSenal::Rasgo(Rasgo::TiendaVerificada);
+    let rebaja = regla
+        .tienda_verificada
+        .as_ref()
+        .filter(|_| match senales.valor(TIENDA) {
+            Lectura::Presente(()) => {
+                sustituye.clear();
+                evidencia.presentes.insert(TIENDA);
+                true
+            }
+            Lectura::NoComprobable(motivo) => {
+                evidencia.faltan.insert(SenalSinComprobar {
+                    senal: TIENDA,
+                    motivo,
+                });
+                false
+            }
+            Lectura::Ausente => false,
+        });
+    let (clasificacion, guia) = match rebaja {
+        Some(_) => (Clasificacion::Revisar, Guia::Prudente),
+        None => (regla.clasificacion, regla.guia),
+    };
+    let gravedad = rebaja.map_or(regla.gravedad, |r| r.gravedad);
+    let experimental = regla.estado == Estado::Experimental;
     let presentes = evidencia.presentes.into_iter().collect();
     let faltan = evidencia.faltan.into_iter().collect();
     if estado == Ternario::Desconocido {
         resultado.sin_comprobar.push(ReglaSinComprobar {
             regla: referencia,
-            clasificacion: regla.clasificacion,
-            guia: regla.guia,
-            gravedad: regla.gravedad,
+            clasificacion,
+            guia,
+            gravedad,
             presentes,
             faltan,
+            experimental,
+            rebajado: rebaja.is_some(),
         });
         return;
     }
     resultado.hallazgos.push(Hallazgo {
         regla: referencia,
-        clasificacion: regla.clasificacion,
-        gravedad: regla.gravedad,
+        clasificacion,
+        gravedad,
         confianza: regla.confianza,
-        guia: regla.guia,
+        guia,
         tecnicas: regla.tecnicas.clone(),
-        titulo: regla.titulo.clone(),
-        explicacion: regla.explicacion.clone(),
+        titulo: rebaja.map_or(&regla.titulo, |r| &r.titulo).clone(),
+        explicacion: rebaja
+            .map_or(&regla.explicacion, |r| &r.explicacion)
+            .clone(),
         falsos_positivos: regla.falsos_positivos.clone(),
         causas: presentes,
         sin_comprobar: faltan,
         sustituye,
+        experimental,
+        rebajado: rebaja.is_some(),
     });
 }
