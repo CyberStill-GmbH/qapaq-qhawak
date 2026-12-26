@@ -1,5 +1,7 @@
 # Verificación en Android
 
+Este documento enumera comandos y pruebas que existen en el repositorio. No registra una ejecución nueva ni un resultado de CI.
+
 ## Pruebas en el equipo de compilación
 
 ```sh
@@ -7,11 +9,13 @@ cargo fmt --manifest-path nucleo/Cargo.toml --all -- --check
 cargo test --locked --manifest-path nucleo/Cargo.toml
 cargo clippy --locked --manifest-path nucleo/Cargo.toml --workspace --all-targets -- -D warnings
 python3 scripts/comprobar_dependencias.py
-./gradlew :android:app:assemblePersonalDebug :android:app:assembleGestionadaDebug :android:app:assemblePersonalDebugAndroidTest :android:core:diseno:verifyPaparazziDebug :android:core:navegacion:testDebugUnitTest :android:app:lintPersonalDebug :android:app:lintGestionadaDebug
+./gradlew :android:app:assemblePersonalDebug :android:app:assembleGestionadaDebug :android:app:assemblePersonalDebugAndroidTest :android:core:diseno:verifyPaparazziDebug :android:funcionalidades:inicio:verifyPaparazziDebug :android:funcionalidades:inicio:testDebugUnitTest :android:core:navegacion:testDebugUnitTest :android:app:lintPersonalDebug :android:app:lintGestionadaDebug
 python3 scripts/comprobar_manifiesto.py
 ```
 
-Paparazzi compara las previas de botones y tarjetas en `android/core/diseno`. El manifiesto fusionado de `personalDebug` no debe declarar `INTERNET`. `gestionadaDebug` sí lo declara.
+Paparazzi compara las previas de botones y tarjetas en `android/core/diseno` y las capturas de P05 en `android/funcionalidades/inicio`. Esas capturas se contrastan con los PNG de `src/test/snapshots/images`, no con `docs/diseno/referencia/pantallas/05-inicio.png`. El manifiesto fusionado de `personalDebug` no debe declarar `INTERNET`. `gestionadaDebug` sí lo declara.
+
+El flujo [`.github/workflows/android.yml`](../.github/workflows/android.yml) incluye `verifyPaparazziDebug` y `testDebugUnitTest` del módulo inicio.
 
 ## Pruebas instrumentadas
 
@@ -25,7 +29,7 @@ Gradle guarda el informe HTML bajo `android/app/build/reports/androidTests/conne
 
 ## Cobertura automatizada
 
-| Requisitos | Prueba | Qué comprueba |
+| Requisitos o pantalla | Prueba | Qué comprueba |
 | --- | --- | --- |
 | FN-01 a FN-07 | `recolectaElPerfilYElNucleoDevuelveResumen` | Recolecta el perfil actual, ejecuta `EjecutarRevision` por UniFFI y comprueba que `ObtenerResumen` lee el mismo resultado. |
 | FN-07 | `dirigeLaNavegacionSoloAComponentesExplicitosDeAjustes` | Resuelve una actividad del sistema, descarta el paquete de la aplicación y comprueba la URI cuando hay una ficha específica. |
@@ -33,8 +37,31 @@ Gradle guarda el informe HTML bajo `android/app/build/reports/androidTests/conne
 | Ventana segura | `inicioNoDejaFlagSecureFijoYElMecanismoCubreDialogos` | En Inicio, `FLAG_SECURE` no queda fijo. El mecanismo lo aplica y lo retira en la actividad y en un diálogo. |
 | Ventana segura | `PoliticaVentanaSeguraTest` | Solo las rutas `sesion`, `alerta` y `vincular` piden ventana segura. |
 | Sistema de diseño | `botones` y `tarjetas` | Captura Paparazzi de las previas de `core/diseno`. |
+| Resumen | `cuenta_apps_unicas_aunque_tengan_varios_accesos` | Dos hallazgos de acceso del mismo paquete cuentan como una app. |
+| Resumen | `no_cuenta_hallazgos_que_no_son_acceso` | Un hallazgo de tipo app no suma a `apps_con_accesos_sensibles`. |
+| P05 estado | `InicioEstadoTest` | Nunca revisado, revisando sin resumen, urgente, sin urgentes, incompleta, error que conserva el resumen, y `unSoloUrgente`. |
+| P05 ViewModel | `InicioViewModelTest` | Restaura DataStore, ignora el doble toque, conserva el resumen si falla una revisión posterior y guarda `appsConAccesosSensibles`. |
+| P05 fecha | `FechaRevisionTest` | Con locale `es-PE` y zona `America/Lima`, el texto empieza por «Hoy,» y contiene `09:41`. |
+| P05 captura | `InicioCapturaTest` | Paparazzi de nunca, revisando, urgente, sin urgentes, incompleta y error en 360 × 640; los mismos estados en 412 × 915; los mismos en 360 × 640 con fuente 200 %. |
+| P05 instrumentada | `talkBackLeeLaTarjetaYLaCampana` | En `MainActivity`, están visibles «Avisos», «Revisar ahora» y la descripción «Apps con accesos sensibles, No comprobable». |
+| P05 instrumentada | `fuenteAlDoblePorCientoSigueMostrandoRevisarAhora` | Tras poner `fontScale = 2`, busca el texto «Revisar ahora». |
+| P05 instrumentada | `rotacionConservaElUltimoResultadoVisible` | Pulsa «Revisar ahora», espera un texto de resultado y, tras `recreate`, busca «Última revisión». |
 
-El flujo de integración prueba el núcleo en el equipo de compilación, ensambla las APK de las dos variantes, verifica la firma, busca `libqhawak.so` en las cuatro ABI y comprueba la alineación de 16 KB. La instrumentación se ejecuta en un emulador x86_64 con API 35 cuando hay KVM. [Flujo de integración](../.github/workflows/android.yml) · [Pruebas instrumentadas](../android/app/src/androidTest/java/pe/qapaq/qhawak/RevisionInstrumentadaTest.kt) · [Pruebas de catálogo](../nucleo/crates/dominio/src/catalogo.rs)
+Archivos:
+
+- `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioEstadoTest.kt`
+- `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioViewModelTest.kt`
+- `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/FechaRevisionTest.kt`
+- `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioCapturaTest.kt`
+- `android/app/src/androidTest/java/pe/qapaq/qhawak/InicioP05InstrumentadaTest.kt`
+- `android/app/src/androidTest/java/pe/qapaq/qhawak/RevisionInstrumentadaTest.kt`
+- `nucleo/crates/dominio/src/resumen.rs`
+
+`InicioCapturaTest` monta `InicioPantalla` con `AccionesInicio()` vacío y una `BarraNavegacion` de prueba. No recorre la navegación real de `MainActivity`.
+
+`talkBackLeeLaTarjetaYLaCampana` espera «No comprobable» en la métrica de apps. Eso corresponde a Inicio sin resumen, o a un resumen incompleto con cero apps. Si el emulador ya tiene una revisión completa guardada, esa aserción depende del DataStore del dispositivo.
+
+El flujo de integración prueba el núcleo en el equipo de compilación, ensambla las APK de las dos variantes, verifica la firma, busca `libqhawak.so` en las cuatro ABI y comprueba la alineación de 16 KB. La instrumentación se ejecuta en un emulador x86_64 con API 35 cuando hay KVM. [Pruebas de catálogo](../nucleo/crates/dominio/src/catalogo.rs)
 
 La matriz siguiente cubre lo que requiere una configuración controlada o un dispositivo real. [Criterios FN y NFN](requisitos.md)
 
@@ -46,9 +73,10 @@ Usa un teléfono de pruebas con el que puedas cambiar las opciones y anota fabri
 | --- | --- | --- |
 | USB | Compara el interruptor activado y desactivado. Vuelve desde Opciones de desarrollador tras cada cambio. | En API 26–36, urgente al leer uno y correcto al leer cero. En API 37+, una lectura cero queda sin verificar. La revisión se actualiza al pulsar Revisar ahora. |
 | Depuración inalámbrica | En API 30+, conéctate a una red Wi-Fi de pruebas y conmuta la opción en Ajustes. Repite en un emulador API 26–29. | Si el ajuste es legible, el valor coincide con Ajustes. En un sistema que omite el valor aparece «No comprobable». En API 26–29 no aplica. |
-| Accesibilidad | Activa un servicio conocido del catálogo, por ejemplo TalkBack. Contrasta con un servicio de prueba propio cuyo paquete esté fuera del catálogo. | El conocido se identifica como informativo. El otro queda por revisar. |
-| Administración | En un dispositivo de laboratorio con un administrador ya configurado, contrasta sus componentes con Seguridad. | La lista refleja el perfil en uso. |
-| Control remoto | Compara un perfil vacío con otro que tenga una app del catálogo, por ejemplo AnyDesk. | Aparece el identificador exacto. El hallazgo queda por revisar y no abre P11. |
+| Accesibilidad | Activa un servicio conocido del catálogo, por ejemplo TalkBack. Contrasta con un servicio de prueba propio cuyo paquete esté fuera del catálogo. | El conocido se identifica como informativo. El otro queda por revisar. Ambos pueden sumar en «Apps con accesos sensibles» de P05 si el estado no es correcto. |
+| Administración | En un dispositivo de laboratorio con un administrador ya configurado, contrasta sus componentes con Seguridad. | La lista refleja el perfil en uso. Esos paquetes pueden sumar en la métrica de apps de P05. |
+| Control remoto | Compara un perfil vacío con otro que tenga una app del catálogo, por ejemplo AnyDesk. | Aparece el identificador exacto. El hallazgo queda por revisar y no abre P11. No suma a apps con accesos sensibles: el tipo es `app`. |
 | Instalador | Contrasta una app instalada por Play, otra instalada por una tienda diferente y una con instalador ausente. | La de Play queda fuera de los pendientes de origen. El instalador distinto figura por nombre. La fuente ausente queda sin verificar. Qhawak no se marca si coinciden paquete y certificado. |
-| Navegación provisional | Recorre las cuatro pestañas. | Inicio, Hallazgos, Apps y accesos y Ajustes se abren. P01–P13 aún no están implementadas. |
-| Ciclo de vida y accesibilidad | Gira el teléfono durante una revisión y pulsa «Revisar ahora». Aumenta el tamaño del texto. | La revisión vigente finaliza. Los estados tienen texto además de color. |
+| P05 Inicio | En un perfil sin revisión, abre la app. Pulsa Revisar ahora. Prueba campana, métricas y, si hay urgentes, la tarjeta. Sube la fuente al 200 %. | Se ven los estados de [P05-inicio.md](diseno/pantallas/P05-inicio.md). Los destinos de P06, P07 y P09 siguen provisionales. Anota si «Revisar ahora» queda fuera de vista al 200 %. |
+| Navegación | Recorre las cuatro pestañas y un destino provisional desde Inicio. | Inicio muestra P05. Hallazgos, Apps y accesos y Ajustes siguen provisionales. Atrás desde el provisional vuelve. P06, P09 y P10 no están implementadas. |
+| Ciclo de vida y accesibilidad | Gira el teléfono durante una revisión y pulsa «Revisar ahora». Aumenta el tamaño del texto. | La revisión vigente finaliza. Los estados de Inicio tienen texto además de color. |
