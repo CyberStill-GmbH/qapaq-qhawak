@@ -134,6 +134,8 @@ adb shell am instrument -w -e prueba cancelacion "$lab/.ExportarMedicion" | tee 
 for momento in antes listando leyendo seguir; do
     espera "cancelar: $momento" "$(grep -o "\"$momento\":[a-z]*" "$resultados/cancelacion.txt")" "\"$momento\":true"
 done
+lentas=$(sed -n 's/.*"ms":\[\([0-9,]*\)\].*/\1/p' "$resultados/cancelacion.txt" | tr ',' '\n' | awk '$1 > 3000' | wc -l)
+espera 'cancelar: en menos de 3 s' "$lentas" 0
 
 echo '== Con todos los accesos'
 adb shell settings put secure enabled_accessibility_services $app/.Accesibilidad
@@ -255,7 +257,7 @@ adb uninstall pe.qapaq.compartida.b
 adb uninstall pe.qapaq.compartida.a
 echo '-- hostil-biblioteca'
 if adb install -t -r "$apks/hostil-biblioteca.apk"; then
-    # Desde Android 13, el sistema le añade la versión al nombre.
+    # Android puede añadirle la versión al nombre.
     nombre=$(adb shell dumpsys package | tr -d '\r' | grep -oE 'pe\.qapaq\.biblioteca(_1)?' | sort -u | tail -n 1)
     echo "nota   Android la llama $nombre"
     autorizar "$nombre" pe.qapaq.biblioteca.Nada
@@ -272,8 +274,11 @@ if adb install -t -r "$apks/hostil-biblioteca.apk"; then
     adb shell settings delete secure enabled_accessibility_services
     sleep 3
     exportar
+    espera 'biblioteca: no impide el inventario completo' "$(medida inventario_completo)" true
     espera 'biblioteca: tampoco sin accesos' "$(medida apps)" $((apps + 1))
     adb uninstall "$nombre" || adb uninstall pe.qapaq.biblioteca
+else
+    espera 'biblioteca: se instala' no si
 fi
 adb shell settings delete secure enabled_accessibility_services
 exportar

@@ -91,7 +91,10 @@ impl ObservacionApp {
         };
         // Hasta Android 10 el sistema no lo confirma de ninguna app: avisar de todas no ayudaría a nadie.
         let sin_confirmar = match duda {
-            Some(Motivo::VersionAndroid) => Lectura::NoComprobable(Motivo::VersionAndroid),
+            // Si falta nuestro permiso, la duda es nuestra y también afectaría a todas.
+            Some(motivo @ (Motivo::VersionAndroid | Motivo::PermisoFaltante)) => {
+                Lectura::NoComprobable(motivo)
+            }
             otra => si(otra.is_some()),
         };
         let mut senales = self.senales.clone();

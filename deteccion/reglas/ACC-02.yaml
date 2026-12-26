@@ -13,6 +13,7 @@ explicacion: >-
 falsos_positivos:
   - Una app instalada desde un ordenador por la propia persona o por soporte técnico.
   - Una app cuya tienda se desinstaló después.
+  - Una app instalada antes de actualizar el teléfono a Android 11 y que no se ha actualizado desde entonces.
 condicion:
   todas:
     - senal: accesibilidad.activo

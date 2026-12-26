@@ -69,7 +69,9 @@ public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolea
         val (ausentes, sinFicha) = (segunda - lista).partition { cancelacion.cancelada() || lector.esApp(it) }
         val nombres = lista + ausentes
         if (nombres.isEmpty() && !cancelacion.cancelada()) throw InventarioIlegible()
-        return Lista(nombres, sinFicha.size, segunda.isNotEmpty() && ausentes.isEmpty() && !cancelacion.cancelada())
+        // Una que Android no describe nunca está en la primera lista. Si falta otra, es que llegó cortada.
+        val cortada = ausentes.any { cancelacion.cancelada() || lector.descrita(it) }
+        return Lista(nombres, sinFicha.size, segunda.isNotEmpty() && !cortada && !cancelacion.cancelada())
     }
 
     /**

@@ -44,6 +44,7 @@ Falsos positivos conocidos:
 
 - Una app instalada desde un ordenador por la propia persona o por soporte técnico.
 - Una app cuya tienda se desinstaló después.
+- Una app instalada antes de actualizar el teléfono a Android 11 y que no se ha actualizado desde entonces.
 
 ## DOB-01 · App que puede compartir tu ubicación o actividad
 
@@ -95,7 +96,7 @@ Esta app no muestra un icono, no consta que venga de Google Play y usa un servic
 
 | Campo | Valor |
 | --- | --- |
-| Versión | 1 |
+| Versión | 2 |
 | Estado | experimental |
 | Clasificación | Posible app de vigilancia o control remoto |
 | Gravedad | Alta |
@@ -104,7 +105,7 @@ Esta app no muestra un icono, no consta que venga de Google Play y usa un servic
 | MITRE ATT&CK Mobile | T1453, T1517, T1628.001 |
 | Condición | (`accesibilidad.activo` y `app.sin_icono_visible` y `app.instalador_fuera_de_play` y (`notificaciones.activo` o `sms.concedido` o `administrador.activo`)) |
 | Salvo | `app.app_del_sistema`, `app.gestionada_por_mdm` |
-| Sustituye a | ninguna |
+| Sustituye a | TRO-02 |
 
 Desde una tienda del fabricante verificada pasa a «App sin icono con accesos delicados», gravedad media y guía prudente: Esta app viene de la tienda del fabricante, no muestra un icono y usa un servicio de accesibilidad junto con otro acceso delicado. Confirma que la reconoces antes de seguir usando el teléfono para el banco.
 

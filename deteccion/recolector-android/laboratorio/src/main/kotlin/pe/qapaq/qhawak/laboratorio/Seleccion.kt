@@ -13,7 +13,7 @@ private val RELEVANTES = listOf(Capacidad.ACCESIBILIDAD, Capacidad.NOTIFICACIONE
 /** Qué se exporta. */
 internal data class Seleccion(
     val apps: List<ObservacionApp>,
-    /** Apps de las que no se pudo leer ningún acceso relevante. No se exportan, pero se dice cuántas hay. */
+    /** Apps de las que no se pudo leer algún acceso relevante. No se exportan, pero se dice cuántas hay. */
     val sinLeer: Int,
 )
 

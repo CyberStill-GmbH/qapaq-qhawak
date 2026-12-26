@@ -12,9 +12,12 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.SigningInfo
 import android.net.VpnService
+import android.nfc.cardemulation.HostApduService
+import android.nfc.cardemulation.OffHostApduService
 import android.os.Build
 import android.os.PowerManager
 import android.service.notification.NotificationListenerService
+import android.view.inputmethod.InputMethod
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Capacidad
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Certificados
 import pe.qapaq.qhawak.deteccion.recolector.modelo.EstadoCapacidad
@@ -79,8 +82,11 @@ internal class LectorDeApp(
      * Android niega la ficha de las bibliotecas compartidas, que en su mayoría no hacen nada por sí mismas. Pero desde
      * Android 13 una app con servicios puede declararse biblioteca, así que se busca cualquier rastro de que lo sea.
      */
-    fun esApp(paquete: String): Boolean = !desconocido { paquetes.getPackageInfo(paquete, 0) } ||
+    fun esApp(paquete: String): Boolean = descrita(paquete) ||
         !desconocido { paquetes.getPackageUid(paquete, 0) } && tieneAccesos(paquete)
+
+    /** Android da su ficha, o falló al darla. */
+    fun descrita(paquete: String): Boolean = !desconocido { paquetes.getPackageInfo(paquete, 0) }
 
     private inline fun desconocido(consulta: () -> Unit): Boolean = try {
         consulta()
@@ -106,8 +112,11 @@ internal class LectorDeApp(
                     paquetes.queryIntentActivities(buscar(Intent.ACTION_MAIN), CON_DESACTIVADOS).isNotEmpty(),
             )
         }
-        val permisos = leerLectura { valor(PERMISOS.values.any { grupo -> grupo.any { tiene(paquete, it) } }) }
-        if (componentes !is Lectura.Ausente || permisos !is Lectura.Ausente) return true
+        val permisos = leerLectura {
+            valor(tiene(paquete, permission.SEND_SMS) || PERMISOS.values.any { grupo -> grupo.any { tiene(paquete, it) } })
+        }
+        val sinAhorro = leerLectura { valor(energia.isIgnoringBatteryOptimizations(paquete)) }
+        if (listOf(componentes, permisos, sinAhorro).any { it !is Lectura.Ausente }) return true
         // Hasta Android 10 no se pueden consultar, pero tampoco existe esta forma de ocultarse.
         val uid = leer { paquetes.getPackageUid(paquete, 0) }
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
@@ -333,7 +342,8 @@ internal class LectorDeApp(
 
         val SERVICIOS = listOf(
             AccessibilityService.SERVICE_INTERFACE, NotificationListenerService.SERVICE_INTERFACE,
-            VpnService.SERVICE_INTERFACE,
+            VpnService.SERVICE_INTERFACE, InputMethod.SERVICE_INTERFACE, HostApduService.SERVICE_INTERFACE,
+            OffHostApduService.SERVICE_INTERFACE,
         )
         val RECEPTORES = listOf(DeviceAdminReceiver.ACTION_DEVICE_ADMIN_ENABLED, Intent.ACTION_BOOT_COMPLETED)
     }
