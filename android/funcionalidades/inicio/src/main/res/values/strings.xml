@@ -18,7 +18,6 @@
     <string name="por_revisar">Hallazgos por revisar</string>
     <string name="reconocidos">Reconocidos</string>
     <string name="no_comprobable">No comprobable</string>
-    <string name="sesion_desarrollo">Desarrollo</string>
     <string name="avisos">Avisos</string>
     <string name="error_revision">No se pudo completar la revisión.</string>
     <string name="fecha_hoy">Hoy, %1$s</string>

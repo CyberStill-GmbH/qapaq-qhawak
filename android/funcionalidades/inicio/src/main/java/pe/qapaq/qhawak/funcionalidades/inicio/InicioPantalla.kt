@@ -67,7 +67,7 @@ fun InicioPantalla(
             .padding(horizontal = MedidaQhawak.margen, vertical = MedidaQhawak.entreTarjetas),
         verticalArrangement = Arrangement.spacedBy(MedidaQhawak.entreTarjetas),
     ) {
-        EncabezadoInicio(estado.sesionDesarrollo, acciones.alAbrirAvisos)
+        EncabezadoInicio(acciones.alAbrirAvisos)
         LogoFinancieraDecorativo(Modifier.height(MedidaQhawak.logoFinancieraAlto))
         CuerpoInicio(estado, acciones, ahoraEpochMs, zona, locale)
         Metricas(estado.resumen, apilar, acciones)
@@ -80,16 +80,14 @@ fun InicioPantalla(
 }
 
 @Composable
-private fun EncabezadoInicio(sesionDesarrollo: Boolean, alAbrirAvisos: () -> Unit) {
+private fun EncabezadoInicio(alAbrirAvisos: () -> Unit) {
     val avisos = stringResource(R.string.avisos)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconoLinea(IconoQhawak.Escudo, ColorQhawak.primario, Modifier.padding(end = MedidaQhawak.entreTarjetas))
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.marca_qhawak), color = ColorQhawak.textoPrincipal, style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.marca_subtitulo), color = ColorQhawak.textoSecundario, style = MaterialTheme.typography.bodyMedium)
-            if (sesionDesarrollo) {
-                Text(stringResource(R.string.sesion_desarrollo), color = ColorQhawak.advertencia, style = MaterialTheme.typography.labelSmall)
-            }
+            AvisoDesarrollo()
         }
         Box(
             Modifier

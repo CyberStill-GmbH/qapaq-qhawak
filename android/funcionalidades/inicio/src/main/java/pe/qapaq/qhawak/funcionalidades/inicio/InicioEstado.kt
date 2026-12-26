@@ -8,7 +8,6 @@ data class InicioEstado(
     val error: String? = null,
     val resumen: ResumenPuente? = null,
     val hallazgos: List<HallazgoPuente> = emptyList(),
-    val sesionDesarrollo: Boolean = false,
 )
 
 enum class PresentacionInicio {

@@ -118,7 +118,7 @@ fun BarraNavegacion(pestanas: List<String>, activa: Int, alElegir: (Int) -> Unit
             Column(
                 Modifier
                     .heightIn(min = MedidaQhawak.tactil)
-                    .semantics {
+                    .semantics(mergeDescendants = true) {
                         contentDescription = lectura
                         selected = activaAhora
                     }

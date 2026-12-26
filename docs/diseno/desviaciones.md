@@ -98,7 +98,7 @@ Los hallazgos sí se calculan y se guardan al revisar desde Inicio. Esas tres pe
 | Un archivo, una responsabilidad; ~300 líneas | Los archivos actuales de UI y puente están por debajo de ese tamaño. `dominio/src/lib.rs` concentra `evaluar` y las reglas. |
 | Llamar al núcleo fuera del hilo principal | `PuenteNucleo` usa `Dispatchers.Default`. `RecolectorObservacion.recolectar` usa `Dispatchers.IO`. |
 | Persistencia de la revisión | DataStore guarda la revisión para la UI, ahora con `appsConAccesosSensibles`. El repositorio Rust es memoria de proceso y no se rellena al arrancar. |
-| JNI legado solo hasta cubrir el lote | UniFFI ya expone la revisión. `clasificar_paquete` sigue en el núcleo. |
+| JNI legado solo hasta cubrir el lote | UniFFI ya expone la revisión. `libqhawak.so` no exporta `Java_pe_qapaq_qhawak_*`. `clasificar_lote` sigue en Rust y no cruza JNI. JNA carga `libjnidispatch.so` por JNI. No hay `Motor.kt`. |
 
 ## Puente y datos
 

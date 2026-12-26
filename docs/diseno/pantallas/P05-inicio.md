@@ -26,7 +26,7 @@ Estados capturados: nunca revisado, revisando, urgente, sin urgentes, incompleta
 
 Orden vertical en `InicioPantalla` (`android/funcionalidades/inicio/src/main/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioPantalla.kt`):
 
-1. Encabezado: `IconoLinea` con `IconoQhawak.Escudo` en `primario`, «Qapaq Qhawak», «Bank Plus · Financiera Qapaq» y campana. En `gestionada` debug aparece además «Desarrollo».
+1. Encabezado: `IconoLinea` con `IconoQhawak.Escudo` en `primario`, «Qapaq Qhawak», «Bank Plus · Financiera Qapaq» y campana. En `gestionada` debug, `AvisoDesarrollo` añade «Desarrollo». El texto vive solo en el source set `debug`.
 2. `LogoFinancieraDecorativo` a 26 dp de alto (`MedidaQhawak.logoFinancieraAlto`), `contentDescription = null`.
 3. Cuerpo de estado: tarjeta de error, de nunca revisado, de revisión en curso, urgente, incompleta y/o sin urgentes, y la tarjeta «Última revisión» cuando hay resumen.
 4. Tres `TarjetaMetrica`.
@@ -130,7 +130,7 @@ Qué entra hoy en «apps con accesos sensibles»: hallazgos de accesibilidad y d
 
 Si no hay resumen, las tres métricas muestran «No comprobable». Si hay resumen incompleto y el número de esa métrica es 0, también muestran «No comprobable». Un número distinto de 0 se muestra aunque la revisión esté incompleta.
 
-`MainActivity` construye el `ViewModel` con `InicioFactory`. `sesionDesarrollo` es verdadero solo si `BuildConfig.DEBUG` y el flavor es `gestionada`.
+`MainActivity` construye el `ViewModel` con `InicioFactory`. `AvisoDesarrollo` muestra «Desarrollo» solo cuando el paquete termina en `.gestionada` y la variante es debug. `personalRelease` no incluye ese texto ni el identificador del aviso.
 
 ## Accesibilidad
 
@@ -146,7 +146,7 @@ Observado en el código y en las capturas Paparazzi. No hay prueba con personas 
 - Con fuente al 200 % en 360 × 640, la captura `urgente_200` apila las métricas. «Revisar ahora» queda fuera del recorte visible; el contenido es desplazable. La prueba instrumentada desplaza, comprueba que el botón se muestra y lo pulsa.
 - En 360 dp con fuente normal, las tres métricas quedan a la misma altura.
 - `BotonPrincipal` sigue sin asignar `style` al `Text` interno.
-- No hay revisión TalkBack en un dispositivo real. Las aserciones instrumentadas cubren la descripción fusionada.
+- No hay revisión TalkBack en un dispositivo real. Las aserciones instrumentadas cubren la descripción fusionada. La guía manual, con la frase exacta, está en [prueba-manual-talkback.md](../../calidad/prueba-manual-talkback.md).
 
 ## Criterios de aceptación
 

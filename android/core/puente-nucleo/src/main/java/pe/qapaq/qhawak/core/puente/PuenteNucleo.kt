@@ -7,6 +7,7 @@ import uniffi.qhawak.AppFfi
 import uniffi.qhawak.LecturaFfi
 import uniffi.qhawak.ObservacionFfi
 import uniffi.qhawak.ServicioFfi
+import uniffi.qhawak.clasificarPaquete
 import uniffi.qhawak.ejecutarRevisionFfi
 import uniffi.qhawak.listarHallazgosFfi
 import uniffi.qhawak.obtenerResumenFfi
@@ -22,6 +23,10 @@ object PuenteNucleo {
 
     suspend fun listarHallazgos(): List<HallazgoPuente> = withContext(Dispatchers.Default) {
         listarHallazgosFfi().map { it.aPuente() }
+    }
+
+    suspend fun clasificar(paquete: String): UByte = withContext(Dispatchers.Default) {
+        clasificarPaquete(paquete)
     }
 }
 

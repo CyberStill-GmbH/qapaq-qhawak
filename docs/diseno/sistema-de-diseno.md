@@ -134,7 +134,7 @@ Las vistas previas `PreviaBotones` y `PreviaTarjetas` usan ancho 360 dp. `Previa
 
 ## Variantes de producto
 
-El sistema de diseño no cambia entre `personal` y `gestionada`. La única diferencia visible en la interfaz actual es el texto «Desarrollo» cuando `BuildConfig.DEBUG` y el flavor es `gestionada` (`MainActivity.kt`, `InicioPantalla.kt`).
+El sistema de diseño no cambia entre `personal` y `gestionada`. La única diferencia visible en la interfaz actual es el texto «Desarrollo» en `gestionada` debug (`AvisoDesarrollo.kt` del source set `debug`). `personalRelease` no empaqueta ese texto.
 
 ## Accesibilidad en este módulo
 

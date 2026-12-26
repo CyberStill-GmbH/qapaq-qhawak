@@ -98,7 +98,7 @@ class InicioViewModelTest {
         listar: suspend () -> List<HallazgoPuente> = { emptyList() },
         guardar: suspend (ResumenPuente, List<HallazgoPuente>) -> Unit = { _, _ -> },
         leer: suspend () -> Pair<ResumenPuente, List<HallazgoPuente>>? = { null },
-    ) = InicioViewModel(recolectar, ejecutar, listar, guardar, leer, sesionDesarrollo = false)
+    ) = InicioViewModel(recolectar, ejecutar, listar, guardar, leer)
 
     private fun resumen(urgentes: UInt = 0u) = ResumenPuente(
         instanteEpochMs = 10,

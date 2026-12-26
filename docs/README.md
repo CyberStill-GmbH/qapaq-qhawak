@@ -48,7 +48,8 @@ Todavía no hay fichas de P01–P04 ni de P06–P13, ni `accesibilidad.md`, `con
 | [ADR 0002](adr/0002-motor.md) | Clasificador JNI anterior; el ADR 0010 lo sustituye en el puente. |
 | [Fuentes de Android](fuentes-android.md) | Qué puede observar la app por versión. |
 | [Motor](motor.md) | Compilación de `libqhawak.so`. |
-| [Pruebas](pruebas.md) | Comandos, pruebas de P05 y matriz manual. |
+| [Pruebas](pruebas.md) | Comandos, controles de la fase 2, pruebas de P05 y matriz manual. |
+| [Prueba manual de TalkBack](calidad/prueba-manual-talkback.md) | Frases exactas que TalkBack debe leer en Inicio. No la ejecuta CI. |
 
 ## Qué hay en el código
 

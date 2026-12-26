@@ -59,7 +59,7 @@ flowchart TB
 | --- | --- | --- |
 | Interfaz | Jetpack Compose, Material 3, Navigation Compose | Arranca en Inicio. Muestra cuatro pestañas. Inicio dispara la revisión. Las otras tres pestañas son texto provisional. |
 | Adaptadores | Kotlin | `RecolectorObservacion` arma la observación. `RepositorioRevisionLocal` guarda resumen y hallazgos. `PreferenciasLocales` existe y `MainActivity` lo instancia sin leerlo. |
-| Puente | UniFFI 0.29.4, JNA 5.15.0 | Único módulo Kotlin que importa `uniffi.qhawak`. Traduce modelos y llama al núcleo en `Dispatchers.Default`. |
+| Puente | UniFFI 0.29.4, JNA 5.17.0 | Único módulo Kotlin que importa `uniffi.qhawak`. Traduce modelos y llama al núcleo en `Dispatchers.Default`. |
 | Núcleo | Rust, crates `dominio`, `aplicacion`, `puente-ffi` | Valida la observación, evalúa con `MotorDeteccionActual`, produce hallazgos y resumen, y guarda la última revisión en memoria del proceso. |
 | Android | SDK 26–35 | Fuente de las lecturas. `QUERY_ALL_PACKAGES` está en `android/app/src/main/AndroidManifest.xml`. |
 | DataStore | Preferences y DataStore tipado | Conserva la última revisión entre rotación y cierre. `allowBackup=false` y las reglas XML excluyen copias. |
