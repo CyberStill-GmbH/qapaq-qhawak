@@ -107,7 +107,7 @@ espera ajustes.del_sistema "$(senal com.android.settings app.app_del_sistema)" p
 espera nivel_api "$(jq -r 'select(.tipo == "observacion_dispositivo") | .nivel_api' "$medicion")" "$api"
 espera entorno "$(medida entorno)" emulador
 espera inventario_completo "$(medida inventario_completo)" true
-if ((api >= 37)); then usb=$restringido; else usb=presente; fi
+usb=presente
 espera depuracion_usb "$(senal dispositivo dispositivo.depuracion_usb)" $usb
 espera sin_bloqueo "$(senal dispositivo dispositivo.sin_bloqueo_pantalla)" presente
 espera vpn_en_red "$(senal dispositivo dispositivo.vpn_en_red_activa)" ausente $restringido
@@ -186,8 +186,9 @@ autorizar() { # paquete y servicio
         sleep 3
         adb shell settings put secure enabled_accessibility_services "$1/$2"
         sleep 2
-        [[ $(adb shell settings get secure enabled_accessibility_services) == "$1"* ]] && break
+        [[ $(adb shell settings get secure enabled_accessibility_services) == "$1"* ]] && return
     done
+    echo "nota   Android no mantiene autorizada a $1"
 }
 hostil() { # nombre, paquete y desde qué API la rechaza Android. Falso si la rechaza.
     echo "-- $1"
@@ -224,7 +225,9 @@ if adb install -t -r "$apks/hostil-biblioteca.apk"; then
     echo "nota   Android la llama $nombre"
     autorizar "$nombre" pe.qapaq.biblioteca.Nada
     exportar
-    espera 'biblioteca: accesibilidad autorizada' "$(senal "$nombre" accesibilidad.concedido)" presente
+    # Android 15 puede quitarla del ajuste. Entonces no está autorizada, y eso es lo que debe decir el recolector.
+    if [[ $(adb shell settings get secure enabled_accessibility_services) == "$nombre"* ]]; then quedo=presente; else quedo=ausente; fi
+    espera 'biblioteca: accesibilidad autorizada' "$(senal "$nombre" accesibilidad.concedido)" $quedo
     cp "$medicion" "$resultados/medicion-biblioteca.jsonl"
     adb shell dumpsys package "$nombre" > "$resultados/biblioteca.txt"
     # Si Android no la describe, su versión no se puede leer: solo así se prueba lo que interesa.

@@ -19,9 +19,9 @@ Lo que hace [`recolector-android`](../recolector-android). «Emulador» signific
 
 **El ADR 0008 daba la superposición por ilegible.** Es cierto hasta Android 10. Desde Android 11, el emulador devuelve el valor concedido, denegado y por defecto. Ninguna regla lo usa todavía.
 
-## Android 17, sin probar
+## Android 17
 
-El recolector se prueba en emulador con Android 8, 9, 10, 11, 13, 14, 15 y 16. **No se ha ejecutado en Android 17.** El 2026-12-26, la imagen `system-images;android-37.0;google_apis;x86_64` dejaba caer su sistema gráfico en bucle (`surfaceflinger`, `hasReadColorBufferDma`), también con otras cuatro configuraciones gráficas y sin barra de navegación. Hay que probarlo en un teléfono o cuando haya otra imagen. Hasta entonces no se anuncia como compatible.
+Se prueba en emulador con la imagen `android-37.0`, **con la interfaz del sistema apagada**: encendida, hace caer en bucle el sistema gráfico de esa imagen (`surfaceflinger`, `hasReadColorBufferDma`). El recolector no usa esa interfaz, pero falta probarlo en un teléfono.
 
 ## Lista de apps
 
@@ -54,7 +54,7 @@ El recolector se prueba en emulador con Android 8, 9, 10, 11, 13, 14, 15 y 16. *
 
 | Señal | Límite | Comprobado |
 | --- | --- | --- |
-| Depuración USB y opciones de desarrollador | **Desde Android 17 el sistema responde siempre cero** a las apps ([AOSP](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/core/java/android/provider/Settings.java)). Ese cero es `no_comprobable` | Emulador hasta API 36. Android 17, AOSP |
+| Depuración USB y opciones de desarrollador | **Android 17 puede responder cero a las apps aunque estén activadas** ([AOSP](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/core/java/android/provider/Settings.java)). Desde esa versión un cero es `no_comprobable`. En el emulador de API 37 el valor activado sí se lee | Emulador. El cero de Android 17, solo AOSP |
 | Depuración inalámbrica | Clave interna, desde API 30. Se aplica la misma cautela desde Android 17 | Emulador |
 | Bloqueo de pantalla | | Emulador, sin PIN |
 | VPN en la red activa | Necesita `ACCESS_NETWORK_STATE`. Sin él, `permiso_faltante` | Emulador, sin VPN |

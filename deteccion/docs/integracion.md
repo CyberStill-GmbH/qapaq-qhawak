@@ -76,7 +76,7 @@ Los ADR 0003 a 0009 no están en `main`. La serie completa está en `dotcita/qha
 
 ## CI de Android
 
-`Verificación Android` no tiene filtro de rutas y se ejecuta también con los cambios de este motor. Con el `main` actual falla en `:app:compileDebugKotlin`, porque Java apunta a 1.8 y Kotlin a 17. El motor no toca esos archivos. En `cursor/fase-2-base-android-7999`, el mismo workflow ya termina bien.
+`Verificación Android` no tiene filtro de rutas y se ejecuta también con los cambios de este motor. Con el `main` actual falla en `:app:compileDebugKotlin`, porque Java apunta a 1.8 y Kotlin a 17. En `claude/motor-deteccion` se corrigió con permiso expreso, fijando Java 17 en `app/build.gradle.kts`. Es el único cambio fuera de `deteccion/`. `cursor/fase-2-base-android-7999` elimina ese archivo, así que al fusionar habrá que quedarse con su versión. En `cursor/fase-2-base-android-7999`, el mismo workflow ya termina bien.
 
 ## Equivalencia con las reglas de Kotlin
 

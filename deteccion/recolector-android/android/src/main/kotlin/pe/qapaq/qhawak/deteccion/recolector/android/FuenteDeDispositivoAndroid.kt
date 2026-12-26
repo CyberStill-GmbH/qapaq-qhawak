@@ -77,7 +77,7 @@ public class FuenteDeDispositivoAndroid(context: Context) : FuenteDeDispositivo 
     }
 
     internal companion object {
-        /** Android 17 devuelve cero a las apps corrientes, según AOSP. */
+        /** Según AOSP, Android 17 puede devolver cero a las apps con el ajuste activado. */
         private const val OCULTA_DEPURACION = 37
         private val RUTAS_SU =
             listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/vendor/bin/su", "/su/bin/su", "/data/local/xbin/su")
