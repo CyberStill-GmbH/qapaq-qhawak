@@ -30,6 +30,8 @@ Gradle guarda el informe HTML bajo `android/app/build/reports/androidTests/conne
 | FN-01 a FN-07 | `recolectaElPerfilYElNucleoDevuelveResumen` | Recolecta el perfil actual, ejecuta `EjecutarRevision` por UniFFI y comprueba que `ObtenerResumen` lee el mismo resultado. |
 | FN-07 | `dirigeLaNavegacionSoloAComponentesExplicitosDeAjustes` | Resuelve una actividad del sistema, descarta el paquete de la aplicación y comprueba la URI cuando hay una ficha específica. |
 | NFN-06 | `abreDesdeElLanzadorYPresentaLaMarca` | Abre la actividad principal y comprueba que el contenido se muestra. |
+| Ventana segura | `inicioNoDejaFlagSecureFijoYElMecanismoCubreDialogos` | En Inicio, `FLAG_SECURE` no queda fijo. El mecanismo lo aplica y lo retira en la actividad y en un diálogo. |
+| Ventana segura | `PoliticaVentanaSeguraTest` | Solo las rutas `sesion`, `alerta` y `vincular` piden ventana segura. |
 | Sistema de diseño | `botones` y `tarjetas` | Captura Paparazzi de las previas de `core/diseno`. |
 
 El flujo de integración prueba el núcleo en el equipo de compilación, ensambla las APK de las dos variantes, verifica la firma, busca `libqhawak.so` en las cuatro ABI y comprueba la alineación de 16 KB. La instrumentación se ejecuta en un emulador x86_64 con API 35 cuando hay KVM. [Flujo de integración](../.github/workflows/android.yml) · [Pruebas instrumentadas](../android/app/src/androidTest/java/pe/qapaq/qhawak/RevisionInstrumentadaTest.kt) · [Pruebas de catálogo](../nucleo/crates/dominio/src/catalogo.rs)

@@ -2,7 +2,7 @@
 
 C4 de la app Android 0.2.0, fase 2. La unidad de despliegue sigue siendo una APK. No hay portal web, consola ni backend en este repositorio.
 
-Documentos relacionados: [módulos](modulos-y-dependencias.md), [puente](puente-kotlin-rust.md), [ADR 0003](decisiones/0003-uniffi.md), [ADR 0004](decisiones/0004-persistencia-local.md), [ADR 0005](decisiones/0005-puerto-motor-deteccion.md). El C4 de la versión 0.1.0 está en [`docs/arquitectura.md`](../arquitectura.md).
+Documentos relacionados: [módulos](modulos-y-dependencias.md), [puente](puente-kotlin-rust.md), [ADR 0010](decisiones/0010-uniffi.md), [ADR 0011](decisiones/0011-persistencia-local.md), [ADR 0012](decisiones/0012-puerto-motor-deteccion.md). El C4 de la versión 0.1.0 está en [`docs/arquitectura.md`](../arquitectura.md).
 
 ## Nivel 1 · Contexto
 

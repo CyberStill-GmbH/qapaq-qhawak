@@ -79,7 +79,7 @@ Los hallazgos sí se calculan y se guardan al revisar desde Inicio. Esas tres pe
 | --- | --- |
 | Dominio y casos de uso solo en Rust | La evaluación y el resumen están en Rust. Kotlin recolecta, persiste en DataStore y presenta. |
 | Módulos de bienvenida, sesión, organización, identidad, canal remoto y vigilancia | No creados. |
-| Puertos mínimos como traits | Hay `RepositorioHallazgos`, `Reloj` y `MotorDeteccion`. El resto de lecturas y preferencias son clases Kotlin. `MotorDeteccion` no está en la lista mínima del prompt; [ADR 0005](../arquitectura/decisiones/0005-puerto-motor-deteccion.md) lo añade para conectar otro motor más adelante. |
+| Puertos mínimos como traits | Hay `RepositorioHallazgos`, `Reloj` y `MotorDeteccion`. El resto de lecturas y preferencias son clases Kotlin. `MotorDeteccion` no está en la lista mínima del prompt; [ADR 0012](../arquitectura/decisiones/0012-puerto-motor-deteccion.md) lo añade para conectar otro motor más adelante. |
 | Doce casos de uso | Tres: ejecutar revisión, obtener resumen, listar hallazgos. |
 | Adaptadores implementan puertos y no dependen de la interfaz | Los adaptadores no dependen de Compose. Sí dependen de `core/puente-nucleo` para los modelos. |
 | Un archivo, una responsabilidad; ~300 líneas | Los archivos actuales de UI y puente están por debajo de ese tamaño. `dominio/src/lib.rs` concentra `evaluar` y las reglas. |

@@ -106,7 +106,7 @@ El prompt pide siete puertos y doce casos de uso. El código de la fase 2 cubre 
 | --- | --- |
 | `RepositorioHallazgos` | Trait en `nucleo/crates/aplicacion/src/lib.rs`. Lo implementa `RepoMemoria` dentro de `nucleo/crates/puente-ffi/src/lib.rs`. |
 | `Reloj` | Trait en el mismo crate de aplicación. `RelojSistema` vive en `puente-ffi`. `ejecutar_revision` lee el reloj y descarta el valor; usa `observacion.instante_epoch_ms`. |
-| `MotorDeteccion` | Trait en `nucleo/crates/aplicacion/src/motor.rs`. `MotorDeteccionActual` delega en `dominio::evaluar`. `ejecutar_revision` usa esa implementación. Ver [ADR 0005](decisiones/0005-puerto-motor-deteccion.md). |
+| `MotorDeteccion` | Trait en `nucleo/crates/aplicacion/src/motor.rs`. `MotorDeteccionActual` delega en `dominio::evaluar`. `ejecutar_revision` usa esa implementación. Ver [ADR 0012](decisiones/0012-puerto-motor-deteccion.md). |
 | `InventarioApps` | No hay trait. `RecolectorObservacion` consulta `PackageManager` y entrega `AppPuente`. |
 | `EstadoPermisos` | No hay trait. El recolector lee accesibilidad, administradores y depuración. |
 | `RepositorioPreferencias` | No hay trait. `PreferenciasLocales` guarda `bienvenida_vista` y nadie la consulta. |

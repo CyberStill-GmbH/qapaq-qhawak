@@ -42,11 +42,11 @@ En Linux y macOS usa `./gradlew :android:app:assemblePersonalDebug :android:app:
 | [Arquitectura C4](docs/arquitectura/contexto-y-contenedores.md) | Contexto y contenedores de la app 0.2.0. |
 | [Requisitos y aceptación](docs/requisitos.md) | Requisitos funcionales (FN) y no funcionales (NFN) con trazabilidad al código. |
 | [ADR 0001](docs/adr/0001-inspeccion-local.md) | Inspección local, acceso al inventario y tratamiento de datos incompletos. |
-| [ADR 0003](docs/arquitectura/decisiones/0003-uniffi.md) | Puente UniFFI. |
+| [ADR 0010](docs/arquitectura/decisiones/0010-uniffi.md) | Puente UniFFI. |
 | [Plan de pruebas](docs/pruebas.md) | Pruebas instrumentadas y matriz de validación en el teléfono. |
 | [Motor y rendimiento](docs/motor.md) | Compilación, pruebas de catálogo y benchmark reproducible. |
 | [Guía de contribución](CONTRIBUTING.md) | Cómo cambiar una comprobación o el catálogo y aportar evidencia de verificación. |
 
 ## Privacidad
 
-El manifiesto declara visibilidad del inventario de paquetes. El inventario completo no sale del teléfono. La variante `personal` no declara `INTERNET`. La última revisión se guarda en el dispositivo para sobrevivir a la rotación y al cierre del proceso; `allowBackup=false` y las reglas de extracción excluyen copias entre dispositivos. No hay telemetría. La app no se convierte en servicio de accesibilidad ni administrador del teléfono. [Manifiesto](android/app/src/main/AndroidManifest.xml) · [ADR 0004](docs/arquitectura/decisiones/0004-persistencia-local.md)
+El manifiesto declara visibilidad del inventario de paquetes. El inventario completo no sale del teléfono. La variante `personal` no declara `INTERNET`. La última revisión se guarda en el dispositivo para sobrevivir a la rotación y al cierre del proceso; `allowBackup=false` y las reglas de extracción excluyen copias entre dispositivos. No hay telemetría. La app no se convierte en servicio de accesibilidad ni administrador del teléfono. [Manifiesto](android/app/src/main/AndroidManifest.xml) · [ADR 0011](docs/arquitectura/decisiones/0011-persistencia-local.md)

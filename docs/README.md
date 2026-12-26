@@ -24,9 +24,17 @@ Todavía no hay fichas `docs/diseno/pantallas/PNN-nombre.md`, ni `accesibilidad.
 | [Contexto y contenedores](arquitectura/contexto-y-contenedores.md) | C4 niveles 1 y 2 de la app 0.2.0. |
 | [Módulos y dependencias](arquitectura/modulos-y-dependencias.md) | Módulos Gradle y crates que existen hoy, puertos y adaptadores. |
 | [Puente Kotlin–Rust](arquitectura/puente-kotlin-rust.md) | Contratos UniFFI, hilos, errores y persistencia. |
-| [ADR 0003](arquitectura/decisiones/0003-uniffi.md) | Adopción de UniFFI. |
-| [ADR 0004](arquitectura/decisiones/0004-persistencia-local.md) | DataStore y exclusión de copias. |
-| [ADR 0005](arquitectura/decisiones/0005-puerto-motor-deteccion.md) | Puerto `MotorDeteccion`; la fase 2 sigue con las comprobaciones actuales. |
+| [ADR 0003](adr/0003-reglas-en-la-jvm.md) | Reglas en la JVM. Reemplazado en parte. |
+| [ADR 0004](adr/0004-verificacion-por-capas.md) | Verificación por capas. Reemplazado en parte. |
+| [ADR 0005](adr/0005-contrato-de-marcas.md) | Contrato de marcas. Reemplazado en parte. |
+| [ADR 0006](adr/0006-interfaz-sin-androidx.md) | Interfaz sin AndroidX. Reemplazado en parte. |
+| [ADR 0007](adr/0007-endurecimiento-del-motor.md) | Endurecimiento del motor. Reemplazado en parte. |
+| [ADR 0008](adr/0008-nuevas-comprobaciones.md) | FN-09 a FN-12. Pendiente. |
+| [ADR 0009](adr/0009-alertas-cobertura-y-reporte.md) | Alertas, cobertura y reporte. Pendiente. |
+| [ADR 0010](arquitectura/decisiones/0010-uniffi.md) | Adopción de UniFFI. |
+| [ADR 0011](arquitectura/decisiones/0011-persistencia-local.md) | DataStore y exclusión de copias. |
+| [ADR 0012](arquitectura/decisiones/0012-puerto-motor-deteccion.md) | Puerto `MotorDeteccion`; la fase 2 sigue con las comprobaciones actuales. |
+| [Conciliación con backend-ci](arquitectura/conciliacion-backend-ci.md) | Qué se conserva de `dotcita/qhawak-backend-ci` sin fusionar esa rama. |
 | [Modelo de amenazas](arquitectura/modelo-de-amenazas.md) | STRIDE de la revisión local. |
 | [Arquitectura 0.1.0](arquitectura.md) | C4 de la app anterior (Views, JNI y un solo módulo). Describe el estado previo a la fase 2. |
 
@@ -36,7 +44,7 @@ Todavía no hay fichas `docs/diseno/pantallas/PNN-nombre.md`, ni `accesibilidad.
 | --- | --- |
 | [Requisitos y aceptación](requisitos.md) | FN y NFN de la revisión local. Varios criterios siguen redactados para la interfaz 0.1.0. |
 | [ADR 0001](adr/0001-inspeccion-local.md) | Inventario local y `QUERY_ALL_PACKAGES`. |
-| [ADR 0002](adr/0002-motor.md) | Clasificador JNI anterior; el ADR 0003 lo sustituye en el puente. |
+| [ADR 0002](adr/0002-motor.md) | Clasificador JNI anterior; el ADR 0010 lo sustituye en el puente. |
 | [Fuentes de Android](fuentes-android.md) | Qué puede observar la app por versión. |
 | [Motor](motor.md) | Compilación de `libqhawak.so`. |
 | [Pruebas](pruebas.md) | Plan de verificación de la fase 2. |

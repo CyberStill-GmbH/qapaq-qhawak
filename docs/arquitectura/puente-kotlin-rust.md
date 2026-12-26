@@ -1,6 +1,6 @@
 # Puente Kotlin–Rust
 
-El único módulo Kotlin que importa UniFFI es `android/core/puente-nucleo`. El crate `puente-ffi` expone funciones y traduce modelos; las reglas viven en `dominio` y `aplicacion`. Decisión: [ADR 0003](decisiones/0003-uniffi.md).
+El único módulo Kotlin que importa UniFFI es `android/core/puente-nucleo`. El crate `puente-ffi` expone funciones y traduce modelos; las reglas viven en `dominio` y `aplicacion`. Decisión: [ADR 0010](decisiones/0010-uniffi.md).
 
 ## Piezas
 

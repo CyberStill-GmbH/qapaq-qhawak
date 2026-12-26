@@ -1,4 +1,4 @@
-# ADR 0004 · Persistencia local y extracción de datos
+# ADR 0011 · Persistencia local y extracción de datos
 
 **Estado** Aceptada.
 

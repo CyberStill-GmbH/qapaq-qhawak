@@ -9,3 +9,4 @@ nucleo/target/
 *.jks
 *.keystore
 entregables/
+__pycache__/
