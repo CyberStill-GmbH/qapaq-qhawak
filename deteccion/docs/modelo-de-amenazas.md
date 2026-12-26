@@ -1,6 +1,6 @@
 # Modelo de amenazas del motor y del paquete de reglas
 
-Alcance: lo que existe en la fase A. Las filas marcadas *planeado* no protegen todavía.
+Alcance: lo que existe en la fase B. Las filas marcadas *planeado* no protegen todavía.
 
 ## Qué se protege
 
@@ -11,15 +11,18 @@ El resultado de la revisión, el inventario de apps, la línea base y las reglas
 1. **App observada → recolector.** Etiqueta, manifiesto y nombres los elige un posible atacante.
 2. **Recolector → núcleo.** JSON por la frontera nativa.
 3. **Almacenamiento → núcleo.** La línea base puede estar dañada o alterada.
-4. **Distribución → núcleo.** El paquete de reglas puede llegar alterado.
+4. **Distribución → núcleo.** Los paquetes de reglas y de indicadores pueden llegar alterados.
+5. **Fuente pública → compilación.** Los indicadores los escriben terceros.
 
 ## STRIDE
 
 | Amenaza | Ejemplo | Control | Estado |
 | --- | --- | --- | --- |
-| Suplantación | Una app usa el nombre de paquete de otra | Los certificados viajan con la observación. Comparar paquete y certificado juntos | Datos: existe. Reglas: *planeado, fase B* |
+| Suplantación | Una app usa el nombre de paquete de otra | Una app de espionaje solo se confirma con paquete y certificado de la misma familia | Existe. Suplantar apps protegidas: *pospuesto* |
+| Suplantación | Una app dice venir de Google Play o de una tienda | El iniciador debe confirmarlo. La tienda, además, por certificado o por el sistema | Existe desde Android 11 |
 | Suplantación | Un paquete de reglas falso | Firma Ed25519 | *Planeado, fase E*. Hoy solo se valida la estructura |
 | Manipulación | Reglas alteradas para ocultar un hallazgo | Se rechazan reglas inválidas, ciclos de sustitución y formas no canónicas. Un paquete alterado pero válido **sí se acepta** hasta que haya firma | Parcial |
+| Manipulación | Un cambio en la fuente pública añade una app legítima | Commit y hash fijados, importación estricta. Actualizar exige revisar el cambio | Parcial: un dato erróneo bien formado se importa |
 | Manipulación | Una regla leve que oculta otra grave | El validador rechaza esa sustitución | Existe |
 | Manipulación | Volver a un paquete antiguo | Bloqueo de versiones anteriores | *Planeado, fase E* |
 | Manipulación | Línea base truncada o editada | Un archivo no canónico cuenta como dañado. Una edición canónica no se detecta | Parcial |
@@ -28,14 +31,18 @@ El resultado de la revisión, el inventario de apps, la línea base y las reglas
 | Divulgación | Copia de seguridad con la línea base | Exclusión de copias y transferencias | *Planeado, fase C* |
 | Denegación | JSON enorme, anidado o con miles de elementos | Límite de bytes antes de analizar, límites por lista, condiciones de profundidad 6 y 64 nodos | Existe |
 | Denegación | Una observación rechazada deja una app sin revisar | El error es explícito. La interfaz debe mostrarla como no comprobada | Núcleo: existe. Interfaz: *pendiente* |
-| Elevación | Fallo de memoria al leer datos hostiles | Crates propios con `forbid(unsafe_code)`. Fuzzing de contrato, línea base, paquete y YAML | Existe |
+| Elevación | Fallo de memoria al leer datos hostiles | Crates propios con `forbid(unsafe_code)`. Fuzzing de contrato, línea base, ambos paquetes y YAML | Existe |
 
 ## Evasión
 
 - **Provocar lecturas fallidas.** No reduce la gravedad: la regla queda sin comprobar con su gravedad completa.
 - **Provocar un rechazo del contrato.** Un nombre visible de más de 200 caracteres invalida la observación. El recolector debe recortarlo; si no, una app podría evitar su revisión.
 - **Hacerse pasar por app del sistema o gestionada.** `salvo` confía en esas señales. La fase C debe leerlas de fuentes que la app no controle.
-- **Declarar Google Play como instalador.** Quien instala por ADB podría indicar `com.android.vending` como origen. Es una posibilidad que la fase C debe verificar. Que no conste un origen dudoso no prueba que la app venga de Play.
+- **Declarar Google Play como instalador.** `adb install -i` lo permite. Desde Android 11 el iniciador lo delata y el origen pasa a ser «otro». Si no hay iniciador, el origen queda sin comprobar. Ver [0005](decisiones/0005-origen-y-tiendas.md).
+- **Volver a firmar o renombrar la app.** Cambiar el certificado o el paquete evita ESP-01. Con solo uno de los dos queda ESP-03 o ESP-06; con ambos, las reglas de comportamiento, que aún son experimentales.
+- **Conservar el icono.** Evita ESP-02. TRO-01 y ACC-01 no dependen de él.
+- **No declarar la superposición.** Evita TRO-01 y ACC-01. Un servicio de accesibilidad puede dibujar encima sin ese permiso.
+- **Venir preinstalada o como administradora del dispositivo.** Descarta ESP-02 y TRO-01. El informe lo muestra en `reglas_excluidas`.
 - **Superar el máximo de 2000 apps.** La revisión devuelve error, no un resultado parcial.
 
 ## Fuera de alcance

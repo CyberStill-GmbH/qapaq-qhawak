@@ -1,6 +1,6 @@
 # 0002 · Evaluación de tres valores sin negación
 
-**Estado** Aceptada para la fase A.
+**Estado** Aceptada para la fase A. La excepción de ESP-01 que aquí se anuncia está en la [0004](0004-identidad-confirmada.md).
 
 ## Contexto
 

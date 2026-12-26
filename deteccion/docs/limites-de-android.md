@@ -10,7 +10,11 @@
 | `accesibilidad.activo` | `AccessibilityManager` | Servicios que Android filtre |
 | `notificaciones.activo` | `enabled_notification_listeners` | Continuidad en versiones nuevas |
 | `administrador.activo` | `DevicePolicyManager.getActiveAdmins()` | Otros perfiles |
-| Instalador | `getInstallSourceInfo` o `getInstallerPackageName` | Diferencias por versión y si una instalación por ADB puede declarar Play como origen |
+| Instalador | `getInstallSourceInfo().installingPackageName` desde API 30; antes, `getInstallerPackageName`. `adb install -i` puede falsearlo | Diferencias por fabricante |
+| Iniciador y su certificado | `initiatingPackageName` e `initiatingPackageSigningInfo`, desde API 30. Los fija el sistema. Antes de API 30: `no_comprobable` con `version_android` | Que ningún fabricante lo altere |
+| Instalador o iniciador nulo | No prueba que la app venga de fuera: también ocurre si el otro paquete no es visible o se desinstaló | Qué declarar en `<queries>` para ver Play y las tiendas |
+| `app.app_del_sistema`, `app.iniciador_del_sistema` | `ApplicationInfo.FLAG_SYSTEM`. Google [advierte](https://developer.android.com/reference/android/content/pm/ApplicationInfo) que no se use para decisiones de seguridad | Si conviene exigir además el certificado de la plataforma |
+| `app.gestionada_por_mdm` | Sin verificar. Debe salir del propietario del dispositivo o del perfil, no del nombre | API disponible para una app corriente |
 | Certificados e historial de firma | Sin verificar | API por versión y rotación |
 | Parche de seguridad, root, batería, NFC, icono | Sin verificar | Fuente oficial y fiabilidad de cada una |
 

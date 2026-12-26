@@ -10,7 +10,7 @@
 | --- | --- | --- | --- | --- |
 | `serde` | 1.0.230 | MIT o Apache-2.0 | Contrato y paquete | Sí |
 | `serde_json` | 1.0.157 | MIT o Apache-2.0 | Contrato y paquete | Sí |
-| `serde-saphyr` | 3.1.0 | MIT o Apache-2.0 | Leer YAML al compilar | No |
+| `serde-saphyr` | 3.1.0 | MIT o Apache-2.0 | Leer reglas e indicadores YAML al compilar | No |
 | `proptest` | 1.12.0 | MIT o Apache-2.0 | Pruebas | No |
 | `jsonschema` | 0.67.0 | MIT | Pruebas | No |
 | `libfuzzer-sys` | 0.4.13 | (MIT o Apache-2.0) y NCSA | Fuzzing | No |
@@ -21,8 +21,23 @@ Herramientas: `cargo-deny` 0.22.3 y `cargo-fuzz` 0.13.2, ambas MIT o Apache-2.0.
 
 ## Fuentes de datos
 
-| Fuente | Estado |
+### Indicadores de stalkerware
+
+| Dato | Valor |
 | --- | --- |
-| [AssoEchap/stalkerware-indicators](https://github.com/AssoEchap/stalkerware-indicators), commit `426156175adc84af7fbdd41486c046f9ecb40436` | Aprobada, **sin importar todavía**. La licencia, CC BY 4.0, está declarada en su README; el repositorio no tiene archivo de licencia. Al importarla en la fase B se guardarán esa declaración, la atribución, la fecha y el hash del archivo |
+| Fuente | [AssoEchap/stalkerware-indicators](https://github.com/AssoEchap/stalkerware-indicators) |
+| Commit | `426156175adc84af7fbdd41486c046f9ecb40436` |
+| Importado | 2026-12-26 |
+| Archivos | `ioc.yaml` y `watchware.yaml`, copias exactas en [`firmas/stalkerware-indicators`](../firmas/stalkerware-indicators), con su SHA-256 en `SHA256SUMS` |
+| Licencia | CC BY 4.0, declarada en su README. El repositorio no tiene archivo de licencia. [Copia de la declaración](../firmas/stalkerware-indicators/LICENCIA.md) |
+| Llega al teléfono | Sí, compilada: solo paquetes y certificados, sin nombres de familias |
+
+**La app debe mostrar la atribución**, por ejemplo en su pantalla de créditos. El paquete la incluye y el motor la entrega con `Indicadores::atribucion()`.
+
+La fuente identifica los certificados con SHA-1. Se usa solo para comparar con ella. Lo propio usa SHA-256.
+
+### Certificados públicos de AOSP
+
+Huellas SHA-1 y SHA-256 de nueve certificados de prueba, en `crates/firmas/src/publicos.rs`. Son datos calculados, no se copió código. Salen de `target/product/security` en [platform/build](https://android.googlesource.com/platform/build/+/045a3d6a3e359633a14853a5a5e1e4f2a11cbdae/target/product/security/), commit `045a3d6a3e359633a14853a5a5e1e4f2a11cbdae`: todos los que publican también su clave privada. La clave de depuración de Android Studio no figura, porque cada equipo genera la suya.
 
 No se ha copiado código GPL, AGPL ni de MVT.

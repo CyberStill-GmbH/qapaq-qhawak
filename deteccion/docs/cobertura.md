@@ -2,20 +2,33 @@
 
 ## Detección
 
-**Hoy el motor no detecta ninguna amenaza:** no hay reglas aprobadas. Esta tabla recoge el borrador para la fase B.
+**Nada de esto se ha probado en un teléfono.** Falta el recolector, de la fase C. Las pruebas usan apps sintéticas y, para ESP-01 y ESP-04, los indicadores reales importados.
 
-| Amenaza | Señales | Regla | Prueba | Límite |
+| Amenaza | Regla | Estado | Prueba | Límite |
 | --- | --- | --- | --- | --- |
-| App de espionaje conocida | Paquete y certificado de la misma familia de stalkerware. Excluye certificados públicos o de prueba | ESP-01 · **abre P11** | Fase B | Solo familias publicadas con ambos datos |
-| Vigilancia o control remoto | Origen dudoso, accesibilidad activa, sin icono y notificaciones, SMS o administrador. Excluye sistema y MDM | ESP-02 · no abre P11 | Fase B | También encaja con un troyano. Se medirán sus falsos positivos |
-| Coincidencia parcial | Solo certificado, o solo paquete | ESP-03 · revisar | Fase B | El certificado pesa más, salvo que lo compartan varias familias |
-| App de supervisión visible | Familia de tipo *watchware* | ESP-04 · prioridad sobre ESP-01 | Fase B | No se llama maliciosa. Aconseja pedir ayuda antes de desinstalar |
-| Acceso suelto u origen | Un permiso, o instalada fuera de Play | ESP-05 · nunca abre P11 | `software_espia_exige_dos_accesos_distintos`, `un_paquete_manipulado_tampoco_rebaja_el_minimo_de_espionaje` | Lo impone el validador |
-| Troyano bancario | Por definir | TRO | Fase B | Guía propia: cortar conexión y llamar al banco desde otro teléfono |
-| Suplantación | Nombre parecido y origen | SUP | Fase B | Sin certificado oficial verificado no se afirma que la firma sea falsa |
-| Emulación NFC, cambios tras actualizar, dispositivo | Señales ya definidas en el contrato | Por definir | Fase B | |
+| App de espionaje conocida | ESP-01 · **abre P11** | Activa | `cada_familia_de_espionaje_confirmada_abre_p11_venga_de_donde_venga` | 106 de 149 familias |
+| Coincidencia parcial | ESP-03, ESP-06 · revisar | Activa | `una_coincidencia_parcial_no_abre_p11` | Un paquete se puede imitar |
+| App de supervisión | ESP-04 | Activa | `la_supervision_solo_anula_el_espionaje_confirmado` | 13 de 27 familias |
+| Vigilancia o control remoto | ESP-02 | Experimental | `espionaje_y_troyano_a_la_vez_dan_la_guia_prudente` | Exige que no haya icono |
+| Troyano bancario | TRO-01 | Experimental | `el_troyano_exige_leer_los_codigos_no_solo_pedirlo` | Exige accesibilidad activa |
+| Accesos potentes en una app de Play | ACC-01 · informativa | Experimental | `una_app_de_play_con_accesos_potentes_solo_se_informa` | No es una alarma |
+| Acceso suelto u origen | Ninguna, por diseño | | `software_espia_exige_dos_accesos_distintos` | Lo impone el validador |
 
-ESP-01 y ESP-04 no podrán compilarse hasta que existan esas señales. ESP-01 a ESP-04 necesitan señales derivadas de indicadores que aún no existen en el catálogo. Se añadirán con el crate `firmas`.
+Las experimentales **no se incluyen en publicación**. Mientras tanto, una app publicada no avisa de troyanos ni de vigilancia desconocida.
+
+## Huecos conocidos
+
+| Hueco | Por qué | Qué falta |
+| --- | --- | --- |
+| **Fraude con NFC por lectura** | La señal actual solo ve apps que emulan una tarjeta. El permiso para leer es demasiado común | Investigar una combinación fiable |
+| **41 familias de espionaje sin paquete o sin certificado** | 22 publican solo el paquete, 2 solo el certificado y 17 ninguno. No pueden abrir P11 | Certificados de la fuente u otra fuente aprobada |
+| **Falsos positivos de ESP-01 con apps de doble uso** | La fuente cuenta como espionaje localizadores y controles parentales como Traccar, WheresMyDroid o Bark | Decidir cuáles pasan a supervisión, antes de publicar |
+| **Suplantación** | No hay lista aprobada ni certificados oficiales | Aprobar la [propuesta](propuesta-apps-protegidas.md) y obtener los certificados |
+| Supervisión conocida solo por el paquete | 14 de 27 familias no publican certificado. ESP-04 queda sin comprobar y la revisión, incompleta | Decidir si merecen una regla informativa |
+| Dispositivo: USB, root, VPN, bloqueo, parche | Las señales existen, las reglas no | Aprobar reglas |
+| Cambios tras una actualización | La línea base los anota, ninguna regla los usa | Aprobar reglas |
+| Origen en Android 10 o anterior | No existe el iniciador, así que Play nunca se confirma y las reglas que dependen de él quedan sin comprobar | Sin solución conocida desde una app |
+| Troyano que no declara la superposición | Un servicio de accesibilidad puede dibujar encima sin ese permiso | Medir si conviene otra combinación |
 
 ## Garantías del motor
 
@@ -37,3 +50,12 @@ ESP-01 y ESP-04 no podrán compilarse hasta que existan esas señales. ESP-01 a 
 | Una línea base dañada no se da por buena en la revisión siguiente | `tras_una_linea_base_danada_la_duda_no_caduca`, `el_informe_escribe_los_cambios_en_duda` |
 | No se acepta un informe que no pudo comparar | `no_se_acepta_un_informe_que_no_pudo_comparar` |
 | Línea base: primera revisión, daño, aceptación y borrado | `crates/aplicacion/tests/casos.rs` |
+| Solo ESP-01 usa la identidad confirmada y nadie la oculta | `la_identidad_confirmada_es_exclusiva_de_esp_01`, `nadie_oculta_una_identidad_confirmada`, `el_telefono_repite_las_exclusiones` |
+| Publicación no contiene reglas experimentales | `en_publicacion_no_hay_reglas_experimentales` |
+| El nombre de Google Play no basta | `google_play_se_confirma_con_el_sistema`, `un_play_sin_confirmar_deja_pendientes_las_reglas` |
+| Una supervisión sin certificado publicado no se calla | `una_supervision_sin_certificado_publicado_queda_pendiente` |
+| El nombre de una tienda no basta para rebajar un aviso | `una_tienda_verificada_rebaja_y_una_sin_verificar_no` |
+| El sistema y el MDM se excluyen solo si se comprueba | `sistema_y_mdm_se_excluyen_solo_si_se_comprueba` |
+| Una señal que falta deja la regla pendiente y dice cuál es | `una_senal_que_falta_deja_la_regla_pendiente` |
+| Los indicadores son los del commit fijado | `los_totales_del_commit_fijado_no_cambian` y `SHA256SUMS` en el CI |
+| La importación es estricta | `rechaza_claves_desconocidas_duplicados_y_formatos_invalidos`, `una_rareza_nueva_o_que_ya_no_existe_detiene_la_importacion` |
