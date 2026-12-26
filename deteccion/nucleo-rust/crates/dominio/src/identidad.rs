@@ -77,6 +77,11 @@ impl<const N: usize> Huella<N> {
         Self(bytes)
     }
 
+    /// Bytes de la huella.
+    pub const fn bytes(&self) -> &[u8; N] {
+        &self.0
+    }
+
     /// Lee exactamente `2 * N` dígitos hexadecimales en minúscula.
     pub fn desde_hex(texto: &str) -> Result<Self, DatoInvalido> {
         let digito = |b: u8| match b {

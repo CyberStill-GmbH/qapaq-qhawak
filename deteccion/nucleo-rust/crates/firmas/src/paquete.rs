@@ -1,8 +1,8 @@
-//! Paquete de reglas: una línea JSON con la cabecera, las reglas y los indicadores, uno detrás de otro.
+//! PaqueteReglas de reglas: una línea JSON con la cabecera, las reglas y los indicadores, uno detrás de otro.
 //!
 //! Aquí se decide de quién se fía el motor. Nada de lo que hay dentro se analiza antes de comprobar su origen.
 
-use aplicacion::{ErrorPaquete, Paquete};
+use aplicacion::{ErrorPaquete, PaqueteReglas};
 use dominio::{Fecha, HuellaSha256};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -34,7 +34,7 @@ pub fn huella(bytes: &[u8]) -> HuellaSha256 {
 }
 
 /// Escribe un paquete. El mismo contenido produce siempre los mismos bytes.
-pub fn escribir_paquete(paquete: &Paquete) -> Result<Vec<u8>, ErrorPaquete> {
+pub fn escribir_paquete(paquete: &PaqueteReglas) -> Result<Vec<u8>, ErrorPaquete> {
     if paquete.version == 0 || paquete.vence < paquete.emitido {
         return Err(ErrorPaquete::Estructura);
     }
@@ -60,7 +60,7 @@ pub fn escribir_paquete(paquete: &Paquete) -> Result<Vec<u8>, ErrorPaquete> {
 }
 
 /// Separa las partes. No es pública: quien llama ya comprobó de dónde vienen los bytes.
-fn leer_paquete(bytes: &[u8]) -> Result<Paquete, ErrorPaquete> {
+pub(crate) fn leer_paquete(bytes: &[u8]) -> Result<PaqueteReglas, ErrorPaquete> {
     const MAL: ErrorPaquete = ErrorPaquete::Estructura;
     if bytes.len() > limites::PAQUETE_COMPLETO_BYTES {
         return Err(ErrorPaquete::DemasiadoGrande);
@@ -75,7 +75,7 @@ fn leer_paquete(bytes: &[u8]) -> Result<Paquete, ErrorPaquete> {
     let cabecera: Cabecera = serde_json::from_slice(linea).map_err(|_| MAL)?;
     let (reglas, indicadores) = resto.split_at_checked(cabecera.bytes_reglas).ok_or(MAL)?;
     let fecha = |texto: &str| Fecha::desde_texto(texto).map_err(|_| MAL);
-    let paquete = Paquete {
+    let paquete = PaqueteReglas {
         version: cabecera.version,
         emitido: fecha(&cabecera.emitido)?,
         vence: fecha(&cabecera.vence)?,
@@ -91,7 +91,7 @@ fn leer_paquete(bytes: &[u8]) -> Result<Paquete, ErrorPaquete> {
 
 /// Abre el paquete que viene con la app. `esperada` es su huella, fijada al compilar la app: cualquier otro archivo se
 /// rechaza sin analizarlo.
-pub fn abrir_incluido(bytes: &[u8], esperada: HuellaSha256) -> Result<Paquete, ErrorPaquete> {
+pub fn abrir_incluido(bytes: &[u8], esperada: HuellaSha256) -> Result<PaqueteReglas, ErrorPaquete> {
     if bytes.len() > limites::PAQUETE_COMPLETO_BYTES {
         return Err(ErrorPaquete::DemasiadoGrande);
     }
@@ -104,12 +104,12 @@ pub fn abrir_incluido(bytes: &[u8], esperada: HuellaSha256) -> Result<Paquete, E
 #[cfg(test)]
 mod tests {
     use super::{abrir_incluido, escribir_paquete, huella, leer_paquete};
-    use aplicacion::{ErrorPaquete, Paquete};
+    use aplicacion::{ErrorPaquete, PaqueteReglas};
     use dominio::Fecha;
 
-    fn paquete(version: u64) -> Paquete {
+    fn paquete(version: u64) -> PaqueteReglas {
         let fecha = |texto| Fecha::desde_texto(texto).unwrap();
-        Paquete {
+        PaqueteReglas {
             version,
             emitido: fecha("2026-12-26"),
             vence: fecha("2027-03-26"),

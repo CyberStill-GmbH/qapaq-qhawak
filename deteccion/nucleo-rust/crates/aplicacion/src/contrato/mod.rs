@@ -3,8 +3,10 @@
 //! Toda entrada se trata como hostil: el tamaño se comprueba antes de analizar y los errores no repiten el
 //! contenido recibido, que puede incluir nombres de apps.
 
+mod casos;
 mod entrada;
 mod linea_base;
+mod marca;
 mod salida;
 
 use std::fmt;
@@ -13,8 +15,10 @@ use dominio::{DatoInvalido, Lectura, Motivo};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 
+pub use casos::{escribir_casos, leer_casos};
 pub use entrada::{leer_observacion_app, leer_observacion_dispositivo};
 pub use linea_base::{escribir_linea_base, leer_linea_base};
+pub use marca::{escribir_marca, leer_marca};
 pub use salida::escribir_informe;
 
 /// Versión del contrato que entiende este motor.
@@ -32,6 +36,12 @@ pub mod limites {
     pub const SENALES: usize = 128;
     /// Bytes de la línea base.
     pub const LINEA_BASE_BYTES: usize = 8 * 1024 * 1024;
+    /// Bytes de los casos de respuesta.
+    pub const CASOS_BYTES: usize = 1024 * 1024;
+    /// Reglas en la evidencia de un caso.
+    pub const REGLAS_POR_CASO: usize = 256;
+    /// Bytes de la marca del último paquete.
+    pub const MARCA_BYTES: usize = 512;
 }
 
 /// Un documento no cumple el contrato.

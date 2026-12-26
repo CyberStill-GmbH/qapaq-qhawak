@@ -11,6 +11,7 @@ mod identidad;
 mod lectura;
 mod linea_base;
 mod observacion;
+mod respuesta;
 mod senal;
 
 pub use coincidencia::{Coincidencias, Origen};
@@ -23,4 +24,5 @@ pub use identidad::{DatoInvalido, Fecha, Huella, HuellaSha1, HuellaSha256, Paque
 pub use lectura::{Lectura, Motivo, Valor};
 pub use linea_base::{CambiosApp, LineaBase, PermisoGuardado, RegistroApp};
 pub use observacion::{INSTALADOR_PLAY, ObservacionApp, ObservacionDispositivo};
+pub use respuesta::{Caso, Cierre, Evento, EventoFueraDeLugar, Evidencia, Paso, Progreso, Ruta};
 pub use senal::{Ambito, Capacidad, IdSenal, Identidad, Nivel, Rasgo, SenalDispositivo, Senales};

@@ -136,6 +136,7 @@ fn fijar(app: &mut ObservacionApp, senal: &str, valor: Valor) {
 
 fn informe(app: ObservacionApp) -> InformeRevision {
     let solicitud = SolicitudRevision {
+        paquete: None,
         apps: vec![app],
         inventario: None,
         dispositivo: None,
@@ -198,6 +199,7 @@ fn cada_familia_de_espionaje_confirmada_abre_p11_venga_de_donde_venga() {
                 continue;
             }
             let solicitud = SolicitudRevision {
+                paquete: None,
                 apps: vec![app],
                 inventario: None,
                 dispositivo: None,
@@ -530,6 +532,7 @@ fn en_publicacion_no_hay_reglas_experimentales() {
 fn publicacion_declara_las_detecciones_que_no_aplica() {
     let revisar_con = |canal| {
         let solicitud = SolicitudRevision {
+            paquete: None,
             apps: vec![instalada_por(peligrosa(), ADB, ADB)],
             inventario: None,
             dispositivo: None,

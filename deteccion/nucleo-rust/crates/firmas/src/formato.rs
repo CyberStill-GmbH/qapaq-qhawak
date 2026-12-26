@@ -72,6 +72,8 @@ pub fn escribir_indicadores(indicadores: &Indicadores) -> Result<Vec<u8>, ErrorI
 }
 
 /// Lee un paquete sin confiar en que lo produjo el compilador: repite todas las validaciones.
+///
+/// Comprueba la forma, no el origen: la app debe usar `motor::abrir`.
 pub fn leer_indicadores(bytes: &[u8]) -> Result<Indicadores, ErrorIndicadores> {
     if bytes.len() > limites::PAQUETE_BYTES {
         return Err(ErrorIndicadores::DemasiadoGrande);

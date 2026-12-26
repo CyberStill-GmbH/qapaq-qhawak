@@ -45,8 +45,8 @@ pub enum ErrorAlmacen {
 impl fmt::Display for ErrorAlmacen {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::Lectura => "no se pudo leer la línea base",
-            Self::Escritura => "no se pudo escribir la línea base",
+            Self::Lectura => "no se pudo leer lo guardado",
+            Self::Escritura => "no se pudo guardar",
         })
     }
 }

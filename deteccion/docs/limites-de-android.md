@@ -26,7 +26,7 @@ Se prueba en emulador con la imagen `android-37.0`, **con la interfaz del sistem
 ## Lista de apps
 
 - **Puede llegar cortada.** Si la ficha de una app no cabe en la respuesta, Android 8 a 13 entrega solo una parte sin avisar, y desde Android 14 falla entera. El recolector la cruza con los paquetes de cada identificador de usuario. Si falta alguna app en la primera, revisa la suma de ambas y no da el inventario por completo.
-- **Android no describe las bibliotecas compartidas.** Solo salen en la segunda lista, y `Resumen.sinFicha` las cuenta. Desde Android 13 una app con servicios puede declararse biblioteca (`sdk-library`). Por eso se revisa si aparece en alguna lista de accesos, tiene un componente conocido o un permiso sensible. Una que no muestre nada de eso queda solo en la cuenta, igual que las apps ocultas por la administración.
+- **Android no describe las bibliotecas compartidas.** Solo salen en la segunda lista, y `Resumen.sinFicha` las cuenta. Desde Android 13 una app con servicios puede declararse biblioteca (`sdk-library`). Por eso se revisa si aparece en alguna lista de accesos, tiene un componente conocido o un permiso sensible. Una que no muestre nada de eso queda solo en la cuenta. Las que sí se observan, sin que por ellas el inventario deje de ser completo. Las apps ocultas por la administración deberían comportarse igual, sin comprobar.
 - **Hay nombres que las herramientas de Android rechazan y el teléfono instala**, como `a..b`. El contrato los admite. Si aun así apareciera uno que no se puede enviar, `Resumen.sinDescribir` lo cuenta.
 - **Los permisos de un usuario compartido** (`sharedUserId`) son de todas sus apps. Se atribuyen a cada una. Comprobado en emulador con dos apps: la segunda no pide los SMS y los tiene.
 

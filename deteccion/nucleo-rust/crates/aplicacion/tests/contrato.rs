@@ -199,3 +199,37 @@ fn el_esquema_cubre_todo_el_catalogo() {
         );
     }
 }
+
+#[test]
+fn el_estado_del_paquete_cumple_el_esquema() {
+    use aplicacion::{EstadoPaquete, InformeRevision, Procedencia, ReferenciaLineaBase, Vigencia};
+    let fecha = |texto| dominio::Fecha::desde_texto(texto).unwrap();
+    for (vigencia, version_perdida) in [
+        (Vigencia::Vigente, None),
+        (Vigencia::Vencido, Some(9)),
+        (Vigencia::NoComprobable, None),
+    ] {
+        let informe = InformeRevision {
+            fecha: fecha("2026-12-26"),
+            linea_base: ReferenciaLineaBase::NoCreada,
+            linea_base_guardada: true,
+            version_indicadores: 3,
+            paquete: Some(EstadoPaquete {
+                version: 3,
+                procedencia: Procedencia::Firmado,
+                vence: fecha("2027-03-26"),
+                vigencia,
+                guardado_descartado: false,
+                version_perdida,
+            }),
+            sin_activar: vec![],
+            apps: vec![],
+            dispositivo: None,
+        };
+        let bytes = aplicacion::contrato::escribir_informe(&informe).unwrap();
+        let salida: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(salida["paquete"]["vigencia"], vigencia.nombre());
+        let esquema = jsonschema::validator_for(&esquema("informe-revision")).unwrap();
+        assert!(esquema.is_valid(&salida), "{salida}");
+    }
+}

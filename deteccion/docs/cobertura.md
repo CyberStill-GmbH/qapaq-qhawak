@@ -69,3 +69,23 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | Una señal que falta deja la regla pendiente y dice cuál es | `una_senal_que_falta_deja_la_regla_pendiente` |
 | Los indicadores son los del commit fijado | `los_totales_del_commit_fijado_no_cambian` y `SHA256SUMS` en el CI |
 | La importación es estricta | `rechaza_claves_desconocidas_duplicados_y_formatos_invalidos`, `una_rareza_nueva_o_que_ya_no_existe_detiene_la_importacion` |
+| Solo se acepta el paquete incluido o uno firmado por una clave conocida | `la_app_solo_acepta_el_paquete_incluido`, `solo_se_abre_el_incluido`, `sin_claves_de_produccion_no_se_acepta_ninguno_de_fuera`, `cualquier_byte_cambiado_invalida_el_paquete` |
+| No se vuelve a una versión anterior | `la_version_solo_crece`, `cambiar_el_archivo_por_uno_anterior_no_sirve` |
+| Si un paquete falla, sigue el último válido; si vence, se avisa y se sigue | `si_falla_sigue_el_ultimo_valido`, `al_vencer_se_avisa_y_se_sigue` |
+| Cambiar de clave, y que una robada no bloquee las actualizaciones | `rotacion_y_clave_filtrada`, `probar-firma.sh` |
+| La respuesta nunca empieza por desinstalar | Ver [respuesta](respuesta-a-incidentes.md) |
+
+## Fuzzing
+
+El corto, de 60 segundos por objetivo en cada push, es solo una comprobación básica. El largo se pide a mano: 30 minutos por objetivo.
+
+[Ejecución 52018434816](https://github.com/CyberStill-GmbH/qapaq-qhawak/actions/runs/52018434816), 2026-12-26, sobre el cierre de la fase C. **Ningún fallo.**
+
+| Objetivo | Ejecuciones |
+| --- | --- |
+| `observaciones` | 32,5 millones |
+| `linea_base` | 43,1 millones |
+| `paquete_reglas` | 40,8 millones |
+| `reglas_yaml` | 7,5 millones |
+| `indicadores` | 22,8 millones |
+| `indicadores_yaml` | 7,3 millones |

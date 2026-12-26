@@ -1,0 +1,48 @@
+//! Unos casos aceptados son canónicos, y con cualquier evento siguen siendo guardables.
+#![no_main]
+use aplicacion::contrato::{escribir_casos, leer_casos};
+use dominio::{Evento, Fecha, Lectura, Motivo, Ruta};
+use libfuzzer_sys::fuzz_target;
+
+fuzz_target!(|bytes: &[u8]| {
+    let Ok(mut casos) = leer_casos(bytes) else {
+        return;
+    };
+    assert_eq!(escribir_casos(&casos).unwrap(), bytes);
+    let hoy = Fecha::desde_texto("2026-12-26").unwrap();
+    let valores = [
+        Lectura::Presente(()),
+        Lectura::Ausente,
+        Lectura::NoComprobable(Motivo::ErrorLectura),
+    ];
+    // Los propios bytes deciden los eventos.
+    for (i, byte) in bytes.iter().enumerate().take(200) {
+        let valor = |n: u8| valores[usize::from(n % 3)];
+        let evento = match byte % 12 {
+            0 => Evento::LaReconoce,
+            1 => Evento::NoLaReconoce,
+            2 => Evento::AyudaRecibida,
+            3 => Evento::ConexionCortada,
+            4 => Evento::BancoAvisado,
+            5 => Evento::OtroTelefonoListo,
+            6 => Evento::EvidenciaEntregada,
+            7 => Evento::DialogoCerrado,
+            8 => Evento::PresenciaObservada(valor(byte / 12)),
+            9 => Evento::AccesosObservados {
+                accesibilidad: valor(byte / 12),
+                administrador: valor(byte / 36),
+                segun_la_persona: byte & 1 == 0,
+            },
+            10 => Evento::CuentasRevisadas,
+            _ => Evento::Conservar,
+        };
+        for caso in casos.values_mut() {
+            let _ = caso.aplicar(evento, hoy);
+            if i % 16 == 0 {
+                caso.agravar(Ruta::TODOS[usize::from(byte % 3)], hoy);
+            }
+        }
+    }
+    let guardado = escribir_casos(&casos).unwrap();
+    assert_eq!(leer_casos(&guardado).unwrap(), casos);
+});

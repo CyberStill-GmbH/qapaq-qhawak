@@ -1,10 +1,10 @@
 # Modelo de amenazas del motor y del paquete de reglas
 
-Alcance: lo que existe en la fase C. Las filas marcadas *planeado* no protegen todavía.
+Alcance: lo que existe en la fase E, sin la D. Las filas marcadas *planeado* no protegen todavía.
 
 ## Qué se protege
 
-El resultado de la revisión, el inventario de apps, la línea base y las reglas. También a la persona: un aviso visible o una desinstalación apresurada puede ponerla en riesgo si la espía alguien cercano.
+El resultado de la revisión, el inventario de apps, la línea base, los casos de respuesta y las reglas. También a la persona: un aviso visible o una desinstalación apresurada puede ponerla en riesgo si la espía alguien cercano.
 
 ## Límites de confianza
 
@@ -20,11 +20,14 @@ El resultado de la revisión, el inventario de apps, la línea base y las reglas
 | --- | --- | --- | --- |
 | Suplantación | Una app usa el nombre de paquete de otra | Una app de espionaje solo se confirma con paquete y certificado de la misma familia | Existe. Suplantar apps protegidas: *pospuesto* |
 | Suplantación | Una app dice venir de Google Play o de una tienda | El iniciador debe confirmarlo. La tienda, además, por certificado o por el sistema | Existe desde Android 11 |
-| Suplantación | Un paquete de reglas falso | Firma Ed25519 | *Planeado, fase E*. Hoy solo se valida la estructura |
-| Manipulación | Reglas alteradas para ocultar un hallazgo | Se rechazan reglas inválidas, ciclos de sustitución y formas no canónicas. Un paquete alterado pero válido **sí se acepta** hasta que haya firma: podría quitar reglas, vaciar la lista de detecciones sin activar o cambiar textos | Parcial |
+| Suplantación | Un paquete de reglas falso | Solo se acepta el incluido en la app, por su SHA-256, o uno firmado con Ed25519 por una clave conocida. Hoy no hay ninguna, así que se rechaza todo lo de fuera | Existe |
+| Manipulación | Reglas alteradas para ocultar un hallazgo | La firma se comprueba antes de analizar. Además se rechazan reglas inválidas, ciclos de sustitución y formas no canónicas. **La app debe abrir las reglas siempre con `motor::abrir`** | Existe en el motor. App: *pendiente* |
 | Manipulación | Un cambio en la fuente pública añade una app legítima | Commit y hash fijados, importación estricta. Actualizar exige revisar el cambio | Parcial: un dato erróneo bien formado se importa |
 | Manipulación | Una regla leve que oculta otra grave | El validador rechaza esa sustitución | Existe |
-| Manipulación | Volver a un paquete antiguo | Bloqueo de versiones anteriores | *Planeado, fase E* |
+| Manipulación | Volver a un paquete antiguo | La versión solo crece y una marca aparte lo recuerda. Con root se puede volver al incluido, no a otro | Existe en el motor. Almacén de Android: *pendiente* |
+| Manipulación | Robo de la clave que firma | Custodia fuera del repositorio y del CI, dos personas, rotación con la app. [Procedimiento](claves-de-reglas.md) | *Pendiente*: sin aprobar y sin clave |
+| Manipulación | Un caso guardado se edita para saltarse pasos | Solo se acepta la forma canónica y coherente. Una edición coherente no se detecta | Parcial |
+| Divulgación | Quien controla el teléfono ve que la persona pidió ayuda | El caso guarda lo mínimo y se puede borrar. La interfaz no debe mostrar avisos visibles | Núcleo: existe. Interfaz: *pendiente* |
 | Manipulación | Línea base truncada o editada | Un archivo no canónico cuenta como dañado. Una edición canónica no se detecta | Parcial |
 | Repudio | No se sabe qué regla causó un aviso | Cada hallazgo incluye regla, versión, versión del conjunto y señales | Existe |
 | Divulgación | Nombres de apps en registros | Los errores indican campo y posición, nunca el valor. El núcleo no escribe registros ni usa la red | Existe |
@@ -34,7 +37,7 @@ El resultado de la revisión, el inventario de apps, la línea base y las reglas
 | Denegación | Una app hace que Android entregue cortada la lista de las demás | Se cruza con una segunda lista | Existe |
 | Denegación | JSON enorme, anidado o con miles de elementos | Límite de bytes antes de analizar, límites por lista, condiciones de profundidad 6 y 64 nodos | Existe |
 | Denegación | Una observación rechazada deja una app sin revisar | El error es explícito. La interfaz debe mostrarla como no comprobada | Núcleo: existe. Interfaz: *pendiente* |
-| Elevación | Fallo de memoria al leer datos hostiles | Crates propios con `forbid(unsafe_code)`. Fuzzing de contrato, línea base, ambos paquetes y YAML | Existe |
+| Elevación | Fallo de memoria al leer datos hostiles | Crates propios con `forbid(unsafe_code)`. Fuzzing de contrato, línea base, casos, firma, reglas, indicadores y YAML | Existe |
 
 ## Evasión
 
@@ -47,10 +50,12 @@ El resultado de la revisión, el inventario de apps, la línea base y las reglas
 - **Volver a firmar o renombrar la app.** Cambiar el certificado o el paquete evita ESP-01. Con solo uno de los dos queda ESP-03, ESP-06, ESP-07 o ESP-08, esta última experimental; con ambos, las reglas de comportamiento, que aún son experimentales.
 - **Usar una app de doble uso para vigilar.** No abre P11: da DOB-01, que pide decir si la reconoce. ESP-02 y TRO-01 siguen aplicando.
 - **Conservar el icono.** Evita ESP-02. Las demás no dependen de él.
+- **Que un instalador malicioso se desinstale después.** Android calla entonces quién instaló la app. TRO-01, crítica, queda pendiente y solo avisa ACC-02, media y experimental, con la guía prudente. Desde Android 14 es más sospechoso, porque ADB sí consta, pero ninguna regla lo distingue todavía.
+- **Accesibilidad y administración, con icono y sin leer códigos.** Si el origen consta fuera de Play, ninguna regla avisa. Si está en duda, avisa ACC-02. *Pendiente de decidir.*
 - **No declarar la superposición.** Evita TRO-01 y ACC-01. TRO-02, experimental, lo cubre si la app no viene de Play.
 - **Venir preinstalada.** Descarta las reglas de comportamiento. El informe lo muestra en `reglas_excluidas`.
 - **Usar un nombre de paquete raro.** El contrato admite todo lo que Android instala. Los catálogos propios siguen exigiendo la forma habitual.
-- **Declararse biblioteca desde Android 13.** Android niega su ficha a las demás apps. El recolector la detecta por sus accesos y componentes, y la observa con lo que se pueda leer.
+- **Declararse biblioteca desde Android 13.** Android niega su ficha a las demás apps. El recolector la detecta por sus accesos y componentes, también si es un teclado o emula una tarjeta, y la observa con lo que se pueda leer. **Una sin ninguno de los rastros que busca solo suma en `sinFicha`** y no se compara con los indicadores.
 - **Superar el máximo de 2000 apps.** La revisión devuelve error, no un resultado parcial.
 
 ## Fuera de alcance

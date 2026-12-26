@@ -2,7 +2,7 @@
 # Crea las semillas a partir de los ejemplos del contrato y de las reglas sintéticas.
 set -euo pipefail
 cd "$(dirname "$0")"
-mkdir -p corpus/{observaciones,linea_base,paquete_reglas,reglas_yaml,indicadores,indicadores_yaml}
+mkdir -p corpus/{observaciones,linea_base,paquete_reglas,reglas_yaml,indicadores,indicadores_yaml,paquete_firmado,casos}
 for ejemplo in ../../contratos/v1/ejemplos/*/*.json; do
   # Hay nombres repetidos entre carpetas.
   cp "$ejemplo" "corpus/observaciones/$(basename "$(dirname "$ejemplo")")-$(basename "$ejemplo")"
@@ -23,3 +23,12 @@ rm -f fuzz/corpus/linea_base/semilla.json
 cargo run --quiet --locked -p cli -- evaluar fuzz/corpus/paquete_reglas/semilla.json \
   fuzz/corpus/indicadores/semilla.json 2026-12-26 \
   --linea-base fuzz/corpus/linea_base/semilla.json ../contratos/v1/ejemplos/validos/app-*.json > /dev/null
+# El 1 inicial pide firmarlo con la clave de la prueba.
+cargo run --quiet --locked -p cli -- empaquetar fuzz/corpus/paquete_reglas/semilla.json \
+  fuzz/corpus/indicadores/semilla.json 2026-12-26 2027-03-26 fuzz/corpus/paquete > /dev/null
+{ printf '\001'; cat fuzz/corpus/paquete; } > fuzz/corpus/paquete_firmado/entero
+{ printf '\001'; printf '%s\n' '{"formato":1,"version":7,"emitido":"2026-12-26","vence":"2027-03-26","bytes_reglas":0,"bytes_indicadores":0}'; } \
+  > fuzz/corpus/paquete_firmado/minimo
+rm fuzz/corpus/paquete
+printf '%s\n' '{"contrato":1,"tipo":"casos_respuesta","casos":[{"paquete":"a.troyano","abierto":"2026-12-26","actualizado":"2026-12-26","ruta":"troyano","paso":"cortar_conexion","cierre":null,"retirada":false,"accesos_sin_comprobar":false,"intentos":0,"evidencia":{"fecha":"2026-12-26","version_codigo":7,"certificados_sha256":null,"instalador":"pe.ejemplo.tienda","origen":"otro","reglas":[{"id":"TRO-01","version":2}]}}]}' \
+  > fuzz/corpus/casos/troyano

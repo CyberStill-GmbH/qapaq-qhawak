@@ -24,7 +24,7 @@ Está en `recolector-android`, en los módulos `nucleo` y `android`. Usa las ver
 1. Incluir los dos módulos en la compilación. No incluir `laboratorio` ni `app-sintetica`.
 2. Declarar en la app `QUERY_ALL_PACKAGES`, ya aprobado en el ADR 0001, y `ACCESS_NETWORK_STATE` para saber si hay VPN. Ninguno da acceso a Internet. Sin ellos funciona y lo dice.
 3. Llamar a `recolectorAndroid(contexto).recolectar(...)` fuera del hilo principal. Pasar cada observación por `escribirObservacionApp` o `escribirObservacionDispositivo` y enviarla al núcleo.
-4. Pasar `Resumen.inventario` como inventario y mostrar `pendientes` como no revisadas. Con `solo`, el inventario siempre es `null`. Avisar si `sinDescribir` no es cero. `sinFicha` es un dato, no una alarma: casi siempre hay alguna biblioteca. Con `InventarioIlegible` ya se entregó el estado del teléfono, pero ninguna app.
+4. Pasar `Resumen.inventario` como inventario y mostrar `pendientes` como no revisadas. Con `solo`, el inventario siempre es `null`. Avisar si `sinDescribir` no es cero. `sinFicha` casi siempre cuenta alguna biblioteca. No es una alarma, pero tampoco se revisaron: hay que poder decirlo. Con `InventarioIlegible` ya se entregó el estado del teléfono, pero ninguna app.
 5. Conectar `almacenLineaBaseAndroid(contexto)` con el puerto `AlmacenLineaBase` de Rust. Un `null` es `NoCreada` y una `IOException` es error de lectura o escritura. Si el contenido está dañado, lo decide el núcleo.
 6. Anotar en disco cuándo empieza y termina una revisión. Si el proceso murió a mitad, repetirla con `recolectorAndroid(contexto, etiquetas = false)`: una app con una etiqueta enorme podría cerrarlo siempre en el mismo punto.
 7. Permitir cancelar siempre. El límite de tiempo no cubre la lista de apps.

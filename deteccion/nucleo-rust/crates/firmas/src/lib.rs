@@ -8,12 +8,14 @@
 #[cfg(feature = "compilador")]
 pub mod compilador;
 mod error;
+mod firma;
 mod formato;
 mod indicadores;
 mod paquete;
 mod publicos;
 
 pub use error::{ErrorIndicador, ErrorIndicadores};
+pub use firma::{CLAVES_DE_PRODUCCION, Clave, ClavesDeConfianza, Verificador, mensaje, sellar};
 pub use formato::{FORMATO, escribir_indicadores, leer_indicadores};
 pub use indicadores::{Familia, Indicadores, Tienda, Tipo};
 pub use paquete::{abrir_incluido, escribir_paquete, huella};
@@ -26,6 +28,8 @@ pub mod limites {
     pub const CABECERA_BYTES: usize = 512;
     /// Bytes de un paquete de reglas completo.
     pub const PAQUETE_COMPLETO_BYTES: usize = 2 * 1024 * 1024;
+    /// Bytes de un paquete firmado: el anterior, la marca del formato, la huella de la clave y la firma.
+    pub const PAQUETE_FIRMADO_BYTES: usize = PAQUETE_COMPLETO_BYTES + 8 + 32 + 64;
     /// Familias.
     pub const FAMILIAS: usize = 2000;
     /// Paquetes o certificados de una familia o tienda.

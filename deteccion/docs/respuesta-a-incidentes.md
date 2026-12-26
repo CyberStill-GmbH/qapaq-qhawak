@@ -1,6 +1,6 @@
 # Respuesta a incidentes
 
-**Existe:** la guía que acompaña a cada hallazgo y la que resulta de combinarlos. **Planeado para la fase E:** la máquina de estados que acompaña la desinstalación segura.
+**Existe en el motor:** la guía de cada hallazgo, la que resulta de combinarlos y la máquina de estados que acompaña hasta desinstalar. **Falta:** las pantallas, los diálogos de Android y los teléfonos de ayuda.
 
 ## Guías
 
@@ -21,20 +21,38 @@ La guía prudente tiene cuatro pasos, y el informe los entrega en este orden en 
 
 El compilador impide combinar una clasificación con una guía incompatible. Si en una app concurren espionaje y troyano, aunque uno esté sin comprobar, su guía es la prudente. Los hallazgos de apps distintas conservan cada uno la suya: la interfaz debe dar prioridad a la prudente si coinciden en el mismo teléfono.
 
-## Flujo planeado
+## Desinstalación segura
+
+El motivo de cada decisión está en [0010](decisiones/0010-respuesta-y-desinstalacion.md).
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Clasificar
-    Clasificar --> PedirAyuda: posible espionaje
-    Clasificar --> CortarConexion: troyano bancario
-    PedirAyuda --> GuardarEvidencia: la persona decide continuar
-    CortarConexion --> GuardarEvidencia
-    GuardarEvidencia --> QuitarAccesos: accesibilidad y administrador
-    QuitarAccesos --> Desinstalar: diálogo del sistema
-    Desinstalar --> Comprobar
-    Comprobar --> RecuperarCuentas
+    [*] --> Reconocer: duda
+    [*] --> PedirAyuda: espionaje, vigilancia o caso ambiguo
+    [*] --> CortarConexion: posible troyano
+    Reconocer --> [*]: la reconoce
+    Reconocer --> PedirAyuda: no la reconoce
+    PedirAyuda --> UsarOtroTelefono
+    UsarOtroTelefono --> GuardarEvidencia
+    CortarConexion --> LlamarAlBanco
+    LlamarAlBanco --> GuardarEvidencia
+    GuardarEvidencia --> QuitarAccesos
+    QuitarAccesos --> Desinstalar: comprobado sin accesos
+    Desinstalar --> QuitarAccesos: los recuperó
+    Desinstalar --> Comprobar: se cerró el diálogo
+    Comprobar --> QuitarAccesos: sigue instalada
+    Comprobar --> PedirAyuda: tres intentos
+    Comprobar --> RecuperarCuentas: ya no está
     RecuperarCuentas --> [*]
 ```
+
+| Situación | Qué pasa | Prueba |
+| --- | --- | --- |
+| Cada camino completo | Termina cerrado | `camino_completo_de_un_posible_troyano`, `camino_completo_con_ayuda_y_tras_no_reconocerla` |
+| Espionaje, vigilancia o caso ambiguo | Empieza pidiendo ayuda | `espionaje_y_casos_ambiguos_empiezan_pidiendo_ayuda` |
+| Abandono y vuelta | Sigue donde estaba y mira otra vez el teléfono | `abandonar_y_retomar_vuelve_a_mirar_el_telefono` |
+| Eventos en cualquier orden | No se salta ningún paso y siempre se puede terminar | `ningun_orden_salta_un_paso`, `siempre_se_puede_terminar` |
+| La app desaparece sola | No se saltan la ayuda ni el banco | `si_desaparece_sola_no_se_saltan_la_ayuda_ni_el_banco` |
+| No se puede guardar | El caso no avanza | `un_fallo_no_cambia_lo_guardado` |
 
 Los teléfonos de ayuda y del banco están pendientes. Deben salir de fuentes oficiales y no se incluyen hasta verificarlos.

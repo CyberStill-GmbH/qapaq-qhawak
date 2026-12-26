@@ -69,9 +69,9 @@ Hacen falta `adb`, `gh` y Rust en el ordenador, y la depuración USB activada en
 
 ## Qué contiene el archivo
 
-Las observaciones de las apps con accesibilidad, lectura de notificaciones o administración en uso, las que las instalaron y las que se pidan. Son 60 como máximo; si hay más, no se exporta nada. De las demás, solo cuántas son, y en `sin_leer`, de cuántas no se pudo leer ningún acceso. También el nivel de API, el parche de seguridad, tiempos y memoria. No incluye modelo, número de serie, cuentas ni otro identificador. **Sí muestra nombres de apps de la persona**: no debe salir del equipo ni subirse al repositorio.
+Las observaciones de las apps con accesibilidad, lectura de notificaciones o administración en uso, las que las instalaron y las que se pidan. Son 60 como máximo; si hay más, no se exporta nada. De las demás, solo cuántas son, y en `sin_leer`, de cuántas no se pudo leer algún acceso. También el nivel de API, el parche de seguridad, tiempos y memoria. No incluye modelo, número de serie, cuentas ni otro identificador. **Sí muestra nombres de apps de la persona**: no debe salir del equipo ni subirse al repositorio.
 
-Se puede pedir una app concreta con `-e paquetes nombre.del.paquete`.
+**ESP-08 no depende de los accesos:** sus apps solo salen si se piden. Se puede pedir una app concreta con `-e paquetes nombre.del.paquete`.
 
 ## Otros datos pendientes de un teléfono
 

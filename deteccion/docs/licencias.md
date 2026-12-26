@@ -10,6 +10,8 @@
 | --- | --- | --- | --- | --- |
 | `serde` | 1.0.230 | MIT o Apache-2.0 | Contrato y paquete | Sí |
 | `serde_json` | 1.0.157 | MIT o Apache-2.0 | Contrato y paquete | Sí |
+| `sha2` | 0.11.3 | MIT o Apache-2.0 | Huella del paquete y de las claves | Sí |
+| `ed25519-dalek` | 3.0.0 | BSD-3-Clause | Comprobar la firma del paquete. Firma solo en pruebas | Sí |
 | `serde-saphyr` | 3.1.0 | MIT o Apache-2.0 | Leer reglas e indicadores YAML al compilar | No |
 | `proptest` | 1.12.0 | MIT o Apache-2.0 | Pruebas | No |
 | `jsonschema` | 0.67.0 | MIT | Pruebas | No |

@@ -39,6 +39,7 @@ pub(crate) fn medir(
         }
     }
     let solicitud = SolicitudRevision {
+        paquete: None,
         apps,
         inventario: None,
         dispositivo,

@@ -263,6 +263,8 @@ pub fn escribir_paquete(conjunto: &ConjuntoReglas) -> Result<Vec<u8>, ErrorPaque
 
 /// Lee un paquete sin confiar en que lo produjo el compilador: repite todas las validaciones. `canal` es el de la
 /// app que lo carga: un paquete de laboratorio no entra en una publicada.
+///
+/// Comprueba la forma, no el origen: la app debe usar `motor::abrir`.
 pub fn leer_paquete(bytes: &[u8], canal: Canal) -> Result<ConjuntoReglas, ErrorPaquete> {
     if bytes.len() > limites::PAQUETE_BYTES {
         return Err(ErrorPaquete::DemasiadoGrande);

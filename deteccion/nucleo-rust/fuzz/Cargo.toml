@@ -10,6 +10,7 @@ cargo-fuzz = true
 [dependencies]
 aplicacion = { path = "../crates/aplicacion" }
 dominio = { path = "../crates/dominio" }
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast"] }
 firmas = { path = "../crates/firmas", features = ["compilador"] }
 libfuzzer-sys = "=0.4.13"
 reglas = { path = "../crates/reglas", features = ["compilador"] }
@@ -52,6 +53,20 @@ bench = false
 [[bin]]
 name = "indicadores_yaml"
 path = "fuzz_targets/indicadores_yaml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "paquete_firmado"
+path = "fuzz_targets/paquete_firmado.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "casos"
+path = "fuzz_targets/casos.rs"
 test = false
 doc = false
 bench = false

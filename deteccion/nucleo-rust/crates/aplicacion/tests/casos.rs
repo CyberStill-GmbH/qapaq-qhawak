@@ -110,6 +110,7 @@ fn app(nombre: &str, certificado: char) -> ObservacionApp {
 
 fn solicitud(apps: Vec<ObservacionApp>) -> SolicitudRevision {
     SolicitudRevision {
+        paquete: None,
         apps,
         inventario: None,
         dispositivo: None,

@@ -6,13 +6,13 @@
 
 Las reglas se escriben en YAML y se compilan antes de distribuirlas. El teléfono solo lee el paquete compilado.
 
-- **JSON canónico.** Reglas ordenadas por identificador, campos en orden fijo, sin espacios. Cada conjunto tiene una única representación. El lector vuelve a escribir lo leído y rechaza cualquier diferencia, lo que facilitará firmarlo en la fase E.
+- **JSON canónico.** Reglas ordenadas por identificador, campos en orden fijo, sin espacios. Cada conjunto tiene una única representación. El lector vuelve a escribir lo leído y rechaza cualquier diferencia, lo que permite firmarlo.
 - **Validación repetida.** El teléfono aplica todas las validaciones y límites otra vez.
 - **Versiones separadas.** `formato` describe la estructura, `version` el conjunto y cada regla tiene la suya.
 - **Las pruebas no se distribuyen.** Se ejecutan al compilar.
 - **Señales desconocidas.** Rechazan el paquete completo: es preferible conservar el anterior que aplicar reglas a medias.
 
-El paquete todavía no está firmado. La firma, el vencimiento y el bloqueo de versiones anteriores son de la fase E.
+La firma, el vencimiento y el bloqueo de versiones anteriores están en la [0009](0009-paquetes-firmados.md).
 
 ## Lector de YAML
 

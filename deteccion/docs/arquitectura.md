@@ -1,6 +1,6 @@
 # Arquitectura del motor de detección
 
-Estado: fase C. Existen el núcleo en Rust, los indicadores, diez reglas y el recolector de Android, sin conexión con la app. Lo planeado se indica como tal.
+Estado: fase E, con la D aplazada. Existen el núcleo en Rust, los indicadores, doce reglas, el recolector de Android, los paquetes firmados y la respuesta guiada, sin conexión con la app. Lo planeado se indica como tal.
 
 ## C4 · Contenedores
 
@@ -11,7 +11,7 @@ flowchart LR
         ui["Interfaz · otra rama"]
         rec["Recolector Kotlin<br/>EXISTE · sin enlazar"]
         motor["Núcleo Rust<br/>EXISTE · sin enlazar"]
-        almacen[("Línea base privada<br/>EXISTE · sin enlazar")]
+        almacen[("Línea base, casos y paquete<br/>EXISTE · sin enlazar")]
     end
     subgraph compilacion["Equipo de compilación"]
         yaml["Reglas e indicadores YAML"]
@@ -23,9 +23,9 @@ flowchart LR
     rec -->|"consulta"| android
     rec -->|"observaciones JSON v1"| motor
     motor -->|"informe JSON v1"| ui
-    motor <-->|"puerto AlmacenLineaBase"| almacen
+    motor <-->|"puertos de almacén"| almacen
     yaml --> lab
-    lab -->|"dos paquetes compilados"| motor
+    lab -->|"paquete incluido o firmado"| motor
 ```
 
 ## C4 · Componentes
@@ -37,6 +37,11 @@ flowchart TB
     firmas["firmas<br/>indicadores y tiendas<br/>importador YAML opcional"]
     aplicacion["aplicacion<br/>casos de uso, puertos, contrato JSON"]
     dominio["dominio<br/>señales, hallazgos, línea base"]
+    motor["motor<br/>entrada única de la app"]
+    cli --> motor
+    motor --> reglas
+    motor --> firmas
+    motor --> aplicacion
     cli --> reglas
     cli --> firmas
     cli --> aplicacion
@@ -50,11 +55,12 @@ flowchart TB
 
 | Crate | Responsabilidad | Dependencias externas |
 | --- | --- | --- |
-| `dominio` | Señales de tres estados, origen, hallazgos, veredicto, comparación con la línea base | Ninguna |
-| `aplicacion` | `revisar`, `aceptar_cambios`, `borrar_datos`; puertos `EvaluadorReglas`, `CatalogoIndicadores` y `AlmacenLineaBase`; contrato | `serde`, `serde_json` |
+| `dominio` | Señales de tres estados, origen, hallazgos, veredicto, comparación con la línea base, máquina de respuesta | Ninguna |
+| `aplicacion` | `revisar`, `aceptar_cambios`, `borrar_datos`, `abrir_paquete`, `instalar_paquete` y los casos de respuesta; puertos `EvaluadorReglas`, `CatalogoIndicadores`, `VerificadorPaquetes`, `LectorContenido`, `AlmacenLineaBase`, `AlmacenPaquetes` y `AlmacenCasos`; contrato | `serde`, `serde_json` |
 | `reglas` | Implementa `EvaluadorReglas`; lee y escribe el paquete compilado | Las anteriores. `serde-saphyr` solo con la función `compilador` |
-| `firmas` | Implementa `CatalogoIndicadores`: compara cada app con los indicadores y las tiendas | Las mismas que `reglas` |
-| `cli` | Laboratorio: compilar, importar, verificar, evaluar y generar el catálogo | Ninguna más |
+| `firmas` | Implementa `CatalogoIndicadores`: compara cada app con los indicadores y las tiendas. Implementa `VerificadorPaquetes`: comprueba la huella o la firma | Las mismas que `reglas`, más `sha2` y `ed25519-dalek` |
+| `motor` | Entrada de la app: abre e instala paquetes solo del canal publicado y de origen comprobado | Ninguna más |
+| `cli` | Laboratorio: compilar, importar, verificar, empaquetar, sellar, evaluar y generar el catálogo | Ninguna más |
 
 ### Recolector de Android
 
@@ -67,7 +73,7 @@ flowchart TB
 
 `Recolector.recolectar` entrega cada app en cuanto la lee. Entre una app y la siguiente comprueba la cancelación y el límite de tiempo. Lo que falta queda en `pendientes` y se puede pedir en otra llamada. Una llamada a Android que ya empezó no se puede interrumpir. No depende de corrutinas: la app lo envuelve como prefiera.
 
-`analisis-apk` (fase D) está planeado y no se ha creado, para no dejar un crate vacío. La firma de los paquetes es de la fase E.
+`analisis-apk` (fase D) está aplazado hasta medir en un arm64 real y no se ha creado, para no dejar un crate vacío. En Android, los almacenes del paquete y de los casos **no existen todavía**: hoy solo hay el de la línea base.
 
 ## Flujo de una revisión
 
@@ -105,3 +111,7 @@ La fecha es un dato de entrada: el núcleo no consulta el reloj, la red ni el si
 - [0004 · Identidad confirmada](decisiones/0004-identidad-confirmada.md)
 - [0005 · Origen y tiendas](decisiones/0005-origen-y-tiendas.md)
 - [0006 · Reglas experimentales](decisiones/0006-reglas-experimentales.md)
+- [0007 · Apps de doble uso](decisiones/0007-doble-uso.md)
+- [0008 · Apps de la empresa](decisiones/0008-apps-de-la-empresa.md), propuesta
+- [0009 · Paquetes firmados](decisiones/0009-paquetes-firmados.md)
+- [0010 · Respuesta y desinstalación](decisiones/0010-respuesta-y-desinstalacion.md)

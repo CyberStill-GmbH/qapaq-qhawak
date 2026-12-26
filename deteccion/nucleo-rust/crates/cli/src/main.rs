@@ -4,6 +4,7 @@
 
 mod almacen;
 mod medicion;
+mod paquetes;
 
 use std::error::Error;
 use std::fs::File;
@@ -13,19 +14,24 @@ use std::process::ExitCode;
 
 use aplicacion::CatalogoIndicadores;
 use aplicacion::contrato::{self, ErrorContrato};
-use aplicacion::{Paquete, SolicitudRevision, revisar};
+use aplicacion::{SolicitudRevision, revisar};
 use dominio::Fecha;
 use firmas::compilador::{Fuentes, contar, importar};
 use firmas::{Indicadores, escribir_indicadores, leer_indicadores};
 use reglas::{Canal, ConjuntoReglas, ErrorPaquete, compilador, escribir_paquete, leer_paquete};
 
 use almacen::AlmacenEnArchivo;
+use paquetes::Telefono;
 
 const USO: &str = "Uso:
   qhawak-lab compilar <carpeta-yaml> <version> <laboratorio|publicacion> <reglas.json>
   qhawak-lab indicadores <carpeta-firmas> <version> <indicadores.json>
   qhawak-lab verificar <reglas.json> <indicadores.json> <laboratorio|publicacion>
   qhawak-lab empaquetar <reglas.json> <indicadores.json> <emitido> <vence> <paquete>
+  qhawak-lab mensaje <paquete> <mensaje-por-firmar>
+  qhawak-lab sellar <paquete> <clave-publica.bin> <firma.bin> <paquete-firmado>
+  qhawak-lab instalar <paquete-incluido> <claves|ninguna> <carpeta> <AAAA-MM-DD> <paquete-firmado>
+  qhawak-lab abrir <paquete-incluido> <claves|ninguna> <carpeta> <AAAA-MM-DD>
   qhawak-lab catalogo <carpeta-yaml>
   qhawak-lab evaluar <reglas.json> <indicadores.json> <AAAA-MM-DD> [--linea-base <archivo>] [--inventario-completo] <observacion.json>...
   qhawak-lab medir <reglas.json> <indicadores.json> <AAAA-MM-DD> <medicion.jsonl>";
@@ -81,7 +87,17 @@ fn ejecutar(argumentos: &[String]) -> Resultado<()> {
             Ok(())
         }
         ["empaquetar", reglas, indicadores, emitido, vence, salida] => {
-            empaquetar(reglas, indicadores, emitido, vence, salida)
+            paquetes::empaquetar(reglas, indicadores, emitido, vence, salida)
+        }
+        ["mensaje", paquete, salida] => paquetes::mensaje(paquete, salida),
+        ["sellar", paquete, clave, firma, salida] => {
+            paquetes::sellar(paquete, clave, firma, salida)
+        }
+        ["instalar", incluido, claves, carpeta, hoy, paquete] => {
+            Telefono::nuevo(incluido, claves, carpeta, hoy)?.instalar(paquete)
+        }
+        ["abrir", incluido, claves, carpeta, hoy] => {
+            Telefono::nuevo(incluido, claves, carpeta, hoy)?.abrir()
         }
         ["catalogo", carpeta] => {
             print!(
@@ -107,30 +123,6 @@ fn ejecutar(argumentos: &[String]) -> Resultado<()> {
         }
         _ => Err(USO.into()),
     }
-}
-
-/// Une reglas e indicadores ya válidos y de la misma versión, y muestra la huella que la app debe llevar compilada.
-fn empaquetar(
-    reglas: &str,
-    indicadores: &str,
-    emitido: &str,
-    vence: &str,
-    salida: &str,
-) -> Resultado<()> {
-    let version = abrir_reglas(Path::new(reglas))?.version();
-    if abrir_indicadores(Path::new(indicadores))?.version() != version {
-        return Err("las reglas y los indicadores son de versiones distintas".into());
-    }
-    let bytes = firmas::escribir_paquete(&Paquete {
-        version,
-        emitido: Fecha::desde_texto(emitido)?,
-        vence: Fecha::desde_texto(vence)?,
-        reglas: leer(Path::new(reglas), reglas::limites::PAQUETE_BYTES)?,
-        indicadores: leer(Path::new(indicadores), firmas::limites::PAQUETE_BYTES)?,
-    })?;
-    std::fs::write(salida, &bytes)?;
-    println!("{}", firmas::huella(&bytes));
-    Ok(())
 }
 
 /// Lee como máximo `limite + 1` bytes, para que el lector del formato detecte el exceso.
@@ -242,6 +234,7 @@ fn evaluar(reglas: &str, indicadores: &str, fecha: &str, resto: &[&str]) -> Resu
         return Err(USO.into());
     }
     let solicitud = SolicitudRevision {
+        paquete: None,
         inventario: inventario_completo.then(|| apps.iter().map(|a| a.paquete.clone()).collect()),
         apps,
         dispositivo,

@@ -9,6 +9,7 @@ use dominio::{
 };
 
 use crate::MAXIMO_APPS;
+use crate::paquetes::EstadoPaquete;
 use crate::puertos::{
     AlmacenLineaBase, CatalogoIndicadores, ErrorAlmacen, EstadoLineaBase, EvaluadorReglas,
 };
@@ -25,6 +26,8 @@ pub struct SolicitudRevision {
     pub dispositivo: Option<ObservacionDispositivo>,
     /// Fecha de la revisión. Es una entrada para que el resultado no dependa del reloj.
     pub hoy: Fecha,
+    /// De qué paquete salieron las reglas y los indicadores, si se abrieron con [`crate::abrir_paquete`].
+    pub paquete: Option<EstadoPaquete>,
 }
 
 /// Con qué se compararon las apps.
@@ -79,6 +82,8 @@ pub struct InformeRevision {
     pub linea_base_guardada: bool,
     /// Versión de los indicadores usados.
     pub version_indicadores: u64,
+    /// Paquete en uso. Si venció, la interfaz debe decirlo.
+    pub paquete: Option<EstadoPaquete>,
     /// Detecciones que esta versión todavía no aplica. No equivalen a un resultado limpio.
     pub sin_activar: Vec<DeteccionSinActivar>,
     /// Apps ordenadas por paquete.
@@ -130,6 +135,7 @@ pub fn revisar(
         inventario,
         dispositivo,
         hoy,
+        paquete: estado_paquete,
     } = solicitud;
     if apps.len() > MAXIMO_APPS || inventario.as_ref().is_some_and(|i| i.len() > MAXIMO_APPS) {
         return Err(ErrorRevision::DemasiadasApps);
@@ -196,6 +202,7 @@ pub fn revisar(
         linea_base: referencia,
         linea_base_guardada,
         version_indicadores: indicadores.version(),
+        paquete: estado_paquete,
         sin_activar: evaluador.sin_activar().to_vec(),
         apps: informes,
         dispositivo: dispositivo.map(|d| evaluador.evaluar(Ambito::Dispositivo, &d.senales)),

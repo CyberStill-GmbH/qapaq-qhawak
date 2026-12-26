@@ -99,6 +99,16 @@ struct SinActivarSalida<'a> {
 }
 
 #[derive(Serialize)]
+struct PaqueteSalida {
+    version: u64,
+    procedencia: &'static str,
+    vence: String,
+    vigencia: &'static str,
+    guardado_descartado: bool,
+    version_perdida: Option<u64>,
+}
+
+#[derive(Serialize)]
 struct InformeSalida<'a> {
     contrato: u64,
     tipo: &'static str,
@@ -107,6 +117,8 @@ struct InformeSalida<'a> {
     linea_base: &'static str,
     linea_base_guardada: bool,
     version_indicadores: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    paquete: Option<PaqueteSalida>,
     incompleta: bool,
     detecciones_sin_activar: Vec<SinActivarSalida<'a>>,
     apps: Vec<ResultadoSalida<'a>>,
@@ -123,6 +135,14 @@ pub fn escribir_informe(informe: &InformeRevision) -> Result<Vec<u8>, ErrorContr
         linea_base: informe.linea_base.nombre(),
         linea_base_guardada: informe.linea_base_guardada,
         version_indicadores: informe.version_indicadores,
+        paquete: informe.paquete.map(|p| PaqueteSalida {
+            version: p.version,
+            procedencia: p.procedencia.nombre(),
+            vence: p.vence.to_string(),
+            vigencia: p.vigencia.nombre(),
+            guardado_descartado: p.guardado_descartado,
+            version_perdida: p.version_perdida,
+        }),
         incompleta: informe.incompleta(),
         detecciones_sin_activar: informe
             .sin_activar
