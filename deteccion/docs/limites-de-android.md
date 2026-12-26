@@ -19,6 +19,10 @@ Lo que hace [`recolector-android`](../recolector-android). «Emulador» signific
 
 **El ADR 0008 daba la superposición por ilegible.** Es cierto hasta Android 10. Desde Android 11, el emulador devuelve el valor concedido, denegado y por defecto. Ninguna regla lo usa todavía.
 
+## Android 17, sin probar
+
+El recolector se prueba en emulador con Android 8, 9, 10, 11, 13, 14, 15 y 16. **No se ha ejecutado en Android 17.** El 2026-12-26, la imagen `system-images;android-37.0;google_apis;x86_64` dejaba caer su sistema gráfico en bucle (`surfaceflinger`, `hasReadColorBufferDma`), también con otras cuatro configuraciones gráficas y sin barra de navegación. Hay que probarlo en un teléfono o cuando haya otra imagen. Hasta entonces no se anuncia como compatible.
+
 ## Lista de apps
 
 - **Puede llegar cortada.** Si la ficha de una app no cabe en la respuesta, Android 8 a 13 entrega solo una parte sin avisar, y desde Android 14 falla entera. El recolector la cruza con los paquetes de cada identificador de usuario. Si falta alguna app en la primera, revisa la suma de ambas y no da el inventario por completo.

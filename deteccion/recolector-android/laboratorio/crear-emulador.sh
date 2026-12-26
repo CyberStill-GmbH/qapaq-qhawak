@@ -21,11 +21,6 @@ export PATH=$PATH:$ANDROID_HOME/platform-tools
 "$ANDROID_HOME/emulator/emulator" -version > version.txt || true
 grep -m 1 version version.txt || true
 
-if [[ $imagen == *android-37* ]]; then
-    # En esta imagen, leer el color bajo la barra de navegación hace caer el sistema gráfico en bucle. Sin barra no se lee.
-    sed -i '/^hw.mainKeys/d' "$ANDROID_AVD_HOME/prueba.avd/config.ini"
-    echo 'hw.mainKeys=yes' >> "$ANDROID_AVD_HOME/prueba.avd/config.ini"
-fi
 nohup "$ANDROID_HOME/emulator/emulator" -avd prueba -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
     -gpu swiftshader_indirect -memory 4096 -partition-size 6144 > emulador.txt 2>&1 &
 if ! timeout 180 adb wait-for-device; then

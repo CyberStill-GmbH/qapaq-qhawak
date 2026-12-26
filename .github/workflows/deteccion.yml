@@ -148,7 +148,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # La mínima, los cambios de comportamiento que usa el recolector y las más recientes.
+        # La mínima, los cambios de comportamiento que usa el recolector y las más recientes. Falta Android 17: el
+        # sistema gráfico de su imagen se cae en bucle. Ver docs/limites-de-android.md.
         include:
           - { api: 26, imagen: 'system-images;android-26;google_apis;x86_64' }
           - { api: 28, imagen: 'system-images;android-28;google_apis;x86_64' }
@@ -158,7 +159,6 @@ jobs:
           - { api: 34, imagen: 'system-images;android-34;google_apis;x86_64' }
           - { api: 35, imagen: 'system-images;android-35;google_apis;x86_64' }
           - { api: 36, imagen: 'system-images;android-36;google_apis;x86_64' }
-          - { api: 37, imagen: 'system-images;android-37.0;google_apis;x86_64' }
     defaults:
       run:
         working-directory: deteccion/recolector-android
