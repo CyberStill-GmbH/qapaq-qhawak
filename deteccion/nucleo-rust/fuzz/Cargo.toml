@@ -1,0 +1,44 @@
+[package]
+name = "fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+aplicacion = { path = "../crates/aplicacion" }
+dominio = { path = "../crates/dominio" }
+libfuzzer-sys = "=0.4.13"
+reglas = { path = "../crates/reglas", features = ["compilador"] }
+
+[[bin]]
+name = "observaciones"
+path = "fuzz_targets/observaciones.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "linea_base"
+path = "fuzz_targets/linea_base.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "paquete_reglas"
+path = "fuzz_targets/paquete_reglas.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "reglas_yaml"
+path = "fuzz_targets/reglas_yaml.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
