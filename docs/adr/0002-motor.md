@@ -1,6 +1,6 @@
 # ADR 0002 · Clasificación de paquetes en Rust
 
-**Estado** Aceptada. El crate y el puente JNI están en `nucleo/` y `android/app` tras el traslado de carpetas; el mecanismo JNI no cambia en este paso.
+**Estado** Superada por el ADR 0003. El catálogo y las pruebas de coincidencia exacta se conservan en `nucleo/crates/dominio`.
 
 La revisión contrasta los identificadores visibles con un catálogo pequeño de aplicaciones de control remoto y de accesibilidad. Android entrega los datos mediante servicios del sistema. Kotlin consulta esos servicios y prepara un lote de identificadores delimitados por un byte cero. Los nombres de paquete de Android permiten usar ese separador. Una llamada JNI devuelve un byte de marcas por entrada y conserva el orden.
 
