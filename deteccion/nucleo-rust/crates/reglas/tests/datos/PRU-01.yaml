@@ -1,0 +1,59 @@
+# Regla sintética para probar el motor. No es una regla de detección y no se distribuye.
+id: PRU-01
+version: 2
+titulo: Accesibilidad activa junto a SMS
+clasificacion: vigilancia_o_control_remoto
+gravedad: alta
+confianza: media
+guia: prudente
+tecnicas:
+  - T1417
+explicacion: >-
+  Regla sintética. Se cumple si la app usa accesibilidad, puede leer SMS o notificaciones
+  y no muestra un icono.
+falsos_positivos:
+  - Una app corporativa de asistencia remota.
+condicion:
+  todas:
+    - senal: accesibilidad.activo
+    - senal: app.sin_icono_visible
+    - alguna:
+        - senal: sms.concedido
+        - senal: notificaciones.activo
+salvo:
+  - app.app_del_sistema
+  - app.gestionada_por_mdm
+sustituye:
+  - PRU-02
+pruebas:
+  - nombre: detecta la combinación
+    caso: detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.sin_icono_visible, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+  - nombre: una exclusión sin comprobar no la descarta
+    caso: detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.sin_icono_visible, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+      - { senal: app.gestionada_por_mdm, estado: no_comprobable }
+  - nombre: un lector de pantalla visible
+    caso: legitimo
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: notificaciones.activo, estado: presente }
+  - nombre: app instalada por la empresa
+    caso: legitimo
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.sin_icono_visible, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+      - { senal: app.gestionada_por_mdm, estado: presente }
+  - nombre: Android no permite leer los SMS concedidos
+    caso: incompleto
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.sin_icono_visible, estado: presente }
+      - { senal: sms.concedido, estado: no_comprobable }

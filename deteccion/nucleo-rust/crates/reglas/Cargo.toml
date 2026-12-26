@@ -1,0 +1,28 @@
+[package]
+name = "reglas"
+description = "Formato, validación, evaluación y compilación de reglas declarativas."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# Lee YAML. Solo para el equipo de compilación: nunca se activa en la biblioteca del teléfono.
+compilador = ["dep:serde-saphyr"]
+
+[dependencies]
+aplicacion.workspace = true
+dominio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde-saphyr = { version = "=3.1.0", default-features = false, features = ["deserialize"], optional = true }
+
+[dev-dependencies]
+proptest.workspace = true
+
+[[bench]]
+name = "evaluacion"
+harness = false
+
+[lints]
+workspace = true

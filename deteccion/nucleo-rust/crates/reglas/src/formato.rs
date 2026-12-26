@@ -1,0 +1,226 @@
+//! Paquete compilado: JSON con una única representación posible para cada conjunto de reglas.
+
+use dominio::{Clasificacion, Confianza, Gravedad, Guia, IdRegla, IdSenal};
+use serde::{Deserialize, Serialize};
+
+use crate::conjunto::ConjuntoReglas;
+use crate::error::{ErrorPaquete, ErrorRegla};
+use crate::limites;
+use crate::regla::{Condicion, Regla};
+
+/// Versión del formato compilado.
+pub const FORMATO: u64 = 1;
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct AlMenosTexto {
+    cantidad: usize,
+    de: Vec<CondicionTexto>,
+}
+
+/// Exactamente uno de los campos. Se usa igual en YAML y en JSON.
+#[derive(Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct CondicionTexto {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    senal: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    todas: Option<Vec<CondicionTexto>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    alguna: Option<Vec<CondicionTexto>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    al_menos: Option<AlMenosTexto>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SenalPrueba {
+    pub(crate) senal: String,
+    pub(crate) estado: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PruebaTexto {
+    pub(crate) nombre: String,
+    pub(crate) caso: String,
+    pub(crate) senales: Vec<SenalPrueba>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ReglaTexto {
+    pub(crate) id: String,
+    version: u32,
+    titulo: String,
+    clasificacion: String,
+    gravedad: String,
+    confianza: String,
+    guia: String,
+    #[serde(default)]
+    tecnicas: Vec<String>,
+    explicacion: String,
+    falsos_positivos: Vec<String>,
+    condicion: CondicionTexto,
+    #[serde(default)]
+    salvo: Vec<String>,
+    #[serde(default)]
+    sustituye: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) pruebas: Option<Vec<PruebaTexto>>,
+}
+
+#[derive(Deserialize)]
+struct Cabecera {
+    formato: u64,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PaqueteTexto {
+    formato: u64,
+    version: u64,
+    reglas: Vec<ReglaTexto>,
+}
+
+impl CondicionTexto {
+    fn convertir(self) -> Result<Condicion, ErrorRegla> {
+        let varias = |partes: Vec<Self>| {
+            partes
+                .into_iter()
+                .map(Self::convertir)
+                .collect::<Result<Vec<_>, _>>()
+        };
+        match (self.senal, self.todas, self.alguna, self.al_menos) {
+            (Some(nombre), None, None, None) => senal(&nombre).map(Condicion::Senal),
+            (None, Some(partes), None, None) => varias(partes).map(Condicion::Todas),
+            (None, None, Some(partes), None) => varias(partes).map(Condicion::Alguna),
+            (None, None, None, Some(AlMenosTexto { cantidad, de })) => {
+                varias(de).map(|de| Condicion::AlMenos { cantidad, de })
+            }
+            _ => Err(ErrorRegla::Condicion),
+        }
+    }
+}
+
+impl From<&Condicion> for CondicionTexto {
+    fn from(condicion: &Condicion) -> Self {
+        let varias = |partes: &[Condicion]| partes.iter().map(Self::from).collect();
+        let mut texto = Self::default();
+        match condicion {
+            Condicion::Senal(id) => texto.senal = Some(id.nombre()),
+            Condicion::Todas(partes) => texto.todas = Some(varias(partes)),
+            Condicion::Alguna(partes) => texto.alguna = Some(varias(partes)),
+            Condicion::AlMenos { cantidad, de } => {
+                texto.al_menos = Some(AlMenosTexto {
+                    cantidad: *cantidad,
+                    de: varias(de),
+                });
+            }
+        }
+        texto
+    }
+}
+
+fn senal(nombre: &str) -> Result<IdSenal, ErrorRegla> {
+    IdSenal::desde_nombre(nombre).ok_or(ErrorRegla::SenalDesconocida)
+}
+
+fn id(texto: &str) -> Result<IdRegla, ErrorRegla> {
+    IdRegla::nuevo(texto).map_err(|_| ErrorRegla::Campo("id"))
+}
+
+impl ReglaTexto {
+    pub(crate) fn convertir(self) -> Result<Regla, ErrorRegla> {
+        let campo = ErrorRegla::Campo;
+        Ok(Regla {
+            id: id(&self.id)?,
+            version: self.version,
+            titulo: self.titulo,
+            clasificacion: Clasificacion::desde_nombre(&self.clasificacion)
+                .ok_or(campo("clasificacion"))?,
+            gravedad: Gravedad::desde_nombre(&self.gravedad).ok_or(campo("gravedad"))?,
+            confianza: Confianza::desde_nombre(&self.confianza).ok_or(campo("confianza"))?,
+            guia: Guia::desde_nombre(&self.guia).ok_or(campo("guia"))?,
+            tecnicas: self.tecnicas,
+            explicacion: self.explicacion,
+            falsos_positivos: self.falsos_positivos,
+            condicion: self.condicion.convertir()?,
+            salvo: self
+                .salvo
+                .iter()
+                .map(|nombre| senal(nombre))
+                .collect::<Result<_, _>>()?,
+            sustituye: self
+                .sustituye
+                .iter()
+                .map(|texto| id(texto))
+                .collect::<Result<_, _>>()?,
+        })
+    }
+}
+
+impl From<&Regla> for ReglaTexto {
+    fn from(r: &Regla) -> Self {
+        Self {
+            id: r.id.texto().to_owned(),
+            version: r.version,
+            titulo: r.titulo.clone(),
+            clasificacion: r.clasificacion.nombre().to_owned(),
+            gravedad: r.gravedad.nombre().to_owned(),
+            confianza: r.confianza.nombre().to_owned(),
+            guia: r.guia.nombre().to_owned(),
+            tecnicas: r.tecnicas.clone(),
+            explicacion: r.explicacion.clone(),
+            falsos_positivos: r.falsos_positivos.clone(),
+            condicion: CondicionTexto::from(&r.condicion),
+            salvo: r.salvo.iter().map(|s| s.nombre()).collect(),
+            sustituye: r.sustituye.iter().map(|s| s.texto().to_owned()).collect(),
+            pruebas: None,
+        }
+    }
+}
+
+/// Escribe el paquete. El mismo conjunto produce siempre los mismos bytes.
+pub fn escribir_paquete(conjunto: &ConjuntoReglas) -> Result<Vec<u8>, ErrorPaquete> {
+    let paquete = PaqueteTexto {
+        formato: FORMATO,
+        version: conjunto.version(),
+        reglas: conjunto.reglas().iter().map(ReglaTexto::from).collect(),
+    };
+    let mut bytes = serde_json::to_vec(&paquete).map_err(|_| ErrorPaquete::Escritura)?;
+    bytes.push(b'\n');
+    if bytes.len() > limites::PAQUETE_BYTES {
+        return Err(ErrorPaquete::DemasiadoGrande);
+    }
+    Ok(bytes)
+}
+
+/// Lee un paquete sin confiar en que lo produjo el compilador: repite todas las validaciones.
+pub fn leer_paquete(bytes: &[u8]) -> Result<ConjuntoReglas, ErrorPaquete> {
+    if bytes.len() > limites::PAQUETE_BYTES {
+        return Err(ErrorPaquete::DemasiadoGrande);
+    }
+    let cabecera: Cabecera = serde_json::from_slice(bytes).map_err(|_| ErrorPaquete::Estructura)?;
+    if cabecera.formato != FORMATO {
+        return Err(ErrorPaquete::FormatoDesconocido(cabecera.formato));
+    }
+    let paquete: PaqueteTexto =
+        serde_json::from_slice(bytes).map_err(|_| ErrorPaquete::Estructura)?;
+    if paquete.reglas.len() > limites::REGLAS {
+        return Err(ErrorRegla::Conjunto.into());
+    }
+    if paquete.reglas.iter().any(|r| r.pruebas.is_some()) {
+        return Err(ErrorPaquete::ConPruebas);
+    }
+    let reglas = paquete
+        .reglas
+        .into_iter()
+        .map(ReglaTexto::convertir)
+        .collect::<Result<Vec<_>, _>>()?;
+    let conjunto = ConjuntoReglas::nuevo(paquete.version, reglas)?;
+    if escribir_paquete(&conjunto)? != bytes {
+        return Err(ErrorPaquete::NoCanonico);
+    }
+    Ok(conjunto)
+}

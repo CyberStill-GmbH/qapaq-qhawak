@@ -1,0 +1,499 @@
+//! Qué reglas y paquetes se rechazan. Ejecutar con `--all-features`.
+#![cfg(feature = "compilador")]
+#![allow(
+    missing_docs,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
+
+use aplicacion::EvaluadorReglas;
+use dominio::{
+    Ambito, Clasificacion, Gravedad, Guia, IdRegla, IdSenal, Lectura, Senales, Veredicto,
+};
+use reglas::compilador::{ARCHIVO_BYTES, Causa, catalogo, compilar};
+use reglas::{
+    Condicion, ConjuntoReglas, ErrorPaquete, ErrorRegla, Regla, escribir_paquete, leer_paquete,
+    limites,
+};
+
+const PRU_01: &str = include_str!("datos/PRU-01.yaml");
+const PRU_02: &str = include_str!("datos/PRU-02.yaml");
+const PRU_03: &str = include_str!("datos/PRU-03.yaml");
+
+fn conjunto() -> ConjuntoReglas {
+    compilar(
+        5,
+        [
+            ("PRU-03.yaml", PRU_03.as_bytes()),
+            ("PRU-01.yaml", PRU_01.as_bytes()),
+            ("PRU-02.yaml", PRU_02.as_bytes()),
+        ],
+    )
+    .unwrap()
+}
+
+/// Cambia un fragmento de PRU-02, que debe existir, y compila solo esa regla.
+fn alterada(antes: &str, despues: &str) -> Causa {
+    assert!(PRU_02.contains(antes), "{antes}");
+    let texto = PRU_02.replacen(antes, despues, 1);
+    compilar(1, [("PRU-02.yaml", texto.as_bytes())])
+        .unwrap_err()
+        .causa
+}
+
+fn presentes(nombres: &[&str]) -> Senales {
+    let mut senales = Senales::default();
+    for id in IdSenal::todas() {
+        senales.fijar(id, Lectura::Ausente);
+    }
+    for nombre in nombres {
+        senales.fijar(
+            IdSenal::desde_nombre(nombre).unwrap(),
+            Lectura::Presente(()),
+        );
+    }
+    senales
+}
+
+#[test]
+fn la_regla_especifica_sustituye_a_la_general() {
+    let r = conjunto().evaluar(
+        Ambito::App,
+        &presentes(&[
+            "accesibilidad.activo",
+            "app.sin_icono_visible",
+            "sms.concedido",
+        ]),
+    );
+    assert_eq!(r.hallazgos.len(), 1);
+    assert_eq!(r.hallazgos[0].regla.id.texto(), "PRU-01");
+    assert_eq!(r.hallazgos[0].sustituye[0].texto(), "PRU-02");
+    let causas: Vec<_> = r.hallazgos[0].causas.iter().map(|s| s.nombre()).collect();
+    assert_eq!(
+        causas,
+        [
+            "accesibilidad.activo",
+            "sms.concedido",
+            "app.sin_icono_visible"
+        ]
+    );
+}
+
+#[test]
+fn una_regla_excluida_no_sustituye_a_la_general() {
+    let r = conjunto().evaluar(
+        Ambito::App,
+        &presentes(&[
+            "accesibilidad.activo",
+            "app.sin_icono_visible",
+            "sms.concedido",
+            "app.gestionada_por_mdm",
+        ]),
+    );
+    assert_eq!(r.hallazgos[0].regla.id.texto(), "PRU-02");
+    assert_eq!(r.excluidas[0].regla.id.texto(), "PRU-01");
+}
+
+#[test]
+fn una_exclusion_sin_comprobar_impide_ocultar_otra_regla() {
+    let mut senales = presentes(&[
+        "accesibilidad.activo",
+        "app.sin_icono_visible",
+        "sms.concedido",
+    ]);
+    let mdm = IdSenal::desde_nombre("app.gestionada_por_mdm").unwrap();
+    senales.fijar(mdm, Lectura::NoComprobable(dominio::Motivo::ErrorLectura));
+    let r = conjunto().evaluar(Ambito::App, &senales);
+    let ids: Vec<_> = r.hallazgos.iter().map(|h| h.regla.id.texto()).collect();
+    assert_eq!(ids, ["PRU-01", "PRU-02"]);
+    assert_eq!(r.hallazgos[0].sin_comprobar[0].senal, mdm);
+}
+
+#[test]
+fn sin_datos_el_resultado_es_incompleto_y_conserva_la_gravedad() {
+    let r = conjunto().evaluar(Ambito::App, &Senales::default());
+    assert_eq!(r.veredicto(), Veredicto::Incompleto);
+    assert_eq!(r.gravedad_sin_comprobar(), Some(dominio::Gravedad::Alta));
+}
+
+#[test]
+fn compilar_es_reproducible() {
+    let a = escribir_paquete(&conjunto()).unwrap();
+    let b = compilar(
+        5,
+        [
+            ("PRU-02.yaml", PRU_02.as_bytes()),
+            ("PRU-01.yaml", PRU_01.as_bytes()),
+            ("PRU-03.yaml", PRU_03.as_bytes()),
+        ],
+    )
+    .unwrap();
+    assert_eq!(a, escribir_paquete(&b).unwrap());
+    assert_eq!(leer_paquete(&a).unwrap(), b);
+}
+
+#[test]
+fn rechaza_yaml_mal_escrito() {
+    assert!(matches!(
+        alterada("version: 1", "version: 1\nversion: 2"),
+        Causa::Yaml(_)
+    ));
+    assert!(matches!(
+        alterada("version: 1", "version: 1\notro: 2"),
+        Causa::Yaml(_)
+    ));
+    assert!(matches!(
+        alterada("version: 1", "version: -1"),
+        Causa::Yaml(_)
+    ));
+    assert!(matches!(alterada("gravedad: media\n", ""), Causa::Yaml(_)));
+    assert_eq!(alterada("PRU-02", "PRU-09"), Causa::NombreDistinto);
+    let grande = format!("{PRU_02}#{}", "x".repeat(ARCHIVO_BYTES));
+    let error = compilar(1, [("PRU-02.yaml", grande.as_bytes())]).unwrap_err();
+    assert_eq!(error.causa, Causa::DemasiadoGrande);
+    // Expansión de alias: el analizador o los límites de la regla deben detenerla.
+    let bomba = "a: &a [x,x,x,x,x,x,x,x,x]\nb: &b [*a,*a,*a,*a,*a,*a,*a,*a,*a]\nc: &c [*b,*b,*b,*b,*b,*b,*b,*b,*b]\nd: &d [*c,*c,*c,*c,*c,*c,*c,*c,*c]\ne: [*d,*d,*d,*d,*d,*d,*d,*d,*d]\n";
+    assert!(compilar(1, [("a.yaml", bomba.as_bytes())]).is_err());
+}
+
+#[test]
+fn rechaza_reglas_no_validas() {
+    let campo = |c| Causa::Regla(ErrorRegla::Campo(c));
+    let casos = [
+        (
+            "Servicio de accesibilidad activo",
+            "\"Oculto\\u00AD\"",
+            campo("titulo"),
+        ),
+        ("version: 1", "version: 0", campo("version")),
+        ("gravedad: media", "gravedad: enorme", campo("gravedad")),
+        (
+            "Servicio de accesibilidad activo",
+            "\"Invertido\\u202E\"",
+            campo("titulo"),
+        ),
+        (
+            "confianza: baja",
+            "confianza: baja\ntecnicas: [X1]",
+            campo("tecnicas"),
+        ),
+        (
+            "  senal: accesibilidad.activo\n",
+            "  senal: accesibilidad.usado\n",
+            Causa::Regla(ErrorRegla::SenalDesconocida),
+        ),
+        (
+            "  senal: accesibilidad.activo\n",
+            "  todas: []\n",
+            Causa::Regla(ErrorRegla::Condicion),
+        ),
+        (
+            "  senal: accesibilidad.activo\n",
+            "  senal: accesibilidad.activo\n  todas: []\n",
+            Causa::Regla(ErrorRegla::Condicion),
+        ),
+        (
+            "guia: revisar_en_ajustes",
+            "guia: pedir_ayuda_antes_de_desinstalar",
+            Causa::Regla(ErrorRegla::GuiaIncompatible),
+        ),
+        (
+            "pruebas:",
+            "salvo: [accesibilidad.activo]\npruebas:",
+            Causa::Regla(ErrorRegla::ExclusionContradictoria),
+        ),
+        (
+            "pruebas:",
+            "salvo: [dispositivo.depuracion_usb]\npruebas:",
+            Causa::Regla(ErrorRegla::AmbitoMezclado),
+        ),
+        (
+            "pruebas:",
+            "sustituye: [PRU-77]\npruebas:",
+            Causa::Regla(ErrorRegla::SustituyeDesconocida),
+        ),
+        (
+            "caso: incompleto",
+            "caso: detecta",
+            Causa::FaltaCaso("incompleto"),
+        ),
+        (
+            "estado: ausente",
+            "estado: presente",
+            Causa::PruebaFallida("servicio declarado pero apagado".to_owned()),
+        ),
+    ];
+    for (antes, despues, esperado) in casos {
+        assert_eq!(alterada(antes, despues), esperado, "{despues}");
+    }
+    let profunda = format!(
+        "  {}senal: sms.activo{}\n",
+        "todas: [{ ".repeat(limites::PROFUNDIDAD),
+        " }]".repeat(limites::PROFUNDIDAD)
+    );
+    assert_eq!(
+        alterada("  senal: accesibilidad.activo\n", &profunda),
+        Causa::Regla(ErrorRegla::Condicion)
+    );
+}
+
+#[test]
+fn una_sustitucion_ciclica_se_rechaza() {
+    let general = PRU_02
+        .replace("pruebas:", "sustituye: [PRU-01]\npruebas:")
+        .replace("gravedad: media", "gravedad: alta")
+        .replace("guia: revisar_en_ajustes", "guia: prudente");
+    let error = compilar(
+        1,
+        [
+            ("PRU-01.yaml", PRU_01.as_bytes()),
+            ("PRU-02.yaml", general.as_bytes()),
+        ],
+    )
+    .unwrap_err();
+    assert_eq!(error.causa, Causa::Regla(ErrorRegla::SustitucionCiclica));
+}
+
+fn senal(nombre: &str) -> Condicion {
+    Condicion::Senal(IdSenal::desde_nombre(nombre).unwrap())
+}
+
+/// Regla de PRU-02 con otra identidad, clasificación, guía y gravedad.
+fn regla(id: &str, clasificacion: Clasificacion, guia: Guia, gravedad: Gravedad) -> Regla {
+    let mut regla = conjunto().reglas()[1].clone();
+    regla.id = IdRegla::nuevo(id).unwrap();
+    regla.tecnicas = vec!["T1417".to_owned()];
+    (regla.clasificacion, regla.guia, regla.gravedad) = (clasificacion, guia, gravedad);
+    regla
+}
+
+fn espia(id: &str) -> Regla {
+    let guia = Guia::PedirAyudaAntesDeDesinstalar;
+    let mut regla = regla(id, Clasificacion::SoftwareEspia, guia, Gravedad::Critica);
+    regla.condicion = Condicion::Todas(vec![senal("accesibilidad.activo"), senal("sms.activo")]);
+    regla
+}
+
+/// P11 (ESP-05): un acceso no basta, ni con su origen, sus rasgos o sus cambios.
+#[test]
+fn software_espia_exige_dos_accesos_distintos() {
+    let y = |nombres: &[&str]| Condicion::Todas(nombres.iter().map(|n| senal(n)).collect());
+    let validar = |condicion| {
+        let mut regla = espia("PRU-10");
+        regla.condicion = condicion;
+        ConjuntoReglas::nuevo(1, vec![regla]).map(drop)
+    };
+    let debiles = [
+        senal("accesibilidad.activo"),
+        senal("app.instalador_fuera_de_play"),
+        y(&["accesibilidad.activo", "accesibilidad.concedido"]),
+        y(&["accesibilidad.activo", "app.instalador_fuera_de_play"]),
+        y(&["sms.concedido", "app.cambio_permisos_concedidos"]),
+        y(&[
+            "app.cambio_permisos_declarados",
+            "app.cambio_permisos_concedidos",
+        ]),
+        y(&[
+            "sms.concedido",
+            "app.sin_icono_visible",
+            "app.instalador_fuera_de_play",
+        ]),
+        y(&["app.arranque_automatico", "app.exenta_de_bateria"]),
+        y(&[
+            "dispositivo.depuracion_usb",
+            "dispositivo.opciones_desarrollador",
+        ]),
+        Condicion::Alguna(vec![
+            y(&["sms.activo", "accesibilidad.activo"]),
+            y(&["sms.activo", "app.sin_icono_visible"]),
+        ]),
+        Condicion::AlMenos {
+            cantidad: 2,
+            de: vec![
+                senal("sms.activo"),
+                senal("accesibilidad.activo"),
+                senal("app.sin_icono_visible"),
+            ],
+        },
+    ];
+    for debil in debiles {
+        let descripcion = format!("{debil:?}");
+        assert_eq!(
+            validar(debil),
+            Err(ErrorRegla::EspionajeSinRespaldo),
+            "{descripcion}"
+        );
+    }
+    assert_eq!(validar(y(&["accesibilidad.activo", "sms.activo"])), Ok(()));
+}
+
+#[test]
+fn un_paquete_manipulado_tampoco_rebaja_el_minimo_de_espionaje() {
+    let bueno = ConjuntoReglas::nuevo(1, vec![espia("PRU-10")]).unwrap();
+    let texto = String::from_utf8(escribir_paquete(&bueno).unwrap()).unwrap();
+    let malo = texto.replacen("sms.activo", "app.cambio_permisos_concedidos", 1);
+    assert_ne!(malo, texto);
+    assert_eq!(
+        leer_paquete(malo.as_bytes()),
+        Err(ErrorPaquete::Regla(ErrorRegla::EspionajeSinRespaldo))
+    );
+}
+
+#[test]
+fn una_regla_no_oculta_otra_mas_grave_mas_prudente_o_de_espionaje() {
+    let probar = |mut nueva: Regla, vieja: Regla| {
+        nueva.sustituye = vec![vieja.id.clone()];
+        ConjuntoReglas::nuevo(1, vec![nueva, vieja]).map(drop)
+    };
+    let ajustes =
+        |id, gravedad| regla(id, Clasificacion::Revisar, Guia::RevisarEnAjustes, gravedad);
+    let insegura = Err(ErrorRegla::SustitucionInsegura);
+
+    let grave = ajustes("PRU-11", Gravedad::Alta);
+    assert_eq!(probar(ajustes("PRU-10", Gravedad::Baja), grave), insegura);
+    let prudente = regla(
+        "PRU-11",
+        Clasificacion::Revisar,
+        Guia::Prudente,
+        Gravedad::Baja,
+    );
+    assert_eq!(
+        probar(ajustes("PRU-10", Gravedad::Alta), prudente),
+        insegura
+    );
+    let vigilancia = Clasificacion::VigilanciaOControlRemoto;
+    let vigilancia = regla("PRU-10", vigilancia, Guia::Prudente, Gravedad::Critica);
+    assert_eq!(probar(vigilancia, espia("PRU-11")), insegura);
+
+    // Lo previsto para una app de supervisión reconocida.
+    let guia = Guia::PedirAyudaAntesDeDesinstalar;
+    let supervision = regla(
+        "PRU-10",
+        Clasificacion::AppDeSupervision,
+        guia,
+        Gravedad::Media,
+    );
+    assert_eq!(probar(supervision, espia("PRU-11")), Ok(()));
+}
+
+#[test]
+fn una_cadena_de_sustituciones_nombra_todas_las_ocultas() {
+    let nueva = |id, sustituye: &[&str]| {
+        let mut r = regla(
+            id,
+            Clasificacion::Revisar,
+            Guia::RevisarEnAjustes,
+            Gravedad::Media,
+        );
+        r.sustituye = sustituye
+            .iter()
+            .map(|s| IdRegla::nuevo(s).unwrap())
+            .collect();
+        r
+    };
+    let reglas = vec![
+        nueva("PRU-10", &["PRU-11"]),
+        nueva("PRU-11", &["PRU-12"]),
+        nueva("PRU-12", &[]),
+    ];
+    let r = ConjuntoReglas::nuevo(1, reglas)
+        .unwrap()
+        .evaluar(Ambito::App, &presentes(&["accesibilidad.activo"]));
+    assert_eq!(r.hallazgos.len(), 1);
+    let ocultas: Vec<_> = r.hallazgos[0]
+        .sustituye
+        .iter()
+        .map(IdRegla::texto)
+        .collect();
+    assert_eq!(ocultas, ["PRU-11", "PRU-12"]);
+}
+
+#[test]
+fn un_espionaje_sin_comprobar_no_deja_una_guia_menos_prudente() {
+    let banco = Guia::CortarConexionYLlamarAlBanco;
+    let mut troyano = regla(
+        "PRU-11",
+        Clasificacion::TroyanoBancario,
+        banco,
+        Gravedad::Alta,
+    );
+    troyano.condicion = senal("superposicion.declarado");
+    let conjunto = ConjuntoReglas::nuevo(1, vec![espia("PRU-10"), troyano]).unwrap();
+    let mut senales = presentes(&[
+        "accesibilidad.activo",
+        "sms.activo",
+        "superposicion.declarado",
+    ]);
+    let guia = |s: &Senales| conjunto.evaluar(Ambito::App, s).guia();
+    assert_eq!(guia(&senales), Some(Guia::Prudente));
+    let sms = IdSenal::desde_nombre("sms.activo").unwrap();
+    senales.fijar(sms, Lectura::NoComprobable(dominio::Motivo::ErrorLectura));
+    assert_eq!(guia(&senales), Some(Guia::Prudente));
+    senales.fijar(sms, Lectura::Ausente);
+    assert_eq!(guia(&senales), Some(banco));
+}
+
+#[test]
+fn sin_reglas_o_con_exclusiones_no_dice_sin_coincidencias() {
+    let vacio = ConjuntoReglas::nuevo(1, vec![]).unwrap();
+    assert_eq!(
+        vacio.evaluar(Ambito::App, &Senales::default()).veredicto(),
+        Veredicto::SinReglas
+    );
+    let mut regla = espia("PRU-10");
+    regla.salvo = vec![IdSenal::desde_nombre("app.app_del_sistema").unwrap()];
+    let r = ConjuntoReglas::nuevo(1, vec![regla]).unwrap().evaluar(
+        Ambito::App,
+        &presentes(&["accesibilidad.activo", "sms.activo", "app.app_del_sistema"]),
+    );
+    assert_eq!(r.veredicto(), Veredicto::ConExclusiones);
+}
+
+#[test]
+fn el_paquete_se_valida_aunque_se_haya_compilado() {
+    let bytes = escribir_paquete(&conjunto()).unwrap();
+    let texto = String::from_utf8(bytes.clone()).unwrap();
+    let leer = |t: String| leer_paquete(t.as_bytes()).unwrap_err();
+
+    assert_eq!(
+        leer(texto.replacen("\"formato\":1", "\"formato\":2", 1)),
+        ErrorPaquete::FormatoDesconocido(2)
+    );
+    assert_eq!(
+        leer(texto.replacen("\"version\":5", "\"version\":0", 1)),
+        ErrorPaquete::Regla(ErrorRegla::Conjunto)
+    );
+    assert_eq!(leer(texto.replacen("{", "{ ", 1)), ErrorPaquete::NoCanonico);
+    assert_eq!(
+        leer(texto.replacen("sms.concedido", "sms.robado", 1)),
+        ErrorPaquete::Regla(ErrorRegla::SenalDesconocida)
+    );
+    assert_eq!(
+        leer(texto.replacen("\"sustituye\":[]", "\"sustituye\":[],\"pruebas\":[]", 1)),
+        ErrorPaquete::ConPruebas
+    );
+    assert_eq!(
+        leer_paquete(&vec![b' '; limites::PAQUETE_BYTES + 1]),
+        Err(ErrorPaquete::DemasiadoGrande)
+    );
+    for corte in 0..bytes.len() {
+        assert!(leer_paquete(&bytes[..corte]).is_err(), "{corte}");
+    }
+}
+
+#[test]
+fn limita_la_cantidad_de_reglas() {
+    let una = conjunto().reglas()[1].clone();
+    let reglas = vec![una; limites::REGLAS + 1];
+    assert_eq!(ConjuntoReglas::nuevo(1, reglas), Err(ErrorRegla::Conjunto));
+}
+
+#[test]
+fn el_catalogo_se_genera_de_las_reglas() {
+    let texto = catalogo(&conjunto());
+    assert!(texto.contains("## PRU-01 · Accesibilidad activa junto a SMS"));
+    assert!(texto.contains("(`accesibilidad.activo` y `app.sin_icono_visible` y (`sms.concedido` o `notificaciones.activo`))"));
+    let vacio = catalogo(&compilar(1, []).unwrap());
+    assert!(vacio.contains("Todavía no hay reglas"));
+}
