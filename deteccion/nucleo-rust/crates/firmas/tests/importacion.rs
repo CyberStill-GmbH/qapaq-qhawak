@@ -417,7 +417,7 @@ fn una_reclasificacion_incompleta_se_rechaza() {
             "https://192.0.2.1/a",
             "fuente",
         ),
-        ("2026-12-26", "2026-12-25", "fecha"),
+        ("commit: \"00", "commit: \"11", "commit"),
         (LOCALIZADOR, "", "certificados"),
         (
             LOCALIZADOR,
@@ -442,4 +442,27 @@ fn una_reclasificacion_incompleta_se_rechaza() {
         "CFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCF",
     );
     assert!(leer(&doble).unwrap_err().motivo.contains("supervisión"));
+}
+
+/// La semilla de fuzzing con reclasificación debe llegar hasta el final, o no serviría.
+#[test]
+fn la_semilla_de_reclasificacion_se_importa() {
+    let guion = include_str!("../../../fuzz/preparar-semillas.sh");
+    let ioc = guion
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("printf %s \"- {name: Localizador"))
+        .unwrap();
+    let ioc = format!("- {{name: Localizador{}", ioc.trim_end_matches('"'));
+    let supervision = "[{name: Parental, type: watchware, packages: [pe.ejemplo.parental]}]";
+    let fuente = "{repositorio: 'https://a.test', commit: '0000000000000000000000000000000000000000', \
+        importado: 2026-12-26, licencia: CC-BY-4.0, atribucion: Prueba, en_las_dos_listas: [], \
+        paquetes_en_varias_familias: [], certificados_en_varias_familias: [], \
+        sitios_en_las_dos_listas: [], nombres_en_las_dos_listas: []}";
+    let indicadores = importar(1, fuentes(&ioc, supervision, fuente, TIENDAS)).unwrap();
+    assert!(
+        indicadores
+            .familias()
+            .iter()
+            .any(|f| f.tipo == Tipo::DobleUso)
+    );
 }

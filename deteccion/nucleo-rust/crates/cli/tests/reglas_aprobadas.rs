@@ -678,3 +678,14 @@ fn las_reglas_piden_la_ayuda_desde_otro_telefono() {
         }
     }
 }
+
+/// Con tiendas aprobadas, no saber quién la instaló tampoco puede dar una guía menos prudente.
+#[test]
+fn un_instalador_ilegible_conserva_la_guia_prudente() {
+    let mut app = instalada_por(peligrosa(), TIENDA, TIENDA);
+    fijar(&mut app, "app.sin_icono_visible", NO);
+    app.instalador = Lectura::NoComprobable(Motivo::ErrorLectura);
+    let r = evaluar(app);
+    assert!(ids(&r).contains(&"TRO-01"));
+    assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
+}

@@ -153,6 +153,7 @@ struct ReclasificacionYaml {
     motivo: String,
     fuentes: Vec<String>,
     fecha: String,
+    commit: String,
 }
 
 struct FamiliaLeida {
@@ -194,7 +195,7 @@ pub fn importar(version: u64, fuentes: Fuentes<'_>) -> Result<Indicadores, Error
     let de_supervision: BTreeSet<String> = supervision.iter().map(FamiliaLeida::clave).collect();
     let compartidos = validar_rarezas(&espionaje, &supervision, &de_supervision, &fuente)?;
     let mut de_doble_uso =
-        leer_reclasificaciones(fuentes.reclasificacion, &espionaje, &fuente.importado)?;
+        leer_reclasificaciones(fuentes.reclasificacion, &espionaje, &fuente.commit)?;
 
     let mut familias = Vec::new();
     for mut familia in espionaje {
@@ -515,12 +516,12 @@ fn validar_procedencia(fuente: &FuenteYaml) -> Result<(), ErrorImportacion> {
     }
 }
 
-/// Parte de doble uso de cada familia. Cada decisión debe explicarse, citar su fuente y ser posterior a la última
-/// importación: si la fuente se actualiza, hay que volver a revisarla.
+/// Parte de doble uso de cada familia. Cada decisión debe explicarse, citar su fuente y decir contra qué commit se
+/// revisó: si la fuente se actualiza, hay que revisarla otra vez.
 fn leer_reclasificaciones(
     bytes: &[u8],
     espionaje: &[FamiliaLeida],
-    importado: &str,
+    commit: &str,
 ) -> Result<BTreeMap<String, Familia>, ErrorImportacion> {
     let yaml: ReclasificacionesYaml = leer_yaml(RECLASIFICACION, bytes)?;
     let mut revisadas = BTreeMap::new();
@@ -539,8 +540,11 @@ fn leer_reclasificaciones(
         if r.fuentes.is_empty() || !r.fuentes.iter().all(|f| enlace_seguro(f)) {
             return Err(mal("falta la fuente"));
         }
-        if Fecha::desde_texto(&r.fecha).is_err() || r.fecha.as_str() < importado {
-            return Err(mal("fecha inválida o anterior a la importación"));
+        if Fecha::desde_texto(&r.fecha).is_err() {
+            return Err(mal("fecha inválida"));
+        }
+        if r.commit != commit {
+            return Err(mal("se revisó contra otro commit de la fuente"));
         }
         sin_repetir("paquetes", &r.paquetes).map_err(|m| mal(&m))?;
         let paquetes = r

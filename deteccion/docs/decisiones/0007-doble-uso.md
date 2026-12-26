@@ -10,7 +10,7 @@ La fuente cuenta como espionaje localizadores, antirrobos y reenviadores de SMS 
 
 - Existe la clasificación `doble_uso`, separada de `app_de_supervision`. DOB-01 pregunta «¿La reconoces?» y conserva el consejo de pedir ayuda antes de desinstalar si la persona no la instaló.
 - **Criterio, los tres a la vez:** tiene un uso legítimo publicado, avisa a quien lleva el teléfono y no se puede ocultar. Estar en Google Play no basta. **Ante la duda, sigue como espionaje.**
-- La lista es [`firmas/reclasificacion.yaml`](../../firmas/reclasificacion.yaml). El archivo importado no se edita. Cada entrada lleva familia, categoría, motivo, fuentes, fecha, paquetes y certificados, y tiene su prueba. La fecha no puede ser anterior a la importación: actualizar la fuente obliga a revisar otra vez.
+- La lista es [`firmas/reclasificacion.yaml`](../../firmas/reclasificacion.yaml). El archivo importado no se edita. Cada entrada lleva familia, categoría, motivo, fuentes, fecha, paquetes, certificados y el commit de la fuente contra el que se revisó, y tiene su prueba. Actualizar la fuente obliga a revisarla otra vez.
 - **Se decide por paquete y certificado, no por familia.** La familia de espionaje queda entera, y solo ese par exacto la anula. Una variante oculta, o una copia firmada por otro, sigue abriendo P11.
 - Solo anula ESP-01. ESP-02 y TRO-01 se aplican igual.
 - `doble_uso` solo puede usarla una regla cuya única condición sea `identidad.doble_uso_confirmado`. No puede ocultar un posible espionaje ni un posible troyano.

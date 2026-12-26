@@ -193,6 +193,11 @@ impl Indicadores {
     /// Una tienda solo se verifica si el sistema señala que fue ella quien pidió la instalación y además se
     /// comprueba su certificado o que viene preinstalada.
     fn verificar_tienda(&self, app: &ObservacionApp) -> Valor {
+        if let Lectura::NoComprobable(motivo) = &app.instalador
+            && !self.tiendas.is_empty()
+        {
+            return Lectura::NoComprobable(*motivo);
+        }
         let conocida = app
             .instalador
             .dato()

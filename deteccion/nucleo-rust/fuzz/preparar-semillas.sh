@@ -7,7 +7,7 @@ cp ../../contratos/v1/ejemplos/*/*.json corpus/observaciones/
 cp ../crates/reglas/tests/datos/*.yaml corpus/reglas_yaml/
 cp ../crates/firmas/tests/datos/stalkerware-indicators/ioc.yaml corpus/indicadores_yaml/
 {
-  cat ../crates/firmas/tests/datos/stalkerware-indicators/ioc.yaml
+  printf %s "- {name: Localizador, type: stalkerware, packages: [pe.ejemplo.localizador, pe.ejemplo.localizador.oculto], certificates: [C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5]}"
   printf '\0'
   cat ../crates/firmas/tests/datos/reclasificacion.yaml
 } > corpus/indicadores_yaml/reclasificada
