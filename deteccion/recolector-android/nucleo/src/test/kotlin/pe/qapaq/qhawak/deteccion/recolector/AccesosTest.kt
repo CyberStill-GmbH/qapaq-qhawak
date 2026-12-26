@@ -57,30 +57,23 @@ class AccesosTest {
     }
 
     @Test
-    fun `la gestion corporativa solo descarta reglas cuando esta probada`() {
-        val duena = Lectura.Presente(setOf("pe.ejemplo.mdm"))
-        val porMdm = Lectura.Presente("pe.ejemplo.mdm")
-        val porOtra = Lectura.Presente("pe.ejemplo.tienda")
-        assertEquals(si, gestionadaPorMdm(APP, duena, porMdm))
-        assertEquals(si, gestionadaPorMdm("pe.ejemplo.mdm", duena, fallo))
-        assertEquals(restringido, gestionadaPorMdm(APP, duena, porOtra))
-        assertEquals(restringido, gestionadaPorMdm(APP, duena, Lectura.Ausente))
-        assertEquals(fallo, gestionadaPorMdm(APP, duena, fallo))
-        assertEquals(fallo, gestionadaPorMdm(APP, fallo, porMdm))
-        assertEquals(no, gestionadaPorMdm(APP, sin, fallo))
+    fun `la gestion corporativa nunca se da por probada`() {
+        assertEquals(no, gestionadaPorMdm(sin))
+        assertEquals(restringido, gestionadaPorMdm(Lectura.Presente(setOf("pe.ejemplo.mdm"))))
+        assertEquals(fallo, gestionadaPorMdm(fallo))
     }
 
     @Test
     fun `lee los paquetes de un ajuste y descarta lo que no lo es`() {
-        assertEquals(setOf("a.b", "c.d"), paquetesDeAjuste("a.b/.X:a.b/a.b.Y: c.d/.Z ::basura:../x"))
+        assertEquals(setOf("a.b", "c.d", "e..f"), paquetesDeAjuste("a.b/.X:a.b/a.b.Y: c.d/.Z ::e..f/.X:../x"))
         assertEquals(emptySet<String>(), paquetesDeAjuste(null))
         assertEquals(emptySet<String>(), paquetesDeAjuste(""))
     }
 
     @Test
     fun `reconoce los nombres de paquete del contrato`() {
-        listOf("android", "a.b", "com.x_y.Z9").forEach { assertTrue(it, esPaquete(it)) }
-        listOf("", "shell", "a.", "a.9b", "a b.c", "a.b\n", "a." + "b".repeat(255)).forEach {
+        listOf("android", "a.b", "com.x_y.Z9", ".com.evil", "com.evil..app", "a.").forEach { assertTrue(it, esPaquete(it)) }
+        listOf("", "..", "1.2", "a b.c", "a.b\n", "a/b", "ñ.b", "a." + "b".repeat(255)).forEach {
             assertFalse(it, esPaquete(it))
         }
     }

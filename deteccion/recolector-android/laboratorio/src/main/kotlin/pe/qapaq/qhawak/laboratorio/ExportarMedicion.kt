@@ -64,6 +64,8 @@ class ExportarMedicion : Instrumentation() {
             listOfNotNull(it.origen.instalador.dato(), it.origen.iniciador.dato())
         }
         val elegidas = primera.apps.filter { it.paquete in pedidas || it.paquete in instaladoras || it.interesa() }
+        // Si fallaran las lecturas globales, casi ninguna app quedaría descartada y saldría el inventario.
+        if (elegidas.size > MAXIMO_EXPORTADAS) return "Falló: demasiadas apps sin descartar, no se exporta nada"
         val tiempos = primera.tiempos.sorted()
         // Todos los valores son números o constantes, así que no hay nada que escapar.
         val medicion = """{"contrato":1,"tipo":"medicion","entorno":"${if (esEmulador()) "emulador" else "telefono"}",""" +
@@ -109,7 +111,8 @@ class ExportarMedicion : Instrumentation() {
 
     private fun ObservacionApp.interesa(): Boolean =
         listOf(Capacidad.ACCESIBILIDAD, Capacidad.NOTIFICACIONES, Capacidad.ADMINISTRADOR)
-            .any { capacidades.getValue(it).activo !is Lectura.Ausente }
+            .map(capacidades::getValue)
+            .any { it.declarado !is Lectura.Ausente && it.activo !is Lectura.Ausente }
 
     private fun Lectura<String>.dato(): String? = (this as? Lectura.Presente)?.valor
 
@@ -120,6 +123,7 @@ class ExportarMedicion : Instrumentation() {
 
     private companion object {
         const val REPETICIONES = 4
+        const val MAXIMO_EXPORTADAS = 60
         const val LIMITE_MS = 120_000L
     }
 }

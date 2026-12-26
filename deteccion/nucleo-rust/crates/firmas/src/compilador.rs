@@ -332,7 +332,7 @@ fn validar_familia(familia: FamiliaYaml, tipo: &str) -> Result<FamiliaLeida, Str
     let paquetes = familia
         .packages
         .iter()
-        .map(|t| Paquete::nuevo(t).map_err(|_| format!("paquete inválido: {t}")))
+        .map(|t| Paquete::de_catalogo(t).map_err(|_| format!("paquete inválido: {t}")))
         .collect::<Result<_, _>>()?;
     let certificados = familia
         .certificates
@@ -550,7 +550,7 @@ fn leer_reclasificaciones(
         let paquetes = r
             .paquetes
             .iter()
-            .map(|t| Paquete::nuevo(t).map_err(|_| mal("paquete inválido")))
+            .map(|t| Paquete::de_catalogo(t).map_err(|_| mal("paquete inválido")))
             .collect::<Result<BTreeSet<_>, _>>()?;
         if paquetes.is_empty() || !paquetes.is_subset(&familia.paquetes) {
             return Err(mal("los paquetes deben ser de esa familia"));
@@ -601,7 +601,7 @@ fn leer_tienda(tienda: &TiendaYaml) -> Result<Tienda, ErrorImportacion> {
         .map(|t| Huella::desde_hex(t).map_err(|_| mal("certificado inválido")))
         .collect::<Result<_, _>>()?;
     Ok(Tienda {
-        paquete: Paquete::nuevo(&tienda.paquete).map_err(|_| mal("paquete inválido"))?,
+        paquete: Paquete::de_catalogo(&tienda.paquete).map_err(|_| mal("paquete inválido"))?,
         certificados,
         admite_app_del_sistema: tienda.admite_app_del_sistema,
     })

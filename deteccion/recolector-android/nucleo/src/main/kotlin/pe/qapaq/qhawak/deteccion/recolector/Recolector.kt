@@ -10,6 +10,8 @@ public data class Resumen(
     val inventario: Set<String>?,
     /** Apps que no se llegaron a leer. Se pueden pedir en otra llamada. Nunca cuentan como revisadas. */
     val pendientes: Set<String>,
+    /** Apps instaladas cuyo nombre no se puede enviar al motor. La interfaz debe avisar si no es cero. */
+    val sinDescribir: Int,
 )
 
 /**
@@ -37,15 +39,18 @@ public class Recolector(
         solo: Set<String>? = null,
     ): Resumen {
         val inicio = reloj()
+        // Antes que las apps: si Android no entrega la lista, al menos queda el estado del teléfono.
+        if (solo == null && !cancelacion.cancelada()) receptor.dispositivo(dispositivo.observar())
         val vista = apps.abrir()
         val elegidas = vista.paquetes.filter { solo == null || it in solo }.sorted()
         val pendientes = elegidas.toMutableSet()
         val desinstaladas = mutableSetOf<String>()
         fun resumen(final: Final) =
-            Resumen(final, (vista.paquetes - desinstaladas).takeIf { vista.completa }, pendientes.toSet())
+            Resumen(
+                final, (vista.paquetes - desinstaladas).takeIf { vista.completa }, pendientes.toSet(),
+                vista.sinDescribir,
+            )
 
-        if (cancelacion.cancelada()) return resumen(Final.CANCELADA)
-        if (solo == null) receptor.dispositivo(dispositivo.observar())
         elegidas.forEachIndexed { indice, paquete ->
             if (cancelacion.cancelada()) return resumen(Final.CANCELADA)
             if (reloj() - inicio >= limiteMs) return resumen(Final.TIEMPO_AGOTADO)

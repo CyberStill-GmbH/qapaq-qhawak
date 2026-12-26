@@ -10,14 +10,14 @@ import java.nio.file.StandardCopyOption
 /**
  * Guarda la línea base en un archivo de [carpeta], que debe ser privada de la app y quedar fuera de las copias.
  *
- * Escribe en un archivo aparte y lo renombra. Si el teléfono se apaga a mitad, queda la versión anterior entera.
+ * Escribe en un archivo aparte y lo renombra. Si el teléfono se apaga a mitad, queda la versión anterior entera. Se puede
+ * usar desde varios hilos, pero solo desde un proceso.
  */
 public class AlmacenEnArchivo(private val carpeta: File) : AlmacenLineaBase {
     private val archivo = File(carpeta, "linea-base.json")
     private val nuevo = File(carpeta, "linea-base.json.nuevo")
 
-    @Synchronized
-    override fun leer(): ByteArray? {
+    override fun leer(): ByteArray? = synchronized(CERROJO) {
         val entrada = try {
             archivo.inputStream()
         } catch (error: FileNotFoundException) {
@@ -26,7 +26,7 @@ public class AlmacenEnArchivo(private val carpeta: File) : AlmacenLineaBase {
             return null
         }
         // Lee un byte más que el máximo para que el núcleo note el exceso sin cargar el archivo entero.
-        return entrada.use { flujo ->
+        entrada.use { flujo ->
             val contenido = ByteArray(MAXIMO_BYTES + 1)
             var leidos = 0
             while (leidos < contenido.size) {
@@ -38,27 +38,32 @@ public class AlmacenEnArchivo(private val carpeta: File) : AlmacenLineaBase {
         }
     }
 
-    @Synchronized
     override fun guardar(contenido: ByteArray) {
         if (contenido.size > MAXIMO_BYTES) throw IOException("la línea base supera el máximo")
-        try {
-            FileOutputStream(nuevo).use {
-                it.write(contenido)
-                it.fd.sync()
+        synchronized(CERROJO) {
+            try {
+                FileOutputStream(nuevo).use {
+                    it.write(contenido)
+                    it.fd.sync()
+                }
+                Files.move(nuevo.toPath(), archivo.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            } finally {
+                Files.deleteIfExists(nuevo.toPath())
             }
-            Files.move(nuevo.toPath(), archivo.toPath(), StandardCopyOption.ATOMIC_MOVE)
-        } finally {
-            Files.deleteIfExists(nuevo.toPath())
         }
     }
 
-    @Synchronized
     override fun borrar() {
-        Files.deleteIfExists(nuevo.toPath())
-        Files.deleteIfExists(archivo.toPath())
+        synchronized(CERROJO) {
+            Files.deleteIfExists(nuevo.toPath())
+            Files.deleteIfExists(archivo.toPath())
+        }
     }
 
     private companion object {
+        /** Común a todas las instancias, porque comparten el archivo. */
+        val CERROJO = Any()
+
         /** El mismo máximo que el núcleo. */
         const val MAXIMO_BYTES = 8 * 1024 * 1024
     }

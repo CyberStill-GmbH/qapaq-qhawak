@@ -22,9 +22,24 @@ impl Paquete {
     /// Longitud máxima admitida, en bytes.
     pub const LARGO_MAXIMO: usize = 255;
 
-    /// Valida segmentos separados por puntos que empiezan por letra ASCII. Admite `android`, el único paquete
-    /// de un segmento que instala la plataforma.
+    /// Admite cualquier nombre que Android pueda instalar, aunque sea raro, como `.a` o `a..b`. Rechazarlo dejaría
+    /// sin revisar a la app que lo usa.
     pub fn nuevo(texto: &str) -> Result<Self, DatoInvalido> {
+        let valido = texto.len() <= Self::LARGO_MAXIMO
+            && texto.bytes().any(|b| b.is_ascii_alphabetic())
+            && texto
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'.');
+        if valido {
+            Ok(Self(texto.to_owned()))
+        } else {
+            Err(DatoInvalido("paquete"))
+        }
+    }
+
+    /// Para los nombres de un catálogo: exige la forma habitual, porque otra sería una errata. Segmentos separados
+    /// por puntos que empiezan por letra, o `android`.
+    pub fn de_catalogo(texto: &str) -> Result<Self, DatoInvalido> {
         let segmento_valido = |segmento: &str| {
             segmento.starts_with(|c: char| c.is_ascii_alphabetic())
                 && segmento
@@ -145,12 +160,17 @@ mod tests {
             "com.carriez.flutter_hbb",
         ] {
             assert_eq!(Paquete::nuevo(bueno).unwrap().texto(), bueno);
+            assert!(Paquete::de_catalogo(bueno).is_ok(), "{bueno}");
+        }
+        // Android los instala: hay que revisarlos, pero en un catálogo serían una errata.
+        for raro in ["com", ".a.b", "a.b.", "a..b", "1a.b", "a._b"] {
+            assert!(Paquete::nuevo(raro).is_ok(), "{raro}");
+            assert!(Paquete::de_catalogo(raro).is_err(), "{raro}");
         }
         let largo = format!("a.{}", "b".repeat(254));
-        for malo in [
-            "", "com", ".a.b", "a.b.", "a..b", "1a.b", "a._b", "a.ñ", "a.b-c", "a.b\0", &largo,
-        ] {
+        for malo in ["", "..", "1.2", "a.ñ", "a.b-c", "a/b", "a.b\0", &largo] {
             assert!(Paquete::nuevo(malo).is_err(), "{malo}");
+            assert!(Paquete::de_catalogo(malo).is_err(), "{malo}");
         }
     }
 

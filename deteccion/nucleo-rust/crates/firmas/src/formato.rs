@@ -112,7 +112,7 @@ pub fn leer_indicadores(bytes: &[u8]) -> Result<Indicadores, ErrorIndicadores> {
 }
 
 fn paquete(texto: &str) -> Result<Paquete, ErrorIndicador> {
-    Paquete::nuevo(texto).map_err(|_| ErrorIndicador::Campo("paquete"))
+    Paquete::de_catalogo(texto).map_err(|_| ErrorIndicador::Campo("paquete"))
 }
 
 fn huellas<const N: usize>(textos: &[String]) -> Result<BTreeSet<Huella<N>>, ErrorIndicador> {

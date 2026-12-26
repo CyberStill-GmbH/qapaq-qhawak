@@ -14,6 +14,9 @@ public fun interface FuenteDeApps {
 public interface VistaDeApps {
     public val paquetes: Set<String>
 
+    /** Apps instaladas cuyo nombre no se puede enviar al motor. Hay que avisar: puede ser deliberado. */
+    public val sinDescribir: Int
+
     /** `false` si Android pudo ocultar alguna app. Con una lista parcial no se borra nada de la línea base. */
     public val completa: Boolean
 
@@ -22,7 +25,7 @@ public interface VistaDeApps {
 }
 
 /** Android no entregó la lista de apps. */
-public class InventarioIlegible(causa: Throwable) : Exception("no se pudo leer la lista de apps", causa)
+public class InventarioIlegible : Exception("no se pudo leer la lista de apps")
 
 /** Lee el estado del teléfono. No lanza excepciones por fallos de lectura. */
 public fun interface FuenteDeDispositivo {

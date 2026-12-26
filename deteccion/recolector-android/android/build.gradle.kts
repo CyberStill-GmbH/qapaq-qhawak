@@ -29,6 +29,7 @@ kotlin { explicitApi() }
 
 dependencies {
     api(project(":nucleo"))
+    testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
 }

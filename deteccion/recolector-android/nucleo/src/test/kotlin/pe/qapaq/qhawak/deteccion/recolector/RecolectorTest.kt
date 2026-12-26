@@ -2,6 +2,7 @@ package pe.qapaq.qhawak.deteccion.recolector
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Motivo
@@ -29,6 +30,7 @@ class RecolectorTest {
             object : VistaDeApps {
                 override val paquetes = setOf("c.c", "a.a", "b.b")
                 override val completa = this@RecolectorTest.completa
+                override val sinDescribir = 0
 
                 // Cada app tarda 10 ms. «b.b» se desinstala durante la recolección.
                 override fun observar(paquete: String): ObservacionApp? {
@@ -44,7 +46,7 @@ class RecolectorTest {
     @Test
     fun `entrega las apps en orden y quita del inventario la que se desinstalo`() {
         val resumen = recolector.recolectar(receptor, { false }, 1_000)
-        assertEquals(Resumen(Final.COMPLETA, setOf("a.a", "c.c"), emptySet()), resumen)
+        assertEquals(Resumen(Final.COMPLETA, setOf("a.a", "c.c"), emptySet(), 0), resumen)
         assertEquals(listOf("a.a 1/3", "c.c 3/3"), recibidas)
         assertEquals(1, telefonos)
     }
@@ -67,7 +69,7 @@ class RecolectorTest {
     @Test
     fun `el tiempo agotado deja pendientes que se pueden pedir despues`() {
         val primera = recolector.recolectar(receptor, { false }, 20)
-        assertEquals(Resumen(Final.TIEMPO_AGOTADO, setOf("a.a", "c.c"), setOf("c.c")), primera)
+        assertEquals(Resumen(Final.TIEMPO_AGOTADO, setOf("a.a", "c.c"), setOf("c.c"), 0), primera)
         val segunda = recolector.recolectar(receptor, { false }, 1_000, solo = primera.pendientes)
         assertEquals(Final.COMPLETA, segunda.final)
         assertEquals(listOf("a.a 1/3", "c.c 1/1"), recibidas)
@@ -78,5 +80,13 @@ class RecolectorTest {
     fun `una lista parcial no se ofrece como inventario`() {
         completa = false
         assertNull(recolector.recolectar(receptor, { false }, 1_000).inventario)
+    }
+
+    @Test
+    fun `sin lista de apps queda el estado del telefono`() {
+        val telefono = ObservacionDispositivo(35, Lectura.Ausente, emptyMap())
+        val sinLista = Recolector({ throw InventarioIlegible() }, { telefono }, { 0 })
+        assertThrows(InventarioIlegible::class.java) { sinLista.recolectar(receptor, { false }, 1_000) }
+        assertEquals(1, telefonos)
     }
 }

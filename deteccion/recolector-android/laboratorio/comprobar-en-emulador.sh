@@ -19,8 +19,11 @@ fi
 api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 
 exportar() {
-    adb shell am instrument -w -e paquetes "$app,com.android.settings" "$lab/.ExportarMedicion" > "$resultados/salida.txt"
+    adb shell am instrument -w -e paquetes "$app,com.android.settings,pe.qapaq..raro,pe.qapaq.permisos,pe.qapaq.ficha" "$lab/.ExportarMedicion" > "$resultados/salida.txt"
     adb exec-out run-as "$lab" cat files/medicion.jsonl > "$medicion"
+}
+medida() { # campo de la primera línea
+    jq -r --arg c "$1" 'select(.tipo == "medicion") | .[$c]' "$medicion"
 }
 senal() { # paquete, o «dispositivo», y señal
     jq -r --arg p "$1" --arg s "$2" \
@@ -61,13 +64,15 @@ if ((api >= 30)); then moderno=si; else moderno=no; fi
 if ((api >= 34)); then
     iniciador=presente:com.android.shell
 elif ((api >= 30)); then
-    iniciador=ausente
+    iniciador=$restringido
 else
     iniciador=$version
 fi
 
 adb install -t -r "$apks/laboratorio-debug.apk"
 adb install -t -r "$apks/app-sintetica-debug.apk"
+
+adb shell settings put global development_settings_enabled 1
 
 echo '== Recién instalada, sin conceder nada'
 exportar
@@ -92,8 +97,8 @@ espera primer_plano "$(senal $app app.servicio_en_primer_plano)" ausente
 espera ajustes.sin_icono "$(senal com.android.settings app.sin_icono_visible)" ausente
 espera ajustes.del_sistema "$(senal com.android.settings app.app_del_sistema)" presente
 espera nivel_api "$(jq -r 'select(.tipo == "observacion_dispositivo") | .nivel_api' "$medicion")" "$api"
-espera entorno "$(jq -r 'select(.tipo == "medicion") | .entorno' "$medicion")" emulador
-espera inventario_completo "$(jq -r 'select(.tipo == "medicion") | .inventario_completo' "$medicion")" true
+espera entorno "$(medida entorno)" emulador
+espera inventario_completo "$(medida inventario_completo)" true
 if ((api >= 37)); then usb=$restringido; else usb=presente; fi
 espera depuracion_usb "$(senal dispositivo dispositivo.depuracion_usb)" $usb
 espera sin_bloqueo "$(senal dispositivo dispositivo.sin_bloqueo_pantalla)" presente
@@ -103,9 +108,10 @@ if [[ $moderno == si ]]; then
 else
     espera depuracion_inalambrica "$(senal dispositivo dispositivo.depuracion_inalambrica)" $version
 fi
-espera opciones_desarrollador "$(senal dispositivo dispositivo.opciones_desarrollador)" presente ausente $restringido
-espera root "$(senal dispositivo dispositivo.indicios_root)" presente $restringido
-exportadas=$(jq -r 'select(.tipo == "medicion") | .exportadas' "$medicion")
+espera opciones_desarrollador "$(senal dispositivo dispositivo.opciones_desarrollador)" $usb
+if adb shell 'getprop ro.build.tags; ls /system/bin/su /system/xbin/su 2> /dev/null' | grep -qE 'test-keys|/su'; then root=presente; else root=$restringido; fi
+espera root "$(senal dispositivo dispositivo.indicios_root)" "$root"
+exportadas=$(medida exportadas)
 espera 'líneas exportadas' "$(wc -l < "$medicion")" $((exportadas + 2))
 cp "$medicion" "$resultados/medicion-sin-accesos.jsonl"
 
@@ -152,11 +158,46 @@ else
     adb shell settings delete secure enabled_notification_listeners
 fi
 adb shell appops set $app SYSTEM_ALERT_WINDOW deny
+adb shell settings put global development_settings_enabled 0
 sleep 3
 exportar
 acceso accesibilidad presente ausente ausente
 acceso notificaciones presente ausente ausente
 [[ $moderno == no ]] || acceso superposicion presente ausente ausente
+if ((api >= 37)); then apagado=$restringido; else apagado=ausente; fi
+espera opciones_desarrollador "$(senal dispositivo dispositivo.opciones_desarrollador)" $apagado
+
+echo '== Apps que intentan ocultarse'
+apps=$(medida apps)
+hostil() { # nombre y paquete. Falso si esta versión de Android no la admite.
+    echo "-- $1"
+    if ! adb install -t -r "$apks/$1.apk" > "$resultados/$1.txt" 2>&1; then
+        echo "nota   esta versión no la instala: $(tr -d '\r\n' < "$resultados/$1.txt" | grep -oE 'INSTALL_[A-Z_]+' | head -n 1)"
+        return 1
+    fi
+    adb shell settings put secure enabled_accessibility_services "$2/.Nada"
+    exportar
+    espera "$1: la recolección termina y ve todas" "$(medida apps)" $((apps + 1))
+    espera "$1: la app sintética sigue" "$(dato $app version_codigo)" presente:7
+    espera "$1: accesibilidad autorizada" "$(senal "$2" accesibilidad.concedido)" presente
+}
+if hostil hostil-nombre pe.qapaq..raro; then
+    espera 'nombre: certificado' "$(dato pe.qapaq..raro certificados_sha256 | cut -d: -f1)" presente
+    "$apks/qhawak-lab" medir "$apks/reglas.json" "$apks/indicadores.json" 2026-12-26 "$medicion" > "$resultados/raro.txt"
+    adb uninstall pe.qapaq..raro
+fi
+if hostil hostil-permisos pe.qapaq.permisos; then
+    espera 'permisos: certificado' "$(dato pe.qapaq.permisos certificados_sha256 | cut -d: -f1)" presente
+    espera 'permisos: lo ilegible no es ausente' "$(senal pe.qapaq.permisos sms.declarado)" no_comprobable:error_lectura
+    adb uninstall pe.qapaq.permisos
+fi
+if hostil hostil-ficha pe.qapaq.ficha; then
+    espera 'ficha: la lista cortada se detecta' "$(medida inventario_completo)" false
+    adb uninstall pe.qapaq.ficha
+fi
+adb shell settings delete secure enabled_accessibility_services
+exportar
+espera 'al quitarlas, inventario completo' "$(medida inventario_completo)" true
 
 echo '== Instalador falseado con ADB'
 adb install -t -r -i com.android.settings "$apks/app-sintetica-debug.apk"
@@ -167,9 +208,9 @@ espera instalador "$(dato $app instalador)" presente:com.android.settings
 echo '== Dueña del dispositivo'
 if adb shell dpm set-device-owner $app/.Administrador; then
     exportar
-    espera mdm "$(senal $app app.gestionada_por_mdm)" presente
-    if [[ $moderno == si ]]; then otra=$restringido; else otra=$version; fi
-    espera ajustes.mdm "$(senal com.android.settings app.gestionada_por_mdm)" $otra
+    # Así se nombraría dueña a una app espía: no debe librarla de las reglas.
+    espera mdm "$(senal $app app.gestionada_por_mdm)" $restringido
+    espera ajustes.mdm "$(senal com.android.settings app.gestionada_por_mdm)" $restringido
 else
     echo 'FALLO  no se pudo nombrar dueña del dispositivo'
     fallos=$((fallos + 1))

@@ -20,4 +20,9 @@ internal inline fun <T> leerLectura(lectura: () -> Lectura<T>): Lectura<T> = try
     Lectura.NoComprobable(Motivo.RESTRINGIDO_POR_SISTEMA)
 } catch (_: Exception) {
     Lectura.NoComprobable(Motivo.ERROR_LECTURA)
+} catch (_: OutOfMemoryError) {
+    // La etiqueta de otra app se carga en este proceso y puede ser enorme a propósito.
+    Lectura.NoComprobable(Motivo.ERROR_LECTURA)
+} catch (_: StackOverflowError) {
+    Lectura.NoComprobable(Motivo.ERROR_LECTURA)
 }

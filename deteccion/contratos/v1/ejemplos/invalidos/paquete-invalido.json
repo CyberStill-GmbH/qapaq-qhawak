@@ -1,7 +1,7 @@
 {
   "contrato": 1,
   "tipo": "observacion_app",
-  "paquete": "pe..ejemplo",
+  "paquete": "pe.ejemplo/../otra",
   "version_codigo": {
     "estado": "no_comprobable",
     "motivo": "error_lectura"

@@ -45,22 +45,16 @@ private fun pertenencia(paquete: String, lista: Lectura<Set<String>>): Valor = w
 }
 
 /**
- * Si la administración corporativa instaló la app. Descarta reglas, así que solo es cierto cuando el sistema lo prueba.
+ * Si la administración corporativa instaló la app. Esta señal descarta reglas.
  *
- * [administradoras] son las apps dueñas del dispositivo o del perfil.
+ * Con un dueño del dispositivo o del perfil nunca responde que sí. Cualquiera con el teléfono en la mano puede nombrar
+ * dueña a una app espía por ADB, y Android no dice si la administración es de una empresa. [administradoras] son esas
+ * dueñas.
  */
-public fun gestionadaPorMdm(paquete: String, administradoras: Lectura<Set<String>>, iniciador: Lectura<String>): Valor {
-    val duenas = when (administradoras) {
-        is Lectura.Presente -> administradoras.valor
-        Lectura.Ausente -> emptySet()
-        is Lectura.NoComprobable -> return administradoras
-    }
-    return when {
-        duenas.isEmpty() -> Lectura.Ausente
-        paquete in duenas -> valor(true)
-        iniciador is Lectura.Presente && iniciador.valor in duenas -> valor(true)
-        iniciador is Lectura.NoComprobable -> iniciador
-        // La administración también puede instalar a través de Google Play, y eso no se distingue.
-        else -> Lectura.NoComprobable(Motivo.RESTRINGIDO_POR_SISTEMA)
-    }
+public fun gestionadaPorMdm(administradoras: Lectura<Set<String>>): Valor = when (administradoras) {
+    is Lectura.Presente ->
+        if (administradoras.valor.isEmpty()) Lectura.Ausente
+        else Lectura.NoComprobable(Motivo.RESTRINGIDO_POR_SISTEMA)
+    Lectura.Ausente -> Lectura.Ausente
+    is Lectura.NoComprobable -> administradoras
 }

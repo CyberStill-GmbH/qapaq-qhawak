@@ -163,7 +163,8 @@
     "paquete": {
       "type": "string",
       "maxLength": 255,
-      "pattern": "^(android|[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+)$"
+      "description": "Todo nombre que Android pueda instalar, aunque sea raro, como «a..b».",
+      "pattern": "^[0-9_.]*[A-Za-z][A-Za-z0-9_.]*$"
     },
     "motivo": {
       "enum": ["version_android", "restringido_por_sistema", "permiso_faltante", "error_lectura", "tiempo_agotado", "cancelado"]

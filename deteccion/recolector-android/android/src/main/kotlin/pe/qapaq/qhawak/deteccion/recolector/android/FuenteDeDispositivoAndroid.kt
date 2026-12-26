@@ -10,6 +10,7 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.provider.Settings
 import java.io.File
+import java.time.LocalDate
 import pe.qapaq.qhawak.deteccion.recolector.FuenteDeDispositivo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Motivo
@@ -80,10 +81,12 @@ public class FuenteDeDispositivoAndroid(context: Context) : FuenteDeDispositivo 
         private const val OCULTA_DEPURACION = 37
         private val RUTAS_SU =
             listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/vendor/bin/su", "/su/bin/su", "/data/local/xbin/su")
-        private val FECHA = Regex("2\\d{3}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])")
+        private val FECHA = Regex("2\\d{3}-\\d{2}-\\d{2}")
 
-        fun parche(texto: String?): Lectura<String> =
-            if (texto != null && FECHA.matches(texto)) Lectura.Presente(texto)
-            else Lectura.NoComprobable(Motivo.ERROR_LECTURA)
+        fun parche(texto: String?): Lectura<String> = leerLectura {
+            require(texto != null && FECHA.matches(texto))
+            LocalDate.parse(texto) // Falla si el día no existe.
+            Lectura.Presente(texto)
+        }
     }
 }

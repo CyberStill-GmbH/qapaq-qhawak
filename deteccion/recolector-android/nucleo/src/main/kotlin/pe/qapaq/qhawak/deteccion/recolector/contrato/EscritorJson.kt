@@ -20,8 +20,6 @@ internal class EscritorJson {
 
     fun campo(nombre: String, valor: Long) = campo(nombre) { numero(valor) }
 
-    fun campo(nombre: String, valor: Boolean) = campo(nombre) { crudo(valor.toString()) }
-
     fun numero(valor: Long) = crudo(valor.toString())
 
     fun texto(valor: String) = crudo(

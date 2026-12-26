@@ -2,6 +2,8 @@ package pe.qapaq.qhawak.deteccion.recolector
 
 import java.io.File
 import java.io.IOException
+import java.util.Collections
+import kotlin.concurrent.thread
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -50,5 +52,24 @@ class AlmacenEnArchivoTest {
         File(carpeta.root, "linea-base.json").writeBytes(ByteArray(maximo + 1000))
         assertEquals(maximo + 1, almacen.leer()!!.size)
         assertThrows(IOException::class.java) { almacen.guardar(ByteArray(maximo + 1)) }
+    }
+
+    @Test
+    fun `dos instancias no se pisan`() {
+        val errores = Collections.synchronizedList(mutableListOf<Throwable>())
+        val hilos = List(4) { n ->
+            thread {
+                val propio = AlmacenEnArchivo(carpeta.root)
+                repeat(50) {
+                    runCatching {
+                        propio.guardar(ByteArray(5_000) { n.toByte() })
+                        val leido = propio.leer()!!
+                        assertEquals(5_000 to 1, leido.size to leido.distinct().size)
+                    }.onFailure(errores::add)
+                }
+            }
+        }
+        hilos.forEach(Thread::join)
+        assertEquals(emptyList<Throwable>(), errores)
     }
 }

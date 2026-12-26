@@ -15,7 +15,8 @@
         android:testOnly="true"
         tools:ignore="DataExtractionRules,HardcodedText" />
 
-    <!-- Solo se puede lanzar por ADB. -->
+    <!-- Se lanza por ADB. Hasta Android 13 otra app también podría, pero el resultado queda en el almacenamiento
+         privado y no lo puede leer. -->
     <instrumentation
         android:name=".ExportarMedicion"
         android:label="Exportar medición"

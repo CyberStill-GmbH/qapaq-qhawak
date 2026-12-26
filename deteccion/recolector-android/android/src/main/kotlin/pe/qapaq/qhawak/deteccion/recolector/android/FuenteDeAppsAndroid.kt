@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.Process
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import pe.qapaq.qhawak.deteccion.recolector.FuenteDeApps
@@ -29,14 +30,19 @@ public class FuenteDeAppsAndroid(context: Context) : FuenteDeApps {
     // Sin QUERY_ALL_PACKAGES la lista sale incompleta, y la vista lo indica.
     @SuppressLint("QueryPermissionsNeeded")
     override fun abrir(): VistaDeApps {
-        val nombres = try {
-            paquetes.getInstalledApplications(CON_DESACTIVADOS).map { it.packageName }
-        } catch (error: RuntimeException) {
-            throw InventarioIlegible(error)
-        }
-        val validos = nombres.filter(::esPaquete).toSet()
         val veTodas = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
             contexto.checkSelfPermission(Manifest.permission.QUERY_ALL_PACKAGES) == PackageManager.PERMISSION_GRANTED
+        val lista = leer {
+            paquetes.getInstalledApplications(CON_DESACTIVADOS).mapTo(mutableSetOf<String>()) { it.packageName }
+        }.nombres()
+        val porIdentificador = leer(::porIdentificador).nombres()
+        val nombres = lista + porIdentificador
+        if (nombres.isEmpty()) throw InventarioIlegible()
+        val validos = nombres.filterTo(mutableSetOf(), ::esPaquete)
+        val sinDescribir = nombres.size - validos.size
+        // Si la lista no trae todo lo que se encuentra por el otro camino, llegó cortada y puede faltar más.
+        val completa = veTodas && sinDescribir == 0 && lista.containsAll(porIdentificador) &&
+            porIdentificador.isNotEmpty()
         val estado = EstadoGlobal(
             veTodas = veTodas,
             conIcono = conIcono(),
@@ -46,8 +52,24 @@ public class FuenteDeAppsAndroid(context: Context) : FuenteDeApps {
             administradores = administradores(),
             administradoras = administradoras(),
         )
-        return Vista(validos, veTodas && validos.size == nombres.toSet().size, estado)
+        return Vista(validos, sinDescribir, completa, estado)
     }
+
+    /**
+     * Segunda lista de apps, obtenida identificador a identificador.
+     *
+     * La de Android viaja por trozos. Si la ficha de una app no cabe en uno, Android 8 a 13 entrega la lista cortada sin
+     * avisar y Android 14 falla entera. Una sola app con una ficha enorme podría ocultar a las demás. Aquí solo viajan
+     * nombres.
+     */
+    private fun porIdentificador(): Set<String> {
+        val base = Process.myUid() / POR_PERFIL * POR_PERFIL
+        return (DEL_SISTEMA + DE_APPS).flatMapTo(mutableSetOf()) {
+            paquetes.getPackagesForUid(base + it).orEmpty().asList()
+        }
+    }
+
+    private fun Lectura<Set<String>>.nombres(): Set<String> = if (this is Lectura.Presente) this.valor else emptySet()
 
     /** Todo teléfono tiene alguna app con icono: una lista vacía es un fallo. */
     @SuppressLint("QueryPermissionsNeeded")
@@ -80,6 +102,7 @@ public class FuenteDeAppsAndroid(context: Context) : FuenteDeApps {
 
     private inner class Vista(
         override val paquetes: Set<String>,
+        override val sinDescribir: Int,
         override val completa: Boolean,
         estado: EstadoGlobal,
     ) : VistaDeApps {
@@ -91,6 +114,13 @@ public class FuenteDeAppsAndroid(context: Context) : FuenteDeApps {
         )
 
         override fun observar(paquete: String) = lector.leer(paquete)
+    }
+
+    private companion object {
+        /** Los identificadores de cada perfil van desplazados este número. */
+        const val POR_PERFIL = 100_000
+        val DEL_SISTEMA = 1_000..2_999
+        val DE_APPS = Process.FIRST_APPLICATION_UID..Process.LAST_APPLICATION_UID
     }
 }
 

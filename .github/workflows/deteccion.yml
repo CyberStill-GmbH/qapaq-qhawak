@@ -85,7 +85,7 @@ jobs:
       - name: Compilar, analizar y probar
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :nucleo:test :android:lintRelease :android:assembleRelease \
+          ./gradlew --no-daemon :nucleo:test :android:testReleaseUnitTest :android:lintRelease :android:assembleRelease \
             :android:assembleDebugAndroidTest :laboratorio:lintDebug :laboratorio:assembleDebug :app-sintetica:assembleDebug
       - name: La biblioteca no pide permisos, no lleva la exportación y ninguna app usa la red
         run: |
@@ -107,6 +107,7 @@ jobs:
           "$herramientas/apksigner" verify --print-certs app-sintetica-debug.apk \
             | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 > certificado-sha256.txt
           test "$(wc -c < certificado-sha256.txt)" = 65
+          python3 -I ../laboratorio/crear-hostiles.py .
       - name: Compilar la herramienta y los paquetes de laboratorio
         working-directory: deteccion/nucleo-rust
         run: |
@@ -124,17 +125,18 @@ jobs:
           path: deteccion/recolector-android/salida
           retention-days: 30
           if-no-files-found: error
+      # Solo a mano, porque descarga sin comprobar. Las sumas propuestas se contrastan con los repositorios oficiales.
       - name: Proponer las sumas que faltan
-        if: failure()
+        if: failure() && github.event_name == 'workflow_dispatch'
         run: |
           rm -f gradle/verification-metadata.xml
-          ./gradlew --no-daemon --write-verification-metadata sha256 :nucleo:test :android:lintRelease \
+          ./gradlew --no-daemon --write-verification-metadata sha256 :nucleo:test :android:testReleaseUnitTest :android:lintRelease \
             :android:assembleRelease :android:assembleDebugAndroidTest :laboratorio:lintDebug \
             :laboratorio:assembleDebug :app-sintetica:assembleDebug
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: sumas-propuestas
+          name: informes-y-sumas-propuestas
           path: |
             deteccion/recolector-android/gradle/verification-metadata.xml
             deteccion/recolector-android/*/build/reports

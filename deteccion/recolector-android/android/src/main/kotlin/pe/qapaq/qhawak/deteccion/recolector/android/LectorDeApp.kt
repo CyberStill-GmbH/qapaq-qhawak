@@ -2,14 +2,15 @@ package pe.qapaq.qhawak.deteccion.recolector.android
 
 import android.Manifest.permission
 import android.annotation.SuppressLint
+import android.annotation.TargetApi
 import android.app.AppOpsManager
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.SigningInfo
 import android.os.Build
 import android.os.PowerManager
-import android.annotation.TargetApi
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Capacidad
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Certificados
 import pe.qapaq.qhawak.deteccion.recolector.modelo.EstadoCapacidad
@@ -33,35 +34,64 @@ internal class LectorDeApp(
     private val energia: PowerManager,
     private val estado: EstadoGlobal,
 ) {
+    /**
+     * Cada dato se pide por separado. Una app puede declarar tanto que una respuesta no quepa, y entonces solo debe
+     * faltar esa. Lo que se sabe por las listas globales se conserva siempre.
+     */
     fun leer(paquete: String): ObservacionApp? {
-        val info = try {
-            paquetes.getPackageInfo(paquete, PackageManager.GET_PERMISSIONS)
-        } catch (_: PackageManager.NameNotFoundException) {
-            return null
-        } catch (_: RuntimeException) {
-            return ObservacionApp.noComprobable(paquete, Motivo.ERROR_LECTURA)
-        }
-        val app = info.applicationInfo ?: return ObservacionApp.noComprobable(paquete, Motivo.ERROR_LECTURA)
-        // En consultas separadas: si una app declara tanto que una no cabe en la respuesta, quedan las demás.
-        val servicios = permisosDeComponentes(paquete, PackageManager.GET_SERVICES) { it.services?.map { s -> s.permission } }
-        val receptores = permisosDeComponentes(paquete, PackageManager.GET_RECEIVERS) { it.receivers?.map { r -> r.permission } }
+        if (desinstalada(paquete)) return null
+        val info = leer { paquetes.getPackageInfo(paquete, 0) }
+        val app = info.dato { it.applicationInfo }
+        val uid = leer { paquetes.getPackageUid(paquete, 0) }
+        val pedidos = permisosPedidos(paquete, info, uid)
+        val servicios =
+            permisosDeComponentes(paquete, PackageManager.GET_SERVICES) { it.services?.map { s -> s.permission } }
+        val receptores =
+            permisosDeComponentes(paquete, PackageManager.GET_RECEIVERS) { it.receivers?.map { r -> r.permission } }
         val origen = origen(paquete)
         return ObservacionApp(
             paquete = paquete,
-            versionCodigo = version(info),
-            etiqueta = leer { recortarEtiqueta(paquetes.getApplicationLabel(app).toString()) },
+            versionCodigo = info.dato(::version),
             certificados = certificados(paquete),
             origen = origen,
-            capacidades = capacidades(info, app, servicios, receptores),
-            rasgos = rasgos(info, app, servicios, origen),
+            capacidades = capacidades(paquete, uid, pedidos, servicios, receptores),
+            rasgos = rasgos(paquete, app, pedidos, servicios, origen),
+            // Al final, porque es lo único que carga recursos de la otra app.
+            etiqueta = app.dato { recortarEtiqueta(paquetes.getApplicationLabel(it).toString()) },
         )
     }
 
-    private fun version(info: PackageInfo): Lectura<Long> {
+    /** Solo si Android lo afirma. Un fallo cualquiera no hace desaparecer la app. */
+    private fun desinstalada(paquete: String): Boolean = try {
+        paquetes.getPackageUid(paquete, CON_DESACTIVADOS)
+        false
+    } catch (_: PackageManager.NameNotFoundException) {
+        true
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    private fun version(info: PackageInfo): Long? {
         @Suppress("DEPRECATION")
         val codigo =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
-        return if (codigo >= 0) Lectura.Presente(codigo) else Lectura.NoComprobable(Motivo.ERROR_LECTURA)
+        return codigo.takeIf { it >= 0 }
+    }
+
+    /** Las apps que comparten usuario comparten los permisos: cuentan los que pide cualquiera de ellas. */
+    @Suppress("DEPRECATION")
+    private fun permisosPedidos(
+        paquete: String,
+        info: Lectura<PackageInfo>,
+        uid: Lectura<Int>,
+    ): Lectura<Set<String>> {
+        val solo = info is Lectura.Presente && info.valor.sharedUserId == null
+        val grupo = if (solo) Lectura.Presente(listOf(paquete)) else uid.dato { paquetes.getPackagesForUid(it)?.asList() }
+        return grupo.dato { miembros ->
+            miembros.flatMapTo(mutableSetOf()) {
+                paquetes.getPackageInfo(it, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().asList()
+            }
+        }
     }
 
     private inline fun permisosDeComponentes(
@@ -105,29 +135,22 @@ internal class LectorDeApp(
         } catch (_: Exception) {
             return Origen.noComprobable(Motivo.ERROR_LECTURA)
         }
-        val iniciador = paqueteDeOrigen(fuente.initiatingPackageName)
+        // Android también lo calla si el iniciador se desinstaló o, hasta Android 13, si la app llegó por ADB.
+        val iniciador = paqueteDeOrigen(
+            fuente.initiatingPackageName, siFalta = Lectura.NoComprobable(Motivo.RESTRINGIDO_POR_SISTEMA),
+        )
         return Origen(
-            instalador = paqueteDeOrigen(fuente.installingPackageName),
+            instalador = paqueteDeOrigen(fuente.installingPackageName, siFalta = Lectura.Ausente),
             iniciador = iniciador,
-            certificadosIniciador = when (iniciador) {
-                is Lectura.Presente -> fuente.initiatingPackageSigningInfo?.let(::certificados)
-                    ?.let { Lectura.Presente(it) } ?: Lectura.NoComprobable(Motivo.ERROR_LECTURA)
-                Lectura.Ausente -> Lectura.Ausente
-                is Lectura.NoComprobable -> iniciador
-            },
-            iniciadorDelSistema = when (iniciador) {
-                is Lectura.Presente ->
-                    leerLectura { valor(esDelSistema(paquetes.getApplicationInfo(iniciador.valor, 0))) }
-                Lectura.Ausente -> Lectura.Ausente
-                is Lectura.NoComprobable -> iniciador
-            },
+            certificadosIniciador = iniciador.dato { fuente.initiatingPackageSigningInfo?.let(::certificados) },
+            iniciadorDelSistema = iniciador.leerDe { valor(esDelSistema(paquetes.getApplicationInfo(it, 0))) },
         )
     }
 
     /** Sin permiso para ver todas las apps, Android responde «ninguno» también cuando oculta el nombre. */
-    private fun paqueteDeOrigen(nombre: String?): Lectura<String> = when {
+    private fun paqueteDeOrigen(nombre: String?, siFalta: Lectura<Nothing>): Lectura<String> = when {
         nombre != null -> soloValido(Lectura.Presente(nombre))
-        estado.veTodas -> Lectura.Ausente
+        estado.veTodas -> siFalta
         else -> Lectura.NoComprobable(Motivo.PERMISO_FALTANTE)
     }
 
@@ -143,75 +166,62 @@ internal class LectorDeApp(
     // --- Accesos ---
 
     private fun capacidades(
-        info: PackageInfo,
-        app: ApplicationInfo,
+        paquete: String,
+        uid: Lectura<Int>,
+        pedidos: Lectura<Set<String>>,
         servicios: Lectura<Set<String>>,
         receptores: Lectura<Set<String>>,
-    ): Map<Capacidad, EstadoCapacidad> {
-        val paquete = info.packageName
-        val pedidos = info.requestedPermissions.orEmpty().toSet()
-        // Las apps que comparten usuario comparten también los permisos, aunque no los pidan.
-        @Suppress("DEPRECATION")
-        val comparteUsuario = info.sharedUserId != null
-        fun tiene(permiso: String) =
-            paquetes.checkPermission(permiso, paquete) == PackageManager.PERMISSION_GRANTED
-
-        return Capacidad.entries.associateWith { capacidad ->
-            when (capacidad) {
-                Capacidad.ACCESIBILIDAD -> estadoPorLista(
-                    paquete,
-                    servicios.contiene(permission.BIND_ACCESSIBILITY_SERVICE),
-                    estado.accesibilidadAutorizada,
-                    estado.accesibilidadEnMarcha,
-                )
-                Capacidad.NOTIFICACIONES -> estadoPorLista(
-                    paquete,
-                    servicios.contiene(permission.BIND_NOTIFICATION_LISTENER_SERVICE),
-                    estado.notificaciones,
-                )
-                Capacidad.ADMINISTRADOR -> estadoPorLista(
-                    paquete,
-                    receptores.contiene(permission.BIND_DEVICE_ADMIN),
-                    estado.administradores,
-                )
-                Capacidad.VPN -> {
-                    val declarado = servicios.contiene(permission.BIND_VPN_SERVICE)
-                    val concedido =
-                        if (declarado is Lectura.Ausente) declarado
-                        else Lectura.NoComprobable(Motivo.RESTRINGIDO_POR_SISTEMA)
-                    estadoSinActividad(declarado, concedido)
-                }
-                Capacidad.SUPERPOSICION, Capacidad.INSTALAR_APPS, Capacidad.USO_DE_APPS -> {
-                    val acceso = ACCESOS_ESPECIALES.getValue(capacidad)
-                    val declarado = valor(acceso.permiso in pedidos)
-                    val concedido =
-                        if (declarado is Lectura.Ausente && !comparteUsuario) declarado
-                        else accesoEspecial(app.uid, paquete, acceso)
-                    estadoSinActividad(declarado, concedido)
-                }
-                Capacidad.SMS, Capacidad.UBICACION, Capacidad.MICROFONO, Capacidad.CAMARA, Capacidad.LLAMADAS,
-                Capacidad.CONTACTOS,
-                -> {
-                    val permisos = PERMISOS.getValue(capacidad)
-                    val declarado = valor(permisos.any { it in pedidos })
-                    val concedido =
-                        if (declarado is Lectura.Ausente && !comparteUsuario) declarado
-                        else leerLectura { valor(permisos.any(::tiene)) }
-                    estadoSinActividad(declarado, concedido)
+    ): Map<Capacidad, EstadoCapacidad> = Capacidad.entries.associateWith { capacidad ->
+        when (capacidad) {
+            Capacidad.ACCESIBILIDAD -> estadoPorLista(
+                paquete,
+                servicios.contiene(permission.BIND_ACCESSIBILITY_SERVICE),
+                estado.accesibilidadAutorizada,
+                estado.accesibilidadEnMarcha,
+            )
+            Capacidad.NOTIFICACIONES -> estadoPorLista(
+                paquete,
+                servicios.contiene(permission.BIND_NOTIFICATION_LISTENER_SERVICE),
+                estado.notificaciones,
+            )
+            Capacidad.ADMINISTRADOR -> estadoPorLista(
+                paquete,
+                receptores.contiene(permission.BIND_DEVICE_ADMIN),
+                estado.administradores,
+            )
+            Capacidad.VPN -> estadoSiPide(servicios.contiene(permission.BIND_VPN_SERVICE)) {
+                Lectura.NoComprobable(Motivo.RESTRINGIDO_POR_SISTEMA)
+            }
+            Capacidad.SUPERPOSICION, Capacidad.INSTALAR_APPS, Capacidad.USO_DE_APPS -> {
+                val acceso = ACCESOS_ESPECIALES.getValue(capacidad)
+                estadoSiPide(pedidos.contiene(acceso.permiso)) { accesoEspecial(uid, paquete, acceso) }
+            }
+            Capacidad.SMS, Capacidad.UBICACION, Capacidad.MICROFONO, Capacidad.CAMARA, Capacidad.LLAMADAS,
+            Capacidad.CONTACTOS,
+            -> {
+                val permisos = PERMISOS.getValue(capacidad)
+                estadoSiPide(pedidos.leerDe { valor(permisos.any(it::contains)) }) {
+                    leerLectura { valor(permisos.any { tiene(paquete, it) }) }
                 }
             }
         }
     }
 
+    /** Lo que no se pide no se puede tener. */
+    private inline fun estadoSiPide(declarado: Valor, concedido: () -> Valor): EstadoCapacidad =
+        estadoSinActividad(declarado, if (declarado is Lectura.Ausente) declarado else concedido())
+
+    private fun tiene(paquete: String, permiso: String) =
+        paquetes.checkPermission(permiso, paquete) == PackageManager.PERMISSION_GRANTED
+
     /** Hasta Android 10, consultar las operaciones de otra app exige un permiso reservado al sistema. */
-    private fun accesoEspecial(uid: Int, paquete: String, acceso: AccesoEspecial): Valor {
+    private fun accesoEspecial(uid: Lectura<Int>, paquete: String, acceso: AccesoEspecial): Valor {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return Lectura.NoComprobable(Motivo.VERSION_ANDROID)
-        return leerLectura {
+        return uid.leerDe {
             @Suppress("DEPRECATION")
-            when (operaciones.unsafeCheckOpNoThrow(acceso.operacion, uid, paquete)) {
+            when (operaciones.unsafeCheckOpNoThrow(acceso.operacion, it, paquete)) {
                 AppOpsManager.MODE_ALLOWED, AppOpsManager.MODE_FOREGROUND -> valor(true)
-                AppOpsManager.MODE_DEFAULT ->
-                    valor(paquetes.checkPermission(acceso.permiso, paquete) == PackageManager.PERMISSION_GRANTED)
+                AppOpsManager.MODE_DEFAULT -> valor(tiene(paquete, acceso.permiso))
                 else -> Lectura.Ausente
             }
         }
@@ -220,41 +230,56 @@ internal class LectorDeApp(
     // --- Rasgos ---
 
     private fun rasgos(
-        info: PackageInfo,
-        app: ApplicationInfo,
+        paquete: String,
+        app: Lectura<ApplicationInfo>,
+        pedidos: Lectura<Set<String>>,
         servicios: Lectura<Set<String>>,
         origen: Origen,
-    ): Map<Rasgo, Valor> {
-        val paquete = info.packageName
-        val pedidos = info.requestedPermissions.orEmpty().toSet()
-        return Rasgo.entries.associateWith { rasgo ->
-            when (rasgo) {
-                Rasgo.SIN_ICONO_VISIBLE -> when (val apps = estado.conIcono) {
-                    is Lectura.Presente -> valor(paquete !in apps.valor)
-                    Lectura.Ausente -> Lectura.NoComprobable(Motivo.ERROR_LECTURA)
-                    is Lectura.NoComprobable -> apps
-                }
-                Rasgo.APP_DEL_SISTEMA -> valor(esDelSistema(app))
-                Rasgo.GESTIONADA_POR_MDM -> gestionadaPorMdm(paquete, estado.administradoras, origen.iniciador)
-                Rasgo.EMULA_TARJETA_NFC -> servicios.contiene(permission.BIND_NFC_SERVICE)
-                Rasgo.ARRANQUE_AUTOMATICO -> valor(permission.RECEIVE_BOOT_COMPLETED in pedidos)
-                Rasgo.EXENTA_DE_BATERIA -> leerLectura { valor(energia.isIgnoringBatteryOptimizations(paquete)) }
-                Rasgo.SERVICIO_EN_PRIMER_PLANO -> when {
-                    PERMISO_PRIMER_PLANO in pedidos -> valor(true)
-                    // Las apps para versiones anteriores a Android 9 no necesitan declararlo.
-                    app.targetSdkVersion < Build.VERSION_CODES.P -> Lectura.NoComprobable(Motivo.VERSION_ANDROID)
-                    else -> Lectura.Ausente
-                }
-                Rasgo.INICIADOR_DEL_SISTEMA -> origen.iniciadorDelSistema
+    ): Map<Rasgo, Valor> = Rasgo.entries.associateWith { rasgo ->
+        when (rasgo) {
+            Rasgo.SIN_ICONO_VISIBLE -> sinIcono(paquete)
+            Rasgo.APP_DEL_SISTEMA -> app.leerDe { valor(esDelSistema(it)) }
+            Rasgo.GESTIONADA_POR_MDM -> gestionadaPorMdm(estado.administradoras)
+            Rasgo.EMULA_TARJETA_NFC -> servicios.contiene(permission.BIND_NFC_SERVICE)
+            Rasgo.ARRANQUE_AUTOMATICO -> pedidos.contiene(permission.RECEIVE_BOOT_COMPLETED)
+            Rasgo.EXENTA_DE_BATERIA -> leerLectura { valor(energia.isIgnoringBatteryOptimizations(paquete)) }
+            Rasgo.SERVICIO_EN_PRIMER_PLANO -> {
+                val declarado = pedidos.contiene(PERMISO_PRIMER_PLANO)
+                // Las apps para versiones anteriores a Android 9 no necesitan declararlo.
+                val obligado = app is Lectura.Presente && app.valor.targetSdkVersion >= Build.VERSION_CODES.P
+                if (declarado is Lectura.Ausente && !obligado) Lectura.NoComprobable(Motivo.VERSION_ANDROID) else declarado
             }
+            Rasgo.INICIADOR_DEL_SISTEMA -> origen.iniciadorDelSistema
         }
     }
 
-    private fun Lectura<Set<String>>.contiene(permiso: String): Valor = when (this) {
-        is Lectura.Presente -> valor(permiso in this.valor)
+    /** La lista global puede llegar cortada, así que la falta de icono se confirma preguntando por la app. */
+    @SuppressLint("QueryPermissionsNeeded")
+    private fun sinIcono(paquete: String): Valor {
+        val apps = estado.conIcono
+        if (apps is Lectura.Presente && paquete in apps.valor) return Lectura.Ausente
+        val inicio = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(paquete)
+        return leerLectura { valor(paquetes.queryIntentActivities(inicio, 0).isEmpty()) }
+    }
+
+    // --- Lecturas que parten de otra ---
+
+    private inline fun <T, R> Lectura<T>.leerDe(lectura: (T) -> Lectura<R>): Lectura<R> = when (this) {
+        is Lectura.Presente -> leerLectura { lectura(this.valor) }
         Lectura.Ausente -> Lectura.Ausente
         is Lectura.NoComprobable -> this
     }
+
+    /** Para datos que toda app tiene: si no está, no se pudo comprobar. */
+    private inline fun <T, R : Any> Lectura<T>.dato(lectura: (T) -> R?): Lectura<R> = when (this) {
+        is Lectura.Presente -> leerLectura {
+            lectura(this.valor)?.let { Lectura.Presente(it) } ?: Lectura.NoComprobable(Motivo.ERROR_LECTURA)
+        }
+        Lectura.Ausente -> Lectura.NoComprobable(Motivo.ERROR_LECTURA)
+        is Lectura.NoComprobable -> this
+    }
+
+    private fun Lectura<Set<String>>.contiene(permiso: String): Valor = leerDe { valor(permiso in it) }
 
     private companion object {
         /** Existe desde Android 9. En versiones anteriores una app ya puede declararlo. */

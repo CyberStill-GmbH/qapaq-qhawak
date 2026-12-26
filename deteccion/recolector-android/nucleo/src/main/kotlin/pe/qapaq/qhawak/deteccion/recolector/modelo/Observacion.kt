@@ -72,9 +72,12 @@ public data class ObservacionDispositivo(
     val senales: Map<SenalDispositivo, Valor>,
 )
 
-private val PAQUETE = Regex("android|[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
+private val PAQUETE = Regex("[0-9_.]*[A-Za-z][A-Za-z0-9_.]*")
 
-/** El motor rechaza una observación entera si lleva un nombre de paquete que Android no admitiría. */
+/**
+ * Admite todo nombre que Android pueda instalar, aunque sea raro, como `a..b`. Con otro, el motor rechazaría la
+ * observación entera.
+ */
 public fun esPaquete(texto: String): Boolean = texto.length <= 255 && PAQUETE.matches(texto)
 
 private const val ETIQUETA_MAXIMA = 200
