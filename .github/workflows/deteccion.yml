@@ -13,8 +13,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: deteccion-${{ github.ref }}
-  cancel-in-progress: ${{ !contains(github.event.head_commit.message, '[fuzzing largo]') }}
+  # El fuzzing largo va aparte: así un push posterior no lo corta.
+  group: deteccion-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[fuzzing largo]') && 'largo' || 'corto' }}
+  cancel-in-progress: true
 defaults:
   run:
     shell: bash

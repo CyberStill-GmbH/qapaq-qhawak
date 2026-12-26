@@ -119,8 +119,8 @@ fi
 espera opciones_desarrollador "$(senal dispositivo dispositivo.opciones_desarrollador)" $usb
 indicios=$(adb shell 'getprop ro.build.tags; ls /system/bin/su /system/xbin/su 2> /dev/null; true')
 if [[ $indicios == *test-keys* || $indicios == */su* ]]; then root=presente; else root=$restringido; fi
-# La consola ve más que una app: desde Android 13 el «su» del emulador no es visible para el recolector.
-if ((api >= 33)); then root=$restringido; fi
+# La consola ve más que una app: desde Android 12 el «su» del emulador no es visible para el recolector.
+if ((api >= 31)); then root=$restringido; fi
 espera root "$(senal dispositivo dispositivo.indicios_root)" "$root"
 exportadas=$(medida exportadas)
 espera 'líneas exportadas' "$(wc -l < "$medicion")" $((exportadas + 2))
@@ -303,28 +303,49 @@ adb shell am instrument -w pe.qapaq.qhawak.deteccion.recolector.android.test/and
 espera 'pruebas de la línea base' "$(grep -c '^OK (1 test)' "$resultados/linea-base.txt")" 1
 
 echo '== Etiquetas enormes'
-adb install -t -r "$apks/hostil-etiqueta-larga.apk"
-exportar
-espera 'larga: etiqueta recortada' "$(dato pe.qapaq.larga etiqueta | wc -m)" 210
-adb uninstall pe.qapaq.larga
-adb install -t -r "$apks/hostil-etiqueta.apk"
-rm -f "$medicion"
-exportar || true
-cat "$resultados/salida.txt"
-if [[ -s $medicion ]]; then
-    espera 'etiqueta: no se pudo leer' "$(dato pe.qapaq.etiqueta etiqueta)" no_comprobable:error_lectura
-    espera 'etiqueta: las demás se leen' "$(dato $app etiqueta)" 'presente:Sintética «ñ»'
+if hostil hostil-etiqueta-larga pe.qapaq.larga 35; then
+    espera 'larga: etiqueta recortada' "$(dato pe.qapaq.larga etiqueta | wc -m)" 210
+    adb uninstall pe.qapaq.larga
+fi
+instalada=no
+if ((api >= 35)); then
+    echo 'nota   Android rechaza ya la anterior, que es más corta'
+elif adb install -t -r "$apks/hostil-etiqueta.apk"; then
+    instalada=si
 else
-    # Si cerró el proceso, no queda nada a medias, y la repetición sin etiquetas tiene que terminar.
-    echo 'nota   la etiqueta cerró el proceso'
+    echo 'nota   el propio Android se cerró al instalarla; se espera a que vuelva'
+    adb wait-for-device
+    for _ in $(seq 60); do
+        if adb shell pm path $app > /dev/null 2>&1 && [[ $(adb shell getprop sys.boot_completed) == 1 ]]; then break; fi
+        sleep 5
+    done
+    sleep 20
+    if adb shell pm path pe.qapaq.etiqueta > /dev/null 2>&1; then instalada=si; fi
+fi
+if [[ $instalada == si ]]; then
+    rm -f "$medicion"
+    exportar || true
+    cat "$resultados/salida.txt"
+    if [[ -s $medicion ]]; then
+        # Según la memoria del dispositivo cabe o no. Nunca llega entera.
+        leida=$(dato pe.qapaq.etiqueta etiqueta)
+        if [[ $leida != no_comprobable:error_lectura ]]; then leida=$(wc -m <<< "$leida"); fi
+        espera 'etiqueta: recortada o sin leer' "$leida" no_comprobable:error_lectura 210
+        espera 'etiqueta: las demás se leen' "$(dato $app etiqueta)" 'presente:Sintética «ñ»'
+    else
+        # Si cerró el proceso, no queda nada a medias, y la repetición sin etiquetas tiene que terminar.
+        echo 'nota   la etiqueta cerró el proceso'
+    fi
 fi
 exportar -e etiquetas no
-espera 'sin etiquetas: termina y ve todas' "$(medida apps)" "$(($(adb shell pm list packages | wc -l)))"
-espera 'sin etiquetas: ninguna se lee' "$(dato pe.qapaq.etiqueta etiqueta) $(dato $app etiqueta)" \
-    'no_comprobable:error_lectura no_comprobable:error_lectura'
-espera 'sin etiquetas: el resto de la app sí' "$(dato pe.qapaq.etiqueta version_codigo)" presente:1
+espera 'sin etiquetas: termina y ve todas' "$(medida apps)" "$(adb shell pm list packages | wc -l)"
+espera 'sin etiquetas: ninguna se lee' "$(dato $app etiqueta)" no_comprobable:error_lectura
+espera 'sin etiquetas: el resto de la app sí' "$(dato $app version_codigo)" presente:7
+if [[ $instalada == si ]]; then
+    espera 'sin etiquetas: la enorme también se lee' "$(dato pe.qapaq.etiqueta version_codigo)" presente:1
+    adb uninstall pe.qapaq.etiqueta
+fi
 cp "$medicion" "$resultados/medicion-sin-etiquetas.jsonl"
-adb uninstall pe.qapaq.etiqueta
 
 echo "$fallos fallos en API $api"
 ((fallos == 0))

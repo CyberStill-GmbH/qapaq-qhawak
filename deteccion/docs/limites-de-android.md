@@ -58,7 +58,7 @@ Se prueba en emulador con la imagen `android-37.0`, **con la interfaz del sistem
 | Depuración inalámbrica | Clave interna, desde API 30. Se aplica la misma cautela desde Android 17 | Emulador |
 | Bloqueo de pantalla | | Emulador, sin PIN |
 | VPN en la red activa | Necesita `ACCESS_NETWORK_STATE`. Sin él, `permiso_faltante` | Emulador, sin VPN |
-| Root | Solo indicios. **Nunca responde «ausente»**, porque el root actual se oculta. Desde Android 13 no ve ni el `su` del propio emulador | Emulador |
+| Root | Solo indicios. **Nunca responde «ausente»**, porque el root actual se oculta. Desde Android 12 no ve ni el `su` del propio emulador | Emulador |
 
 ## Lo que no se ve
 
