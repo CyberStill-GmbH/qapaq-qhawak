@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="titulo_accesos">Apps y accesos</string>
+    <string name="provisional_accesos">Pantalla provisional. El diseño P07 llega en una fase posterior.</string>
+</resources>

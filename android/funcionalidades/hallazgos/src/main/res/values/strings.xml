@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="titulo_hallazgos">Hallazgos</string>
+    <string name="provisional_hallazgos">Pantalla provisional. El diseño P06 llega en la fase siguiente.</string>
+</resources>
