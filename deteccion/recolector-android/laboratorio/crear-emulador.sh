@@ -40,31 +40,40 @@ if ! timeout 180 adb wait-for-device; then
 fi
 esperar
 
-if [[ $imagen == *android-37* ]]; then
-    # En esta imagen, la barra de navegación hace caer en bucle el sistema gráfico, y con él Android entero. Se apaga la
-    # interfaz del sistema, que el recolector no usa.
-    # Mientras se cae, cualquier orden puede fallar: se repite hasta comprobar que quedó apagada.
-    apagada() { [[ $(adb shell pm list packages -d com.android.systemui 2> /dev/null | tr -d '\r') == *com.android.systemui* ]]; }
-    for _ in $(seq 60); do
-        if [[ $(adb shell id -u 2> /dev/null | tr -d '\r') != 0 ]]; then
-            adb root || true
-        else
-            adb shell pm disable --user 0 com.android.systemui || true
-            if apagada; then break; fi
-        fi
-        sleep 2
-        timeout 60 adb wait-for-device || true
-    done
-    sleep 15 # Para que Android guarde el cambio antes de reiniciarse.
-    adb shell 'stop; sleep 3; setprop sys.boot_completed 0; start' || true
-    sleep 20
-    esperar
-    apagada
+estable() { # 45 segundos sin que se caiga el sistema gráfico, que arrastra a Android entero
+    local caidas
     adb logcat -b crash -c || true
+    sleep 45
+    caidas=$(adb logcat -b crash -d) || return 1
+    [[ $caidas != *'Cmdline: /system/bin/surfaceflinger'* ]] && esperar
+}
+apagada() {
+    [[ $(adb shell pm list packages -d com.android.systemui 2> /dev/null | tr -d '\r') == *com.android.systemui* ]]
+}
+
+if [[ $imagen != *android-37* ]]; then
+    estable
+    exit
 fi
-sleep 45
-caidas=$(adb logcat -b crash -d)
-if [[ $caidas == *'Cmdline: /system/bin/surfaceflinger'* ]]; then
-    echo 'El sistema gráfico del emulador se cae y nada de lo que siga valdría'
-    exit 1
-fi
+
+# En esta imagen, la barra de navegación hace caer en bucle el sistema gráfico. Se apaga la interfaz del sistema, que el
+# recolector no usa. Mientras se cae, cualquier orden puede fallar: se repite hasta comprobar que quedó estable.
+for ronda in $(seq 10); do
+    echo "Ronda $ronda"
+    timeout 60 adb wait-for-device || true
+    if [[ $(adb shell id -u 2> /dev/null | tr -d '\r') != 0 ]]; then
+        adb root || true
+        sleep 5
+        timeout 60 adb wait-for-device || true
+    fi
+    for _ in $(seq 20); do
+        if apagada; then break; fi
+        adb shell pm disable --user 0 com.android.systemui || true
+        sleep 1
+    done
+    if estable && apagada; then
+        echo 'Android 17 estable'
+        exit 0
+    fi
+done
+exit 1
