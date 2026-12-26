@@ -3,7 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p corpus/{observaciones,linea_base,paquete_reglas,reglas_yaml,indicadores,indicadores_yaml}
-cp ../../contratos/v1/ejemplos/*/*.json corpus/observaciones/
+for ejemplo in ../../contratos/v1/ejemplos/*/*.json; do
+  # Hay nombres repetidos entre carpetas.
+  cp "$ejemplo" "corpus/observaciones/$(basename "$(dirname "$ejemplo")")-$(basename "$ejemplo")"
+done
 cp ../crates/reglas/tests/datos/*.yaml corpus/reglas_yaml/
 cp ../crates/firmas/tests/datos/stalkerware-indicators/ioc.yaml corpus/indicadores_yaml/
 {
