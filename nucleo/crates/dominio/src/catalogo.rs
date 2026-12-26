@@ -1,4 +1,9 @@
-/// Devuelve la marca del catálogo para un identificador de paquete exacto.
+/// Control remoto del catálogo local.
+pub const MARCA_CONTROL_REMOTO: u8 = 1;
+/// Accesibilidad conocida del catálogo local.
+pub const MARCA_ACCESIBILIDAD_CONOCIDA: u8 = 2;
+
+/// Coincidencia exacta de identificador. No autentica la firma.
 pub fn clasificar(paquete: &[u8]) -> u8 {
     match paquete {
         b"com.anydesk.anydeskandroid"
@@ -7,48 +12,17 @@ pub fn clasificar(paquete: &[u8]) -> u8 {
         | b"com.teamviewer.host.market"
         | b"com.sand.airdroid"
         | b"com.sand.airdroidbiz"
-        | b"com.carriez.flutter_hbb" => 1,
+        | b"com.carriez.flutter_hbb" => MARCA_CONTROL_REMOTO,
         b"com.google.android.marvin.talkback"
         | b"com.google.android.accessibility.switchaccess"
-        | b"com.google.android.apps.accessibility.voiceaccess" => 2,
+        | b"com.google.android.apps.accessibility.voiceaccess" => MARCA_ACCESIBILIDAD_CONOCIDA,
         _ => 0,
     }
 }
 
-/// Procesa el lote JNI. Kotlin separa los identificadores con un byte cero.
-#[cfg(any(target_os = "android", test))]
-fn clasificar_lote(entrada: &[u8]) -> Vec<u8> {
+/// Procesa un lote delimitado por bytes cero. Conserva el contrato JNI temporal.
+pub fn clasificar_lote(entrada: &[u8]) -> Vec<u8> {
     entrada.split(|&byte| byte == 0).map(clasificar).collect()
-}
-
-#[cfg(target_os = "android")]
-mod android {
-    use jni::objects::{JByteArray, JObject};
-    use jni::sys::jbyteArray;
-    use jni::JNIEnv;
-    use std::ptr;
-
-    #[no_mangle]
-    pub extern "system" fn Java_pe_qapaq_qhawak_Motor_procesar(
-        mut env: JNIEnv,
-        _motor: JObject,
-        entrada: JByteArray,
-    ) -> jbyteArray {
-        let resultado = env.convert_byte_array(&entrada).and_then(|bytes| {
-            let marcas = super::clasificar_lote(&bytes);
-            env.byte_array_from_slice(&marcas)
-        });
-        match resultado {
-            Ok(array) => array.into_raw(),
-            Err(_) => {
-                if matches!(env.exception_check(), Ok(false)) {
-                    let _ =
-                        env.throw_new("java/lang/IllegalStateException", "Error al leer el lote");
-                }
-                ptr::null_mut()
-            }
-        }
-    }
 }
 
 #[cfg(test)]

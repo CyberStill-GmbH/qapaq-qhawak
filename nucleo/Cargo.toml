@@ -1,15 +1,17 @@
-[package]
-name = "qhawak"
+[workspace]
+resolver = "2"
+members = [
+    "crates/dominio",
+    "crates/aplicacion",
+    "crates/puente-ffi",
+]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2021"
 publish = false
 
-[lib]
-crate-type = ["cdylib", "rlib"]
-
-[target.'cfg(target_os = "android")'.dependencies]
-jni = "=0.21.1"
-
-[[bench]]
-name = "inventario"
-harness = false
+[profile.release]
+panic = "unwind"
+lto = true
+codegen-units = 1

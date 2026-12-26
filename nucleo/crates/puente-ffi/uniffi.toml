@@ -1,0 +1,6 @@
+[bindings.kotlin]
+package_name = "uniffi.qhawak"
+cdylib_name = "qhawak"
+android = true
+disable_java_cleaner = true
+generate_immutable_records = true

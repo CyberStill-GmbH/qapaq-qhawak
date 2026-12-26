@@ -11,7 +11,7 @@ fn main() {
     let inicio = Instant::now();
     for _ in 0..10000 {
         for paquete in &paquetes {
-            black_box(qhawak::clasificar(black_box(paquete.as_bytes())));
+            black_box(dominio::clasificar(black_box(paquete.as_bytes())));
         }
     }
     println!("10 millones de clasificaciones en {:?}", inicio.elapsed());
