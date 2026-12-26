@@ -225,7 +225,8 @@ if adb install -t -r "$apks/hostil-biblioteca.apk"; then
     cp "$medicion" "$resultados/medicion-biblioteca.jsonl"
     adb shell dumpsys package "$nombre" > "$resultados/biblioteca.txt"
     # Si Android no la describe, su versión no se puede leer: solo así se prueba lo que interesa.
-    echo "nota   version_codigo = $(dato "$nombre" version_codigo)"
+    if ((api >= 33)); then ficha=no_comprobable:error_lectura; else ficha=presente:1; fi
+    espera 'biblioteca: ficha' "$(dato "$nombre" version_codigo)" $ficha
     espera 'biblioteca: no desaparece' "$(jq -r 'select(.paquete // "" | startswith("pe.qapaq.biblioteca")) | .paquete' "$medicion")" "$nombre"
     adb shell settings delete secure enabled_accessibility_services
     sleep 3
