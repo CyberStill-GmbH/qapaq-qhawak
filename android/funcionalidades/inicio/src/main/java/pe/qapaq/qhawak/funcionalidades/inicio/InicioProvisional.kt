@@ -27,7 +27,6 @@ data class InicioEstado(
     val cargando: Boolean = false,
     val error: String? = null,
     val resumen: ResumenPuente? = null,
-    val sesionDesarrollo: Boolean = false,
 )
 
 @Composable
@@ -43,9 +42,7 @@ fun InicioProvisionalPantalla(
         Text(stringResource(R.string.marca_qhawak), color = ColorQhawak.textoPrincipal)
         Text(stringResource(R.string.marca_subtitulo), color = ColorQhawak.textoSecundario)
         LogoFinancieraDecorativo(Modifier.height(MedidaQhawak.logoFinancieraAlto))
-        if (estado.sesionDesarrollo) {
-            Text(stringResource(R.string.sesion_desarrollo), color = ColorQhawak.advertencia)
-        }
+        AvisoDesarrollo()
         when {
             estado.cargando -> EstadoCargando(stringResource(R.string.revisando))
             estado.error != null -> EstadoError(estado.error, stringResource(R.string.reintentar), alRevisar)

@@ -9,7 +9,6 @@ import pe.qapaq.qhawak.funcionalidades.inicio.InicioViewModel
 class InicioFactory(
     private val recolector: RecolectorObservacion,
     private val revision: RepositorioRevisionLocal,
-    private val sesionDesarrollo: Boolean,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -17,7 +16,6 @@ class InicioFactory(
             recolectar = { recolector.recolectar(System.currentTimeMillis()) },
             guardar = { resumen, hallazgos -> revision.guardar(resumen, hallazgos) },
             leerGuardado = { revision.leer().resumen },
-            sesionDesarrollo = sesionDesarrollo,
         ) as T
     }
 }

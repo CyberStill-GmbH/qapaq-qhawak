@@ -20,7 +20,7 @@ pub fn clasificar(paquete: &[u8]) -> u8 {
     }
 }
 
-/// Procesa un lote delimitado por bytes cero. Conserva el contrato JNI temporal.
+/// Procesa un lote delimitado por bytes cero. No cruza JNI: UniFFI clasifica paquete a paquete.
 pub fn clasificar_lote(entrada: &[u8]) -> Vec<u8> {
     entrada.split(|&byte| byte == 0).map(clasificar).collect()
 }

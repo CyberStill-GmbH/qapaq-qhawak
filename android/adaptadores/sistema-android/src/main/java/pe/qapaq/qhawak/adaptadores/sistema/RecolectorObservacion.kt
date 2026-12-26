@@ -10,7 +10,9 @@ import android.os.Build
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 import pe.qapaq.qhawak.core.puente.AdminPuente
 import pe.qapaq.qhawak.core.puente.AppPuente
 import pe.qapaq.qhawak.core.puente.LecturaPuente
@@ -23,6 +25,7 @@ class RecolectorObservacion(context: Context) {
     private val pm = contexto.packageManager
 
     suspend fun recolectar(ahoraEpochMs: Long): ObservacionPuente = withContext(Dispatchers.IO) {
+        coroutineContext.ensureActive()
         recolectarEnHilo(ahoraEpochMs)
     }
 

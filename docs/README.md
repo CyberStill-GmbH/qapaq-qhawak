@@ -47,7 +47,7 @@ Todavía no hay fichas `docs/diseno/pantallas/PNN-nombre.md`, ni `accesibilidad.
 | [ADR 0002](adr/0002-motor.md) | Clasificador JNI anterior; el ADR 0010 lo sustituye en el puente. |
 | [Fuentes de Android](fuentes-android.md) | Qué puede observar la app por versión. |
 | [Motor](motor.md) | Compilación de `libqhawak.so`. |
-| [Pruebas](pruebas.md) | Plan de verificación de la fase 2. |
+| [Pruebas](pruebas.md) | Plan de verificación de la fase 2 y equivalencia con `main`. |
 
 ## Qué hay en el código de la fase 2
 

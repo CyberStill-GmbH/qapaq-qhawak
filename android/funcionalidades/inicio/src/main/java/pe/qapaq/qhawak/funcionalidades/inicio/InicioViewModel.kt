@@ -15,9 +15,8 @@ class InicioViewModel(
     private val recolectar: suspend () -> ObservacionPuente,
     private val guardar: suspend (ResumenPuente, List<HallazgoPuente>) -> Unit,
     private val leerGuardado: suspend () -> ResumenPuente?,
-    sesionDesarrollo: Boolean,
 ) : ViewModel() {
-    private val _estado = MutableStateFlow(InicioEstado(sesionDesarrollo = sesionDesarrollo))
+    private val _estado = MutableStateFlow(InicioEstado())
     val estado: StateFlow<InicioEstado> = _estado
     private var enCurso = false
 

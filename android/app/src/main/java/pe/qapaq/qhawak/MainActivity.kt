@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
                     NavHost(nav, startDestination = Rutas.INICIO, Modifier.padding(relleno)) {
                         composable(Rutas.INICIO) {
                             val vm: InicioViewModel = viewModel(
-                                factory = InicioFactory(recolector, revision, BuildConfig.DEBUG && BuildConfig.FLAVOR == "gestionada"),
+                                factory = InicioFactory(recolector, revision),
                             )
                             val estado by vm.estado.collectAsState()
                             InicioProvisionalPantalla(estado, vm::revisar)

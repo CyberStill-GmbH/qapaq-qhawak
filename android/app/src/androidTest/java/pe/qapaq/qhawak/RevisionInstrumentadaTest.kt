@@ -5,24 +5,45 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.provider.Settings
+import android.view.View
 import android.view.WindowManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import pe.qapaq.qhawak.adaptadores.sistema.RecolectorObservacion
 import pe.qapaq.qhawak.adaptadores.sistema.resolverAjustes
 import pe.qapaq.qhawak.core.puente.PuenteNucleo
-import kotlinx.coroutines.runBlocking
 
 @RunWith(AndroidJUnit4::class)
 class RevisionInstrumentadaTest {
     @Test
+    fun unaRevisionCanceladaLiberaElHiloDeConsulta() = runBlocking {
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        val trabajo = async(start = CoroutineStart.LAZY) {
+            RecolectorObservacion(contexto).recolectar(System.currentTimeMillis())
+        }
+        trabajo.cancel()
+        try {
+            trabajo.await()
+            fail("La revisión cancelada no debe devolver un perfil")
+        } catch (_: CancellationException) {
+        }
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
     fun dirigeLaNavegacionSoloAComponentesExplicitosDeAjustes() {
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
         val pm = contexto.packageManager
@@ -40,7 +61,31 @@ class RevisionInstrumentadaTest {
         resolverAjustes(pm, detalles)?.let { directo ->
             assertNotNull(directo.component)
             assertEquals(uri, directo.data)
+            val principal = Intent(Settings.ACTION_SETTINGS).setPackage(requireNotNull(directo.component).packageName)
+            assertNotNull(resolverAjustes(pm, principal))
         }
+    }
+
+    @Test
+    fun conservaLasLetrasOriginalesYQuitaLosControlesDeDireccion() = runBlocking {
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        val controles = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+        val observacion = RecolectorObservacion(contexto).recolectar(System.currentTimeMillis()).let { base ->
+            val propia = base.apps.first { it.paquete == contexto.packageName }
+            base.copy(
+                apps = base.apps + propia.copy(
+                    paquete = "pe.qapaq.prueba",
+                    etiqueta = "Árbol ${controles}العربية\nOtro título",
+                    sistema = false,
+                    instalador = null,
+                ),
+            )
+        }
+        PuenteNucleo.ejecutarRevision(observacion)
+        val hallazgos = PuenteNucleo.listarHallazgos()
+        val origen = hallazgos.single { it.id == "origen:pe.qapaq.prueba" }
+        assertEquals("Árbol العربية", origen.titulo)
+        assertFalse(origen.titulo.contains('\n'))
     }
 
     @Test
@@ -68,21 +113,44 @@ class RevisionInstrumentadaTest {
     fun abreDesdeElLanzadorYPresentaLaMarca() {
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
         val inicio = requireNotNull(contexto.packageManager.getLaunchIntentForPackage(contexto.packageName))
+        assertEquals(Intent.ACTION_MAIN, inicio.action)
         ActivityScenario.launch<MainActivity>(inicio).use { escenario ->
             escenario.onActivity { actividad ->
-                assertTrue(actividad.findViewById<android.view.View>(android.R.id.content).isShown)
+                val textos = ArrayList<View>()
+                actividad.window.decorView.findViewsWithText(textos, "Qapaq Qhawak", View.FIND_VIEWS_WITH_TEXT)
+                assertTrue("La cabecera debe ser visible al abrir la actividad", textos.any { it.isShown })
             }
         }
     }
 
     @Test
-    fun recolectaElPerfilYElNucleoDevuelveResumen() {
+    fun recolectaElPerfilYElNucleoDevuelveResumen() = runBlocking {
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
-        val observacion = runBlocking { RecolectorObservacion(contexto).recolectar(System.currentTimeMillis()) }
+        val observacion = RecolectorObservacion(contexto).recolectar(System.currentTimeMillis())
         assertTrue(observacion.apps.any { it.paquete == contexto.packageName })
-        val resumen = runBlocking { PuenteNucleo.ejecutarRevision(observacion) }
-        val otra = runBlocking { PuenteNucleo.obtenerResumen() }
-        assertEquals(resumen, otra)
+        assertEquals(contexto.packageName, observacion.paquetePropio)
         assertTrue(observacion.certificadoPropioSha256.length == 64)
+        assertFalse(observacion.apps.any { it.paquete == "pe.qapaq.prueba" })
+        val resumen = PuenteNucleo.ejecutarRevision(observacion)
+        val otra = PuenteNucleo.obtenerResumen()
+        assertEquals(resumen, otra)
+        val hallazgos = PuenteNucleo.listarHallazgos()
+        assertTrue(hallazgos.any { it.id == "depuracion-usb" })
+        assertTrue(hallazgos.any { it.id.startsWith("accesibilidad") })
+        assertTrue(hallazgos.any { it.id.startsWith("admin") })
+        assertTrue(hallazgos.any { it.id.startsWith("remoto") })
+        assertTrue(hallazgos.any { it.id.startsWith("origen") })
+    }
+
+    @Test
+    fun cargaUniffiYConservaLasMarcasDelCatalogo() = runBlocking {
+        val marcas = listOf(
+            "com.sand.airdroid",
+            "com.google.android.marvin.talkback",
+            "com.sand.airdroid.auxiliar",
+            "pe.qapaq.qhawak",
+            "com.sand.airdroid",
+        ).map { PuenteNucleo.clasificar(it).toInt() }
+        assertEquals(listOf(1, 2, 0, 0, 1), marcas)
     }
 }
