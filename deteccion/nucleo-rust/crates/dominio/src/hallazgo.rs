@@ -43,10 +43,10 @@ enumeracion! {
     /// Primer paso recomendado.
     Guia {
         RevisarEnAjustes => "revisar_en_ajustes", "Comprobar en Ajustes si se reconoce y se autorizó";
-        PedirAyudaAntesDeDesinstalar => "pedir_ayuda_antes_de_desinstalar", "Pedir ayuda desde otro teléfono antes de desinstalar: hacerlo puede alertar a quien la instaló";
-        ConfirmarSiLaReconoces => "confirmar_si_la_reconoces", "Confirmar si la reconoces. Si no la instalaste, pedir ayuda desde otro teléfono antes de desinstalar";
+        PedirAyudaAntesDeDesinstalar => "pedir_ayuda_antes_de_desinstalar", "Pedir ayuda a Seguridad desde otro teléfono antes de desinstalar: hacerlo puede alertar a quien la instaló";
+        ConfirmarSiLaReconoces => "confirmar_si_la_reconoces", "Confirmar si la reconoces. Si no la instalaste, pedir ayuda a Seguridad desde otro teléfono antes de desinstalar";
         CortarConexionYLlamarAlBanco => "cortar_conexion_y_llamar_al_banco", "Cortar la conexión y llamar al banco desde otro teléfono";
-        Prudente => "prudente", "No usar el banco en este teléfono, revisar las cuentas y pedir ayuda desde otro, y no desinstalar todavía";
+        Prudente => "prudente", "No usar el banco en este teléfono, revisar las cuentas y pedir ayuda a Seguridad desde otro teléfono, y no desinstalar todavía";
     }
 }
 

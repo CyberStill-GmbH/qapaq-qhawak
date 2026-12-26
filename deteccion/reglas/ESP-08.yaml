@@ -1,0 +1,34 @@
+id: ESP-08
+version: 1
+estado: activa
+titulo: Usa el nombre de una app conocida, pero su firma es otra
+clasificacion: revisar
+gravedad: media
+confianza: baja
+guia: prudente
+explicacion: >-
+  Esta app usa el mismo nombre de paquete que una app conocida de supervisión o de ubicación, pero su firma no es
+  ninguna de las que conocemos. Puede ser una versión que no tenemos registrada u otra app que usa su nombre. Pide ayuda
+  a Seguridad desde otro teléfono antes de quitarla.
+falsos_positivos:
+  - Una versión legítima cuya firma no publica la fuente.
+  - Una app de código abierto que la persona compiló.
+condicion:
+  senal: identidad.firma_distinta_no_espia
+pruebas:
+  - nombre: control parental conocido con una firma desconocida
+    caso: detecta
+    senales:
+      - { senal: identidad.firma_distinta_no_espia, estado: presente }
+  - nombre: app sin relación con las listas
+    caso: legitimo
+    senales:
+      - { senal: identidad.firma_distinta_no_espia, estado: ausente }
+  - nombre: sin indicadores con los que comparar
+    caso: incompleto
+    senales:
+      - { senal: identidad.firma_distinta_no_espia, estado: no_comprobable }
+escenarios:
+  espia_y_troyano: no_aplica
+  tienda_fabricante: no_aplica
+  supervision_con_accesos: no_aplica

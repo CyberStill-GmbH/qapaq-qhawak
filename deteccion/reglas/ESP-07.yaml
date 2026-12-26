@@ -1,25 +1,32 @@
 id: ESP-07
 version: 1
 estado: activa
-titulo: Su nombre de paquete coincide con el de una app de supervisión o de doble uso
+titulo: Coincide en parte con una app de supervisión o de doble uso
 clasificacion: revisar
 gravedad: media
 confianza: baja
 guia: confirmar_si_la_reconoces
 explicacion: >-
-  Esta app usa el mismo nombre de paquete que una app conocida que permite supervisar el teléfono o compartir la
-  ubicación, pero no se pudo confirmar que sea ella. ¿La reconoces? Si no la instalaste tú, pide ayuda desde otro
-  teléfono antes de quitarla.
+  El nombre de paquete o la firma de esta app coincide con los de una app conocida que permite supervisar el teléfono o
+  compartir la ubicación, pero no se pudo confirmar que sea ella. ¿La reconoces? Si no la instalaste tú, pide ayuda a
+  Seguridad desde otro teléfono antes de quitarla.
 falsos_positivos:
   - Un control parental o un localizador que la persona conoce y acepta.
   - Otra app que eligió el mismo nombre de paquete.
+  - Otra app legítima del mismo autor.
 condicion:
-  senal: identidad.solo_paquete_no_espia
+  alguna:
+    - senal: identidad.solo_paquete_no_espia
+    - senal: identidad.solo_certificado_doble_uso
 pruebas:
   - nombre: control parental cuyo certificado no publica la fuente
     caso: detecta
     senales:
       - { senal: identidad.solo_paquete_no_espia, estado: presente }
+  - nombre: otra app del autor de una de doble uso
+    caso: detecta
+    senales:
+      - { senal: identidad.solo_certificado_doble_uso, estado: presente }
   - nombre: app sin relación con las listas
     caso: legitimo
     senales:

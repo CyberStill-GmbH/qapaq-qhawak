@@ -9,7 +9,7 @@ guia: pedir_ayuda_antes_de_desinstalar
 tecnicas: [T1430, T1636]
 explicacion: >-
   Esta app coincide con una app de espionaje conocida: tiene su mismo paquete y su mismo certificado. No la
-  desinstales todavía, porque hacerlo puede avisar a quien la instaló. Pide ayuda desde otro teléfono.
+  desinstales todavía, porque hacerlo puede avisar a quien la instaló. Pide ayuda a Seguridad desde otro teléfono.
 falsos_positivos:
   - Un error en la lista pública de apps de espionaje.
   - Una app que la persona instaló a sabiendas.

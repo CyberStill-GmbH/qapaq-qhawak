@@ -29,6 +29,10 @@ pub struct Coincidencias {
     pub solo_paquete: Valor,
     /// El paquete es de una app de supervisión o de doble uso, sin identidad confirmada.
     pub solo_paquete_no_espia: Valor,
+    /// Igual, pero su certificado se leyó y no es ninguno de los conocidos.
+    pub firma_distinta_no_espia: Valor,
+    /// El certificado es de una app de doble uso y el paquete no es conocido.
+    pub solo_certificado_doble_uso: Valor,
     /// La instaló una tienda conocida cuya identidad se comprobó.
     pub tienda_verificada: Valor,
 }
@@ -43,6 +47,8 @@ impl Coincidencias {
             solo_certificado: Lectura::NoComprobable(motivo),
             solo_paquete: Lectura::NoComprobable(motivo),
             solo_paquete_no_espia: Lectura::NoComprobable(motivo),
+            firma_distinta_no_espia: Lectura::NoComprobable(motivo),
+            solo_certificado_doble_uso: Lectura::NoComprobable(motivo),
             tienda_verificada: Lectura::NoComprobable(motivo),
         }
     }

@@ -7,8 +7,8 @@ gravedad: media
 confianza: alta
 guia: confirmar_si_la_reconoces
 explicacion: >-
-  Esta app puede compartir tu ubicación o actividad. ¿La reconoces? Si no la instalaste tú, pide ayuda desde otro
-  teléfono antes de quitarla.
+  Esta app puede compartir tu ubicación o actividad. ¿La reconoces? Si no la instalaste tú, pide ayuda a
+  Seguridad desde otro teléfono antes de quitarla.
 falsos_positivos:
   - Un localizador o un antirrobo que la persona instaló para sí misma.
   - Un reenvío o un seguimiento acordado con la familia o con el trabajo.

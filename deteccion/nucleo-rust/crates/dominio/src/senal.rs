@@ -62,6 +62,8 @@ enumeracion! {
         DobleUsoConfirmado => "doble_uso_confirmado", "Su paquete y su certificado son los de una app conocida que puede compartir ubicación o actividad";
         SoloCertificado => "solo_certificado", "Su certificado es el de una app de espionaje conocida";
         SoloPaquete => "solo_paquete", "Su nombre de paquete es el de una app de espionaje conocida";
+        SoloCertificadoDobleUso => "solo_certificado_doble_uso", "Su certificado es el de una app de doble uso conocida, pero su nombre de paquete no";
+        FirmaDistintaNoEspia => "firma_distinta_no_espia", "Usa el nombre de paquete de una app de supervisión o de doble uso conocida, pero su firma no es la conocida";
         SoloPaqueteNoEspia => "solo_paquete_no_espia", "Su nombre de paquete es el de una app de supervisión o de doble uso conocida";
     }
 }

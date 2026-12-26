@@ -1,20 +1,22 @@
 # Revisión de apps de doble uso
 
-**Pendiente de tu visto bueno antes de fusionar.** Revisión del 2026-12-26 de las 106 familias que podían abrir P11: 2 pasan a doble uso, 18 quedan dudosas y 86 siguen como espionaje. Criterio en [0007](decisiones/0007-doble-uso.md).
+**Pendiente de tu visto bueno antes de fusionar.** Revisión del 2026-12-26 de las 106 familias que podían abrir P11: 1 pasa a doble uso, 19 quedan dudosas y 86 siguen como espionaje. Criterio en [0007](decisiones/0007-doble-uso.md).
 
-**Límites.** Nadie instaló las apps: lo dicho sobre avisos viene del fabricante o de su código. No consta que los certificados de la lista sean los de cada autor.
+**Límites.** Nadie instaló las apps: lo dicho sobre avisos viene del fabricante o de su código. Salvo en Traccar, no consta que los certificados de la lista sean los de cada autor.
 
-## Pasan a doble uso
+## Pasa a doble uso
 
-| Familia | Paquete | Uso legítimo | Avisa | Ocultación | Confianza | Fuente |
+| Familia | Paquete | Certificado | Uso legítimo | Avisa | Ocultación | Fuente |
 | --- | --- | --- | --- | --- | --- | --- |
-| Traccar | `org.traccar.client` | Enviar tu posición a tu propio servidor | Icono y notificación al rastrear | Solo en `org.traccar.client.hidden`, que **sigue como espionaje** | Alta en el código oficial. La fuente publica cuatro certificados y no se sabe cuál es el del autor | [Play](https://play.google.com/store/apps/details?id=org.traccar.client), [compilación](https://raw.githubusercontent.com/traccar/traccar-client-android/v6.17/app/build.gradle), [aviso](https://raw.githubusercontent.com/traccar/traccar-client-android/master/app/src/main/java/org/traccar/client/TrackingService.kt) |
-| OneLocator | `mg.locations.track5` | Compartir ubicación con contactos invitados | Notificación permanente con «Stop Tracking» | No consta | Media-alta. Solo hay declaraciones del fabricante | [Play](https://play.google.com/store/apps/details?id=mg.locations.track5), [privacidad](https://locatorprivacy.com/) |
+| Traccar | `org.traccar.client` | `AA752803…`, el de su autor en Google Play | Enviar tu posición a tu propio servidor | Icono y notificación al rastrear | Solo en `org.traccar.client.hidden`, que **sigue como espionaje** | [Play](https://play.google.com/store/apps/details?id=org.traccar.client), [compilación](https://raw.githubusercontent.com/traccar/traccar-client-android/v6.17/app/build.gradle), [certificado](https://reports.exodus-privacy.eu.org/en/reports/624302/), [aviso](https://raw.githubusercontent.com/traccar/traccar-client-android/v6.17/app/src/main/java/org/traccar/client/TrackingService.kt) |
+
+El mismo paquete con cualquiera de los otros tres certificados que publica la fuente **sigue abriendo P11**: no son del autor y pueden ser copias modificadas. Exodus ya no lee la firma desde la versión 9.6, así que falta comprobar en un teléfono que la versión actual conserva ese certificado. Si lo cambió, saldrá ESP-08, no P11.
 
 ## Dudosas: siguen como espionaje
 
 | Familia | Qué falta | A favor | En contra | Fuente |
 | --- | --- | --- | --- | --- |
+| **OneLocator** | Prueba de que no puede ocultarse y de que las versiones antiguas avisaban | Comparte la ubicación con contactos invitados. Su certificado coincide con el de Play | Todo lo que se sabe procede del fabricante | [Privacidad](https://locatorprivacy.com/) |
 | **Bark** | Qué app usa hoy `com.pt.bark`: Play la llama «Bark for Chromebooks» | Control parental. El fabricante dice que los hijos sabrán que está | Lee mensajes por accesibilidad. No consta una notificación permanente. Encaja mejor en supervisión | [Ayuda](https://support.bark.us/en/articles/13461011-will-my-child-know-that-bark-is-installed), [Play](https://play.google.com/store/apps/details?id=com.pt.bark) |
 | **Where's My Droid** | Si la versión de su web usa otro paquete | Encontrar tu teléfono. La de Play no se oculta | La de su web quita el icono y se abre desde una falsa calculadora | [Ocultar icono](https://www.wheresmydroid.com/support-content.html?t=hideicon) |
 | **Cerberus** | Qué paquete lleva la versión disfrazada | Antirrobo. `com.lsdroid.cerberus.persona2` es el más cercano a pasar | Su web ofrece una versión disfrazada de componente del sistema | [Descargas](https://www.cerberusapp.com/downloads/en) |
@@ -37,6 +39,8 @@
 ## WebWatcher y ScreenTime
 
 Siguen separadas. Una [nota de prensa de 2016](https://patch.com/connecticut/westport/awareness-technologies-acquires-screen-time-labs) dice que el fabricante de WebWatcher compró el control de Screen Time Labs. Hoy [su web](https://screentimelabs.com/) remite a Qustodio. Nada de eso prueba que las apps sean la misma.
+
+La fuente también llama `ScreenTime` a WebWatcher, y `Discovenger` a Spynger, otra app de espionaje. `Discovenger` es a su vez una familia de supervisión. Las dos coincidencias están declaradas en `fuente.yaml` y ninguna une las familias.
 
 ## Siguen como espionaje
 

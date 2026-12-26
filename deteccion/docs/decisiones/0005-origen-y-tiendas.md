@@ -18,6 +18,7 @@ El instalador que declara Android puede falsearse: `adb install -i` lo fija a vo
 
 - `desconocido` y `no_comprobable` no demuestran nada: las reglas que dependen del origen quedan sin comprobar.
 - **Con tienda verificada** el hallazgo baja a `revisar`, conserva la guía prudente y se marca como rebajado. No desaparece ni sustituye a otros.
+- Ni Google Play, ni ADB, ni el instalador de paquetes de Android pueden declararse como tienda.
 - `firmas/tiendas.yaml` está vacío. Cada tienda rebaja avisos, así que necesita fuente oficial, certificado y aprobación. La primera será la de Samsung, con el paquete y el certificado leídos en un equipo real y contrastados con otra fuente.
 
 ## Cambios en el contrato v1

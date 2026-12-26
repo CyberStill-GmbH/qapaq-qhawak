@@ -117,6 +117,14 @@ impl ObservacionApp {
                 coincidencias.solo_paquete_no_espia,
             ),
             (
+                IdSenal::Identidad(Identidad::FirmaDistintaNoEspia),
+                coincidencias.firma_distinta_no_espia,
+            ),
+            (
+                IdSenal::Identidad(Identidad::SoloCertificadoDobleUso),
+                coincidencias.solo_certificado_doble_uso,
+            ),
+            (
                 IdSenal::Identidad(Identidad::SoloCertificado),
                 coincidencias.solo_certificado,
             ),

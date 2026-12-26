@@ -8,7 +8,7 @@ confianza: alta
 guia: pedir_ayuda_antes_de_desinstalar
 explicacion: >-
   Esta app permite que otra persona supervise o controle el teléfono. Puede ser un control parental o un soporte
-  acordado. Si no la reconoces, pide ayuda desde otro teléfono antes
+  acordado. Si no la reconoces, pide ayuda a Seguridad desde otro teléfono antes
   de quitarla.
 falsos_positivos:
   - Un control parental o un soporte remoto que la persona conoce y acepta.

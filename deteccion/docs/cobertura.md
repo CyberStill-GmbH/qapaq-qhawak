@@ -6,11 +6,11 @@
 
 | Amenaza | Regla | Estado | Prueba | Límite |
 | --- | --- | --- | --- | --- |
-| App de espionaje conocida | ESP-01 · **abre P11** | Activa | `cada_familia_de_espionaje_confirmada_abre_p11_venga_de_donde_venga` | 105 de 149 familias |
+| App de espionaje conocida | ESP-01 · **abre P11** | Activa | `cada_familia_de_espionaje_confirmada_abre_p11_venga_de_donde_venga` | 106 de 149 familias. En Traccar, todo salvo la app de su autor |
 | Coincidencia parcial | ESP-03, ESP-06 · revisar | Activa | `una_coincidencia_parcial_no_abre_p11` | Un paquete se puede imitar |
 | App de supervisión | ESP-04 | Activa | `la_supervision_solo_anula_el_espionaje_confirmado` | 13 de 27 familias |
-| App de doble uso | DOB-01 | Activa | `traccar_es_doble_uso_y_su_variante_oculta_sigue_como_espionaje`, `onelocator_es_doble_uso`, `no_hay_mas_reclasificaciones_que_las_probadas` | Solo las [revisadas](../firmas/reclasificacion.yaml) |
-| Mismo paquete que una de supervisión o de doble uso | ESP-07 · revisar | Activa | `una_supervision_sin_certificado_publicado_se_muestra_por_revisar` | Un paquete se puede imitar |
+| App de doble uso | DOB-01 | Activa | `traccar_del_autor_es_doble_uso_y_solo_anula_esp_01`, `el_resto_de_traccar_sigue_como_espionaje`, `no_hay_mas_reclasificaciones_que_las_probadas` | Solo la [revisada](../firmas/reclasificacion.yaml) |
+| Coincidencia parcial con una de supervisión o de doble uso | ESP-07, ESP-08 · revisar | Activa | `una_supervision_sin_certificado_publicado_se_muestra_por_revisar`, `otra_app_del_autor_de_una_de_doble_uso_se_muestra_por_revisar` | Un paquete se puede imitar |
 | Vigilancia o control remoto | ESP-02 | Experimental | `espionaje_y_troyano_a_la_vez_dan_la_guia_prudente` | Exige que no haya icono |
 | Troyano bancario | TRO-01 | Experimental | `el_troyano_exige_leer_los_codigos_no_solo_pedirlo` | Exige accesibilidad activa |
 | Accesos potentes en una app de Play | ACC-01 · informativa | Experimental | `una_app_de_play_con_accesos_potentes_solo_se_informa` | No es una alarma |
@@ -23,7 +23,7 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | Hueco | Por qué | Qué falta |
 | --- | --- | --- |
 | **Fraude con NFC por lectura** | La señal actual solo ve apps que emulan una tarjeta. El permiso para leer es demasiado común | Investigar una combinación fiable |
-| **41 familias de espionaje sin paquete o sin certificado** | 22 publican solo el paquete, 2 solo el certificado y 17 ninguno. No pueden abrir P11 | Certificados de la fuente u otra fuente aprobada |
+| **41 familias de espionaje sin paquete o sin certificado** | 22 publican solo el paquete, 2 solo el certificado y 17 ninguno. No pueden abrir P11. Si el paquete está instalado, se avisa con ESP-06 y ESP-01 queda sin comprobar | Certificados de la fuente u otra fuente aprobada |
 | **Falsos positivos de ESP-01 con apps de doble uso** | Las familias dudosas siguen como espionaje | Resolver las dudas de la [revisión](reclasificacion-doble-uso.md) |
 | **Suplantación** | Hay 25 [candidatas](propuesta-apps-protegidas.md), sin certificados oficiales | Obtener cada certificado de dos fuentes |
 | Supervisión conocida solo por el paquete | 14 de 27 familias no publican certificado. Se avisa con ESP-07, sin confirmarla | Certificados de una fuente aprobada |
@@ -55,7 +55,7 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | Solo ESP-01 usa la identidad confirmada y nadie la oculta | `la_identidad_confirmada_es_exclusiva_de_esp_01`, `nadie_oculta_una_identidad_confirmada`, `el_telefono_repite_las_exclusiones` |
 | Publicación no contiene reglas experimentales, y dice cuáles faltan | `en_publicacion_no_hay_reglas_experimentales`, `publicacion_declara_las_detecciones_que_no_aplica`, `lo_que_no_se_activa_viaja_en_el_paquete_y_se_valida` |
 | «Doble uso» exige una decisión documentada y no oculta nada más grave | `una_reclasificacion_incompleta_se_rechaza`, `el_doble_uso_exige_su_propia_evidencia` |
-| Toda ayuda se pide desde otro teléfono | `toda_ayuda_se_pide_desde_otro_telefono` |
+| Toda ayuda se pide a Seguridad desde otro teléfono | `toda_ayuda_se_pide_desde_otro_telefono`, `las_reglas_piden_la_ayuda_desde_otro_telefono` |
 | El nombre de Google Play no basta | `google_play_se_confirma_con_el_sistema`, `un_play_sin_confirmar_deja_pendientes_las_reglas` |
 | Una supervisión sin certificado publicado no se calla, y solo cuenta si está instalada | `una_supervision_sin_certificado_publicado_se_muestra_por_revisar` |
 | El nombre de una tienda no basta para rebajar un aviso | `una_tienda_verificada_rebaja_y_una_sin_verificar_no` |

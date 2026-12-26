@@ -83,13 +83,13 @@ fn los_indicadores_reales_se_importan_enteros() {
             .filter(move |f| f.tipo == tipo)
     };
     assert_eq!(de(Tipo::Supervision).count(), 27);
-    // 149 menos las 17 sin datos, las 2 que cuentan como supervisión y `OneLocator`. `Traccar` figura en los dos tipos.
-    assert_eq!(de(Tipo::Espionaje).count(), 129);
-    assert_eq!(de(Tipo::DobleUso).count(), 2);
+    // 149 menos las 17 sin datos y las 2 que cuentan como supervisión. La de doble uso es una parte de `Traccar`.
+    assert_eq!(de(Tipo::Espionaje).count(), 130);
+    assert_eq!(de(Tipo::DobleUso).count(), 1);
     let confirmables = de(Tipo::Espionaje)
         .filter(|f| !f.paquetes.is_empty() && !f.certificados.is_empty())
         .count();
-    assert_eq!(confirmables, 105);
+    assert_eq!(confirmables, 106);
     // Reclasificar no pierde ningún paquete.
     let paquetes: BTreeSet<&Paquete> = indicadores
         .familias()
@@ -184,6 +184,9 @@ fn una_rareza_nueva_o_que_ya_no_existe_detiene_la_importacion() {
     let con_supervision = cambiar(IOC, c1, c4);
     let otra_grafia = cambiar(IOC, "name: SinCertificado", "name: PARENTAL");
     let mismo_sitio = cambiar(IOC, "espia.ejemplo.test", "Parental.ejemplo.test");
+    let con_guion = cambiar(IOC, "name: SinCertificado", "name: Paren-tal");
+    let otro_nombre = cambiar(IOC, "[EspiaUno, Uno]", "[EspiaUno, Parental]");
+    let con_www = cambiar(IOC, "espia.ejemplo.test", "www.parental.ejemplo.test");
     let sin_rareza = cambiar(
         IOC,
         "pe.ejemplo.otra, pe.ejemplo.espia.dos",
@@ -199,6 +202,12 @@ fn una_rareza_nueva_o_que_ya_no_existe_detiene_la_importacion() {
         (&nombre, "en_las_dos_listas: sin declarar"),
         (&otra_grafia, "en_las_dos_listas: sin declarar PARENTAL"),
         (&mismo_sitio, "sitios_en_las_dos_listas: sin declarar"),
+        (&con_guion, "en_las_dos_listas: sin declarar Paren-tal"),
+        (
+            &otro_nombre,
+            "nombres_en_las_dos_listas: sin declarar parental",
+        ),
+        (&con_www, "sitios_en_las_dos_listas: sin declarar"),
         (&sin_rareza, "paquetes_en_varias_familias: ya no existe"),
     ] {
         let error = importar(1, fuentes(ioc, WATCHWARE, FUENTE, TIENDAS)).unwrap_err();
@@ -263,17 +272,28 @@ fn el_telefono_repite_las_exclusiones() {
             Err(ErrorIndicador::CertificadoCompartido)
         );
     }
-    // La variante visible y la oculta pueden ser del mismo autor, pero nunca el mismo paquete.
+    // El doble uso es una parte de una familia de espionaje. Así ninguna entrada puede anular a otra familia.
     assert_eq!(
-        nuevo(vec![espia.clone(), familia(Tipo::DobleUso, "pe.b", &a)]),
+        nuevo(vec![espia.clone(), familia(Tipo::DobleUso, "pe.a", &a)]),
         Ok(())
     );
-    for tipo in [Tipo::DobleUso, Tipo::Supervision] {
+    for ajena in [
+        familia(Tipo::DobleUso, "pe.b", &a),
+        familia(Tipo::DobleUso, "pe.a", &b),
+        Familia {
+            certificados: BTreeSet::new(),
+            ..familia(Tipo::DobleUso, "pe.a", &a)
+        },
+    ] {
         assert_eq!(
-            nuevo(vec![espia.clone(), familia(tipo, "pe.a", &b)]),
-            Err(ErrorIndicador::PaqueteEnVariosTipos)
+            nuevo(vec![espia.clone(), ajena]),
+            Err(ErrorIndicador::DobleUsoSuelto)
         );
     }
+    assert_eq!(
+        nuevo(vec![espia.clone(), familia(Tipo::Supervision, "pe.a", &b)]),
+        Err(ErrorIndicador::PaqueteEnVariosTipos)
+    );
     assert_eq!(
         nuevo(vec![espia.clone(), espia]),
         Err(ErrorIndicador::CertificadoCompartido)
@@ -301,7 +321,13 @@ fn una_tienda_sin_forma_de_verificarse_se_rechaza() {
     let mal = Err(ErrorIndicador::Tienda);
     assert_eq!(nuevo(vec![tienda("pe.t", false)]), mal);
     assert_eq!(nuevo(vec![tienda("pe.t", true), tienda("pe.t", true)]), mal);
-    assert_eq!(nuevo(vec![tienda("com.android.vending", true)]), mal);
+    for paquete in [
+        "com.android.vending",
+        "com.google.android.packageinstaller",
+        "com.android.packageinstaller",
+    ] {
+        assert_eq!(nuevo(vec![tienda(paquete, true)]), mal, "{paquete}");
+    }
 }
 
 #[test]
@@ -346,6 +372,7 @@ fn el_paquete_se_valida_aunque_venga_compilado() {
 /// Cada reclasificación rebaja un aviso, así que exige motivo, fuente, fecha y paquetes concretos.
 #[test]
 fn una_reclasificacion_incompleta_se_rechaza() {
+    const LOCALIZADOR: &str = "C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5";
     let leer = |reclasificacion: &str| {
         let fuentes = Fuentes {
             reclasificacion: reclasificacion.as_bytes(),
@@ -380,6 +407,23 @@ fn una_reclasificacion_incompleta_se_rechaza() {
             "Sí.",
             "motivo",
         ),
+        (
+            "App visible con un uso legítimo publicado.",
+            "....................",
+            "motivo",
+        ),
+        (
+            "https://ejemplo.test/localizador",
+            "https://192.0.2.1/a",
+            "fuente",
+        ),
+        ("2026-12-26", "2026-12-25", "fecha"),
+        (LOCALIZADOR, "", "certificados"),
+        (
+            LOCALIZADOR,
+            "C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1",
+            "certificados",
+        ),
         ("[https://ejemplo.test/localizador]", "[]", "fuente"),
         ("https://ejemplo.test/localizador", "de memoria", "fuente"),
         ("2026-12-26", "2026-02-30", "fecha"),
@@ -392,5 +436,10 @@ fn una_reclasificacion_incompleta_se_rechaza() {
     // Una que está en las dos listas ya cuenta como supervisión.
     let doble = cambiar(RECLASIFICACION, "familia: Localizador", "familia: Doble");
     let doble = cambiar(&doble, "[pe.ejemplo.localizador]", "[pe.ejemplo.doble]");
+    let doble = cambiar(
+        &doble,
+        LOCALIZADOR,
+        "CFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCF",
+    );
     assert!(leer(&doble).unwrap_err().motivo.contains("supervisión"));
 }

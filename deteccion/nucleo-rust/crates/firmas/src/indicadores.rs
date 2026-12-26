@@ -72,6 +72,7 @@ pub struct Indicadores {
     tiendas: Vec<Tienda>,
     por_paquete: BTreeMap<Paquete, Vec<usize>>,
     certificados_de_espionaje: BTreeSet<HuellaSha1>,
+    certificados_de_doble_uso: BTreeSet<HuellaSha1>,
 }
 
 impl Indicadores {
@@ -110,9 +111,10 @@ impl Indicadores {
                 .flat_map(|f| f.certificados.iter().copied())
                 .collect::<BTreeSet<_>>()
         };
-        // El mismo autor puede firmar una app de doble uso y su variante oculta. Ahí el certificado solo no basta.
+        // El autor de una app de doble uso puede tener otras. Su certificado solo pide revisar, sin hablar de espionaje.
+        let certificados_de_doble_uso = certificados_de(Tipo::DobleUso);
         let certificados_de_espionaje =
-            &certificados_de(Tipo::Espionaje) - &certificados_de(Tipo::DobleUso);
+            &certificados_de(Tipo::Espionaje) - &certificados_de_doble_uso;
         Ok(Self {
             version,
             atribucion,
@@ -120,6 +122,7 @@ impl Indicadores {
             tiendas,
             por_paquete,
             certificados_de_espionaje,
+            certificados_de_doble_uso,
         })
     }
 
@@ -146,31 +149,45 @@ impl Indicadores {
             .filter_map(|&i| self.familias.get(i))
     }
 
-    /// Una app de supervisión o de doble uso. Sin certificado publicado, el paquete no la confirma ni la descarta.
-    fn confirmar_no_espia(&self, app: &ObservacionApp, tipo: Tipo) -> Valor {
-        let sin_certificado = self
+    /// ¿El paquete y un certificado de la app son de una misma familia de este tipo? Si la familia no tiene
+    /// certificado publicado, el paquete no la confirma ni la descarta.
+    fn confirmar(&self, app: &ObservacionApp, tipo: Tipo) -> Valor {
+        let (sin_certificado, candidatas): (Vec<&Familia>, Vec<&Familia>) = self
             .familias_de(&app.paquete)
-            .any(|f| f.tipo == tipo && f.certificados.is_empty());
-        match self.confirmar(app, tipo) {
-            Lectura::Ausente if sin_certificado => {
+            .filter(|f| f.tipo == tipo)
+            .partition(|f| f.certificados.is_empty());
+        let confirmada = if candidatas.is_empty() {
+            Lectura::Ausente
+        } else {
+            alguno(&app.certificados_sha1, |c| {
+                candidatas.iter().any(|f| f.certificados.contains(c))
+            })
+        };
+        match confirmada {
+            Lectura::Ausente if !sin_certificado.is_empty() => {
                 Lectura::NoComprobable(Motivo::CertificadoSinPublicar)
             }
-            otro => otro,
+            otra => otra,
         }
     }
 
-    /// ¿El paquete y un certificado de la app son de una misma familia de este tipo?
-    fn confirmar(&self, app: &ObservacionApp, tipo: Tipo) -> Valor {
-        let candidatas: Vec<&Familia> = self
+    /// Cómo avisar de un paquete de supervisión o de doble uso sin confirmar: solo por el nombre, o porque además su
+    /// firma se leyó y no es ninguna de las conocidas.
+    fn coincide_no_espia(&self, app: &ObservacionApp) -> (Valor, Valor) {
+        const SI: Valor = Lectura::Presente(());
+        let familias: Vec<&Familia> = self
             .familias_de(&app.paquete)
-            .filter(|f| f.tipo == tipo && !f.certificados.is_empty())
+            .filter(|f| f.tipo != Tipo::Espionaje)
             .collect();
-        if candidatas.is_empty() {
-            return Lectura::Ausente;
+        if familias.is_empty() {
+            return (Lectura::Ausente, Lectura::Ausente);
         }
-        alguno(&app.certificados_sha1, |c| {
-            candidatas.iter().any(|f| f.certificados.contains(c))
-        })
+        let firma_leida = app.certificados_sha1.dato().is_some();
+        if firma_leida && familias.iter().all(|f| !f.certificados.is_empty()) {
+            (Lectura::Ausente, SI)
+        } else {
+            (SI, Lectura::Ausente)
+        }
     }
 
     /// Una tienda solo se verifica si el sistema señala que fue ella quien pidió la instalación y además se
@@ -225,34 +242,43 @@ impl CatalogoIndicadores for Indicadores {
 
     fn comparar(&self, app: &ObservacionApp) -> Coincidencias {
         const SI: Valor = Lectura::Presente(());
-        let espionaje = self.confirmar(app, Tipo::Espionaje);
-        let supervision = self.confirmar_no_espia(app, Tipo::Supervision);
-        let doble_uso = self.confirmar_no_espia(app, Tipo::DobleUso);
+        let supervision = self.confirmar(app, Tipo::Supervision);
+        let doble_uso = self.confirmar(app, Tipo::DobleUso);
+        // La app revisada sigue en su familia de espionaje: solo su paquete exacto con su certificado la anula.
+        let espionaje = match doble_uso {
+            Lectura::Presente(()) => Lectura::Ausente,
+            _ => self.confirmar(app, Tipo::Espionaje),
+        };
         let confirmada = [espionaje, supervision, doble_uso].contains(&SI);
         // Si el certificado no coincide o no se pudo leer, el paquete coincide igualmente y se informa.
-        let solo_paquete = |de_espionaje: bool| {
-            let conocido = self
-                .familias_de(&app.paquete)
-                .any(|f| (f.tipo == Tipo::Espionaje) == de_espionaje);
-            if conocido && !confirmada {
-                SI
-            } else {
+        let (solo_paquete_no_espia, firma_distinta_no_espia) = if confirmada {
+            (Lectura::Ausente, Lectura::Ausente)
+        } else {
+            self.coincide_no_espia(app)
+        };
+        let ya_avisada =
+            confirmada || [solo_paquete_no_espia, firma_distinta_no_espia].contains(&SI);
+        let solo_paquete = if !ya_avisada && self.familias_de(&app.paquete).next().is_some() {
+            SI
+        } else {
+            Lectura::Ausente
+        };
+        let solo_certificado = |conocidos: &BTreeSet<HuellaSha1>| {
+            if confirmada {
                 Lectura::Ausente
+            } else {
+                alguno(&app.certificados_sha1, |c| conocidos.contains(c))
             }
         };
         Coincidencias {
             espionaje,
             supervision,
             doble_uso,
-            solo_certificado: if confirmada {
-                Lectura::Ausente
-            } else {
-                alguno(&app.certificados_sha1, |c| {
-                    self.certificados_de_espionaje.contains(c)
-                })
-            },
-            solo_paquete: solo_paquete(true),
-            solo_paquete_no_espia: solo_paquete(false),
+            solo_certificado: solo_certificado(&self.certificados_de_espionaje),
+            solo_paquete,
+            solo_paquete_no_espia,
+            firma_distinta_no_espia,
+            solo_certificado_doble_uso: solo_certificado(&self.certificados_de_doble_uso),
             tienda_verificada: self.verificar_tienda(app),
         }
     }
@@ -277,11 +303,23 @@ fn validar_familias(familias: &[Familia]) -> Result<(), ErrorIndicador> {
         if familia.certificados.iter().any(es_publico) {
             return Err(ErrorIndicador::CertificadoPublico);
         }
-        // Una app de doble uso puede compartir autor con su variante oculta: el paquete las distingue.
-        if familia.tipo != Tipo::DobleUso {
-            for &certificado in &familia.certificados {
-                *usos.entry(certificado).or_default() += 1;
+        // Una app de doble uso es una parte revisada de una familia de espionaje. Así no puede anular a otra.
+        if familia.tipo == Tipo::DobleUso {
+            let es_parte = |f: &Familia| {
+                f.tipo == Tipo::Espionaje
+                    && familia.paquetes.is_subset(&f.paquetes)
+                    && familia.certificados.is_subset(&f.certificados)
+            };
+            if familia.paquetes.is_empty()
+                || familia.certificados.is_empty()
+                || !familias.iter().any(es_parte)
+            {
+                return Err(ErrorIndicador::DobleUsoSuelto);
             }
+            continue;
+        }
+        for &certificado in &familia.certificados {
+            *usos.entry(certificado).or_default() += 1;
         }
         for paquete in &familia.paquetes {
             if *tipos.entry(paquete).or_insert(familia.tipo) != familia.tipo {
@@ -305,6 +343,14 @@ fn validar_familias(familias: &[Familia]) -> Result<(), ErrorIndicador> {
 /// Paquete que Android anota como iniciador de una instalación por ADB. Nunca es una tienda.
 const ADB: &str = "com.android.shell";
 
+/// El instalador de Android, con el nombre que le dé cada fabricante, instala archivos descargados. No es una tienda.
+fn es_instalador_de_archivos(paquete: &Paquete) -> bool {
+    paquete
+        .texto()
+        .to_ascii_lowercase()
+        .contains("packageinstaller")
+}
+
 fn validar_tiendas(tiendas: &[Tienda]) -> Result<(), ErrorIndicador> {
     if tiendas.len() > limites::TIENDAS {
         return Err(ErrorIndicador::Campo("tiendas"));
@@ -312,6 +358,7 @@ fn validar_tiendas(tiendas: &[Tienda]) -> Result<(), ErrorIndicador> {
     let repetida = |par: &[Tienda]| matches!(par, [a, b] if a.paquete == b.paquete);
     let invalida = |t: &Tienda| {
         [INSTALADOR_PLAY, ADB].contains(&t.paquete.texto())
+            || es_instalador_de_archivos(&t.paquete)
             || t.certificados.iter().any(es_publico_sha256)
             || t.certificados.len() > limites::POR_FAMILIA
             || (t.certificados.is_empty() && !t.admite_app_del_sistema)

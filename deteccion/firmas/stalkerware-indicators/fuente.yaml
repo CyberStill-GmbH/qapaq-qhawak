@@ -15,6 +15,10 @@ en_las_dos_listas: [FindMyKids, WiseMo]
 # siguen separadas mientras no compartan certificado ni lo confirme el fabricante.
 sitios_en_las_dos_listas: [screentimelabs.com]
 
+# Una familia de supervisión se llama como otro nombre de una de espionaje: Discovenger, como Spynger, y ScreenTime, como
+# WebWatcher. Compartir un nombre tampoco las une.
+nombres_en_las_dos_listas: [discovenger, screentime]
+
 # Los publican dos familias de espionaje.
 paquetes_en_varias_familias:
   - com.gcm_call_sms_tracker.updated

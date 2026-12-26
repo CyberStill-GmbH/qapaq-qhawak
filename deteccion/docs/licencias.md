@@ -36,6 +36,10 @@ Herramientas: `cargo-deny` 0.22.3 y `cargo-fuzz` 0.13.2, ambas MIT o Apache-2.0.
 
 La fuente identifica los certificados con SHA-1. Se usa solo para comparar con ella. Lo propio usa SHA-256.
 
+### Consultas puntuales
+
+El certificado de Traccar en `firmas/reclasificacion.yaml` ya figuraba en la fuente anterior. Se contrastó con los informes públicos de [Exodus Privacy](https://reports.exodus-privacy.eu.org/en/reports/624302/) el 2026-12-26. No se copió código ni se descargó ningún APK.
+
 ### Certificados públicos de AOSP
 
 Huellas SHA-1 y SHA-256 de nueve certificados de prueba, en `crates/firmas/src/publicos.rs`. Son datos calculados, no se copió código. Salen de `target/product/security` en [platform/build](https://android.googlesource.com/platform/build/+/045a3d6a3e359633a14853a5a5e1e4f2a11cbdae/target/product/security/), commit `045a3d6a3e359633a14853a5a5e1e4f2a11cbdae`: todos los que publican también su clave privada. La clave de depuración de Android Studio no figura, porque cada equipo genera la suya.

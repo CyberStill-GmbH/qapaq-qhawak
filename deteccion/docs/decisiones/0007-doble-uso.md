@@ -10,18 +10,26 @@ La fuente cuenta como espionaje localizadores, antirrobos y reenviadores de SMS 
 
 - Existe la clasificación `doble_uso`, separada de `app_de_supervision`. DOB-01 pregunta «¿La reconoces?» y conserva el consejo de pedir ayuda antes de desinstalar si la persona no la instaló.
 - **Criterio, los tres a la vez:** tiene un uso legítimo publicado, avisa a quien lleva el teléfono y no se puede ocultar. Estar en Google Play no basta. **Ante la duda, sigue como espionaje.**
-- La lista es [`firmas/reclasificacion.yaml`](../../firmas/reclasificacion.yaml). El archivo importado no se edita. Cada entrada lleva familia, categoría, motivo, fuentes, fecha y paquetes, y tiene su prueba.
-- **Se decide por paquete, no por familia.** Una variante oculta del mismo autor sigue como espionaje.
+- La lista es [`firmas/reclasificacion.yaml`](../../firmas/reclasificacion.yaml). El archivo importado no se edita. Cada entrada lleva familia, categoría, motivo, fuentes, fecha, paquetes y certificados, y tiene su prueba. La fecha no puede ser anterior a la importación: actualizar la fuente obliga a revisar otra vez.
+- **Se decide por paquete y certificado, no por familia.** La familia de espionaje queda entera, y solo ese par exacto la anula. Una variante oculta, o una copia firmada por otro, sigue abriendo P11.
 - Solo anula ESP-01. ESP-02 y TRO-01 se aplican igual.
 - `doble_uso` solo puede usarla una regla cuya única condición sea `identidad.doble_uso_confirmado`. No puede ocultar un posible espionaje ni un posible troyano.
 
-## Coincidencia solo por el nombre
+## Coincidencias parciales
 
-ESP-07 avisa si el paquete es de una app de supervisión o de doble uso y no se pudo confirmar con el certificado. Es «por revisar» y no acusa. Resuelve las 14 familias de supervisión cuyo certificado no publica la fuente: antes dejaban un pendiente que la persona no podía resolver. ESP-04 sigue sin comprobar, y la revisión incompleta, **solo si el paquete está instalado**.
+| Qué coincide | Regla | Guía |
+| --- | --- | --- |
+| El paquete de una app de supervisión o de doble uso, sin certificado con que compararlo o sin poder leerlo | ESP-07 | Confirmar si la reconoce |
+| El certificado de una de doble uso, con un paquete desconocido | ESP-07 | Confirmar si la reconoce |
+| El paquete, pero su firma se leyó y no es ninguna de las conocidas | ESP-08 | Prudente |
 
-ESP-03 y ESP-06 quedan para el espionaje. Un certificado compartido entre una app de doble uso y su variante oculta no activa ESP-03: el autor es el mismo y no demuestra nada.
+Todas son «por revisar» y ninguna acusa. ESP-08 no afirma que sea una copia falsa: la fuente puede no conocer todas las firmas legítimas.
 
-DOB-01 y ESP-07 nacen activas, a diferencia de lo que pide la [0006](0006-reglas-experimentales.md). No se basan en combinaciones de accesos sino en listas revisadas, y lo pidió el responsable del proyecto. No están medidas en teléfonos.
+ESP-07 resuelve las 14 familias de supervisión cuyo certificado no publica la fuente: antes dejaban un pendiente que la persona no podía resolver. ESP-04 sigue sin comprobar, y la revisión incompleta, **solo si el paquete está instalado**.
+
+ESP-03 y ESP-06 quedan para el espionaje. Si una familia de espionaje no publica certificado, ESP-01 también queda sin comprobar.
+
+DOB-01, ESP-07 y ESP-08 nacen activas, a diferencia de lo que pide la [0006](0006-reglas-experimentales.md). No se basan en combinaciones de accesos sino en listas revisadas, y el responsable del proyecto pidió las dos primeras. ESP-08 la propuso la segunda revisión y espera su visto bueno. No están medidas en teléfonos.
 
 ## Consecuencias
 

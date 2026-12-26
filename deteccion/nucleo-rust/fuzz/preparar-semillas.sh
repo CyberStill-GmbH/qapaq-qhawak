@@ -6,6 +6,11 @@ mkdir -p corpus/{observaciones,linea_base,paquete_reglas,reglas_yaml,indicadores
 cp ../../contratos/v1/ejemplos/*/*.json corpus/observaciones/
 cp ../crates/reglas/tests/datos/*.yaml corpus/reglas_yaml/
 cp ../crates/firmas/tests/datos/stalkerware-indicators/ioc.yaml corpus/indicadores_yaml/
+{
+  cat ../crates/firmas/tests/datos/stalkerware-indicators/ioc.yaml
+  printf '\0'
+  cat ../crates/firmas/tests/datos/reclasificacion.yaml
+} > corpus/indicadores_yaml/reclasificada
 printf %s "- {name: Uno, type: stalkerware, packages: [pe.ejemplo.uno], certificates: [C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1]}" \
   > corpus/indicadores_yaml/minima.yaml
 cd ..

@@ -116,6 +116,7 @@ struct FuenteYaml {
     paquetes_en_varias_familias: Vec<String>,
     certificados_en_varias_familias: Vec<String>,
     sitios_en_las_dos_listas: Vec<String>,
+    nombres_en_las_dos_listas: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -141,13 +142,14 @@ struct ReclasificacionesYaml {
     reclasificaciones: Vec<ReclasificacionYaml>,
 }
 
-/// La decisión es por paquete: una familia puede tener una app visible y una variante oculta.
+/// La decisión es por paquete y certificado: una familia puede tener una variante oculta o una recompilación ajena.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReclasificacionYaml {
     familia: String,
     categoria: String,
     paquetes: Vec<String>,
+    certificados: Vec<String>,
     motivo: String,
     fuentes: Vec<String>,
     fecha: String,
@@ -155,16 +157,31 @@ struct ReclasificacionYaml {
 
 struct FamiliaLeida {
     nombre: String,
+    /// Todos sus nombres, normalizados.
+    nombres: BTreeSet<String>,
     sitios: BTreeSet<String>,
     paquetes: BTreeSet<Paquete>,
     certificados: BTreeSet<HuellaSha1>,
 }
 
 impl FamiliaLeida {
-    /// Nombre sin distinguir mayúsculas: «WiseMo» y «Wisemo» son la misma familia.
-    fn clave(&self) -> String {
-        self.nombre.to_lowercase()
+    fn con_tipo(self, tipo: Tipo) -> Familia {
+        Familia {
+            tipo,
+            paquetes: self.paquetes,
+            certificados: self.certificados,
+        }
     }
+
+    fn clave(&self) -> String {
+        normalizar(&self.nombre)
+    }
+}
+
+/// Solo letras y números, en minúsculas: «WiseMo», «Wisemo» y «Wise-Mo» son el mismo nombre.
+fn normalizar(nombre: &str) -> String {
+    let letras = nombre.chars().filter(|c| c.is_alphanumeric());
+    letras.flat_map(char::to_lowercase).collect()
 }
 
 /// Importa las fuentes y las valida.
@@ -176,7 +193,8 @@ pub fn importar(version: u64, fuentes: Fuentes<'_>) -> Result<Indicadores, Error
 
     let de_supervision: BTreeSet<String> = supervision.iter().map(FamiliaLeida::clave).collect();
     let compartidos = validar_rarezas(&espionaje, &supervision, &de_supervision, &fuente)?;
-    let mut de_doble_uso = leer_reclasificaciones(fuentes.reclasificacion, &espionaje)?;
+    let mut de_doble_uso =
+        leer_reclasificaciones(fuentes.reclasificacion, &espionaje, &fuente.importado)?;
 
     let mut familias = Vec::new();
     for mut familia in espionaje {
@@ -196,40 +214,22 @@ pub fn importar(version: u64, fuentes: Fuentes<'_>) -> Result<Indicadores, Error
         familia
             .certificados
             .retain(|c| !compartidos.contains(c) && !es_publico(c));
-        if let Some(paquetes) = de_doble_uso.remove(&familia.nombre) {
-            if familia.certificados.is_empty() {
-                let motivo = format!("{}: sin certificado propio que la confirme", familia.nombre);
+        // La familia de espionaje queda entera: la parte revisada solo la anula con su paquete y su certificado.
+        if let Some(revisada) = de_doble_uso.remove(&familia.nombre) {
+            if !revisada.certificados.is_subset(&familia.certificados) {
+                let motivo = format!("{}: el certificado no es solo suyo", familia.nombre);
                 return Err(fallo(RECLASIFICACION, motivo));
             }
-            familia.paquetes.retain(|p| !paquetes.contains(p));
-            let revisada = FamiliaLeida {
-                nombre: familia.nombre.clone(),
-                sitios: BTreeSet::new(),
-                paquetes,
-                certificados: familia.certificados.clone(),
-            };
-            familias.push((Tipo::DobleUso, revisada));
-            // Sin otros paquetes, no queda nada que siga siendo espionaje.
-            if familia.paquetes.is_empty() {
-                continue;
-            }
+            familias.push(revisada);
         }
-        familias.push((Tipo::Espionaje, familia));
+        familias.push(familia.con_tipo(Tipo::Espionaje));
     }
     // En supervisión el paquete ya distingue a la familia y no se abre P11: solo se excluyen los públicos.
     familias.extend(supervision.into_iter().map(|mut familia| {
         familia.certificados.retain(|c| !es_publico(c));
-        (Tipo::Supervision, familia)
+        familia.con_tipo(Tipo::Supervision)
     }));
-    let familias = familias
-        .into_iter()
-        .filter(|(_, f)| !f.paquetes.is_empty() || !f.certificados.is_empty())
-        .map(|(tipo, f)| Familia {
-            tipo,
-            paquetes: f.paquetes,
-            certificados: f.certificados,
-        })
-        .collect();
+    familias.retain(|f| !f.paquetes.is_empty() || !f.certificados.is_empty());
     let tiendas = leer_tiendas(fuentes.tiendas)?;
     Indicadores::nuevo(version, fuente.atribucion, familias, tiendas)
         .map_err(|error| fallo(FUENTE, error.to_string()))
@@ -339,8 +339,18 @@ fn validar_familia(familia: FamiliaYaml, tipo: &str) -> Result<FamiliaLeida, Str
         .map(|t| certificado(t).ok_or_else(|| format!("certificado inválido: {t}")))
         .collect::<Result<_, _>>()?;
     Ok(FamiliaLeida {
+        nombres: familia
+            .names
+            .iter()
+            .chain([&familia.name])
+            .map(|n| normalizar(n))
+            .collect(),
         nombre: familia.name,
-        sitios: familia.websites.iter().map(|s| s.to_lowercase()).collect(),
+        sitios: familia
+            .websites
+            .iter()
+            .map(|s| s.to_lowercase().trim_start_matches("www.").to_owned())
+            .collect(),
         paquetes,
         certificados,
     })
@@ -426,13 +436,15 @@ fn validar_rarezas(
         .iter()
         .filter(|f| de_supervision.contains(&f.clave()))
         .map(|f| f.nombre.clone());
-    // Dos familias con el mismo sitio pueden ser la misma con otro nombre.
-    let sitios = espionaje.iter().flat_map(|e| {
-        supervision
+    // Dos familias con el mismo sitio o algún nombre en común pueden ser la misma.
+    let en_comun = |datos: fn(&FamiliaLeida) -> &BTreeSet<String>| -> BTreeSet<String> {
+        let de_otra = |e| supervision.iter().filter(move |s| s.clave() != e);
+        espionaje
             .iter()
-            .filter(|s| s.clave() != e.clave())
-            .flat_map(|s| s.sitios.intersection(&e.sitios).cloned())
-    });
+            .flat_map(|e| de_otra(e.clave()).flat_map(move |s| datos(s).intersection(datos(e))))
+            .cloned()
+            .collect()
+    };
     let paquetes = por_paquete
         .iter()
         .filter(|(_, familias)| familias.len() > 1)
@@ -449,8 +461,13 @@ fn validar_rarezas(
     )?;
     comparar_rarezas(
         "sitios_en_las_dos_listas",
-        sitios.collect(),
+        en_comun(|f| &f.sitios),
         &fuente.sitios_en_las_dos_listas,
+    )?;
+    comparar_rarezas(
+        "nombres_en_las_dos_listas",
+        en_comun(|f| &f.nombres),
+        &fuente.nombres_en_las_dos_listas,
     )?;
     comparar_rarezas(
         "paquetes_en_varias_familias",
@@ -498,11 +515,13 @@ fn validar_procedencia(fuente: &FuenteYaml) -> Result<(), ErrorImportacion> {
     }
 }
 
-/// Paquetes de doble uso por familia. Cada decisión debe explicarse y citar su fuente.
+/// Parte de doble uso de cada familia. Cada decisión debe explicarse, citar su fuente y ser posterior a la última
+/// importación: si la fuente se actualiza, hay que volver a revisarla.
 fn leer_reclasificaciones(
     bytes: &[u8],
     espionaje: &[FamiliaLeida],
-) -> Result<BTreeMap<String, BTreeSet<Paquete>>, ErrorImportacion> {
+    importado: &str,
+) -> Result<BTreeMap<String, Familia>, ErrorImportacion> {
     let yaml: ReclasificacionesYaml = leer_yaml(RECLASIFICACION, bytes)?;
     let mut revisadas = BTreeMap::new();
     for r in yaml.reclasificaciones {
@@ -514,14 +533,14 @@ fn leer_reclasificaciones(
         if r.categoria != Tipo::DobleUso.nombre() {
             return Err(mal("categoría desconocida"));
         }
-        if r.motivo.trim() != r.motivo || r.motivo.chars().count() < 20 {
+        if r.motivo.trim() != r.motivo || r.motivo.split_whitespace().count() < 5 {
             return Err(mal("falta el motivo"));
         }
         if r.fuentes.is_empty() || !r.fuentes.iter().all(|f| enlace_seguro(f)) {
             return Err(mal("falta la fuente"));
         }
-        if Fecha::desde_texto(&r.fecha).is_err() {
-            return Err(mal("fecha inválida"));
+        if Fecha::desde_texto(&r.fecha).is_err() || r.fecha.as_str() < importado {
+            return Err(mal("fecha inválida o anterior a la importación"));
         }
         sin_repetir("paquetes", &r.paquetes).map_err(|m| mal(&m))?;
         let paquetes = r
@@ -532,16 +551,33 @@ fn leer_reclasificaciones(
         if paquetes.is_empty() || !paquetes.is_subset(&familia.paquetes) {
             return Err(mal("los paquetes deben ser de esa familia"));
         }
-        if revisadas.insert(r.familia.clone(), paquetes).is_some() {
+        sin_repetir("certificados", &r.certificados).map_err(|m| mal(&m))?;
+        let certificados = r
+            .certificados
+            .iter()
+            .map(|t| certificado(t).ok_or_else(|| mal("certificado inválido")))
+            .collect::<Result<BTreeSet<_>, _>>()?;
+        if certificados.is_empty() || !certificados.is_subset(&familia.certificados) {
+            return Err(mal("los certificados deben ser de esa familia"));
+        }
+        let revisada = Familia {
+            tipo: Tipo::DobleUso,
+            paquetes,
+            certificados,
+        };
+        if revisadas.insert(r.familia.clone(), revisada).is_some() {
             return Err(mal("familia repetida"));
         }
     }
     Ok(revisadas)
 }
 
-/// Enlace https a un dominio.
+/// Enlace https a un dominio, no a una dirección IP.
 fn enlace_seguro(texto: &str) -> bool {
-    texto.starts_with("https://") && texto.contains('.') && enlace_o_sitio(texto)
+    let servidor = texto
+        .strip_prefix("https://")
+        .and_then(|resto| resto.split('/').next());
+    enlace_o_sitio(texto) && servidor.is_some_and(|s| segmentos_validos(s) && !ip_valida(s))
 }
 
 fn leer_tiendas(bytes: &[u8]) -> Result<Vec<Tienda>, ErrorImportacion> {

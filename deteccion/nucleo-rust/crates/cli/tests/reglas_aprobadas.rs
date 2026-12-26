@@ -188,11 +188,15 @@ fn familias(tipo: Tipo) -> Vec<Familia> {
 fn cada_familia_de_espionaje_confirmada_abre_p11_venga_de_donde_venga() {
     let (reglas, indicadores) = (reglas(Canal::Publicacion), indicadores());
     let familias = familias(Tipo::Espionaje);
-    assert_eq!(familias.len(), 105);
+    assert_eq!(familias.len(), 106);
     for familia in &familias {
         for paquete in &familia.paquetes {
             let mut app = de_familia(familia, &["app.app_del_sistema", "app.gestionada_por_mdm"]);
             app.paquete = paquete.clone();
+            let certificado = familia.certificados.first().unwrap().to_string();
+            if (paquete.texto(), certificado.as_str()) == ("org.traccar.client", DEL_AUTOR) {
+                continue;
+            }
             let solicitud = SolicitudRevision {
                 apps: vec![app],
                 inventario: None,
@@ -230,7 +234,7 @@ fn un_certificado_ilegible_deja_la_revision_incompleta() {
     assert!(r.incompleta());
     let r = r.apps.first().unwrap();
     assert_eq!(ids(r), ["ESP-06"]);
-    assert_eq!(pendientes(r), ["ESP-01", "ESP-03"]);
+    assert_eq!(pendientes(r), ["ESP-01", "ESP-03", "ESP-07"]);
     let falta = r.resultado.sin_comprobar.first().unwrap().faltan.first();
     assert_eq!(
         falta.unwrap().senal,
@@ -276,8 +280,32 @@ fn la_supervision_solo_anula_el_espionaje_confirmado() {
     }
     // Si el certificado no coincide, se pide confirmar sin llamarla app de espionaje.
     for paquete in ["com.wisemo.host.v10", "org.findmykids.child"] {
-        assert_eq!(ids(&evaluar(app(paquete, &[]))), ["ESP-07"]);
+        let r = evaluar(app(paquete, &[]));
+        assert_eq!(ids(&r), ["ESP-08"]);
+        assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
+        let mut ilegible = app(paquete, &[]);
+        ilegible.certificados_sha1 = Lectura::NoComprobable(Motivo::ErrorLectura);
+        let r = evaluar(ilegible);
+        assert_eq!(ids(&r), ["ESP-07"]);
+        assert!(pendientes(&r).contains(&"ESP-04"));
     }
+}
+
+/// Lo mismo en espionaje: con el nombre no basta para P11, pero la revisión no parece completa.
+#[test]
+fn un_espionaje_sin_certificado_publicado_queda_pendiente() {
+    let mut sin_certificado = 0;
+    for familia in indicadores().familias() {
+        if familia.tipo != Tipo::Espionaje || !familia.certificados.is_empty() {
+            continue;
+        }
+        sin_certificado += 1;
+        let r = evaluar(app(familia.paquetes.first().unwrap().texto(), &[]));
+        assert_eq!(ids(&r), ["ESP-06"]);
+        assert_eq!(pendientes(&r), ["ESP-01"]);
+        assert!(!abre_p11(&r));
+    }
+    assert_eq!(sin_certificado, 22);
 }
 
 /// La fuente no publica su certificado: la persona recibe un hallazgo, no solo un pendiente que nunca se resuelve.
@@ -473,12 +501,14 @@ fn en_publicacion_no_hay_reglas_experimentales() {
         de(Canal::Laboratorio),
         [
             "ACC-01", "DOB-01", "ESP-01", "ESP-02", "ESP-03", "ESP-04", "ESP-06", "ESP-07",
-            "TRO-01"
+            "ESP-08", "TRO-01"
         ]
     );
     assert_eq!(
         de(Canal::Publicacion),
-        ["DOB-01", "ESP-01", "ESP-03", "ESP-04", "ESP-06", "ESP-07"]
+        [
+            "DOB-01", "ESP-01", "ESP-03", "ESP-04", "ESP-06", "ESP-07", "ESP-08"
+        ]
     );
 }
 
@@ -530,77 +560,101 @@ fn ningun_texto_afirma_un_robo_ni_garantiza_seguridad() {
     }
 }
 
-/// La familia, con uno de sus paquetes y cada uno de sus certificados.
+/// Certificado del autor de Traccar. Ver `firmas/reclasificacion.yaml`.
+const DEL_AUTOR: &str = "aa752803419b66bc6d5cfcd61a7c88935ffe5511";
+
+/// Una app con cada uno de los certificados de la familia de espionaje que tiene ese paquete.
 fn con_cada_certificado(paquete: &str) -> Vec<ObservacionApp> {
     let indicadores = indicadores();
-    let de_la_familia = |f: &&Familia| f.paquetes.iter().any(|p| p.texto() == paquete);
-    let familia = indicadores.familias().iter().find(de_la_familia).unwrap();
+    let familia = indicadores
+        .familias()
+        .iter()
+        .find(|f| f.tipo == Tipo::Espionaje && f.paquetes.iter().any(|p| p.texto() == paquete))
+        .unwrap();
     assert!(!familia.certificados.is_empty(), "{paquete}");
-    let firmada = |&certificado| {
-        let mut app = app(paquete, &[]);
-        app.certificados_sha1 = Lectura::Presente(BTreeSet::from([certificado]));
-        app
-    };
-    familia.certificados.iter().map(firmada).collect()
+    let certificados = familia.certificados.iter();
+    certificados
+        .map(|c| con_certificado(paquete, &c.to_string()))
+        .collect()
 }
 
-fn es_doble_uso(paquete: &str) {
-    for normal in con_cada_certificado(paquete) {
-        let r = evaluar(normal.clone());
-        assert_eq!(ids(&r), ["DOB-01"], "{paquete}");
-        assert!(!abre_p11(&r));
-        assert!(!r.resultado.incompleto());
-        assert_eq!(r.resultado.guia(), Some(Guia::ConfirmarSiLaReconoces));
-
-        // Solo anula ESP-01.
-        let mut peligrosa = instalada_por(normal.clone(), ADB, ADB);
-        for senal in PELIGROSOS {
-            fijar(&mut peligrosa, senal, SI);
-        }
-        let r = evaluar(peligrosa);
-        assert_eq!(ids(&r), ["TRO-01", "ESP-02", "DOB-01"], "{paquete}");
-        assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
-
-        // Con otro certificado no se confirma, y tampoco se la acusa.
-        let mut otra = normal;
-        otra.certificados_sha1 = Lectura::Presente(BTreeSet::from([huella("e3")]));
-        assert_eq!(ids(&evaluar(otra)), ["ESP-07"], "{paquete}");
-    }
+fn con_certificado(paquete: &str, certificado: &str) -> ObservacionApp {
+    let mut app = app(paquete, &[]);
+    let certificado = Huella::desde_hex(certificado).unwrap();
+    app.certificados_sha1 = Lectura::Presente(BTreeSet::from([certificado]));
+    app
 }
 
 #[test]
-fn traccar_es_doble_uso_y_su_variante_oculta_sigue_como_espionaje() {
-    es_doble_uso("org.traccar.client");
-    for oculta in con_cada_certificado("org.traccar.client.hidden") {
-        let r = evaluar(oculta);
+fn traccar_del_autor_es_doble_uso_y_solo_anula_esp_01() {
+    let traccar = con_certificado("org.traccar.client", DEL_AUTOR);
+    let r = evaluar(traccar.clone());
+    assert_eq!(ids(&r), ["DOB-01"]);
+    assert!(!abre_p11(&r));
+    assert!(!r.resultado.incompleto());
+    assert_eq!(r.resultado.guia(), Some(Guia::ConfirmarSiLaReconoces));
+
+    let mut peligrosa = instalada_por(traccar.clone(), ADB, ADB);
+    for senal in PELIGROSOS {
+        fijar(&mut peligrosa, senal, SI);
+    }
+    let r = evaluar(peligrosa);
+    assert_eq!(ids(&r), ["TRO-01", "ESP-02", "DOB-01"]);
+    assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
+
+    // Con una firma que nadie conoce no se confirma. Con una ilegible, tampoco, y queda pendiente.
+    let mut ajena = traccar.clone();
+    ajena.certificados_sha1 = Lectura::Presente(BTreeSet::from([huella("e3")]));
+    let r = evaluar(ajena);
+    assert_eq!(ids(&r), ["ESP-08"]);
+    assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
+    let mut ilegible = traccar;
+    ilegible.certificados_sha1 = Lectura::NoComprobable(Motivo::ErrorLectura);
+    let r = evaluar(ilegible);
+    assert_eq!(ids(&r), ["ESP-07"]);
+    assert!(pendientes(&r).contains(&"ESP-01") && pendientes(&r).contains(&"DOB-01"));
+}
+
+/// La variante oculta, y el mismo paquete con los otros tres certificados de la fuente.
+#[test]
+fn el_resto_de_traccar_sigue_como_espionaje() {
+    let oculta = con_cada_certificado("org.traccar.client.hidden");
+    let mut recompiladas = con_cada_certificado("org.traccar.client");
+    recompiladas.retain(|a| *a != con_certificado("org.traccar.client", DEL_AUTOR));
+    assert_eq!((oculta.len(), recompiladas.len()), (4, 3));
+    for app in oculta.into_iter().chain(recompiladas) {
+        let r = evaluar(app);
         assert_eq!(ids(&r), ["ESP-01"]);
         assert!(abre_p11(&r));
     }
 }
 
+/// Otro paquete con el certificado de Traccar no queda en silencio, ni se habla de espionaje.
 #[test]
-fn onelocator_es_doble_uso() {
-    es_doble_uso("mg.locations.track5");
+fn otra_app_del_autor_de_una_de_doble_uso_se_muestra_por_revisar() {
+    let r = evaluar(con_certificado("pe.ejemplo.app", DEL_AUTOR));
+    assert_eq!(ids(&r), ["ESP-07"]);
+    assert_eq!(r.resultado.guia(), Some(Guia::ConfirmarSiLaReconoces));
 }
 
 /// Una entrada nueva en `reclasificacion.yaml` rompe esta prueba hasta que tenga la suya.
 #[test]
 fn no_hay_mas_reclasificaciones_que_las_probadas() {
-    let paquetes: Vec<_> = indicadores()
-        .familias()
-        .iter()
-        .filter(|f| f.tipo == Tipo::DobleUso)
-        .flat_map(|f| f.paquetes.iter().map(|p| p.texto().to_owned()))
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect();
-    assert_eq!(paquetes, ["mg.locations.track5", "org.traccar.client"]);
+    let familias = familias(Tipo::DobleUso);
+    let [traccar] = familias.as_slice() else {
+        panic!("falta la prueba de una reclasificación");
+    };
+    let paquetes: Vec<_> = traccar.paquetes.iter().map(|p| p.texto()).collect();
+    assert_eq!(paquetes, ["org.traccar.client"]);
+    let certificados: Vec<_> = traccar.certificados.iter().map(|c| c.to_string()).collect();
+    assert_eq!(certificados, [DEL_AUTOR]);
 }
 
 /// Ante la duda, siguen como espionaje.
 #[test]
 fn las_dudosas_siguen_abriendo_p11() {
     for paquete in [
+        "mg.locations.track5",
         "com.pt.bark",
         "com.alienmanfc6.wheresmyandroid",
         "com.lsdroid.cerberus.persona2",
@@ -608,6 +662,19 @@ fn las_dudosas_siguen_abriendo_p11() {
     ] {
         for app in con_cada_certificado(paquete) {
             assert!(abre_p11(&evaluar(app)), "{paquete}");
+        }
+    }
+}
+
+#[test]
+fn las_reglas_piden_la_ayuda_desde_otro_telefono() {
+    for regla in reglas(Canal::Laboratorio).reglas() {
+        for (i, _) in regla.explicacion.match_indices("ide ayuda") {
+            let resto = regla.explicacion.get(i..).unwrap();
+            assert!(
+                resto.starts_with("ide ayuda a Seguridad desde otro teléfono"),
+                "{resto}"
+            );
         }
     }
 }

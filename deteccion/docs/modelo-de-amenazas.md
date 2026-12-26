@@ -21,7 +21,7 @@ El resultado de la revisión, el inventario de apps, la línea base y las reglas
 | Suplantación | Una app usa el nombre de paquete de otra | Una app de espionaje solo se confirma con paquete y certificado de la misma familia | Existe. Suplantar apps protegidas: *pospuesto* |
 | Suplantación | Una app dice venir de Google Play o de una tienda | El iniciador debe confirmarlo. La tienda, además, por certificado o por el sistema | Existe desde Android 11 |
 | Suplantación | Un paquete de reglas falso | Firma Ed25519 | *Planeado, fase E*. Hoy solo se valida la estructura |
-| Manipulación | Reglas alteradas para ocultar un hallazgo | Se rechazan reglas inválidas, ciclos de sustitución y formas no canónicas. Un paquete alterado pero válido **sí se acepta** hasta que haya firma | Parcial |
+| Manipulación | Reglas alteradas para ocultar un hallazgo | Se rechazan reglas inválidas, ciclos de sustitución y formas no canónicas. Un paquete alterado pero válido **sí se acepta** hasta que haya firma: podría quitar reglas, vaciar la lista de detecciones sin activar o cambiar textos | Parcial |
 | Manipulación | Un cambio en la fuente pública añade una app legítima | Commit y hash fijados, importación estricta. Actualizar exige revisar el cambio | Parcial: un dato erróneo bien formado se importa |
 | Manipulación | Una regla leve que oculta otra grave | El validador rechaza esa sustitución | Existe |
 | Manipulación | Volver a un paquete antiguo | Bloqueo de versiones anteriores | *Planeado, fase E* |
@@ -39,7 +39,7 @@ El resultado de la revisión, el inventario de apps, la línea base y las reglas
 - **Provocar un rechazo del contrato.** Un nombre visible de más de 200 caracteres invalida la observación. El recolector debe recortarlo; si no, una app podría evitar su revisión.
 - **Hacerse pasar por app del sistema o gestionada.** `salvo` confía en esas señales. La fase C debe leerlas de fuentes que la app no controle.
 - **Declarar Google Play como instalador.** `adb install -i` lo permite. Desde Android 11 el iniciador lo delata y el origen pasa a ser «otro». Si no hay iniciador, el origen queda sin comprobar. Ver [0005](decisiones/0005-origen-y-tiendas.md).
-- **Volver a firmar o renombrar la app.** Cambiar el certificado o el paquete evita ESP-01. Con solo uno de los dos queda ESP-03 o ESP-06; con ambos, las reglas de comportamiento, que aún son experimentales.
+- **Volver a firmar o renombrar la app.** Cambiar el certificado o el paquete evita ESP-01. Con solo uno de los dos queda ESP-03, ESP-06, ESP-07 o ESP-08; con ambos, las reglas de comportamiento, que aún son experimentales.
 - **Usar una app de doble uso para vigilar.** No abre P11: da DOB-01, que pide decir si la reconoce. ESP-02 y TRO-01 siguen aplicando.
 - **Conservar el icono.** Evita ESP-02. TRO-01 y ACC-01 no dependen de él.
 - **No declarar la superposición.** Evita TRO-01 y ACC-01. Un servicio de accesibilidad puede dibujar encima sin ese permiso.

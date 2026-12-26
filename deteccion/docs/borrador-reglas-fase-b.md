@@ -12,7 +12,8 @@
 | ESP-04 | App de supervisión | Alta · alta | Pedir ayuda | No | Aprobada |
 | ESP-05 | (No es una regla) Un acceso o el origen nunca bastan | | | No | Lo impone el motor |
 | ESP-06 | Su nombre de paquete coincide con el de una app de espionaje | Media · baja | Prudente | No | Aprobada |
-| ESP-07 | Su nombre de paquete coincide con el de una app de supervisión o de doble uso | Media · baja | Confirmar si la reconoce | No | Pedida al cerrar la fase |
+| ESP-07 | Coincide en parte con una app de supervisión o de doble uso | Media · baja | Confirmar si la reconoce | No | Pedida al cerrar la fase |
+| ESP-08 | Usa el nombre de una app conocida, pero su firma es otra | Media · baja | Prudente | No | Propuesta por la segunda revisión |
 | DOB-01 | App que puede compartir tu ubicación o actividad | Media · alta | Confirmar si la reconoce | No | Pedida al cerrar la fase |
 | TRO-01 | Posible troyano bancario | Crítica · media | Cortar conexión y llamar al banco | No | Aprobada, experimental |
 | ACC-01 | App con accesos potentes | Informativa · media | Revisar en Ajustes | No | Nueva, experimental |
@@ -60,12 +61,13 @@ Se separaron porque la confianza es distinta y cada regla solo admite una.
 
 La prioridad sobre ESP-01 se decide al calcular la señal, así que no hace falta `sustituye` ni declarar ESP-04 crítica.
 
-### DOB-01 y ESP-07 · Doble uso y coincidencia por el nombre
+### DOB-01, ESP-07 y ESP-08 · Doble uso y coincidencia parcial
 
 - **DOB-01:** paquete y certificado de una app de doble uso revisada. Ver [0007](decisiones/0007-doble-uso.md).
-- **ESP-07:** coincide el paquete con una app de supervisión o de doble uso y no se confirmó el certificado.
+- **ESP-07:** coincide el paquete con una app de supervisión o de doble uso y no hay certificado con que compararlo. También si solo coincide el certificado de una de doble uso.
+- **ESP-08:** coincide el paquete, pero la firma es otra.
 
-Las dos preguntan si la persona la reconoce. Ninguna la llama espionaje.
+Ninguna la llama espionaje.
 
 ## Troyanos bancarios y accesos
 

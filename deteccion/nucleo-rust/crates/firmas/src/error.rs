@@ -17,6 +17,8 @@ pub enum ErrorIndicador {
     CertificadoCompartido,
     /// Un paquete figura en familias de distinto tipo: no se sabría qué decir.
     PaqueteEnVariosTipos,
+    /// Una app de doble uso que no es parte de una familia de espionaje con su mismo certificado.
+    DobleUsoSuelto,
     /// Una tienda repetida, sin forma de verificarla o que es Google Play.
     Tienda,
 }
@@ -30,7 +32,8 @@ impl fmt::Display for ErrorIndicador {
             Self::CertificadoPublico => "un certificado de prueba no identifica a nadie",
             Self::CertificadoCompartido => "un certificado de espionaje es de varias familias",
             Self::PaqueteEnVariosTipos => "un paquete figura en familias de distinto tipo",
-            Self::Tienda => "tienda repetida, sin verificación posible o que es Google Play",
+            Self::DobleUsoSuelto => "una app de doble uso no corresponde a ninguna familia",
+            Self::Tienda => "tienda repetida, sin verificación posible o que no es una tienda",
         })
     }
 }

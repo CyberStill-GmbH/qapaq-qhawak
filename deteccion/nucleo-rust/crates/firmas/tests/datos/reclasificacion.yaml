@@ -3,6 +3,7 @@ reclasificaciones:
   - familia: Localizador
     categoria: doble_uso
     paquetes: [pe.ejemplo.localizador]
+    certificados: [C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5]
     motivo: App visible con un uso legítimo publicado.
     fuentes: [https://ejemplo.test/localizador]
     fecha: 2026-12-26
