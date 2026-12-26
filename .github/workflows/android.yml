@@ -5,15 +5,15 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-java@8df1039502a15bceb9433410b1a100fbe190c53b
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@0bdd871935719febd78681f197cd39af5b6e16a6
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
           packages: 'platform-tools'
       - name: Preparar Android y Rust
@@ -21,21 +21,37 @@ jobs:
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
           rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
           cargo install cargo-ndk --version 4.1.2 --locked
-      - name: Probar el clasificador y compilar la aplicación
+      - name: Núcleo, módulos y variantes
         run: |
-          cargo test --manifest-path nucleo/Cargo.toml
-          ./gradlew :android:app:assembleDebug :android:app:assembleDebugAndroidTest
-      - name: Verificar firma y bibliotecas
+          cargo test --locked --manifest-path nucleo/Cargo.toml
+          cargo clippy --locked --manifest-path nucleo/Cargo.toml --workspace --all-targets -- -D warnings
+          cargo install cargo-audit --version 0.23.0 --locked
+          cargo audit --file nucleo/Cargo.lock
+          python3 scripts/comprobar_dependencias.py
+          ./gradlew :android:app:assemblePersonalDebug :android:app:assembleGestionadaDebug :android:app:assemblePersonalDebugAndroidTest :android:core:diseno:verifyPaparazziDebug :android:app:lintPersonalDebug :android:app:lintGestionadaDebug
+          python3 scripts/comprobar_manifiesto.py
+      - name: Verificar firma, bibliotecas y alineación
         run: |
           mkdir -p entregables
-          cp android/app/build/outputs/apk/debug/app-debug.apk entregables/qapaq-qhawak-debug.apk
+          cp android/app/build/outputs/apk/personal/debug/app-personal-debug.apk entregables/qapaq-qhawak-personal-debug.apk
+          cp android/app/build/outputs/apk/gestionada/debug/app-gestionada-debug.apk entregables/qapaq-qhawak-gestionada-debug.apk
           cd entregables
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose qapaq-qhawak-debug.apk
-          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
-            unzip -Z1 qapaq-qhawak-debug.apk | grep -Fx "lib/$abi/libqhawak.so"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose qapaq-qhawak-personal-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose qapaq-qhawak-gestionada-debug.apk
+          for apk in qapaq-qhawak-personal-debug.apk qapaq-qhawak-gestionada-debug.apk; do
+            for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+              unzip -Z1 "$apk" | grep -Fx "lib/$abi/libqhawak.so"
+            done
           done
-          sha256sum qapaq-qhawak-debug.apk > SHA256SUMS
-      - uses: actions/upload-artifact@v4
+          "$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -l ../android/core/puente-nucleo/build/generated/rustJni/arm64-v8a/libqhawak.so | grep LOAD | grep -F 0x4000
+          sha256sum qapaq-qhawak-personal-debug.apk qapaq-qhawak-gestionada-debug.apk > SHA256SUMS
+      - name: Escaneo simple de secretos
+        run: |
+          if git grep -I -n -E 'BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY|AKIA[0-9A-Z]{16}' -- ':!docs/diseno/referencia/**'; then
+            echo "Posible secreto en el repositorio"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882
         with:
           name: qapaq-qhawak-android
           path: entregables/
@@ -45,9 +61,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Probar en Android 35
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@62dbb605bba737720e10b196cb4220d374026a6d
         with:
           api-level: 35
           arch: x86_64
           target: google_apis
-          script: ./gradlew :android:app:connectedDebugAndroidTest
+          script: ./gradlew :android:app:connectedPersonalDebugAndroidTest
