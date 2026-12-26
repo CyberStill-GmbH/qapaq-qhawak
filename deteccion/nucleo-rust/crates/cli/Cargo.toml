@@ -1,0 +1,19 @@
+[package]
+name = "cli"
+description = "Herramienta de laboratorio: compila reglas y evalúa observaciones."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "qhawak-lab"
+path = "src/main.rs"
+
+[dependencies]
+aplicacion.workspace = true
+dominio.workspace = true
+reglas = { workspace = true, features = ["compilador"] }
+
+[lints]
+workspace = true
