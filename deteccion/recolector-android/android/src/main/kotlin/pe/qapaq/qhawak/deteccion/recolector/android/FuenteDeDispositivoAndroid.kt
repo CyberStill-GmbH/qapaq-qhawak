@@ -1,6 +1,7 @@
 package pe.qapaq.qhawak.deteccion.recolector.android
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -54,6 +55,7 @@ public class FuenteDeDispositivoAndroid(context: Context) : FuenteDeDispositivo 
         }
     }
 
+    @SuppressLint("MissingPermission") // La biblioteca no lo declara. Si la app tampoco, consta que falta.
     private fun vpn(): Valor {
         val permiso = Manifest.permission.ACCESS_NETWORK_STATE
         if (contexto.checkSelfPermission(permiso) != PackageManager.PERMISSION_GRANTED) {
