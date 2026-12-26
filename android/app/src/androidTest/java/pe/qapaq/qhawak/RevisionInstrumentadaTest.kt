@@ -5,8 +5,8 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.provider.Settings
-import android.view.View
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -115,11 +115,18 @@ class RevisionInstrumentadaTest {
         val inicio = requireNotNull(contexto.packageManager.getLaunchIntentForPackage(contexto.packageName))
         assertEquals(Intent.ACTION_MAIN, inicio.action)
         ActivityScenario.launch<MainActivity>(inicio).use { escenario ->
-            escenario.onActivity { actividad ->
-                val textos = ArrayList<View>()
-                actividad.window.decorView.findViewsWithText(textos, "Qapaq Qhawak", View.FIND_VIEWS_WITH_TEXT)
-                assertTrue("La cabecera debe ser visible al abrir la actividad", textos.any { it.isShown })
+            val limite = System.nanoTime() + 5_000_000_000L
+            var visible = false
+            while (!visible && System.nanoTime() < limite) {
+                escenario.onActivity { actividad ->
+                    visible = cabeceraVisible(actividad, "Qapaq Qhawak")
+                }
+                if (!visible) {
+                    InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                    Thread.sleep(50)
+                }
             }
+            assertTrue("La cabecera debe ser visible al abrir la actividad", visible)
         }
     }
 
@@ -152,5 +159,20 @@ class RevisionInstrumentadaTest {
             "com.sand.airdroid",
         ).map { PuenteNucleo.clasificar(it).toInt() }
         assertEquals(listOf(1, 2, 0, 0, 1), marcas)
+    }
+
+    private fun cabeceraVisible(actividad: MainActivity, texto: String): Boolean {
+        val raiz = actividad.window.decorView.createAccessibilityNodeInfo() ?: return false
+        return nodoVisibleConTexto(raiz, texto)
+    }
+
+    private fun nodoVisibleConTexto(nodo: AccessibilityNodeInfo, texto: String): Boolean {
+        val propio = nodo.text?.toString() == texto
+        if (propio && nodo.isVisibleToUser) return true
+        for (indice in 0 until nodo.childCount) {
+            val hijo = nodo.getChild(indice) ?: continue
+            if (nodoVisibleConTexto(hijo, texto)) return true
+        }
+        return false
     }
 }

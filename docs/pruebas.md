@@ -15,16 +15,17 @@ python3 scripts/comprobar_manifiesto.py
 bash scripts/demostrar_gestionada_release.sh
 python3 scripts/inspeccionar_apk.py debug android/app/build/outputs/apk/personal/debug/app-personal-debug.apk android/app/build/outputs/apk/gestionada/debug/app-gestionada-debug.apk
 python3 scripts/inspeccionar_apk.py release android/app/build/outputs/apk/personal/release/app-personal-release-unsigned.apk
+python3 scripts/comprobar_clases_release.py android/app/build/outputs/apk/personal/release/app-personal-release-unsigned.apk android/app/build/outputs/mapping/personalRelease/mapping.txt android/app/build/outputs/apk/personal/debug/app-personal-debug.apk
 bash scripts/escanear_secretos.sh
 ```
 
 Paparazzi compara las previas de botones y tarjetas en `android/core/diseno`. El manifiesto fusionado de `personalDebug` y `personalRelease` no declara `INTERNET`. `personalRelease` no es depurable. `gestionadaDebug` sí declara `INTERNET`. `assembleGestionadaRelease` falla porque la variante sigue deshabilitada y Gradle no crea esa tarea.
 
-`personalRelease` se ensambla sin firmar. `scripts/inspeccionar_apk.py` abre la APK y rechaza `ObservacionFalsa`, `pe.qapaq.prueba`, el módulo `core/pruebas` y el texto de desarrollo. También revisa la alineación ELF de todas las `.so` de 64 bits, incluida `libjnidispatch.so`, y la alineación de esas bibliotecas dentro del APK.
+`personalRelease` se ensambla sin firmar. `scripts/inspeccionar_apk.py` abre la APK y rechaza `ObservacionFalsa`, `pe.qapaq.prueba`, el módulo `core/pruebas` y el texto de desarrollo. `scripts/comprobar_clases_release.py` busca en el DEX el paquete `pe.qapaq.qhawak.core.pruebas` y la clase `ObservacionFalsa`. Si R8 ofuscó el nombre, el mapa `mapping.txt` de `personalRelease` da el nombre que habría quedado en el DEX. La misma búsqueda debe encontrar la clase en `personalDebug`. También revisa la alineación ELF de todas las `.so` de 64 bits, incluida `libjnidispatch.so`, y la alineación de esas bibliotecas dentro del APK.
 
 `allowBackup=false`. `dataExtractionRules` excluye `root`, `file`, `database`, `sharedpref` y `external` en copia en la nube y en transferencia entre dispositivos. `fullBackupContent` excluye los mismos dominios.
 
-Gitleaks 8.30.1 recorre todo el historial. El script comprueba el sha256 `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb` del archivo `gitleaks_8.30.1_linux_x64.tar.gz`. Si hay un hallazgo, CI informa regla, archivo, línea y commit, sin el valor.
+Gitleaks 8.30.1 recorre todo el historial. El script trae todas las ramas de `origin`, exige que el número de commits escaneados coincida con `git rev-list --remotes=origin` y comprueba el sha256 `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb` del archivo `gitleaks_8.30.1_linux_x64.tar.gz`. Si hay un hallazgo, CI informa regla, archivo, línea y commit, sin el valor.
 
 `RUSTSEC-2026-0374` afecta a `basic-toml` 0.1.10. `cargo tree -i basic-toml` lo muestra bajo `askama_derive`, proc-macro de `uniffi_bindgen`. La excepción está solo para ese aviso en `.cargo/audit.toml` y `nucleo/.cargo/audit.toml`, con revisión prevista el 2027-03-26.
 
@@ -49,7 +50,7 @@ Gradle guarda el informe HTML bajo `android/app/build/reports/androidTests/conne
 | Cancelar la consulta | `unaRevisionCanceladaLiberaElHiloDeConsulta` | La misma prueba instrumentada. Cancela la corrutina de `RecolectorObservacion` antes de consultar el perfil. |
 | Destinos de Ajustes | `dirigeLaNavegacionSoloAComponentesExplicitosDeAjustes` | La misma prueba, otra vez con la comprobación del paquete de Ajustes resuelto. |
 | Sanitizar etiquetas | `conservaLasLetrasOriginalesYQuitaLosControlesDeDireccion` | Sigue instrumentada: mete la etiqueta con controles en una observación real y lee el hallazgo por UniFFI. También está `conserva_letras_y_quita_controles_de_direccion` en `texto.rs`. |
-| Abrir desde el lanzador | `abreDesdeElLanzadorYPresentaLaRevision` | `abreDesdeElLanzadorYPresentaLaMarca` busca la cabecera visible «Qapaq Qhawak». |
+| Abrir desde el lanzador | `abreDesdeElLanzadorYPresentaLaRevision` | `abreDesdeElLanzadorYPresentaLaMarca` abre la actividad y exige que el nodo de accesibilidad «Qapaq Qhawak» esté visible. |
 | Consultar el perfil real | `consultaElPerfilYAsociaLosPendientesConAjustes` | `recolectaElPerfilYElNucleoDevuelveResumen` recolecta el perfil del emulador, ejecuta `EjecutarRevision` y `ObtenerResumen` por UniFFI y comprueba hallazgos de depuración, accesibilidad, administración, control remoto y origen. Los destinos de Ajustes siguen en la prueba de navegación. |
 | Cargar el clasificador nativo | `cargaLaBibliotecaNativaYConservaElOrdenDelLote` | `cargaUniffiYConservaLasMarcasDelCatalogo` clasifica el mismo lote por UniFFI y exige las marcas `1, 2, 0, 0, 1`. |
 
