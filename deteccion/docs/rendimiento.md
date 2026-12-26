@@ -21,19 +21,21 @@ Para este mismo equipo, con margen de unas tres veces sobre lo medido con 100 re
 
 ## Recolector, en emulador
 
-**Emulador x86_64 en el CI, no un teléfono.** Ejecución [51993086410](https://github.com/CyberStill-GmbH/qapaq-qhawak/actions/runs/51993086410) del 2026-12-26, segunda medición de cada versión. «Siguientes» es el intervalo de cuatro repeticiones.
+**Emulador x86_64 en el CI, no un teléfono.** Ejecución [52011721349](https://github.com/CyberStill-GmbH/qapaq-qhawak/actions/runs/52011721349) del 2026-12-26, segunda medición de cada versión. «Siguientes» es el intervalo de cuatro repeticiones.
 
 | API | Apps | Primera | Siguientes | Mediana por app | Memoria propia, antes y después |
 | --- | --- | --- | --- | --- | --- |
-| 26 | 99 | 1,0 s | 0,7 s | 6 ms | 5 y 10 MB |
-| 28 | 111 | 0,4 s | 0,2 a 0,3 s | 3 ms | 12 y 18 MB |
-| 29 | 178 | 11,8 s | 6,4 a 10,6 s | 41 ms | 17 y 20 MB |
-| 30 | 202 | 1,0 s | 0,5 a 0,7 s | 4 ms | 14 y 42 MB |
-| 33 | 207 | 2,3 s | 1,0 a 1,3 s | 6 ms | 13 y 49 MB |
-| 35 | 243 | 2,4 s | 0,8 a 1,6 s | 8 ms | 17 y 48 MB |
-| 36 | 250 | 5,0 s | 1,0 a 2,5 s | 11 ms | 18 y 51 MB |
+| 26 | 99 | 1,6 s | 1,7 a 1,9 s | 6 ms | 5 y 11 MB |
+| 28 | 111 | 1,1 s | 0,9 s | 3 ms | 12 y 16 MB |
+| 29 | 178 | 0,8 s | 0,9 a 1,1 s | 2 ms | 17 y 26 MB |
+| 30 | 202 | 0,8 s | 0,6 a 0,8 s | 1 ms | 14 y 45 MB |
+| 33 | 207 | 1,6 s | 1,4 a 2,6 s | 4 ms | 13 y 51 MB |
+| 34 | 225 | 3,3 s | 1,7 a 4,6 s | 8 ms | 12 y 46 MB |
+| 35 | 243 | 2,6 s | 1,8 a 3,8 s | 5 ms | 15 y 50 MB |
+| 36 | 250 | 3,1 s | 1,1 a 4,8 s | 6 ms | 16 y 53 MB |
+| 37 | 265 | 1,9 s | 1,2 a 2,4 s | 3 ms | 15 y 56 MB |
 
-Las máquinas del CI varían mucho y no explican por sí solas la cifra de API 29. El PSS llega a 169 MB en API 35, porque cuenta también los recursos ajenos que se abren para leer las etiquetas.
+Las máquinas del CI varían mucho: en otra ejecución, API 29 tardó hasta 12,7 s. En API 37 la interfaz del sistema está apagada. El PSS llega a 202 MB en API 37, porque cuenta también los recursos ajenos que se abren para leer las etiquetas.
 
 ## Sin medir
 
