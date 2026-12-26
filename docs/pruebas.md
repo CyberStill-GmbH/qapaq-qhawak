@@ -31,7 +31,7 @@ Gitleaks 8.30.1 recorre todo el historial. El script trae todas las ramas de `or
 
 `RUSTSEC-2026-0374` afecta a `basic-toml` 0.1.10. `cargo tree -i basic-toml` lo muestra bajo `askama_derive`, proc-macro de `uniffi_bindgen`. La excepción está solo para ese aviso en `.cargo/audit.toml` y `nucleo/.cargo/audit.toml`, con revisión prevista el 2027-03-26.
 
-El flujo [`.github/workflows/android.yml`](../.github/workflows/android.yml) incluye `verifyPaparazziDebug` y `testDebugUnitTest` del módulo inicio. En el emulador ejecuta la instrumentación de `personalDebug` y `gestionadaDebug` tres veces y guarda los XML de cada pasada en `entregables/informes/pasada-1`, `pasada-2` y `pasada-3`.
+El flujo [`.github/workflows/android.yml`](../.github/workflows/android.yml) incluye `verifyPaparazziDebug` y `testDebugUnitTest` del módulo inicio. En el emulador, `scripts/probar_instrumentadas.sh` ejecuta la instrumentación de `personalDebug` y `gestionadaDebug` tres veces y guarda los XML de cada pasada en `entregables/informes/pasada-1`, `pasada-2` y `pasada-3`. El runner del emulador lanza cada línea del `script` con `sh -c`, así que el bucle vive en ese archivo.
 
 ## Pruebas instrumentadas
 

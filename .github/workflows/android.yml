@@ -80,17 +80,7 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
-          script: |
-            set -e
-            for intento in 1 2 3; do
-              echo "Instrumentación, pasada ${intento} de 3"
-              ./gradlew :android:app:connectedPersonalDebugAndroidTest :android:app:connectedGestionadaDebugAndroidTest
-              destino="entregables/informes/pasada-${intento}"
-              mkdir -p "$destino"
-              if [ -d android/app/build/outputs/androidTest-results/connected ]; then
-                cp -a android/app/build/outputs/androidTest-results/connected "$destino/"
-              fi
-            done
+          script: bash scripts/probar_instrumentadas.sh
       - name: Publicar informes XML de instrumentación
         if: always()
         run: bash scripts/recoger_informes.sh
