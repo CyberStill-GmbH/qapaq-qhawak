@@ -7,7 +7,7 @@ use dominio::{
 use serde::Serialize;
 
 use super::{ErrorContrato, VERSION, escribir_documento};
-use crate::InformeRevision;
+use crate::{InformeApp, InformeRevision};
 
 /// Se incluye en cada informe para que ninguna interfaz lo presente como una garantía.
 const AVISO: &str = "Describe lo que Android permitió comprobar. No garantiza que el teléfono esté libre de \
@@ -71,6 +71,8 @@ struct ResultadoSalida<'a> {
     paquete: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     cambios: Option<Vec<SenalSalida>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cambios_sin_comprobar: Option<Vec<SinComprobarSalida>>,
     version_reglas: u64,
     reglas_evaluadas: usize,
     veredicto: &'static str,
@@ -103,36 +105,44 @@ pub fn escribir_informe(informe: &InformeRevision) -> Result<Vec<u8>, ErrorContr
         fecha: informe.fecha.to_string(),
         linea_base: informe.linea_base.nombre(),
         linea_base_guardada: informe.linea_base_guardada,
-        apps: informe
-            .apps
-            .iter()
-            .map(|a| ResultadoSalida {
-                paquete: Some(a.paquete.texto()),
-                cambios: Some(cambios(a.cambios)),
-                ..resultado(&a.resultado)
-            })
-            .collect(),
+        apps: informe.apps.iter().map(informe_app).collect(),
         dispositivo: informe.dispositivo.as_ref().map(resultado),
     })
 }
 
-fn cambios(c: CambiosApp) -> Vec<SenalSalida> {
-    let presentes: Vec<_> = [
+/// Cambios comprobados y cambios en duda. Omitir los segundos los haría parecer «sin cambios».
+fn cambios(c: CambiosApp) -> (Vec<SenalSalida>, Vec<SinComprobarSalida>) {
+    let (mut presentes, mut en_duda) = (Vec::new(), Vec::new());
+    for (rasgo, valor) in [
         (Rasgo::CambioCertificado, c.certificado),
         (Rasgo::CambioPermisosDeclarados, c.permisos_declarados),
         (Rasgo::CambioPermisosConcedidos, c.permisos_concedidos),
-    ]
-    .into_iter()
-    .filter(|(_, valor)| *valor == Lectura::Presente(()))
-    .map(|(rasgo, _)| IdSenal::Rasgo(rasgo))
-    .collect();
-    senales(&presentes)
+    ] {
+        let senal = IdSenal::Rasgo(rasgo);
+        match valor {
+            Lectura::Presente(()) => presentes.push(senal),
+            Lectura::NoComprobable(motivo) => en_duda.push(SenalSinComprobar { senal, motivo }),
+            Lectura::Ausente => {}
+        }
+    }
+    (senales(&presentes), sin_comprobar(&en_duda))
+}
+
+fn informe_app(app: &InformeApp) -> ResultadoSalida<'_> {
+    let (cambios, cambios_sin_comprobar) = cambios(app.cambios);
+    ResultadoSalida {
+        paquete: Some(app.paquete.texto()),
+        cambios: Some(cambios),
+        cambios_sin_comprobar: Some(cambios_sin_comprobar),
+        ..resultado(&app.resultado)
+    }
 }
 
 fn resultado(r: &ResultadoReglas) -> ResultadoSalida<'_> {
     ResultadoSalida {
         paquete: None,
         cambios: None,
+        cambios_sin_comprobar: None,
         version_reglas: r.version_reglas,
         reglas_evaluadas: r.reglas_evaluadas,
         veredicto: r.veredicto().nombre(),

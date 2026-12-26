@@ -366,15 +366,33 @@ fn una_regla_no_oculta_otra_mas_grave_mas_prudente_o_de_espionaje() {
     let vigilancia = regla("PRU-10", vigilancia, Guia::Prudente, Gravedad::Critica);
     assert_eq!(probar(vigilancia, espia("PRU-11")), insegura);
 
-    // Lo previsto para una app de supervisión reconocida.
     let guia = Guia::PedirAyudaAntesDeDesinstalar;
-    let supervision = regla(
-        "PRU-10",
-        Clasificacion::AppDeSupervision,
-        guia,
-        Gravedad::Media,
+    let supervision = |id, gravedad| {
+        let mut regla = regla(id, Clasificacion::AppDeSupervision, guia, gravedad);
+        regla.condicion = espia(id).condicion;
+        regla
+    };
+    // Lo previsto para ESP-04: misma gravedad y el mismo respaldo que un espionaje.
+    let critica = Gravedad::Critica;
+    assert_eq!(
+        probar(supervision("PRU-10", critica), espia("PRU-11")),
+        Ok(())
     );
-    assert_eq!(probar(supervision, espia("PRU-11")), Ok(()));
+    assert_eq!(
+        probar(supervision("PRU-10", Gravedad::Alta), espia("PRU-11")),
+        insegura
+    );
+    let mut debil = supervision("PRU-10", critica);
+    debil.condicion = senal("sms.concedido");
+    assert_eq!(probar(debil, espia("PRU-11")), insegura);
+
+    // Una regla genérica tampoco lo oculta a través de la de supervisión.
+    let mut generica = regla("PRU-09", Clasificacion::Revisar, Guia::Prudente, critica);
+    generica.sustituye = vec![IdRegla::nuevo("PRU-10").unwrap()];
+    let mut intermedia = supervision("PRU-10", critica);
+    intermedia.sustituye = vec![IdRegla::nuevo("PRU-11").unwrap()];
+    let cadena = vec![generica, intermedia, espia("PRU-11")];
+    assert_eq!(ConjuntoReglas::nuevo(1, cadena).map(drop), insegura);
 }
 
 #[test]

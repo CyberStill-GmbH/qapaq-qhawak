@@ -25,7 +25,7 @@ ESP-01 y ESP-04 no podrán compilarse hasta que existan esas señales. ESP-01 a 
 | Lo no comprobable no reduce la gravedad ni parece limpio | `lo_no_comprobable_nunca_tranquiliza`, `sin_datos_el_resultado_es_incompleto_y_conserva_la_gravedad` |
 | Una exclusión sin comprobar no descarta ni oculta | `una_exclusion_sin_comprobar_impide_ocultar_otra_regla` |
 | Un dato que falta no lleva a una guía menos prudente | `un_espionaje_sin_comprobar_no_deja_una_guia_menos_prudente`, `lo_no_comprobable_nunca_tranquiliza` |
-| Ninguna regla oculta otra más grave, más prudente o de espionaje | `una_regla_no_oculta_otra_mas_grave_mas_prudente_o_de_espionaje` |
+| Ninguna regla oculta otra más grave, más prudente o de espionaje | `una_regla_no_oculta_otra_mas_grave_mas_prudente_o_de_espionaje`, `la_sustitucion_nunca_deja_el_resultado_vacio` |
 | Sin reglas o con exclusiones no se dice «sin coincidencias» | `sin_reglas_o_con_exclusiones_no_dice_sin_coincidencias` |
 | Cada resultado se explica con señales reales | `cada_resultado_se_explica` |
 | Se rechazan versiones desconocidas y datos fuera de límite | `rechaza_los_ejemplos_invalidos`, `el_error_de_version_es_explicito`, `limita_el_tamano_antes_de_analizar` |
@@ -34,5 +34,6 @@ ESP-01 y ESP-04 no podrán compilarse hasta que existan esas señales. ESP-01 a 
 | El paquete se valida aunque venga compilado | `el_paquete_se_valida_aunque_se_haya_compilado` |
 | Cada regla tiene caso que detecta, legítimo e incompleto | El compilador rechaza la regla si falta alguno |
 | Aceptar no oculta lo que la persona no vio | `aceptar_no_oculta_un_cambio_posterior_al_informe` |
-| Una línea base dañada no se da por buena en la revisión siguiente | `tras_una_linea_base_danada_la_duda_no_caduca` |
+| Una línea base dañada no se da por buena en la revisión siguiente | `tras_una_linea_base_danada_la_duda_no_caduca`, `el_informe_escribe_los_cambios_en_duda` |
+| No se acepta un informe que no pudo comparar | `no_se_acepta_un_informe_que_no_pudo_comparar` |
 | Línea base: primera revisión, daño, aceptación y borrado | `crates/aplicacion/tests/casos.rs` |

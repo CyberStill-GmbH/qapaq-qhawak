@@ -115,7 +115,9 @@ impl From<serde_json::Error> for ErrorContrato {
 #[derive(Deserialize)]
 struct Cabecera {
     contrato: u64,
-    tipo: String,
+    /// Otra versión podría no tenerlo o cambiarlo: solo se comprueba si la versión es la nuestra.
+    #[serde(default)]
+    tipo: serde_json::Value,
 }
 
 /// Comprueba tamaño, versión y tipo antes de leer el resto con el esquema estricto.

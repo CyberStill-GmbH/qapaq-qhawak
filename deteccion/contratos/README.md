@@ -26,7 +26,7 @@ Todo documento empieza con `contrato` y `tipo`. El motor rechaza cualquier versi
 | `sin_reglas` | No hay reglas para ese ámbito: no se comprobó nada. Es el resultado de hoy |
 | `sin_coincidencias` | Ninguna regla coincide con lo comprobado. No equivale a seguro |
 
-`guia` combina los hallazgos y las reglas sin comprobar, para que un dato que falta no lleve a un consejo menos prudente. Con `incompleto` es una precaución, no una alerta. `cambios` enumera las diferencias con la línea base aunque ninguna regla las use.
+`guia` combina los hallazgos y las reglas sin comprobar, para que un dato que falta no lleve a un consejo menos prudente. Si es más prudente que la guía de los hallazgos, viene de una regla sin comprobar: es una precaución, no una alerta. `cambios` enumera las diferencias con la línea base aunque ninguna regla las use, y `cambios_sin_comprobar`, las que quedan en duda.
 
 ## Cambios
 

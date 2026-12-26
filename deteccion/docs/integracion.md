@@ -13,12 +13,14 @@ Cambios que hacen falta fuera de `deteccion/`. Este motor no los aplica.
 
 UniFFI puede intercambiar los documentos JSON como bytes, lo que evita duplicar los tipos. La frontera debe contener los pánicos con `catch_unwind`, como indica el ADR 0007. Dos revisiones simultáneas perderían cambios de la línea base: hay que serializarlas.
 
+La versión del contrato se lee siempre del campo `contrato`, un entero en la raíz. Es lo único que ninguna versión futura puede cambiar.
+
 ## Qué debe cumplir la interfaz
 
 - **P11 se abre solo** con un hallazgo de clasificación `software_espia`. Ninguna otra la abre.
 - No mostrar nunca `sin_coincidencias` como «seguro». Mostrar `aviso`.
-- Mostrar los `cambios` antes de ofrecer aceptarlos, y las `reglas_excluidas` como descartadas, no como ausencia de señales.
-- Con `incompleto`, presentar `guia` como precaución y no como alerta.
+- Mostrar `cambios` y `cambios_sin_comprobar` antes de ofrecer aceptarlos, y las `reglas_excluidas` como descartadas, no como ausencia de señales.
+- Si `guia` es más prudente que la de los hallazgos, presentarla como precaución y no como alerta.
 - Mostrar `sin_reglas` como «no se comprobó».
 - Mostrar `reglas_sin_comprobar` y las observaciones rechazadas como no comprobadas.
 - Sanear la etiqueta de las apps antes de mostrarla.
@@ -37,6 +39,10 @@ UniFFI puede intercambiar los documentos JSON como bytes, lo que evita duplicar 
 | Manifiesto | Reglas de exclusión de copias y transferencias para la línea base |
 
 Los ADR 0003 a 0009 no están en `main`. La serie completa está en `dotcita/qhawak-backend-ci`, que es la referencia usada aquí.
+
+## CI de Android
+
+`Verificación Android` no tiene filtro de rutas y se ejecuta también con los cambios de este motor. Con el `main` actual falla en `:app:compileDebugKotlin`, porque Java apunta a 1.8 y Kotlin a 17. El motor no toca esos archivos. En `cursor/fase-2-base-android-7999`, el mismo workflow ya termina bien.
 
 ## Equivalencia con las reglas de Kotlin
 

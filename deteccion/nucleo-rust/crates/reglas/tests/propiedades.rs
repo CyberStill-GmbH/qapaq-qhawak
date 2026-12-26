@@ -55,6 +55,7 @@ prop_compose! {
         (clasificacion, guia) in prop::sample::select(vec![
             (Clasificacion::Revisar, Guia::RevisarEnAjustes),
             (Clasificacion::Revisar, Guia::Prudente),
+            (Clasificacion::SoftwareEspia, Guia::PedirAyudaAntesDeDesinstalar),
             (Clasificacion::AppDeSupervision, Guia::PedirAyudaAntesDeDesinstalar),
             (Clasificacion::TroyanoBancario, Guia::CortarConexionYLlamarAlBanco),
         ]),
@@ -91,17 +92,21 @@ fn reglas() -> impl Strategy<Value = Vec<Regla>> {
                 regla.salvo.clear();
             }
         }
-        // Quita las sustituciones que el conjunto rechazaría.
-        let datos: Vec<_> = reglas
-            .iter()
-            .map(|r| (r.id.clone(), r.gravedad, r.guia))
-            .collect();
+        // Un espionaje sin respaldo pasa a supervisión, que admite la misma guía.
         for regla in &mut reglas {
-            let (gravedad, guia) = (regla.gravedad, regla.guia);
+            if regla.validar().is_err() {
+                regla.clasificacion = Clasificacion::AppDeSupervision;
+            }
+        }
+        // Quita las sustituciones que el conjunto rechazaría.
+        let originales = reglas.clone();
+        for regla in &mut reglas {
+            let mut sola = regla.clone();
             regla.sustituye.retain(|id| {
-                datos
-                    .iter()
-                    .any(|(i, g, u)| i == id && *g <= gravedad && guia.combinar(*u) == guia)
+                let mut destino = originales.iter().find(|r| r.id == *id).unwrap().clone();
+                destino.sustituye.clear();
+                sola.sustituye = vec![id.clone()];
+                ConjuntoReglas::nuevo(1, vec![sola.clone(), destino]).is_ok()
             });
         }
         reglas
@@ -186,6 +191,12 @@ proptest! {
         let con = ConjuntoReglas::nuevo(1, reglas).unwrap().evaluar(Ambito::App, &senales);
         let sin = ConjuntoReglas::nuevo(1, sueltas).unwrap().evaluar(Ambito::App, &senales);
         prop_assert_eq!(con.hallazgos.is_empty(), sin.hallazgos.is_empty());
+        // Lo visible conserva la gravedad y la guía de lo que se oculta, y un espionaje no se vuelve genérico.
+        prop_assert_eq!(con.gravedad(), sin.gravedad());
+        prop_assert_eq!(con.guia(), sin.guia());
+        let delicado = |r: &ResultadoReglas| r.hallazgos.iter().any(|h| matches!(
+            h.clasificacion, Clasificacion::SoftwareEspia | Clasificacion::AppDeSupervision));
+        prop_assert_eq!(delicado(&con), delicado(&sin));
         prop_assert_eq!(con.sin_comprobar, sin.sin_comprobar);
     }
 

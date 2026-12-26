@@ -19,11 +19,11 @@ Siguen vigentes el análisis local, la ausencia de permiso de Internet, la decis
 
 - Por app se guarda: paquete, versión, SHA-256 de los certificados, instalador, accesos sensibles declarados y concedidos, y fecha de la última revisión. Ni etiqueta, ni contenido, ni uso.
 - La primera revisión crea la línea base y no informa cambios: son no comprobables, con motivo `primera_revision`.
-- Si falta el registro de una app o la línea base está dañada, el cambio es no comprobable. Una línea base dañada se reemplaza y el informe lo dice. Lo que pudo cambiar queda en duda en cada revisión hasta que la persona lo acepta.
+- Si falta el registro de una app o la línea base está dañada, el cambio es no comprobable. Una línea base dañada se reemplaza y el informe lo dice. Lo que pudo cambiar queda en duda en cada revisión hasta que la persona lo acepta, y el informe lo enumera en `cambios_sin_comprobar`.
 - Si la lectura falla, no se guarda nada: el fallo puede ser pasajero y guardar borraría datos válidos.
 - Una línea base escrita por otra versión de la app cuenta como lectura fallida y no se reemplaza.
 - Un cambio se sigue informando mientras difiera de la referencia y la persona no lo acepte. Si se actualizara solo, bastaría no mirar un informe para perder la señal.
-- Solo se acepta lo que mostró un informe concreto. `aceptar_cambios` recibe ese informe, no una observación nueva, para no ocultar un cambio posterior.
+- Solo se acepta lo que mostró un informe concreto. `aceptar_cambios` recibe ese informe, no una observación nueva, para no ocultar un cambio posterior. Un informe hecho sin poder leer la línea base no se puede aceptar.
 - Una lectura no comprobable no borra lo que ya se sabía. Un acceso o certificado que nunca se pudo comparar sigue en duda hasta que se acepte.
 - El registro de una app se elimina cuando deja de estar en el inventario completo. Con una lista parcial no se elimina ninguno.
 - La persona puede borrar todo.

@@ -12,9 +12,9 @@ Una regla por archivo, con el nombre de su identificador: `ESP-01.yaml`. **Todav
 | `falsos_positivos` | Al menos uno. |
 | `condicion` | Una sola clave: `senal`, `todas`, `alguna` o `al_menos` (`cantidad` y `de`). No hay negación. |
 | `salvo` | Señales que descartan la regla si están comprobadas como presentes. |
-| `sustituye` | Reglas más generales que dejan de mostrarse. Sin ciclos. No puede ocultar una regla más grave ni con una guía más prudente. A `software_espia` solo la sustituye `app_de_supervision`. |
+| `sustituye` | Reglas más generales que dejan de mostrarse. Sin ciclos. No puede ocultar una regla más grave ni con una guía más prudente. A `software_espia` y a `app_de_supervision` solo las sustituye otra `app_de_supervision` con la misma gravedad o mayor y al menos dos accesos distintos. |
 | `pruebas` | Al menos un caso `detecta`, uno `legitimo` y uno `incompleto`. Las señales de la regla que una prueba no menciona cuentan como ausentes. |
 
-`software_espia` exige al menos dos accesos sensibles distintos. ESP-01, que se basa en un indicador conocido, necesitará en la fase B una excepción explícita para esa señal.
+`software_espia` exige al menos dos accesos sensibles distintos. ESP-01 y ESP-04, que se basan en un indicador conocido, necesitarán en la fase B una excepción explícita para esa señal.
 
 Solo se admiten archivos `.yaml` y este README. Compilar ejecuta las pruebas y se detiene en el primer fallo.

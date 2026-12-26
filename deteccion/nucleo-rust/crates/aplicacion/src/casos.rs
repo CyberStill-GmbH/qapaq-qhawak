@@ -57,8 +57,9 @@ pub struct InformeApp {
     pub paquete: Paquete,
     /// Diferencias con la línea base, las use o no alguna regla.
     pub cambios: CambiosApp,
-    /// Lo observado en esta revisión. Es lo único que [`aceptar_cambios`] puede aceptar.
-    pub visto: RegistroApp,
+    /// Lo observado en esta revisión. Es lo único que [`aceptar_cambios`] puede aceptar. `None` si no se pudo
+    /// leer la línea base: el informe no llegó a comparar y no hay cambios mostrados que aceptar.
+    pub visto: Option<RegistroApp>,
     /// Resultado de las reglas.
     pub resultado: ResultadoReglas,
 }
@@ -157,7 +158,7 @@ pub fn revisar(
         informes.push(InformeApp {
             paquete,
             cambios,
-            visto,
+            visto: (referencia != ReferenciaLineaBase::Ilegible).then_some(visto),
             resultado: evaluador.evaluar(Ambito::App, &senales),
         });
     }
@@ -181,6 +182,8 @@ pub fn revisar(
 pub enum ErrorAceptar {
     /// No hay un registro válido de la app.
     SinRegistro,
+    /// El informe se hizo sin poder leer la línea base.
+    SinComparar,
     /// Falló el almacén.
     Almacen(ErrorAlmacen),
 }
@@ -189,6 +192,7 @@ impl fmt::Display for ErrorAceptar {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::SinRegistro => f.write_str("no hay un registro válido de la app"),
+            Self::SinComparar => f.write_str("el informe no comparó la app con su registro"),
             Self::Almacen(error) => error.fmt(f),
         }
     }
@@ -202,6 +206,7 @@ pub fn aceptar_cambios(
     almacen: &mut impl AlmacenLineaBase,
     informe: &InformeApp,
 ) -> Result<(), ErrorAceptar> {
+    let visto = informe.visto.as_ref().ok_or(ErrorAceptar::SinComparar)?;
     let EstadoLineaBase::Disponible(mut base) = almacen.leer().map_err(ErrorAceptar::Almacen)?
     else {
         return Err(ErrorAceptar::SinRegistro);
@@ -210,7 +215,7 @@ pub fn aceptar_cambios(
         .apps
         .get_mut(&informe.paquete)
         .ok_or(ErrorAceptar::SinRegistro)?;
-    *registro = registro.aceptar(&informe.visto);
+    *registro = registro.aceptar(visto);
     almacen.guardar(&base).map_err(ErrorAceptar::Almacen)
 }
 

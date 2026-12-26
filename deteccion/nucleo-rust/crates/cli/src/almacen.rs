@@ -77,6 +77,8 @@ mod tests {
         assert_eq!(almacen.leer().unwrap(), EstadoLineaBase::Danada);
         std::fs::write(&ruta, br#"{"contrato":2,"tipo":"linea_base","apps":[]}"#).unwrap();
         assert_eq!(almacen.leer(), Err(ErrorAlmacen::Lectura));
+        std::fs::write(&ruta, br#"{"contrato":2,"kind":"otra"}"#).unwrap();
+        assert_eq!(almacen.leer(), Err(ErrorAlmacen::Lectura));
         almacen.borrar().unwrap();
         assert_eq!(almacen.leer().unwrap(), EstadoLineaBase::NoCreada);
     }

@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 
-use aplicacion::contrato::{ErrorContrato, escribir_linea_base, leer_linea_base};
+use aplicacion::contrato::{ErrorContrato, escribir_informe, escribir_linea_base, leer_linea_base};
 use aplicacion::{
     AlmacenLineaBase, ErrorAceptar, ErrorAlmacen, ErrorRevision, EstadoLineaBase, EvaluadorReglas,
     InformeApp, ReferenciaLineaBase, SolicitudRevision, aceptar_cambios, borrar_datos, revisar,
@@ -237,6 +237,42 @@ fn tras_una_linea_base_danada_la_duda_no_caduca() {
     let despues = informe(&mut almacen, con_sms('b')).cambios;
     assert_eq!(despues.certificado, Lectura::Ausente);
     assert_eq!(despues.permisos_concedidos, Lectura::Ausente);
+}
+
+#[test]
+fn el_informe_escribe_los_cambios_en_duda() {
+    let mut almacen = Memoria::nueva();
+    almacen.estado = Ok(EstadoLineaBase::Danada);
+    informe(&mut almacen, con_sms('b'));
+    let segunda = solicitud(vec![con_sms('b')]);
+    let segunda = revisar(&Espia::default(), &mut almacen, segunda).unwrap();
+    assert_eq!(segunda.linea_base, ReferenciaLineaBase::Disponible);
+    let json = escribir_informe(&segunda).unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&json).unwrap();
+    let en_duda = json["apps"][0]["cambios_sin_comprobar"].as_array().unwrap();
+    let en_duda: Vec<_> = en_duda
+        .iter()
+        .map(|s| s["senal"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        en_duda,
+        ["app.cambio_certificado", "app.cambio_permisos_concedidos"]
+    );
+}
+
+#[test]
+fn no_se_acepta_un_informe_que_no_pudo_comparar() {
+    let mut almacen = Memoria::nueva();
+    informe(&mut almacen, app("pe.a", 'a'));
+    let valida = almacen.estado.clone();
+    almacen.estado = Err(ErrorAlmacen::Lectura);
+    let sin_comparar = informe(&mut almacen, con_sms('b'));
+    almacen.estado = valida;
+    assert_eq!(
+        aceptar_cambios(&mut almacen, &sin_comparar),
+        Err(ErrorAceptar::SinComparar)
+    );
+    assert_eq!(informe(&mut almacen, con_sms('b')).cambios.certificado, SI);
 }
 
 #[test]

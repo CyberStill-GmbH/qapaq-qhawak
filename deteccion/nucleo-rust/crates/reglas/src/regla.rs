@@ -205,15 +205,19 @@ impl Regla {
         })
     }
 
-    /// ¿Puede ocultar a la otra sin rebajar lo que ve la persona? Solo una app de supervisión reconocida puede
-    /// reemplazar a un posible espionaje, y conserva su misma guía.
+    /// ¿Puede ocultar a la otra sin rebajar lo que ve la persona? La relación es transitiva, así que comprobar
+    /// cada par basta para cualquier cadena. Solo una app de supervisión, con el mismo respaldo que se exige a
+    /// un espionaje, puede reemplazar a un posible espionaje o a otra de supervisión.
     pub(crate) fn puede_sustituir(&self, otra: &Self) -> bool {
-        let gravedad_o_clase = if otra.clasificacion == Clasificacion::SoftwareEspia {
-            self.clasificacion == Clasificacion::AppDeSupervision
-        } else {
-            self.gravedad >= otra.gravedad
-        };
-        gravedad_o_clase && self.guia.combinar(otra.guia) == self.guia
+        let delicada = matches!(
+            otra.clasificacion,
+            Clasificacion::SoftwareEspia | Clasificacion::AppDeSupervision
+        );
+        let respaldada = self.clasificacion == Clasificacion::AppDeSupervision
+            && !self.basta_un_acceso(&self.condicion.senales());
+        self.gravedad >= otra.gravedad
+            && self.guia.combinar(otra.guia) == self.guia
+            && (!delicada || respaldada)
     }
 }
 

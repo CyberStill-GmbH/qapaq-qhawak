@@ -15,12 +15,12 @@
     "apps": {
       "type": "array",
       "maxItems": 2000,
-      "items": { "$ref": "#/$defs/resultado", "required": ["paquete", "cambios"] }
+      "items": { "$ref": "#/$defs/resultado", "required": ["paquete", "cambios", "cambios_sin_comprobar"] }
     },
     "dispositivo": {
       "oneOf": [
         { "type": "null" },
-        { "$ref": "#/$defs/resultado", "properties": { "paquete": false, "cambios": false } }
+        { "$ref": "#/$defs/resultado", "properties": { "paquete": false, "cambios": false, "cambios_sin_comprobar": false } }
       ]
     }
   },
@@ -90,6 +90,11 @@
           "type": "array",
           "items": { "$ref": "#/$defs/senal" }
         },
+        "cambios_sin_comprobar": {
+          "description": "Cambios en duda. No equivalen a «sin cambios».",
+          "type": "array",
+          "items": { "$ref": "#/$defs/sin_comprobar" }
+        },
         "version_reglas": { "type": "integer", "minimum": 1 },
         "reglas_evaluadas": { "type": "integer", "minimum": 0 },
         "veredicto": {
@@ -99,7 +104,7 @@
         "gravedad": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/gravedad" }] },
         "gravedad_sin_comprobar": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/gravedad" }] },
         "guia": {
-          "description": "Combina hallazgos y reglas sin comprobar. Si el veredicto es «incompleto», es una precaución, no una alerta.",
+          "description": "Combina hallazgos y reglas sin comprobar. Si es más prudente que la de los hallazgos, viene de una regla sin comprobar: es una precaución, no una alerta.",
           "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/guia" }]
         },
         "hallazgos": { "type": "array", "items": { "$ref": "#/$defs/hallazgo" } },
