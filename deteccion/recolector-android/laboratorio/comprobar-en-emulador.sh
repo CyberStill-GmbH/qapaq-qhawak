@@ -73,7 +73,10 @@ fi
 for apk in laboratorio-debug app-sintetica-debug; do
     for intento in 1 2 3 4 5; do
         adb install -t -r "$apks/$apk.apk" && break
-        ((intento < 5)) || exit 1
+        if ((intento == 5)); then
+            adb logcat -b crash -d | tail -n 80
+            exit 1
+        fi
         sleep 20
     done
 done
@@ -117,7 +120,8 @@ fi
 espera opciones_desarrollador "$(senal dispositivo dispositivo.opciones_desarrollador)" $usb
 indicios=$(adb shell 'getprop ro.build.tags; ls /system/bin/su /system/xbin/su 2> /dev/null; true')
 if [[ $indicios == *test-keys* || $indicios == */su* ]]; then root=presente; else root=$restringido; fi
-espera root "$(senal dispositivo dispositivo.indicios_root)" "$root"
+# La consola ve más que una app: desde Android 13 el «su» del emulador no es visible para el recolector.
+espera root "$(senal dispositivo dispositivo.indicios_root)" "$root" $restringido
 exportadas=$(medida exportadas)
 espera 'líneas exportadas' "$(wc -l < "$medicion")" $((exportadas + 2))
 cp "$medicion" "$resultados/medicion-sin-accesos.jsonl"
