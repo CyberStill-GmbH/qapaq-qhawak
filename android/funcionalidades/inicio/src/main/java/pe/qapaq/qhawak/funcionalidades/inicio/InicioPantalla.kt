@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -91,7 +94,7 @@ private fun EncabezadoInicio(sesionDesarrollo: Boolean, alAbrirAvisos: () -> Uni
         Box(
             Modifier
                 .size(MedidaQhawak.tactil)
-                .semantics { contentDescription = avisos }
+                .semantics(mergeDescendants = true) { contentDescription = avisos }
                 .clickable(role = Role.Button, onClick = alAbrirAvisos),
             contentAlignment = Alignment.Center,
         ) {
@@ -135,6 +138,7 @@ private fun CuerpoInicio(
                     pluralStringResource(R.plurals.urgentes, cantidad, cantidad),
                     stringResource(R.string.urgente_detalle),
                     TonoTarjeta.Urgente,
+                    modifier = Modifier.testTag("tarjeta-urgente"),
                     icono = { IconoLinea(IconoQhawak.Triangulo, ColorQhawak.peligro) },
                     alPulsar = acciones.alAbrirUrgente,
                 )
@@ -192,19 +196,39 @@ private fun Metricas(resumen: ResumenPuente?, apilar: Boolean, acciones: Accione
     val apps = valor(resumen?.appsConAccesosSensibles)
     val porRevisar = valor(resumen?.hallazgosPorRevisar)
     val reconocidos = valor(resumen?.reconocidos)
+    val parcial = stringResource(R.string.conteo_parcial)
+    val notaApps = if (conteoAccesosParcial(resumen)) parcial else null
     if (apilar) {
         Column(verticalArrangement = Arrangement.spacedBy(MedidaQhawak.entreTarjetas)) {
-            Metrica(apps, stringResource(R.string.apps_accesos), ColorQhawak.primario, IconoQhawak.Apps, Modifier.fillMaxWidth(), acciones.alAbrirAccesos)
+            Metrica(apps, stringResource(R.string.apps_accesos), ColorQhawak.primario, IconoQhawak.Apps, Modifier.fillMaxWidth(), acciones.alAbrirAccesos, notaApps)
             Metrica(porRevisar, stringResource(R.string.por_revisar), ColorQhawak.advertencia, IconoQhawak.Advertencia, Modifier.fillMaxWidth(), acciones.alAbrirPorRevisar)
             Metrica(reconocidos, stringResource(R.string.reconocidos), ColorQhawak.primario, IconoQhawak.Escudo, Modifier.fillMaxWidth(), acciones.alAbrirReconocidos)
         }
     } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(MedidaQhawak.entreTarjetas)) {
-            MetricaFila(apps, stringResource(R.string.apps_accesos), ColorQhawak.primario, IconoQhawak.Apps, acciones.alAbrirAccesos)
+        Row(
+            Modifier.height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(MedidaQhawak.entreTarjetas),
+        ) {
+            MetricaFila(apps, stringResource(R.string.apps_accesos), ColorQhawak.primario, IconoQhawak.Apps, acciones.alAbrirAccesos, notaApps)
             MetricaFila(porRevisar, stringResource(R.string.por_revisar), ColorQhawak.advertencia, IconoQhawak.Advertencia, acciones.alAbrirPorRevisar)
             MetricaFila(reconocidos, stringResource(R.string.reconocidos), ColorQhawak.primario, IconoQhawak.Escudo, acciones.alAbrirReconocidos)
         }
     }
+}
+
+private val categoriasP07 = setOf(
+    "camara",
+    "microfono",
+    "ubicacion",
+    "superposicion",
+    "notificaciones",
+    "accesibilidad",
+    "administracion",
+)
+
+internal fun conteoAccesosParcial(resumen: ResumenPuente?): Boolean {
+    val comprobadas = resumen?.categoriasAccesosComprobadas ?: return true
+    return !comprobadas.containsAll(categoriasP07)
 }
 
 @Composable
@@ -214,8 +238,9 @@ private fun RowScope.MetricaFila(
     color: androidx.compose.ui.graphics.Color,
     icono: IconoQhawak,
     alPulsar: () -> Unit,
+    nota: String? = null,
 ) {
-    Metrica(valor, etiqueta, color, icono, Modifier.weight(1f), alPulsar)
+    Metrica(valor, etiqueta, color, icono, Modifier.weight(1f).fillMaxHeight(), alPulsar, nota)
 }
 
 @Composable
@@ -226,6 +251,7 @@ private fun Metrica(
     icono: IconoQhawak,
     modifier: Modifier,
     alPulsar: () -> Unit,
+    nota: String? = null,
 ) {
     TarjetaMetrica(
         valor,
@@ -234,5 +260,6 @@ private fun Metrica(
         color,
         { IconoLinea(icono, color) },
         alPulsar,
+        nota,
     )
 }

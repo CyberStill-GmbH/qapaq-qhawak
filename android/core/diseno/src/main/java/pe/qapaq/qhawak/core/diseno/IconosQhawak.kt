@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
-enum class IconoQhawak { Campana, Reloj, Triangulo, Apps, Advertencia, Escudo, Atras }
+enum class IconoQhawak { Campana, Reloj, Triangulo, Apps, Advertencia, Escudo, Atras, Ajustes }
 
 @Composable
 fun IconoLinea(
@@ -82,6 +82,10 @@ fun IconoLinea(
             IconoQhawak.Atras -> {
                 drawLine(color, Offset(size.width * 0.62f, size.height * 0.22f), Offset(size.width * 0.32f, size.height * 0.5f), trazo.width, StrokeCap.Round)
                 drawLine(color, Offset(size.width * 0.32f, size.height * 0.5f), Offset(size.width * 0.62f, size.height * 0.78f), trazo.width, StrokeCap.Round)
+            }
+            IconoQhawak.Ajustes -> {
+                drawCircle(color, radius = size.minDimension * 0.16f, style = trazo)
+                drawCircle(color, radius = size.minDimension * 0.34f, style = trazo)
             }
         }
     }

@@ -14,6 +14,7 @@
     <string name="revision_incompleta_detalle">Hay datos que Android no dejó comprobar. Esto no es un cero ni un teléfono seguro.</string>
     <string name="ultima_revision">Última revisión</string>
     <string name="apps_accesos">Apps con accesos sensibles</string>
+    <string name="conteo_parcial">Conteo parcial</string>
     <string name="por_revisar">Hallazgos por revisar</string>
     <string name="reconocidos">Reconocidos</string>
     <string name="no_comprobable">No comprobable</string>

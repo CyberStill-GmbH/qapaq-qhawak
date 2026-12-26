@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -36,12 +37,20 @@ fun TarjetaEstado(
         TonoTarjeta.Neutra -> ColorQhawak.borde
     }
     val fondo = if (tono == TonoTarjeta.Urgente) ColorQhawak.superficiePeligro else ColorQhawak.superficie
-    val lectura = "$titulo. $detalle"
+    val gravedad = stringResource(
+        when (tono) {
+            TonoTarjeta.Urgente -> R.string.gravedad_urgente
+            TonoTarjeta.Correcta -> R.string.gravedad_correcta
+            TonoTarjeta.Neutra -> R.string.gravedad_neutra
+        },
+    )
+    val accion = if (alPulsar != null) stringResource(R.string.accion_abrir) else null
+    val lectura = listOfNotNull(gravedad, titulo, detalle, accion).joinToString(". ")
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = MedidaQhawak.tactil)
-            .semantics { contentDescription = lectura }
+            .semantics(mergeDescendants = true) { contentDescription = lectura }
             .then(if (alPulsar != null) Modifier.clickable(role = Role.Button, onClick = alPulsar) else Modifier),
         shape = RoundedCornerShape(MedidaQhawak.radioTarjeta),
         color = fondo,
@@ -71,12 +80,13 @@ fun TarjetaMetrica(
     colorValor: Color = ColorQhawak.textoPrincipal,
     icono: @Composable (() -> Unit)? = null,
     alPulsar: (() -> Unit)? = null,
+    nota: String? = null,
 ) {
-    val lectura = "$etiqueta, $valor"
+    val lectura = listOfNotNull(etiqueta, valor, nota).joinToString(", ")
     Surface(
         modifier = modifier
             .heightIn(min = MedidaQhawak.tactil)
-            .semantics { contentDescription = lectura }
+            .semantics(mergeDescendants = true) { contentDescription = lectura }
             .then(if (alPulsar != null) Modifier.clickable(role = Role.Button, onClick = alPulsar) else Modifier),
         shape = RoundedCornerShape(MedidaQhawak.radioTarjeta),
         color = ColorQhawak.superficie,
@@ -91,6 +101,9 @@ fun TarjetaMetrica(
             }
             Text(valor, color = colorValor, style = estiloValor)
             Text(etiqueta, color = ColorQhawak.textoSecundario, style = MaterialTheme.typography.labelSmall)
+            if (nota != null) {
+                Text(nota, color = ColorQhawak.textoSecundario, style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }

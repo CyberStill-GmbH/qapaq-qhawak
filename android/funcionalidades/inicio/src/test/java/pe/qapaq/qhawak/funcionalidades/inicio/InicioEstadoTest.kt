@@ -44,6 +44,12 @@ class InicioEstadoTest {
     }
 
     @Test
+    fun conteoDeAccesosEsParcialConLasCategoriasActuales() {
+        assertTrue(conteoAccesosParcial(null))
+        assertTrue(conteoAccesosParcial(resumen()))
+    }
+
+    @Test
     fun unSoloUrgenteAbreElDetalle() {
         val estado = InicioEstado(
             resumen = resumen(urgentes = 1u),

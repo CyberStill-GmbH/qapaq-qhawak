@@ -34,6 +34,7 @@ data class ResumenPuente(
     val noComprobables: UInt,
     val incompleta: Boolean,
     val appsConAccesosSensibles: UInt,
+    val categoriasAccesosComprobadas: List<String> = listOf("accesibilidad", "administracion"),
 )
 
 data class HallazgoPuente(

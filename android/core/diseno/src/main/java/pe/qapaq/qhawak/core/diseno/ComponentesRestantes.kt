@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.FilterChip
@@ -25,7 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 
 @Composable
 fun FilaInterruptor(titulo: String, detalle: String, activo: Boolean, alCambiar: (Boolean) -> Unit) {
@@ -96,6 +99,8 @@ fun BloqueExplicacion(titulo: String, cuerpo: String) {
 
 @Composable
 fun BarraNavegacion(pestanas: List<String>, activa: Int, alElegir: (Int) -> Unit) {
+    val iconos = listOf(IconoQhawak.Escudo, IconoQhawak.Advertencia, IconoQhawak.Apps, IconoQhawak.Ajustes)
+    val seleccionada = stringResource(R.string.pestana_seleccionada)
     Row(
         Modifier
             .fillMaxWidth()
@@ -107,16 +112,35 @@ fun BarraNavegacion(pestanas: List<String>, activa: Int, alElegir: (Int) -> Unit
         verticalAlignment = Alignment.CenterVertically,
     ) {
         pestanas.forEachIndexed { i, texto ->
-            Text(
-                texto,
-                color = if (i == activa) ColorQhawak.primario else ColorQhawak.textoSecundario,
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier
+            val activaAhora = i == activa
+            val color = if (activaAhora) ColorQhawak.primario else ColorQhawak.textoSecundario
+            val lectura = if (activaAhora) "$texto, $seleccionada" else texto
+            Column(
+                Modifier
                     .heightIn(min = MedidaQhawak.tactil)
-                    .semantics { contentDescription = texto }
+                    .semantics {
+                        contentDescription = lectura
+                        selected = activaAhora
+                    }
                     .clickable(role = Role.Tab) { alElegir(i) }
                     .padding(MedidaQhawak.base),
-            )
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                IconoLinea(iconos.getOrElse(i) { IconoQhawak.Escudo }, color)
+                Text(
+                    texto,
+                    color = color,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (activaAhora) FontWeight.Bold else FontWeight.Normal,
+                )
+                Box(
+                    Modifier
+                        .padding(top = MedidaQhawak.base)
+                        .width(MedidaQhawak.tactil)
+                        .height(MedidaQhawak.base)
+                        .background(if (activaAhora) ColorQhawak.primario else ColorQhawak.barraNavegacion),
+                )
+            }
         }
     }
 }

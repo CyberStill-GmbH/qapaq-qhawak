@@ -13,7 +13,12 @@ pub struct ResumenRevision {
     pub incompleta: bool,
     /// Apps distintas con un acceso sensible observado. No es la suma de categorías.
     pub apps_con_accesos_sensibles: u32,
+    /// Categorías de acceso que esta revisión sí comprobó.
+    pub categorias_accesos_comprobadas: Vec<String>,
 }
+
+/// Hoy el dominio solo observa accesibilidad y administración del dispositivo.
+pub const CATEGORIAS_ACCESOS_COMPROBADAS: [&str; 2] = ["accesibilidad", "administracion"];
 
 pub fn construir_resumen(
     instante_epoch_ms: i64,
@@ -48,6 +53,10 @@ pub fn construir_resumen(
         no_comprobables,
         incompleta: incompleta || no_comprobables > 0,
         apps_con_accesos_sensibles: contar_apps_con_accesos_sensibles(hallazgos),
+        categorias_accesos_comprobadas: CATEGORIAS_ACCESOS_COMPROBADAS
+            .iter()
+            .map(|categoria| (*categoria).to_string())
+            .collect(),
     }
 }
 
@@ -123,5 +132,14 @@ mod tests {
         );
         let resumen = construir_resumen(1, &[remoto], false);
         assert_eq!(resumen.apps_con_accesos_sensibles, 0);
+    }
+
+    #[test]
+    fn informa_solo_accesibilidad_y_administracion() {
+        let resumen = construir_resumen(1, &[], false);
+        assert_eq!(
+            resumen.categorias_accesos_comprobadas,
+            vec!["accesibilidad".to_string(), "administracion".to_string()]
+        );
     }
 }
