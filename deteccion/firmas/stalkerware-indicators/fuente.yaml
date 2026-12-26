@@ -1,0 +1,26 @@
+# De dónde salen los indicadores y qué rarezas conocidas se admiten. Una rareza nueva detiene la importación.
+repositorio: https://github.com/AssoEchap/stalkerware-indicators
+commit: 426156175adc84af7fbdd41486c046f9ecb40436
+importado: 2026-12-26
+licencia: CC-BY-4.0
+atribucion: >-
+  Indicadores de stalkerware de la asociación Echap (AssoEchap/stalkerware-indicators), con licencia CC BY 4.0,
+  https://creativecommons.org/licenses/by/4.0/. Modificados: solo se usan paquetes y certificados, y se excluyen
+  los certificados compartidos.
+
+# Están en ioc.yaml y en watchware.yaml. Cuentan como supervisión.
+en_las_dos_listas: [FindMyKids, WiseMo]
+
+# WebWatcher (espionaje) y ScreenTime (supervisión) publican el mismo sitio. No comparten paquetes ni certificados en
+# Android, así que siguen separadas hasta que alguien confirme si son la misma.
+sitios_en_las_dos_listas: [screentimelabs.com]
+
+# Los publican dos familias de espionaje.
+paquetes_en_varias_familias:
+  - com.gcm_call_sms_tracker.updated
+  - com.sc.spyier.v2
+  - com.spappm_mondow.alarm
+
+# Lo publican familias distintas, así que no identifica a ninguna app de espionaje.
+certificados_en_varias_familias:
+  - 9B48840CBF93379410172B4B85989624D2B33D59
