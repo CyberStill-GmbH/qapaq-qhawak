@@ -33,7 +33,7 @@ La depuración depende de la API y del fabricante. Los servicios, administradore
 
 | Requisitos | Puntos de inspección |
 | --- | --- |
-| FN-01 a FN-06, NFN-05 y NFN-07 | Colectores por sección, tratamiento de lecturas incompletas e interpretación del instalador. [Inspector.kt](../app/src/main/java/pe/qapaq/qhawak/Inspector.kt) |
-| FN-03, FN-05 y NFN-03 | Identificadores exactos del catálogo, pruebas de clasificación, enlace JNI y benchmark. [lib.rs](../native/src/lib.rs) · [Motor.kt](../app/src/main/java/pe/qapaq/qhawak/Motor.kt) · [Procedimiento de medición](motor.md) |
-| FN-07, FN-08, NFN-02, NFN-04, NFN-05 y NFN-07 | Ciclo de vida de la actividad, cola de ejecución, lista reciclable, estados, botones y rutas de Ajustes. [MainActivity.kt](../app/src/main/java/pe/qapaq/qhawak/MainActivity.kt) |
-| NFN-01 y NFN-06 | Permisos declarados, configuración de aplicación, compilación y empaquetado por arquitectura. [Manifiesto](../app/src/main/AndroidManifest.xml) · [Módulo Android](../app/build.gradle.kts) · [Integración Rust](../app/native.gradle.kts) |
+| FN-01 a FN-06, NFN-05 y NFN-07 | Colectores por sección, tratamiento de lecturas incompletas e interpretación del instalador. [Inspector.kt](../android/app/src/main/java/pe/qapaq/qhawak/Inspector.kt) |
+| FN-03, FN-05 y NFN-03 | Identificadores exactos del catálogo, pruebas de clasificación, enlace JNI y benchmark. [lib.rs](../nucleo/src/lib.rs) · [Motor.kt](../android/app/src/main/java/pe/qapaq/qhawak/Motor.kt) · [Procedimiento de medición](motor.md) |
+| FN-07, FN-08, NFN-02, NFN-04, NFN-05 y NFN-07 | Ciclo de vida de la actividad, cola de ejecución, lista reciclable, estados, botones y rutas de Ajustes. [MainActivity.kt](../android/app/src/main/java/pe/qapaq/qhawak/MainActivity.kt) |
+| NFN-01 y NFN-06 | Permisos declarados, configuración de aplicación, compilación y empaquetado por arquitectura. [Manifiesto](../android/app/src/main/AndroidManifest.xml) · [Módulo Android](../android/app/build.gradle.kts) · [Integración Rust](../android/app/native.gradle.kts) |

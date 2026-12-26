@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "Qapaq Qhawak"
-include(":app")
+include(":android:app")

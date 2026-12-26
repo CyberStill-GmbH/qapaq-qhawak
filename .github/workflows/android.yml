@@ -23,12 +23,12 @@ jobs:
           cargo install cargo-ndk --version 4.1.2 --locked
       - name: Probar el clasificador y compilar la aplicación
         run: |
-          cargo test --manifest-path native/Cargo.toml
-          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+          cargo test --manifest-path nucleo/Cargo.toml
+          ./gradlew :android:app:assembleDebug :android:app:assembleDebugAndroidTest
       - name: Verificar firma y bibliotecas
         run: |
           mkdir -p entregables
-          cp app/build/outputs/apk/debug/app-debug.apk entregables/qapaq-qhawak-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk entregables/qapaq-qhawak-debug.apk
           cd entregables
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose qapaq-qhawak-debug.apk
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
@@ -50,4 +50,4 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
-          script: ./gradlew :app:connectedDebugAndroidTest
+          script: ./gradlew :android:app:connectedDebugAndroidTest

@@ -1,6 +1,6 @@
 # ADR 0001 · Revisión local del perfil de Android
 
-**Estado** Aceptada para la versión 0.1.0.
+**Estado** Aceptada para la versión 0.1.0. Las rutas de código viven en `android/app` y `nucleo` tras el traslado de carpetas; la decisión de inspección local no cambia.
 
 ## Contexto
 

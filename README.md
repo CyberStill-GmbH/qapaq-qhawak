@@ -29,10 +29,10 @@ Abre esta carpeta en Android Studio con JDK 17. Instala la plataforma Android SD
 En Android Studio, selecciona el módulo **app**, la variante **debug** y la acción **Generate APKs** o **Build APK(s)** del menú **Build**, según la versión del IDE. También puedes ejecutar desde la raíz en Windows
 
 ```powershell
-.\gradlew.bat :app:assembleDebug
+.\gradlew.bat :android:app:assembleDebug
 ```
 
-En Linux y macOS usa `./gradlew :app:assembleDebug`. Gradle compila Kotlin y llama a Cargo para empaquetar Rust en las cuatro ABI. La APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
+En Linux y macOS usa `./gradlew :android:app:assembleDebug`. Gradle compila Kotlin y llama a Cargo para empaquetar Rust en las cuatro ABI. La APK queda en `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Diseño, decisiones y pruebas
 
@@ -48,4 +48,4 @@ En Linux y macOS usa `./gradlew :app:assembleDebug`. Gradle compila Kotlin y lla
 
 ## Privacidad
 
-El manifiesto declara visibilidad del inventario de paquetes. La aplicación procesa los datos en memoria, carece de permiso de Internet y prescinde de cuentas, telemetría y almacenamiento del informe. Tampoco necesita convertirse en servicio de accesibilidad ni administrador del teléfono. [Manifiesto](app/src/main/AndroidManifest.xml)
+El manifiesto declara visibilidad del inventario de paquetes. La aplicación procesa los datos en memoria, carece de permiso de Internet y prescinde de cuentas, telemetría y almacenamiento del informe. Tampoco necesita convertirse en servicio de accesibilidad ni administrador del teléfono. [Manifiesto](android/app/src/main/AndroidManifest.xml)

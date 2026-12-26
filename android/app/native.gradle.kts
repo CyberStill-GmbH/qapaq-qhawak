@@ -1,6 +1,6 @@
 import java.util.Properties
 
-val crate = rootProject.file("native")
+val crate = rootProject.file("nucleo")
 val destino = layout.buildDirectory.dir("generated/rustJni")
 val compilarMotor = tasks.register<Exec>("compilarMotor") {
     group = "build"

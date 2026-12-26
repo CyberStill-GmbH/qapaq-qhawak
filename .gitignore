@@ -3,7 +3,7 @@
 .kotlin/
 build/
 local.properties
-native/target/
+nucleo/target/
 *.iml
 *.apk
 *.jks

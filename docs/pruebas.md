@@ -5,10 +5,10 @@
 En un dispositivo de pruebas o un emulador desbloqueado, ejecuta la tarea desde la raíz. En Windows usa `gradlew.bat` y en Linux o macOS usa `./gradlew`.
 
 ```sh
-./gradlew :app:connectedDebugAndroidTest
+./gradlew :android:app:connectedDebugAndroidTest
 ```
 
-Gradle guarda el informe HTML bajo `app/build/reports/androidTests/connected/` y los resultados XML bajo `app/build/outputs/androidTest-results/connected/`. [Guía de pruebas de Android](https://developer.android.com/studio/test/command-line?hl=es-419)
+Gradle guarda el informe HTML bajo `android/app/build/reports/androidTests/connected/` y los resultados XML bajo `android/app/build/outputs/androidTest-results/connected/`. [Guía de pruebas de Android](https://developer.android.com/studio/test/command-line?hl=es-419)
 
 ## Cobertura automatizada
 
@@ -21,7 +21,7 @@ Gradle guarda el informe HTML bajo `app/build/reports/androidTests/connected/` y
 | NFN-06 | `abreDesdeElLanzadorYPresentaLaRevision` | Abre la actividad principal y busca su cabecera visible. |
 | NFN-02, NFN-05 | `unaRevisionCanceladaLiberaElHiloDeConsulta` | Ejecuta el inspector en un hilo ya interrumpido y comprueba que termina por cancelación antes de consultar el perfil. |
 
-El flujo de integración prueba el clasificador en el equipo de compilación, ensambla las APK de aplicación y de pruebas, verifica la firma de la aplicación y busca `libqhawak.so` en las cuatro ABI. La instrumentación se ejecuta en un emulador x86_64 con API 35. Para asociar un resultado con una APK, comprueba la revisión Git de la ejecución, el resultado del paso **Probar en Android 35** y la suma del artefacto. [Flujo de integración](../.github/workflows/android.yml) · [Pruebas instrumentadas](../app/src/androidTest/java/pe/qapaq/qhawak/RevisionInstrumentadaTest.kt) · [Pruebas de catálogo](../native/src/lib.rs)
+El flujo de integración prueba el clasificador en el equipo de compilación, ensambla las APK de aplicación y de pruebas, verifica la firma de la aplicación y busca `libqhawak.so` en las cuatro ABI. La instrumentación se ejecuta en un emulador x86_64 con API 35. Para asociar un resultado con una APK, comprueba la revisión Git de la ejecución, el resultado del paso **Probar en Android 35** y la suma del artefacto. [Flujo de integración](../.github/workflows/android.yml) · [Pruebas instrumentadas](../android/app/src/androidTest/java/pe/qapaq/qhawak/RevisionInstrumentadaTest.kt) · [Pruebas de catálogo](../nucleo/src/lib.rs)
 
 La matriz siguiente cubre lo que requiere una configuración controlada o un dispositivo real, como contrastar interruptores con Ajustes, navegar con TalkBack y verificar las pantallas de distintos fabricantes. Los tiempos de revisión y desplazamiento se miden en el teléfono. [Criterios FN y NFN](requisitos.md)
 
