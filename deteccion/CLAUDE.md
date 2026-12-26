@@ -10,6 +10,7 @@
 - Los errores y registros no repiten nombres de apps ni contenido recibido. El inventario no sale del teléfono.
 - Una regla nueva nace `experimental`. Pasarla a `activa` exige medir falsos positivos y aprobación. Ver `docs/medicion-de-falsos-positivos.md`.
 - `firmas/tiendas.yaml` rebaja avisos: no añadas ninguna tienda sin fuente oficial y aprobación.
+- `firmas/reclasificacion.yaml` también rebaja avisos: cada entrada exige motivo, fuente, fecha, paquetes concretos y su prueba. Ante la duda, sigue como espionaje. Ver `docs/decisiones/0007-doble-uso.md`.
 - No edites `ioc.yaml` ni `watchware.yaml`. Para actualizarlos se cambia el commit, `SHA256SUMS`, `fuente.yaml` y los totales de `crates/firmas/tests/importacion.rs`, tras revisar las diferencias.
 - YAML solo al compilar (función `compilador` de `reglas` y `firmas`). El teléfono valida los paquetes compilados otra vez.
 - Sin `unsafe`, `unwrap` ni `expect` fuera de pruebas.

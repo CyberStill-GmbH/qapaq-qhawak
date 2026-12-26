@@ -2,19 +2,21 @@
 
 ## Detección
 
-**Nada de esto se ha probado en un teléfono.** Falta el recolector, de la fase C. Las pruebas usan apps sintéticas y, para ESP-01 y ESP-04, los indicadores reales importados.
+**Nada de esto se ha probado en un teléfono.** Falta el recolector, de la fase C. Las pruebas usan apps sintéticas y, para las reglas de identidad, los indicadores reales importados.
 
 | Amenaza | Regla | Estado | Prueba | Límite |
 | --- | --- | --- | --- | --- |
-| App de espionaje conocida | ESP-01 · **abre P11** | Activa | `cada_familia_de_espionaje_confirmada_abre_p11_venga_de_donde_venga` | 106 de 149 familias |
+| App de espionaje conocida | ESP-01 · **abre P11** | Activa | `cada_familia_de_espionaje_confirmada_abre_p11_venga_de_donde_venga` | 105 de 149 familias |
 | Coincidencia parcial | ESP-03, ESP-06 · revisar | Activa | `una_coincidencia_parcial_no_abre_p11` | Un paquete se puede imitar |
 | App de supervisión | ESP-04 | Activa | `la_supervision_solo_anula_el_espionaje_confirmado` | 13 de 27 familias |
+| App de doble uso | DOB-01 | Activa | `traccar_es_doble_uso_y_su_variante_oculta_sigue_como_espionaje`, `onelocator_es_doble_uso`, `no_hay_mas_reclasificaciones_que_las_probadas` | Solo las [revisadas](../firmas/reclasificacion.yaml) |
+| Mismo paquete que una de supervisión o de doble uso | ESP-07 · revisar | Activa | `una_supervision_sin_certificado_publicado_se_muestra_por_revisar` | Un paquete se puede imitar |
 | Vigilancia o control remoto | ESP-02 | Experimental | `espionaje_y_troyano_a_la_vez_dan_la_guia_prudente` | Exige que no haya icono |
 | Troyano bancario | TRO-01 | Experimental | `el_troyano_exige_leer_los_codigos_no_solo_pedirlo` | Exige accesibilidad activa |
 | Accesos potentes en una app de Play | ACC-01 · informativa | Experimental | `una_app_de_play_con_accesos_potentes_solo_se_informa` | No es una alarma |
 | Acceso suelto u origen | Ninguna, por diseño | | `software_espia_exige_dos_accesos_distintos` | Lo impone el validador |
 
-Las experimentales **no se incluyen en publicación**. Mientras tanto, una app publicada no avisa de troyanos ni de vigilancia desconocida.
+Las experimentales **no se incluyen en publicación**. Mientras tanto, una app publicada no avisa de troyanos ni de vigilancia desconocida, y el informe lo declara en `detecciones_sin_activar`.
 
 ## Huecos conocidos
 
@@ -22,9 +24,9 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | --- | --- | --- |
 | **Fraude con NFC por lectura** | La señal actual solo ve apps que emulan una tarjeta. El permiso para leer es demasiado común | Investigar una combinación fiable |
 | **41 familias de espionaje sin paquete o sin certificado** | 22 publican solo el paquete, 2 solo el certificado y 17 ninguno. No pueden abrir P11 | Certificados de la fuente u otra fuente aprobada |
-| **Falsos positivos de ESP-01 con apps de doble uso** | La fuente cuenta como espionaje localizadores y controles parentales como Traccar, WheresMyDroid o Bark | Decidir cuáles pasan a supervisión, antes de publicar |
-| **Suplantación** | No hay lista aprobada ni certificados oficiales | Aprobar la [propuesta](propuesta-apps-protegidas.md) y obtener los certificados |
-| Supervisión conocida solo por el paquete | 14 de 27 familias no publican certificado. ESP-04 queda sin comprobar y la revisión, incompleta | Decidir si merecen una regla informativa |
+| **Falsos positivos de ESP-01 con apps de doble uso** | Las familias dudosas siguen como espionaje | Resolver las dudas de la [revisión](reclasificacion-doble-uso.md) |
+| **Suplantación** | Hay 25 [candidatas](propuesta-apps-protegidas.md), sin certificados oficiales | Obtener cada certificado de dos fuentes |
+| Supervisión conocida solo por el paquete | 14 de 27 familias no publican certificado. Se avisa con ESP-07, sin confirmarla | Certificados de una fuente aprobada |
 | Dispositivo: USB, root, VPN, bloqueo, parche | Las señales existen, las reglas no | Aprobar reglas |
 | Cambios tras una actualización | La línea base los anota, ninguna regla los usa | Aprobar reglas |
 | Origen en Android 10 o anterior | No existe el iniciador, así que Play nunca se confirma y las reglas que dependen de él quedan sin comprobar | Sin solución conocida desde una app |
@@ -51,9 +53,11 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | No se acepta un informe que no pudo comparar | `no_se_acepta_un_informe_que_no_pudo_comparar` |
 | Línea base: primera revisión, daño, aceptación y borrado | `crates/aplicacion/tests/casos.rs` |
 | Solo ESP-01 usa la identidad confirmada y nadie la oculta | `la_identidad_confirmada_es_exclusiva_de_esp_01`, `nadie_oculta_una_identidad_confirmada`, `el_telefono_repite_las_exclusiones` |
-| Publicación no contiene reglas experimentales | `en_publicacion_no_hay_reglas_experimentales` |
+| Publicación no contiene reglas experimentales, y dice cuáles faltan | `en_publicacion_no_hay_reglas_experimentales`, `publicacion_declara_las_detecciones_que_no_aplica`, `lo_que_no_se_activa_viaja_en_el_paquete_y_se_valida` |
+| «Doble uso» exige una decisión documentada y no oculta nada más grave | `una_reclasificacion_incompleta_se_rechaza`, `el_doble_uso_exige_su_propia_evidencia` |
+| Toda ayuda se pide desde otro teléfono | `toda_ayuda_se_pide_desde_otro_telefono` |
 | El nombre de Google Play no basta | `google_play_se_confirma_con_el_sistema`, `un_play_sin_confirmar_deja_pendientes_las_reglas` |
-| Una supervisión sin certificado publicado no se calla | `una_supervision_sin_certificado_publicado_queda_pendiente` |
+| Una supervisión sin certificado publicado no se calla, y solo cuenta si está instalada | `una_supervision_sin_certificado_publicado_se_muestra_por_revisar` |
 | El nombre de una tienda no basta para rebajar un aviso | `una_tienda_verificada_rebaja_y_una_sin_verificar_no` |
 | El sistema y el MDM se excluyen solo si se comprueba | `sistema_y_mdm_se_excluyen_solo_si_se_comprueba` |
 | Una señal que falta deja la regla pendiente y dice cuál es | `una_senal_que_falta_deja_la_regla_pendiente` |

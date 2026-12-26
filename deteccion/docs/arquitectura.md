@@ -1,6 +1,6 @@
 # Arquitectura del motor de detección
 
-Estado: fase B. Existen el núcleo en Rust, los indicadores y siete reglas, sin conexión con la app. Lo planeado se indica como tal.
+Estado: fase B. Existen el núcleo en Rust, los indicadores y nueve reglas, sin conexión con la app. Lo planeado se indica como tal.
 
 ## C4 · Contenedores
 

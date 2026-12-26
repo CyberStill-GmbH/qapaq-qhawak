@@ -1,13 +1,13 @@
 # Propuesta de apps protegidas
 
-**Sin aprobar y sin programar.** Es la lista que necesitan las reglas de suplantación, que siguen pospuestas. Consultado el 2026-12-26.
+**Sin programar.** Decidido el 2026-12-26: las 25 de la tabla A quedan como **candidatas** y las otras 19, **pendientes**. `com.qapaq.banking` no se usa hasta que lo confirme el equipo móvil. Las reglas de suplantación siguen pospuestas. Consultado el 2026-12-26.
 
 - **A**: la ficha de Google Play y una página oficial de la entidad enlazan el mismo paquete.
 - **B**: solo se vio la ficha de Play. No significa que la app sea falsa: falta la segunda confirmación.
 
 El desarrollador es el texto que muestra Play. Ningún paquete se escribió de memoria. **Aprobar un paquete no aprueba su firma:** el certificado SHA-256 se obtendrá aparte, de la app instalada desde Play y de una segunda fuente independiente.
 
-## A · Recomendadas para aprobar
+## A · Candidatas
 
 | Entidad | Nombre en Play | Paquete | Ficha | Desarrollador | Fuente oficial |
 | --- | --- | --- | --- | --- | --- |

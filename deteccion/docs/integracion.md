@@ -29,6 +29,8 @@ La versión del contrato se lee siempre del campo `contrato`, un entero en la ra
 ## Qué debe cumplir la interfaz
 
 - **P11 se abre solo** con un hallazgo de clasificación `software_espia`. Ninguna otra la abre.
+- Mostrar `detecciones_sin_activar` junto al resultado: «Esta versión todavía no busca…». No es un error ni un pendiente de la persona.
+- Presentar DOB-01 y ESP-07 como una pregunta, sin colores ni palabras de alarma.
 - Mostrar `guia_pasos` en su orden, sin reescribirlos.
 - Si `incompleta` es verdadero, decirlo junto al resultado y nombrar qué faltó, aunque haya hallazgos.
 - Mostrar ACC-01 y todo lo de gravedad `informativa` sin colores ni sonidos de alarma.
@@ -63,7 +65,7 @@ Los ADR 0003 a 0009 no están en `main`. La serie completa está en `dotcita/qha
 
 El destino es una sola fuente de verdad en Rust. Las reglas de Kotlin no se borran hasta que cada fila tenga su prueba. Referencia: `Reglas.kt` en `dotcita/qhawak-backend-ci`, commit `be2b984`.
 
-**Ninguna regla de Kotlin tiene todavía una regla YAML equivalente.** Kotlin avisa de cada ajuste o acceso por separado. Las siete reglas de la fase B buscan combinaciones y apps conocidas. Se complementan.
+**Ninguna regla de Kotlin tiene todavía una regla YAML equivalente.** Kotlin avisa de cada ajuste o acceso por separado. Las nueve reglas de la fase B buscan combinaciones y apps conocidas. Se complementan.
 
 | Regla Kotlin | En el motor | Diferencia | Prueba de equivalencia |
 | --- | --- | --- | --- |
@@ -77,7 +79,7 @@ El destino es una sola fuente de verdad en Rust. Las reglas de Kotlin no se borr
 | `administrador` (FN-04) | Parcial: ESP-02 usa `administrador.activo` | Kotlin avisa del acceso solo | Pendiente |
 | `controlRemoto` (FN-05) | Parcial: ESP-04 reconoce 13 familias de supervisión | Son fuentes distintas. Kotlin usa su propio catálogo de control remoto, que aquí no existe | Pendiente |
 | `origen` (FN-06) | Señales `app.origen_play` y `app.instalador_fuera_de_play`, sin regla propia | Kotlin mira solo el instalador. Aquí un iniciador distinto de Play lo desmiente, así que un APK instalado por ADB que diga venir de Play da **otro resultado** | Señal: `distingue_los_cinco_origenes` |
-| Sin equivalente | ESP-01, ESP-03, ESP-06 | Kotlin no tiene lista de apps de espionaje | No aplica |
+| Sin equivalente | ESP-01, ESP-03, ESP-06, ESP-07, DOB-01 | Kotlin no tiene lista de apps de espionaje ni de doble uso | No aplica |
 
 ## Comparación con el backend
 

@@ -1,6 +1,6 @@
 # 0004 · Identidad confirmada como evidencia propia
 
-**Estado** Aceptada en la fase B. Completa la [0002](0002-evaluacion-de-tres-valores.md).
+**Estado** Aceptada en la fase B. Completa la [0002](0002-evaluacion-de-tres-valores.md). La [0007](0007-doble-uso.md) añade el doble uso.
 
 ## Contexto
 
@@ -13,8 +13,8 @@
 - Se confirma con el paquete **y** el certificado de la misma familia. Cruzar el paquete de una con el certificado de otra no confirma nada.
 - No cuentan los certificados públicos de AOSP ni los que comparten varias familias.
 - `identidad.supervision_confirmada` solo sirve a una regla `app_de_supervision`. Las coincidencias parciales, solo a reglas `revisar`.
-- Una familia que está en las dos listas no confirma espionaje. Los datos de ambas listas sirven para reconocerla como supervisión. Sus demás hallazgos se mantienen, incluido ESP-06 si solo coincide el paquete.
-- Si el paquete es de una familia de supervisión sin certificado publicado, ESP-04 queda sin comprobar.
+- Una familia que está en las dos listas no confirma espionaje. Los datos de ambas listas sirven para reconocerla como supervisión. Sus demás hallazgos se mantienen. Si solo coincide el paquete, responde ESP-07.
+- Si el paquete es de una familia de supervisión sin certificado publicado, ESP-04 queda sin comprobar y se muestra ESP-07.
 - El teléfono repite todas estas comprobaciones al cargar los paquetes.
 
 ## Consecuencias

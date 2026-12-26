@@ -12,6 +12,8 @@
 | ESP-04 | App de supervisión | Alta · alta | Pedir ayuda | No | Aprobada |
 | ESP-05 | (No es una regla) Un acceso o el origen nunca bastan | | | No | Lo impone el motor |
 | ESP-06 | Su nombre de paquete coincide con el de una app de espionaje | Media · baja | Prudente | No | Aprobada |
+| ESP-07 | Su nombre de paquete coincide con el de una app de supervisión o de doble uso | Media · baja | Confirmar si la reconoce | No | Pedida al cerrar la fase |
+| DOB-01 | App que puede compartir tu ubicación o actividad | Media · alta | Confirmar si la reconoce | No | Pedida al cerrar la fase |
 | TRO-01 | Posible troyano bancario | Crítica · media | Cortar conexión y llamar al banco | No | Aprobada, experimental |
 | ACC-01 | App con accesos potentes | Informativa · media | Revisar en Ajustes | No | Nueva, experimental |
 | SUP-01 a SUP-03 | Posible suplantación | | | No | Pospuestas |
@@ -22,7 +24,7 @@
 - **Identidad confirmada.** Es un tipo de evidencia propio y solo ESP-01 puede usarlo. Exige paquete y certificado de la misma familia. No vale con certificados de prueba, públicos o compartidos.
 - **Origen.** Distingue `play`, `tienda_fabricante`, `otro`, `desconocido` y `no_comprobable`. Una tienda sin verificar cuenta como `otro`. Verificada, ESP-02 y TRO-01 bajan a «por revisar» con guía prudente.
 - **Supervisión.** WiseMo y FindMyKids cuentan como supervisión. Eso solo anula ESP-01: ESP-02 y TRO-01 se mantienen.
-- **Guía prudente**, en este orden: no usar apps bancarias ni escribir claves en este teléfono; desde otro teléfono, revisar las cuentas y llamar al banco si hay algo raro; pedir ayuda a Seguridad; no desinstalar todavía.
+- **Guía prudente**, en este orden: no usar apps bancarias ni escribir claves en este teléfono; desde otro teléfono, revisar las cuentas y llamar al banco si hay algo raro; pedir ayuda a Seguridad desde otro teléfono; no desinstalar todavía.
 - **TRO-01** exige SMS concedido o lectura de notificaciones activa. La superposición declarada se muestra como declarada.
 - **ACC-01**, nueva: la combinación de TRO-01 en una app de Play.
 - **Sistema y MDM.** Excluirlos exige comprobarlo con el sistema. No aplica a ESP-01.
@@ -58,6 +60,13 @@ Se separaron porque la confianza es distinta y cada regla solo admite una.
 
 La prioridad sobre ESP-01 se decide al calcular la señal, así que no hace falta `sustituye` ni declarar ESP-04 crítica.
 
+### DOB-01 y ESP-07 · Doble uso y coincidencia por el nombre
+
+- **DOB-01:** paquete y certificado de una app de doble uso revisada. Ver [0007](decisiones/0007-doble-uso.md).
+- **ESP-07:** coincide el paquete con una app de supervisión o de doble uso y no se confirmó el certificado.
+
+Las dos preguntan si la persona la reconoce. Ninguna la llama espionaje.
+
 ## Troyanos bancarios y accesos
 
 ### TRO-01 · Posible troyano bancario
@@ -82,7 +91,7 @@ La señal actual detecta apps que *emulan* una tarjeta. En parte de estos fraude
 
 ## Suplantación · pospuesta
 
-Requieren una lista cerrada de apps protegidas. Hay una [propuesta](propuesta-apps-protegidas.md) pendiente de aprobación.
+Requieren una lista cerrada de apps protegidas. Hay 25 [candidatas](propuesta-apps-protegidas.md) con dos fuentes y 19 pendientes.
 
 ### SUP-01 · La firma no es la oficial
 
@@ -113,6 +122,6 @@ Commit `426156175adc84af7fbdd41486c046f9ecb40436`.
 - **WiseMo y FindMyKids están en las dos listas.** Sin la prioridad de la supervisión, abrirían P11.
 - **Un certificado aparece en ambas**, `9B48840C…33D59`. Puede ser un error de la fuente. No sirve como prueba de espionaje. Para la supervisión sí vale, junto con el paquete; si no, WiseMo no podría reconocerse.
 - **Tres paquetes** pertenecen a dos familias de espionaje cada uno. No afecta: ambas son del mismo tipo.
-- **La lista de espionaje incluye apps de doble uso.** Traccar, WheresMyDroid, Bark, Cerberus, TrackView y SMSForward publican paquete y certificado, así que hoy **abren P11 aunque la persona las haya instalado**. Pendiente de decidir si pasan a supervisión.
-- **WebWatcher y ScreenTime** publican el mismo sitio web en listas distintas. Pendiente de confirmar si son la misma app.
+- **La lista de espionaje incluye apps de doble uso.** Se [revisaron una a una](reclasificacion-doble-uso.md).
+- **WebWatcher y ScreenTime** publican el mismo sitio web en listas distintas. **No se unen:** compartir sitio no prueba que sean la misma app. Haría falta el mismo certificado o una fuente del fabricante.
 - **Varios paquetes imitan nombres del sistema**, como `com.android.core.monitor`. «Es del sistema» sale del indicador de Android, nunca del nombre.

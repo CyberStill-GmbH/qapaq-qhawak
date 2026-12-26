@@ -40,6 +40,7 @@ El resultado de la revisión, el inventario de apps, la línea base y las reglas
 - **Hacerse pasar por app del sistema o gestionada.** `salvo` confía en esas señales. La fase C debe leerlas de fuentes que la app no controle.
 - **Declarar Google Play como instalador.** `adb install -i` lo permite. Desde Android 11 el iniciador lo delata y el origen pasa a ser «otro». Si no hay iniciador, el origen queda sin comprobar. Ver [0005](decisiones/0005-origen-y-tiendas.md).
 - **Volver a firmar o renombrar la app.** Cambiar el certificado o el paquete evita ESP-01. Con solo uno de los dos queda ESP-03 o ESP-06; con ambos, las reglas de comportamiento, que aún son experimentales.
+- **Usar una app de doble uso para vigilar.** No abre P11: da DOB-01, que pide decir si la reconoce. ESP-02 y TRO-01 siguen aplicando.
 - **Conservar el icono.** Evita ESP-02. TRO-01 y ACC-01 no dependen de él.
 - **No declarar la superposición.** Evita TRO-01 y ACC-01. Un servicio de accesibilidad puede dibujar encima sin ese permiso.
 - **Venir preinstalada o como administradora del dispositivo.** Descarta ESP-02 y TRO-01. El informe lo muestra en `reglas_excluidas`.

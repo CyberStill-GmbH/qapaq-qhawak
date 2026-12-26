@@ -31,11 +31,13 @@ Todo documento empieza con `contrato` y `tipo`. El motor rechaza cualquier versi
 
 `incompleta` indica que quedó algo sin comprobar en la revisión, aunque haya hallazgos. Cada resultado lo repite en `incompleto`, y `reglas_sin_comprobar` nombra las señales que faltaron. Un hallazgo `experimental` solo aparece en laboratorio. Uno `rebajado` viene de una tienda verificada.
 
+`detecciones_sin_activar` nombra las reglas que la versión publicada todavía no aplica. Que no haya hallazgos de ese tipo no significa que se haya comprobado. En laboratorio está vacía.
+
 `cambios` enumera las diferencias con la línea base aunque ninguna regla las use, y `cambios_sin_comprobar`, las que quedan en duda.
 
 ## Cambios
 
-Mientras ninguna app use la v1, se admiten campos y señales de entrada nuevos si son opcionales. Desde la primera integración, cualquiera de ellos exigirá una versión nueva. El informe puede incorporar señales derivadas y motivos nuevos dentro de la v1, porque cada uno viaja con su descripción.
+**La v1 queda congelada desde su primer consumidor.** Hasta entonces se admiten campos y señales de entrada nuevos si son opcionales. Después, todo cambio incompatible crea una versión nueva, y un campo de entrada nuevo lo es: el motor rechaza los que no conoce. El informe puede incorporar señales derivadas y motivos nuevos dentro de la v1, porque cada uno viaja con su descripción.
 
 Las pruebas comprueban que el código y los esquemas aceptan y rechazan lo mismo. Solo el motor detecta señales repetidas con distinto estado y fechas que no existen.
 
