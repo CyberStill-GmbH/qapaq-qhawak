@@ -40,7 +40,7 @@ El resultado de la revisión, el inventario de apps, la línea base y las reglas
 
 - **Provocar lecturas fallidas.** No reduce la gravedad: la regla queda sin comprobar con su gravedad completa.
 - **Provocar un rechazo del contrato.** Un nombre visible de más de 200 caracteres invalida la observación. El recolector lo recorta y sustituye los caracteres rotos. También descarta instaladores con un nombre inválido.
-- **Hacerse pasar por app del sistema o gestionada.** `salvo` confía en esas señales. El recolector toma la primera de `FLAG_SYSTEM`, que la app no controla. La segunda nunca la afirma, porque con ADB se puede nombrar dueña del dispositivo a una app espía: la regla queda pendiente.
+- **Hacerse pasar por app del sistema o gestionada.** `salvo` confía en esas señales. El recolector toma la primera de `FLAG_SYSTEM`, que la app no controla. La segunda nunca la afirma, porque con ADB se puede nombrar dueña del dispositivo a una app espía: la regla avisa igual y anota que ese dato no se comprobó.
 - **Ocultar el servicio de accesibilidad.** En Android 8 a 13 basta con no declarar su tipo de respuesta para salir de la lista pública. El recolector lo cruza con Ajustes.
 - **Instalarse por ADB en Android 11 a 13.** No queda iniciador, así que ESP-02 y TRO-01 quedan pendientes en lugar de avisar.
 - **Declarar Google Play como instalador.** `adb install -i` lo permite. Desde Android 11 el iniciador lo delata y el origen pasa a ser «otro». Si no hay iniciador, el origen queda sin comprobar. Ver [0005](decisiones/0005-origen-y-tiendas.md).

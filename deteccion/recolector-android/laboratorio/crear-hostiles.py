@@ -75,8 +75,9 @@ ejecutar(
     "-keyalg", "RSA", "-keysize", "2048", "-validity", "30", "-dname", "CN=Prueba hostil sin codigo",
 )
 crear(salida, clave, "hostil-nombre", "pe.qapaq.xraro", paquete_final="pe.qapaq..raro")
-crear(
-    salida, clave, "hostil-permisos", "pe.qapaq.permisos", permisos=[f"p{i}." + "x" * 1000 for i in range(700)]
-)
+# Más de lo que cabe en una respuesta de Android, con el permiso que importa al final. Android 13 rechaza nombres de más
+# de 512 caracteres.
+permisos = [f"p{i}." + "x" * 490 for i in range(3000)] + ["android.permission.READ_SMS"]
+crear(salida, clave, "hostil-permisos", "pe.qapaq.permisos", permisos=permisos)
 crear(salida, clave, "hostil-ficha", "pe.qapaq.ficha", etiqueta="x" * 1_200_000)
 clave.unlink()

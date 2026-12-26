@@ -31,7 +31,7 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | Dispositivo: USB, root, VPN, bloqueo, parche | Las señales existen, las reglas no | Aprobar reglas |
 | Cambios tras una actualización | La línea base los anota, ninguna regla los usa | Aprobar reglas |
 | Apps instaladas por ADB en Android 11 a 13 | El sistema no guarda el iniciador. ESP-02 y TRO-01 quedan pendientes en lugar de avisar | Sin solución conocida desde una app |
-| Teléfonos administrados por la empresa | No se puede probar qué apps instaló la administración, así que ESP-02, TRO-01 y ACC-01 pueden quedar pendientes en ellas | Un dato firmado de la administración |
+| Teléfonos administrados por la empresa | No se puede probar qué apps instaló la administración, así que ESP-02, TRO-01 y ACC-01 pueden avisar de apps legítimas de la empresa | Un dato firmado de la administración |
 | Origen en Android 10 o anterior | No existe el iniciador, así que Play nunca se confirma y las reglas que dependen de él quedan sin comprobar | Sin solución conocida desde una app |
 | Troyano que no declara la superposición | Un servicio de accesibilidad puede dibujar encima sin ese permiso | Medir si conviene otra combinación |
 

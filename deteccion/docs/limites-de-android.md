@@ -21,7 +21,7 @@ Lo que hace [`recolector-android`](../recolector-android). «Emulador» signific
 
 ## Lista de apps
 
-- **Puede llegar cortada.** Si la ficha de una app no cabe en la respuesta, Android 8 a 13 entrega solo una parte sin avisar, y desde Android 14 falla entera. El recolector la cruza con los paquetes de cada identificador de usuario. Si no coinciden, revisa la suma de ambas y no da el inventario por completo.
+- **Puede llegar cortada.** Si la ficha de una app no cabe en la respuesta, Android 8 a 13 entrega solo una parte sin avisar, y desde Android 14 falla entera. El recolector la cruza con los paquetes de cada identificador de usuario. Si falta alguna app en la primera, revisa la suma de ambas y no da el inventario por completo. Las bibliotecas compartidas solo salen en la segunda y se descartan: no pueden tener pantallas ni servicios.
 - **Hay nombres que las herramientas de Android rechazan y el teléfono instala**, como `a..b`. El contrato los admite. Si aun así apareciera uno que no se puede enviar, `Resumen.sinDescribir` lo cuenta.
 - **Los permisos de un usuario compartido** (`sharedUserId`) son de todas sus apps. Se atribuyen a cada una.
 

@@ -27,9 +27,12 @@ public fun estadoPorLista(
     )
 }
 
-/** Ninguna app corriente puede saber si otra usa el acceso en este momento. Sin concesión, no puede usarlo. */
+/**
+ * Ninguna app corriente puede saber si otra usa el acceso en este momento. Sin concesión, no puede usarlo. Lo concedido
+ * tuvo que declararse, aunque no se pudiera leer.
+ */
 public fun estadoSinActividad(declarado: Valor, concedido: Valor): EstadoCapacidad = EstadoCapacidad(
-    declarado = declarado,
+    declarado = if (concedido is Lectura.Presente) valor(true) else declarado,
     concedido = concedido,
     activo = when (concedido) {
         is Lectura.Presente -> Lectura.NoComprobable(Motivo.RESTRINGIDO_POR_SISTEMA)

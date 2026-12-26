@@ -34,12 +34,15 @@ internal class LectorDeApp(
     private val energia: PowerManager,
     private val estado: EstadoGlobal,
 ) {
+    /** Un usuario compartido puede tener cien apps del sistema: se lee una vez. */
+    private val pedidosPorUsuario = mutableMapOf<Int, Lectura<Set<String>>>()
+
     /**
      * Cada dato se pide por separado. Una app puede declarar tanto que una respuesta no quepa, y entonces solo debe
      * faltar esa. Lo que se sabe por las listas globales se conserva siempre.
      */
     fun leer(paquete: String): ObservacionApp? {
-        if (desinstalada(paquete)) return null
+        if (paquetes.noEsApp(paquete)) return null
         val info = leer { paquetes.getPackageInfo(paquete, 0) }
         val app = info.dato { it.applicationInfo }
         val uid = leer { paquetes.getPackageUid(paquete, 0) }
@@ -61,16 +64,6 @@ internal class LectorDeApp(
         )
     }
 
-    /** Solo si Android lo afirma. Un fallo cualquiera no hace desaparecer la app. */
-    private fun desinstalada(paquete: String): Boolean = try {
-        paquetes.getPackageUid(paquete, CON_DESACTIVADOS)
-        false
-    } catch (_: PackageManager.NameNotFoundException) {
-        true
-    } catch (_: RuntimeException) {
-        false
-    }
-
     private fun version(info: PackageInfo): Long? {
         @Suppress("DEPRECATION")
         val codigo =
@@ -85,14 +78,17 @@ internal class LectorDeApp(
         info: Lectura<PackageInfo>,
         uid: Lectura<Int>,
     ): Lectura<Set<String>> {
-        val solo = info is Lectura.Presente && info.valor.sharedUserId == null
-        val grupo = if (solo) Lectura.Presente(listOf(paquete)) else uid.dato { paquetes.getPackagesForUid(it)?.asList() }
-        return grupo.dato { miembros ->
-            miembros.flatMapTo(mutableSetOf()) {
-                paquetes.getPackageInfo(it, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().asList()
+        if (info is Lectura.Presente && info.valor.sharedUserId == null) return leer { permisosPedidos(paquete) }
+        return uid.leerDe { identificador ->
+            pedidosPorUsuario.getOrPut(identificador) {
+                leer { paquetes.getPackagesForUid(identificador)?.flatMapTo(mutableSetOf(), ::permisosPedidos) }
+                    .dato { it }
             }
         }
     }
+
+    private fun permisosPedidos(paquete: String): Set<String> =
+        paquetes.getPackageInfo(paquete, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().toSet()
 
     private inline fun permisosDeComponentes(
         paquete: String,

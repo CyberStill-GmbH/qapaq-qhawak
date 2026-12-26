@@ -6,8 +6,12 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionDispositivo
 
 /** De dónde salen las apps. */
 public fun interface FuenteDeApps {
-    /** Toma una vista del momento. Lanza [InventarioIlegible] si Android no entrega la lista. */
-    public fun abrir(): VistaDeApps
+    /**
+     * Toma una vista del momento. Lanza [InventarioIlegible] si Android no entrega la lista.
+     *
+     * Con [solo], la vista tiene esos paquetes y nunca es completa. Si se cancela a mitad, tampoco lo es.
+     */
+    public fun abrir(cancelacion: Cancelacion, solo: Set<String>?): VistaDeApps
 }
 
 /** Las apps instaladas en un momento dado. */

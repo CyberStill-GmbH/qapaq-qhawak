@@ -14,6 +14,7 @@ import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import pe.qapaq.qhawak.deteccion.recolector.Cancelacion
 import pe.qapaq.qhawak.deteccion.recolector.FuenteDeApps
 import pe.qapaq.qhawak.deteccion.recolector.InventarioIlegible
 import pe.qapaq.qhawak.deteccion.recolector.VistaDeApps
@@ -29,20 +30,12 @@ public class FuenteDeAppsAndroid(context: Context) : FuenteDeApps {
 
     // Sin QUERY_ALL_PACKAGES la lista sale incompleta, y la vista lo indica.
     @SuppressLint("QueryPermissionsNeeded")
-    override fun abrir(): VistaDeApps {
+    override fun abrir(cancelacion: Cancelacion, solo: Set<String>?): VistaDeApps {
         val veTodas = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
             contexto.checkSelfPermission(Manifest.permission.QUERY_ALL_PACKAGES) == PackageManager.PERMISSION_GRANTED
-        val lista = leer {
-            paquetes.getInstalledApplications(CON_DESACTIVADOS).mapTo(mutableSetOf<String>()) { it.packageName }
-        }.nombres()
-        val porIdentificador = leer(::porIdentificador).nombres()
-        val nombres = lista + porIdentificador
-        if (nombres.isEmpty()) throw InventarioIlegible()
-        val validos = nombres.filterTo(mutableSetOf(), ::esPaquete)
-        val sinDescribir = nombres.size - validos.size
-        // Si la lista no trae todo lo que se encuentra por el otro camino, llegó cortada y puede faltar más.
-        val completa = veTodas && sinDescribir == 0 && lista.containsAll(porIdentificador) &&
-            porIdentificador.isNotEmpty()
+        val lista = if (solo != null) Lista(solo, completa = false) else listar(cancelacion)
+        val validos = lista.nombres.filterTo(mutableSetOf(), ::esPaquete)
+        val sinDescribir = lista.nombres.size - validos.size
         val estado = EstadoGlobal(
             veTodas = veTodas,
             conIcono = conIcono(),
@@ -52,21 +45,39 @@ public class FuenteDeAppsAndroid(context: Context) : FuenteDeApps {
             administradores = administradores(),
             administradoras = administradoras(),
         )
-        return Vista(validos, sinDescribir, completa, estado)
+        return Vista(validos, sinDescribir, veTodas && lista.completa && sinDescribir == 0, estado)
+    }
+
+    private class Lista(val nombres: Set<String>, val completa: Boolean)
+
+    /** Cruza la lista de Android con una segunda. Si no trae todo lo que hay en la otra, llegó cortada. */
+    @SuppressLint("QueryPermissionsNeeded")
+    private fun listar(cancelacion: Cancelacion): Lista {
+        val lista = leer {
+            paquetes.getInstalledApplications(CON_DESACTIVADOS).mapTo(mutableSetOf<String>()) { it.packageName }
+        }.nombres()
+        val segunda = leer { porIdentificador(cancelacion) }.nombres()
+        val ausentes = (segunda - lista).filterNotTo(mutableSetOf(), paquetes::noEsApp)
+        val nombres = lista + ausentes
+        if (nombres.isEmpty()) throw InventarioIlegible()
+        return Lista(nombres, segunda.isNotEmpty() && ausentes.isEmpty())
     }
 
     /**
-     * Segunda lista de apps, obtenida identificador a identificador.
+     * Segunda lista de apps, obtenida identificador a identificador. `null` si se cancela.
      *
      * La de Android viaja por trozos. Si la ficha de una app no cabe en uno, Android 8 a 13 entrega la lista cortada sin
      * avisar y Android 14 falla entera. Una sola app con una ficha enorme podría ocultar a las demás. Aquí solo viajan
      * nombres.
      */
-    private fun porIdentificador(): Set<String> {
+    private fun porIdentificador(cancelacion: Cancelacion): Set<String>? {
         val base = Process.myUid() / POR_PERFIL * POR_PERFIL
-        return (DEL_SISTEMA + DE_APPS).flatMapTo(mutableSetOf()) {
-            paquetes.getPackagesForUid(base + it).orEmpty().asList()
+        val nombres = mutableSetOf<String>()
+        for (identificador in DEL_SISTEMA + DE_APPS) {
+            if (cancelacion.cancelada()) return null
+            nombres += paquetes.getPackagesForUid(base + identificador).orEmpty()
         }
+        return nombres
     }
 
     private fun Lectura<Set<String>>.nombres(): Set<String> = if (this is Lectura.Presente) this.valor else emptySet()
@@ -127,6 +138,19 @@ public class FuenteDeAppsAndroid(context: Context) : FuenteDeApps {
 /** Una app puede desactivar un componente y activarlo después: cuenta como declarado. */
 internal const val CON_DESACTIVADOS =
     PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS
+
+/**
+ * Si Android afirma que no hay una app con ese nombre. Pasa cuando se desinstaló y también con las bibliotecas
+ * compartidas, que no tienen pantallas ni servicios. Cualquier otro fallo no la hace desaparecer.
+ */
+internal fun PackageManager.noEsApp(paquete: String): Boolean = try {
+    getPackageInfo(paquete, 0)
+    false
+} catch (_: PackageManager.NameNotFoundException) {
+    true
+} catch (_: RuntimeException) {
+    false
+}
 
 /** Lo que Android entrega para todas las apps a la vez. Se lee una sola vez por recolección. */
 internal class EstadoGlobal(

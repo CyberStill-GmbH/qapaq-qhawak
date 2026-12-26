@@ -26,9 +26,10 @@ class RecolectorTest {
     }
 
     private val recolector = Recolector(
-        apps = {
+        apps = { _, solo ->
+            ahora += 500 // Listar no consume el límite.
             object : VistaDeApps {
-                override val paquetes = setOf("c.c", "a.a", "b.b")
+                override val paquetes = solo ?: setOf("c.c", "a.a", "b.b")
                 override val completa = this@RecolectorTest.completa
                 override val sinDescribir = 0
 
@@ -85,7 +86,7 @@ class RecolectorTest {
     @Test
     fun `sin lista de apps queda el estado del telefono`() {
         val telefono = ObservacionDispositivo(35, Lectura.Ausente, emptyMap())
-        val sinLista = Recolector({ throw InventarioIlegible() }, { telefono }, { 0 })
+        val sinLista = Recolector({ _, _ -> throw InventarioIlegible() }, { telefono }, { 0 })
         assertThrows(InventarioIlegible::class.java) { sinLista.recolectar(receptor, { false }, 1_000) }
         assertEquals(1, telefonos)
     }

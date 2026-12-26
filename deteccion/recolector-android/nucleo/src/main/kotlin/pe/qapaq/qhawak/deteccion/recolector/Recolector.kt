@@ -6,7 +6,7 @@ public enum class Final { COMPLETA, CANCELADA, TIEMPO_AGOTADO }
 /** Qué cubrió una recolección. */
 public data class Resumen(
     val final: Final,
-    /** Todas las apps instaladas, o `null` si Android pudo ocultar alguna. Es el inventario que espera el motor. */
+    /** Todas las apps instaladas, o `null` si no se listaron todas o Android pudo ocultar alguna. Es el inventario que espera el motor. */
     val inventario: Set<String>?,
     /** Apps que no se llegaron a leer. Se pueden pedir en otra llamada. Nunca cuentan como revisadas. */
     val pendientes: Set<String>,
@@ -29,7 +29,8 @@ public class Recolector(
      * Entrega cada observación a [receptor] en cuanto la tiene.
      *
      * [solo] limita la lectura a esos paquetes: los pendientes de una llamada anterior o una app recién instalada.
-     * [limiteMs] corta la recolección entre una app y la siguiente.
+     * [limiteMs] corta la recolección entre una app y la siguiente. Cuenta desde que se tiene la lista de apps, para que
+     * un teléfono lento siempre avance.
      */
     @Throws(InventarioIlegible::class)
     public fun recolectar(
@@ -38,11 +39,11 @@ public class Recolector(
         limiteMs: Long,
         solo: Set<String>? = null,
     ): Resumen {
-        val inicio = reloj()
         // Antes que las apps: si Android no entrega la lista, al menos queda el estado del teléfono.
         if (solo == null && !cancelacion.cancelada()) receptor.dispositivo(dispositivo.observar())
-        val vista = apps.abrir()
-        val elegidas = vista.paquetes.filter { solo == null || it in solo }.sorted()
+        val vista = apps.abrir(cancelacion, solo)
+        val inicio = reloj()
+        val elegidas = vista.paquetes.sorted()
         val pendientes = elegidas.toMutableSet()
         val desinstaladas = mutableSetOf<String>()
         fun resumen(final: Final) =

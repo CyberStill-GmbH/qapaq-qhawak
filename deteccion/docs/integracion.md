@@ -24,7 +24,7 @@ Está en `recolector-android`, en los módulos `nucleo` y `android`. Usa las ver
 1. Incluir los dos módulos en la compilación. No incluir `laboratorio` ni `app-sintetica`.
 2. Declarar en la app `QUERY_ALL_PACKAGES`, ya aprobado en el ADR 0001, y `ACCESS_NETWORK_STATE` para saber si hay VPN. Ninguno da acceso a Internet. Sin ellos funciona y lo dice.
 3. Llamar a `recolectorAndroid(contexto).recolectar(...)` fuera del hilo principal. Pasar cada observación por `escribirObservacionApp` o `escribirObservacionDispositivo` y enviarla al núcleo.
-4. Pasar `Resumen.inventario` como inventario y mostrar `pendientes` como no revisadas. Avisar si `sinDescribir` no es cero. Con `InventarioIlegible` ya se entregó el estado del teléfono, pero ninguna app.
+4. Pasar `Resumen.inventario` como inventario y mostrar `pendientes` como no revisadas. Con `solo`, el inventario siempre es `null`. Avisar si `sinDescribir` no es cero. Con `InventarioIlegible` ya se entregó el estado del teléfono, pero ninguna app.
 5. Conectar `almacenLineaBaseAndroid(contexto)` con el puerto `AlmacenLineaBase` de Rust. Un `null` es `NoCreada` y una `IOException` es error de lectura o escritura. Si el contenido está dañado, lo decide el núcleo.
 6. No activar `android:hasFragileUserData`: permitiría conservar la línea base al desinstalar.
 
@@ -32,7 +32,7 @@ Está en `recolector-android`, en los módulos `nucleo` y `android`. Usa las ver
 
 ## Qué debe enviar el recolector
 
-- **`app.app_del_sistema` y `app.gestionada_por_mdm`** descartan ESP-02, TRO-01 y ACC-01. Deben salir de Android, nunca del nombre del paquete. Si no se pueden leer, `no_comprobable`. El recolector nunca afirma la segunda: **en un teléfono administrado por la empresa, sus apps pueden dejar esas reglas pendientes**. Para excluirlas hará falta un dato firmado de la administración.
+- **`app.app_del_sistema` y `app.gestionada_por_mdm`** descartan ESP-02, TRO-01 y ACC-01. Deben salir de Android, nunca del nombre del paquete. Si no se pueden leer, `no_comprobable`. El recolector nunca afirma la segunda: **en un teléfono administrado por la empresa, esas reglas también avisan de sus apps**, con el dato en el `sin_comprobar` del hallazgo. La interfaz debe decir que no se pudo comprobar si la gestiona la empresa. Para excluirlas hará falta un dato firmado de la administración.
 - **`iniciador`** y sus certificados, desde API 30. En versiones anteriores, `no_comprobable` con `version_android`.
 - **Los certificados en SHA-1 y SHA-256.** El SHA-1 solo sirve para comparar con la fuente pública.
 - **`<queries>`** o el permiso equivalente para ver Google Play y las tiendas. Si no se ven, Android devuelve un iniciador nulo. Incluir también `com.android.shell`, para reconocer las instalaciones por ADB.

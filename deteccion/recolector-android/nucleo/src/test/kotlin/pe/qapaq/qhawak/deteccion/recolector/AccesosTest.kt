@@ -97,4 +97,10 @@ class AccesosTest {
     private companion object {
         const val APP = "pe.ejemplo.app"
     }
+
+    @Test
+    fun `lo concedido cuenta como declarado aunque no se pudiera leer`() {
+        assertEquals(si, estadoSinActividad(fallo, si).declarado)
+        assertEquals(fallo, estadoSinActividad(fallo, no).declarado)
+    }
 }

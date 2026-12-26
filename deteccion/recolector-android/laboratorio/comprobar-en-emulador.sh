@@ -69,8 +69,14 @@ else
     iniciador=$version
 fi
 
-adb install -t -r "$apks/laboratorio-debug.apk"
-adb install -t -r "$apks/app-sintetica-debug.apk"
+# Un emulador recién arrancado a veces reinicia su gestor de paquetes.
+for apk in laboratorio-debug app-sintetica-debug; do
+    for intento in 1 2 3 4 5; do
+        adb install -t -r "$apks/$apk.apk" && break
+        ((intento < 5)) || exit 1
+        sleep 20
+    done
+done
 
 adb shell settings put global development_settings_enabled 1
 
@@ -109,7 +115,8 @@ else
     espera depuracion_inalambrica "$(senal dispositivo dispositivo.depuracion_inalambrica)" $version
 fi
 espera opciones_desarrollador "$(senal dispositivo dispositivo.opciones_desarrollador)" $usb
-if adb shell 'getprop ro.build.tags; ls /system/bin/su /system/xbin/su 2> /dev/null' | grep -qE 'test-keys|/su'; then root=presente; else root=$restringido; fi
+indicios=$(adb shell 'getprop ro.build.tags; ls /system/bin/su /system/xbin/su 2> /dev/null; true')
+if [[ $indicios == *test-keys* || $indicios == */su* ]]; then root=presente; else root=$restringido; fi
 espera root "$(senal dispositivo dispositivo.indicios_root)" "$root"
 exportadas=$(medida exportadas)
 espera 'líneas exportadas' "$(wc -l < "$medicion")" $((exportadas + 2))
@@ -169,29 +176,37 @@ espera opciones_desarrollador "$(senal dispositivo dispositivo.opciones_desarrol
 
 echo '== Apps que intentan ocultarse'
 apps=$(medida apps)
-hostil() { # nombre y paquete. Falso si esta versión de Android no la admite.
+hostil() { # nombre, paquete y desde qué API la rechaza Android. Falso si la rechaza.
     echo "-- $1"
     if ! adb install -t -r "$apks/$1.apk" > "$resultados/$1.txt" 2>&1; then
-        echo "nota   esta versión no la instala: $(tr -d '\r\n' < "$resultados/$1.txt" | grep -oE 'INSTALL_[A-Z_]+' | head -n 1)"
+        tail -n 2 "$resultados/$1.txt" | cut -c1-300
+        espera "$1: rechazada solo desde API $3" "$((api >= $3))" 1
         return 1
     fi
-    adb shell settings put secure enabled_accessibility_services "$2/.Nada"
+    # Android borra del ajuste los servicios que aún no conoce.
+    for _ in $(seq 10); do
+        sleep 3
+        adb shell settings put secure enabled_accessibility_services "$2/.Nada"
+        sleep 2
+        [[ $(adb shell settings get secure enabled_accessibility_services) == "$2"* ]] && break
+    done
     exportar
+    espera "$1: sigue autorizada" "$(adb shell settings get secure enabled_accessibility_services | cut -d/ -f1)" "$2"
     espera "$1: la recolección termina y ve todas" "$(medida apps)" $((apps + 1))
     espera "$1: la app sintética sigue" "$(dato $app version_codigo)" presente:7
     espera "$1: accesibilidad autorizada" "$(senal "$2" accesibilidad.concedido)" presente
 }
-if hostil hostil-nombre pe.qapaq..raro; then
+if hostil hostil-nombre pe.qapaq..raro 99; then
     espera 'nombre: certificado' "$(dato pe.qapaq..raro certificados_sha256 | cut -d: -f1)" presente
     "$apks/qhawak-lab" medir "$apks/reglas.json" "$apks/indicadores.json" 2026-12-26 "$medicion" > "$resultados/raro.txt"
     adb uninstall pe.qapaq..raro
 fi
-if hostil hostil-permisos pe.qapaq.permisos; then
+if hostil hostil-permisos pe.qapaq.permisos 99; then
     espera 'permisos: certificado' "$(dato pe.qapaq.permisos certificados_sha256 | cut -d: -f1)" presente
-    espera 'permisos: lo ilegible no es ausente' "$(senal pe.qapaq.permisos sms.declarado)" no_comprobable:error_lectura
+    espera 'permisos: lo ilegible no es ausente' "$(senal pe.qapaq.permisos sms.declarado)" no_comprobable:error_lectura presente
     adb uninstall pe.qapaq.permisos
 fi
-if hostil hostil-ficha pe.qapaq.ficha; then
+if hostil hostil-ficha pe.qapaq.ficha 35; then
     espera 'ficha: la lista cortada se detecta' "$(medida inventario_completo)" false
     adb uninstall pe.qapaq.ficha
 fi
