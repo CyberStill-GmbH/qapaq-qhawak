@@ -82,7 +82,13 @@ pub fn ejecutar_revision<R: RepositorioHallazgos, C: Reloj>(
     repo: &mut R,
     reloj: &C,
 ) -> Result<ResultadoRevision, ErrorAplicacion> {
-    ejecutar_revision_con(observacion, repo, reloj, &MotorDeteccionActual, &SinObservador)
+    ejecutar_revision_con(
+        observacion,
+        repo,
+        reloj,
+        &MotorDeteccionActual,
+        &SinObservador,
+    )
 }
 
 pub fn ejecutar_revision_con<R, C, M, O>(
