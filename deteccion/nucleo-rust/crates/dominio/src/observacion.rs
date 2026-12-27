@@ -72,9 +72,21 @@ impl ObservacionApp {
         }
     }
 
-    /// Señales recolectadas más las que calcula el motor.
-    pub fn senales_completas(&self, coincidencias: &Coincidencias) -> Senales {
-        let (origen, duda) = self.origen_y_duda(coincidencias.tienda_verificada);
+    /// Android ya no dice quién la instaló, y otras veces sí lo dice. Hasta Android 10 nunca confirma a Google Play: ahí
+    /// la duda es de siempre y no significa que haya desaparecido nada.
+    pub fn origen_perdido(&self, tienda_verificada: Valor) -> bool {
+        let duda = self.origen_y_duda(tienda_verificada).1;
+        duda.is_some_and(|motivo| motivo != Motivo::VersionAndroid)
+    }
+
+    /// Señales recolectadas más las que calcula el motor. `adverso` indica que una revisión anterior vio que venía de
+    /// fuera de Google Play y que ahora ese dato se perdió.
+    pub fn senales_completas(&self, coincidencias: &Coincidencias, adverso: bool) -> Senales {
+        let (origen, duda) = if adverso {
+            (Origen::Otro, None)
+        } else {
+            self.origen_y_duda(coincidencias.tienda_verificada)
+        };
         let si = |condicion| {
             if condicion {
                 Lectura::Presente(())
@@ -253,7 +265,7 @@ mod tests {
                 Lectura::Presente(_) => instalador,
                 _ => Lectura::Ausente,
             };
-            let senales = app(instalador, iniciador).senales_completas(&coincidencias);
+            let senales = app(instalador, iniciador).senales_completas(&coincidencias, false);
             [
                 Rasgo::InstaladorFueraDePlay,
                 Rasgo::OrigenPlay,

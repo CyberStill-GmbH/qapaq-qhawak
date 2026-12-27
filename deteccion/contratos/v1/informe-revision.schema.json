@@ -53,7 +53,7 @@
     "dispositivo": {
       "oneOf": [
         { "type": "null" },
-        { "$ref": "#/$defs/resultado", "properties": { "paquete": false, "origen": false, "cambios": false, "cambios_sin_comprobar": false } }
+        { "$ref": "#/$defs/resultado", "properties": { "paquete": false, "origen": false, "origen_anterior": false, "cambios": false, "cambios_sin_comprobar": false } }
       ]
     }
   },
@@ -131,6 +131,16 @@
         "origen": {
           "description": "«otro» incluye las tiendas sin verificar. «desconocido»: Android no registra ninguno.",
           "enum": ["play", "tienda_fabricante", "otro", "desconocido", "no_comprobable"]
+        },
+        "origen_anterior": {
+          "description": "Solo si Android ya no dice quién la instaló y una revisión anterior vio que venía de fuera de Google Play. Las reglas lo tienen en cuenta. «fecha» es el último día en que se vio.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["origen", "fecha"],
+          "properties": {
+            "origen": { "const": "otro" },
+            "fecha": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+          }
         },
         "cambios": {
           "description": "Diferencias con la línea base, las use o no alguna regla.",

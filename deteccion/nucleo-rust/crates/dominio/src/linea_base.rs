@@ -6,8 +6,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{
-    Capacidad, Fecha, HuellaSha256, IdSenal, Lectura, Motivo, Nivel, ObservacionApp, Paquete,
-    Rasgo, Senales, Valor,
+    Capacidad, Fecha, HuellaSha256, IdSenal, Lectura, Motivo, Nivel, ObservacionApp, Origen,
+    Paquete, Rasgo, Senales, Valor,
 };
 
 /// Lo que se sabía de un acceso sensible. `None` significa que no se pudo comprobar.
@@ -19,6 +19,30 @@ pub struct PermisoGuardado {
     pub concedido: Option<bool>,
 }
 
+/// Accesos sensibles de una app.
+pub type Permisos = BTreeMap<Capacidad, PermisoGuardado>;
+
+/// Último origen que Android confirmó. Sirve si después desaparece quien instaló la app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrigenVisto {
+    /// Origen: Google Play, una tienda verificada u otro. Nunca uno en duda.
+    pub origen: Origen,
+    /// Certificados que tenía la app ese día, si se pudieron leer.
+    pub certificados: Option<BTreeSet<HuellaSha256>>,
+    /// Último día en que se confirmó.
+    pub fecha: Fecha,
+}
+
+impl OrigenVisto {
+    /// ¿Puede ser la misma app? No poder leer el certificado no demuestra que haya cambiado.
+    fn es_de(&self, app: &ObservacionApp) -> bool {
+        match (&self.certificados, &app.certificados_sha256) {
+            (Some(antes), Lectura::Presente(ahora)) => antes == ahora,
+            _ => true,
+        }
+    }
+}
+
 /// Registro de una app. No guarda etiqueta, contenido ni uso.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegistroApp {
@@ -28,8 +52,10 @@ pub struct RegistroApp {
     pub certificados: Option<BTreeSet<HuellaSha256>>,
     /// Último instalador leído.
     pub instalador: Option<Paquete>,
+    /// Último origen confirmado.
+    pub origen: Option<OrigenVisto>,
     /// Accesos sensibles de referencia.
-    pub permisos: BTreeMap<Capacidad, PermisoGuardado>,
+    pub permisos: Permisos,
     /// Fecha de la última revisión.
     pub ultima_revision: Fecha,
 }
@@ -91,9 +117,38 @@ impl RegistroApp {
             version_codigo: app.version_codigo.dato().copied(),
             certificados: app.certificados_sha256.dato().cloned(),
             instalador: app.instalador.dato().cloned(),
+            origen: None,
             permisos: permisos.collect(),
             ultima_revision: hoy,
         }
+    }
+
+    /// Origen de fuera de Google Play que se vio antes en esta misma app. Los favorables no se recuerdan: una
+    /// confirmación vieja no puede tranquilizar.
+    pub fn origen_adverso(&self, app: &ObservacionApp) -> Option<&OrigenVisto> {
+        self.origen
+            .as_ref()
+            .filter(|visto| visto.origen == Origen::Otro && visto.es_de(app))
+    }
+
+    /// Anota el origen de hoy. Si no se pudo confirmar, conserva el anterior con su fecha, salvo que la app ya no sea
+    /// la misma.
+    pub fn anotar_origen(
+        &mut self,
+        app: &ObservacionApp,
+        origen: Origen,
+        anterior: Option<&OrigenVisto>,
+    ) {
+        self.origen = match origen {
+            Origen::Play | Origen::TiendaFabricante | Origen::Otro => Some(OrigenVisto {
+                origen,
+                certificados: app.certificados_sha256.dato().cloned(),
+                fecha: self.ultima_revision,
+            }),
+            Origen::Desconocido | Origen::NoComprobable => {
+                anterior.filter(|visto| visto.es_de(app)).cloned()
+            }
+        };
     }
 
     /// Registro que reemplaza a uno dañado. Lo que podría ser un cambio perdido queda sin referencia, y por
@@ -103,6 +158,7 @@ impl RegistroApp {
             version_codigo: None,
             certificados: None,
             instalador: None,
+            origen: None,
             permisos: BTreeMap::new(),
             ultima_revision: hoy,
         };
@@ -175,6 +231,7 @@ impl RegistroApp {
             version_codigo: nuevo.version_codigo.or(self.version_codigo),
             certificados: self.certificados.clone(),
             instalador: nuevo.instalador.or_else(|| self.instalador.clone()),
+            origen: self.origen.clone(),
             permisos: permisos.collect(),
             ultima_revision: hoy,
         }

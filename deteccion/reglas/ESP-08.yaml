@@ -1,5 +1,5 @@
 id: ESP-08
-version: 2
+version: 3
 estado: experimental
 titulo: Nombre conocido con una firma que no tenemos registrada
 clasificacion: revisar
@@ -13,6 +13,7 @@ explicacion: >-
 falsos_positivos:
   - Una versión legítima cuya firma no publica la fuente.
   - Una app de código abierto que la persona compiló.
+sustituye: [ESP-06]
 condicion:
   senal: identidad.firma_distinta_no_espia
 pruebas:

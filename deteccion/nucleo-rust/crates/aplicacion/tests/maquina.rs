@@ -29,6 +29,7 @@ fn caso(camino: impl Into<Camino>) -> Caso {
         certificados: None,
         instalador: None,
         origen: Origen::Desconocido,
+        permisos: Permisos::new(),
         reglas: [ReferenciaRegla {
             id: IdRegla::nuevo("TRO-01").unwrap(),
             version: 1,
@@ -382,6 +383,7 @@ fn la_evidencia_se_completa_sin_reemplazar_nada() {
             certificados: Some(certificados.clone()),
             instalador: None,
             origen: Origen::Otro,
+            permisos: Permisos::new(),
             reglas: [regla("TRO-01", 2), regla("ESP-01", 1)].into(),
         },
         hoy(),

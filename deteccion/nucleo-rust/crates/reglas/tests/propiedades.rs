@@ -90,6 +90,7 @@ prop_compose! {
                 explicacion: "Explicación".to_owned(),
                 gravedad,
             }),
+            variante: None,
         }
     }
 }

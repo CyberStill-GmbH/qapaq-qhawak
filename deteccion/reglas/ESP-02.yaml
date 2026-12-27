@@ -1,5 +1,5 @@
 id: ESP-02
-version: 2
+version: 3
 estado: experimental
 titulo: Posible app de vigilancia o control remoto
 clasificacion: vigilancia_o_control_remoto
@@ -23,7 +23,7 @@ condicion:
         - senal: sms.concedido
         - senal: administrador.activo
 salvo: [app.app_del_sistema, app.gestionada_por_mdm]
-sustituye: [TRO-02]
+sustituye: [TRO-02, ACC-03]
 tienda_verificada:
   titulo: App sin icono con accesos delicados
   gravedad: media

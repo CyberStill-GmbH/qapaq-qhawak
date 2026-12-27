@@ -10,7 +10,9 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use crate::catalogo::enumeracion;
-use crate::{Fecha, Guia, HuellaSha256, Lectura, Origen, Paquete, ReferenciaRegla, Valor};
+use crate::{
+    Fecha, Guia, HuellaSha256, Lectura, Origen, Paquete, Permisos, ReferenciaRegla, Valor,
+};
 
 enumeracion! {
     /// Camino de un caso. Ordenados de menos a más prudente.
@@ -111,8 +113,10 @@ pub struct Evidencia {
     pub certificados: Option<BTreeSet<HuellaSha256>>,
     /// Instalador que declara Android, si consta.
     pub instalador: Option<Paquete>,
-    /// Origen interpretado.
+    /// Origen interpretado, o el último que se confirmó si ya no consta.
     pub origen: Origen,
+    /// Accesos sensibles.
+    pub permisos: Permisos,
     /// Reglas que la señalaron, sin repetir y en orden.
     pub reglas: BTreeSet<ReferenciaRegla>,
 }
@@ -126,6 +130,35 @@ impl Evidencia {
             }
         }
     }
+
+    /// ¿Hay algo distinto en lo observado ahora? Cuentan la versión, el certificado, los accesos y las reglas. Lo que no se
+    /// pudo leer en una de las dos veces no cuenta, porque no saberlo no demuestra un cambio, salvo
+    /// un acceso que ahora consta y del que antes no se sabía.
+    fn difiere(&self, ahora: &Self) -> bool {
+        fn cambio<T: PartialEq>(antes: &Option<T>, ahora: &Option<T>) -> bool {
+            matches!((antes, ahora), (Some(a), Some(b)) if a != b)
+        }
+        let acceso = |antes: Option<bool>, ahora: Option<bool>| {
+            cambio(&antes, &ahora) || antes.is_none() && ahora == Some(true)
+        };
+        let accesos = ahora.permisos.iter().any(|(capacidad, b)| {
+            let a = self.permisos.get(capacidad).copied().unwrap_or_default();
+            acceso(a.declarado, b.declarado) || acceso(a.concedido, b.concedido)
+        });
+        accesos
+            || cambio(&self.version_codigo, &ahora.version_codigo)
+            || cambio(&self.certificados, &ahora.certificados)
+            || !ahora.reglas.is_subset(&self.reglas)
+    }
+}
+
+/// Días que se guarda un caso cerrado. `None` lo guarda hasta que la persona lo borre o falte sitio.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Caducidad(pub Option<u16>);
+
+impl Caducidad {
+    /// Propuesta para Seguridad, que todavía no la ha aprobado.
+    pub const PROPUESTA: Self = Self(Some(90));
 }
 
 /// Algo que ocurrió. Lo que dice la persona y lo que se observa son eventos distintos.
@@ -370,6 +403,23 @@ impl Caso {
         &self.evidencia
     }
 
+    /// Está cerrado y pasó su plazo. Un reloj atrasado no lo vence.
+    pub fn caducado(&self, caducidad: Caducidad, hoy: Fecha) -> bool {
+        self.progreso.cierre.is_some()
+            && caducidad
+                .0
+                .is_some_and(|dias| hoy.dias_desde(self.actualizado) >= i64::from(dias))
+    }
+
+    /// Está cerrado, pero lo que se decidió ya no vale para lo que se ve ahora: cambió algo, o la app ha vuelto.
+    pub fn debe_reabrirse(&self, ahora: &Evidencia) -> bool {
+        match self.progreso.cierre {
+            None => false,
+            Some(Cierre::Retirada) => true,
+            Some(Cierre::Conservada | Cierre::Derivada) => self.evidencia.difiere(ahora),
+        }
+    }
+
     /// Añade lo que otra revisión supo después: reglas nuevas y datos que faltaban. No reemplaza nada. Si Seguridad ya
     /// tenía la evidencia, hay que volver a entregarla.
     pub fn completar_evidencia(&mut self, otra: Evidencia, hoy: Fecha) {
@@ -378,6 +428,11 @@ impl Caso {
         nueva.version_codigo = nueva.version_codigo.or(otra.version_codigo);
         nueva.certificados = nueva.certificados.or(otra.certificados);
         nueva.instalador = nueva.instalador.or(otra.instalador);
+        for (capacidad, ahora) in otra.permisos {
+            let guardado = nueva.permisos.entry(capacidad).or_default();
+            guardado.declarado = guardado.declarado.or(ahora.declarado);
+            guardado.concedido = guardado.concedido.or(ahora.concedido);
+        }
         if nueva.origen == Origen::Desconocido {
             nueva.origen = otra.origen;
         }

@@ -43,6 +43,7 @@ fn regla(numero: usize, senales: &[IdSenal]) -> Regla {
         ]),
         salvo: vec![],
         sustituye: vec![],
+        variante: None,
         tienda_verificada: None,
     }
 }

@@ -1,14 +1,15 @@
 id: ACC-02
-version: 1
+version: 2
 estado: experimental
 titulo: App con accesos delicados y origen sin confirmar
 clasificacion: revisar
-gravedad: media
+gravedad: alta
 confianza: baja
 guia: prudente
 explicacion: >-
   Android no confirma quién instaló esta app, y tiene accesos que permiten ver la pantalla y leer códigos o protegerse
-  para que no la quiten. Ocurre, por ejemplo, cuando se instala desde un ordenador. No demuestra que sea maliciosa.
+  para que no la quiten. Ocurre, por ejemplo, cuando se instala desde un ordenador o cuando ya no está la app que la
+  instaló. No demuestra que sea maliciosa.
   Confirma que la reconoces antes de seguir usando el teléfono para el banco.
 falsos_positivos:
   - Una app instalada desde un ordenador por la propia persona o por soporte técnico.

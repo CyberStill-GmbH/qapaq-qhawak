@@ -1,5 +1,5 @@
 id: TRO-02
-version: 1
+version: 2
 estado: experimental
 titulo: Posible app de control remoto
 clasificacion: vigilancia_o_control_remoto
@@ -23,6 +23,7 @@ condicion:
         - senal: notificaciones.activo
 # Con la superposición declarada se cumple TRO-01, que pide lo mismo y es más grave.
 salvo: [superposicion.declarado, app.app_del_sistema, app.gestionada_por_mdm]
+sustituye: [ACC-03]
 tienda_verificada:
   titulo: App con accesos delicados de la tienda del fabricante
   gravedad: media

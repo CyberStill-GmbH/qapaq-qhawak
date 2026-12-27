@@ -5,7 +5,7 @@ use std::fmt;
 
 use dominio::{
     Ambito, CambiosApp, DeteccionSinActivar, Fecha, LineaBase, Motivo, ObservacionApp,
-    ObservacionDispositivo, Origen, Paquete, RegistroApp, ResultadoReglas,
+    ObservacionDispositivo, Origen, OrigenVisto, Paquete, RegistroApp, ResultadoReglas,
 };
 
 use crate::MAXIMO_APPS;
@@ -61,8 +61,11 @@ impl ReferenciaLineaBase {
 pub struct InformeApp {
     /// App revisada.
     pub paquete: Paquete,
-    /// Quién la instaló.
+    /// Quién la instaló, según lo que Android dice hoy.
     pub origen: Origen,
+    /// Android ya no lo dice, pero una revisión anterior vio que venía de fuera de Google Play. Las reglas lo tienen en
+    /// cuenta: que desaparezca quien la instaló no reduce el riesgo.
+    pub origen_anterior: Option<OrigenVisto>,
     /// Diferencias con la línea base, las use o no alguna regla.
     pub cambios: CambiosApp,
     /// Lo observado en esta revisión. Es lo único que [`aceptar_cambios`] puede aceptar.
@@ -173,21 +176,28 @@ pub fn revisar(
             |registro| registro.comparar(&app),
         );
         let visto = RegistroApp::nuevo(&app, hoy);
-        let siguiente = match anterior {
+        let coincidencias = indicadores.comparar(&app);
+        let tienda = coincidencias.tienda_verificada;
+        let origen = app.origen(tienda);
+        let origen_anterior = anterior
+            .filter(|_| app.origen_perdido(tienda))
+            .and_then(|registro| registro.origen_adverso(&app))
+            .cloned();
+        let mut siguiente = match anterior {
             Some(registro) => registro.actualizar(&app, hoy),
             None if referencia == ReferenciaLineaBase::Danada => {
                 RegistroApp::sin_confirmar(&app, hoy)
             }
             None => visto.clone(),
         };
-        let coincidencias = indicadores.comparar(&app);
-        let origen = app.origen(coincidencias.tienda_verificada);
-        let mut senales = app.senales_completas(&coincidencias);
+        siguiente.anotar_origen(&app, origen, anterior.and_then(|r| r.origen.as_ref()));
+        let mut senales = app.senales_completas(&coincidencias, origen_anterior.is_some());
         cambios.anotar(&mut senales);
         base.apps.insert(paquete.clone(), siguiente);
         informes.push(InformeApp {
             paquete,
             origen,
+            origen_anterior,
             cambios,
             visto,
             comparada: referencia != ReferenciaLineaBase::Ilegible,

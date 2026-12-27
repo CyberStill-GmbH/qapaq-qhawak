@@ -398,6 +398,11 @@ fn la_linea_base_maxima_cabe_en_su_limite() {
             version_codigo: Some(u64::MAX),
             certificados: Some(certificados.clone()),
             instalador: Some(largo.clone()),
+            origen: Some(OrigenVisto {
+                origen: Origen::TiendaFabricante,
+                certificados: Some(certificados.clone()),
+                fecha: hoy(),
+            }),
             permisos: Capacidad::TODOS.iter().map(|&c| (c, permiso)).collect(),
             ultima_revision: hoy(),
         };
@@ -434,17 +439,21 @@ proptest! {
     fn la_linea_base_ida_y_vuelta(
         apps in prop::collection::btree_map(
             "[a-z]{1,5}\\.[a-z]{1,5}",
-            (any::<Option<u64>>(), prop::collection::vec((acceso(), acceso()), Capacidad::TODOS.len())),
+            (any::<Option<u64>>(), 0..4_usize, prop::collection::vec((acceso(), acceso()), Capacidad::TODOS.len())),
             0..20,
         )
     ) {
         let mut base = LineaBase::default();
-        for (nombre, (version_codigo, accesos)) in apps {
+        for (nombre, (version_codigo, visto, accesos)) in apps {
             let permisos = Capacidad::TODOS.iter().zip(accesos)
                 .map(|(&c, (declarado, concedido))| (c, PermisoGuardado { declarado, concedido }))
                 .collect();
             base.apps.insert(paquete(&nombre), RegistroApp {
-                version_codigo, certificados: None, instalador: None, permisos, ultima_revision: hoy(),
+                version_codigo, certificados: None, instalador: None, permisos,
+                origen: [Origen::Play, Origen::TiendaFabricante, Origen::Otro].get(visto).map(|&origen| OrigenVisto {
+                    origen, certificados: None, fecha: hoy(),
+                }),
+                ultima_revision: hoy(),
             });
         }
         prop_assert_eq!(leer_linea_base(&escribir_linea_base(&base).unwrap()).unwrap(), base);

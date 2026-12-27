@@ -84,12 +84,14 @@ fn informe(apps: &[(&str, Option<Guia>)]) -> InformeRevision {
             .map(|(nombre, guia)| InformeApp {
                 paquete: paquete(nombre),
                 origen: Origen::Otro,
+                origen_anterior: None,
                 cambios: CambiosApp::sin_referencia(Motivo::PrimeraRevision),
                 comparada: false,
                 visto: RegistroApp {
                     version_codigo: Some(7),
                     certificados: Some([Huella::desde_bytes([0xAB; 32])].into()),
                     instalador: Some(paquete("pe.ejemplo.tienda")),
+                    origen: None,
                     permisos: Default::default(),
                     ultima_revision: hoy(),
                 },
@@ -130,7 +132,7 @@ fn guarda_la_evidencia_minima_al_abrir() {
     assert_eq!(caso.evidencia().reglas.len(), 1);
     let texto = String::from_utf8(almacen.bytes.clone().unwrap()).unwrap();
     let esperado = format!(
-        r#"{{"contrato":1,"tipo":"casos_respuesta","casos":[{{"paquete":"a.troyano","abierto":"2026-12-26","actualizado":"2026-12-26","ruta":"troyano","troyano":true,"hechos":[],"cierre":null,"retirada":false,"accesos_sin_comprobar":false,"intentos":0,"evidencia":{{"fecha":"2026-12-26","version_codigo":7,"certificados_sha256":["{}"],"instalador":"pe.ejemplo.tienda","origen":"otro","reglas":[{{"id":"TRO-01","version":2}}]}}}}]}}"#,
+        r#"{{"contrato":1,"tipo":"casos_respuesta","casos":[{{"paquete":"a.troyano","abierto":"2026-12-26","actualizado":"2026-12-26","ruta":"troyano","troyano":true,"hechos":[],"cierre":null,"retirada":false,"accesos_sin_comprobar":false,"intentos":0,"evidencia":{{"fecha":"2026-12-26","version_codigo":7,"certificados_sha256":["{}"],"instalador":"pe.ejemplo.tienda","origen":"otro","declarados":{{"si":[],"no":[]}},"concedidos":{{"si":[],"no":[]}},"reglas":[{{"id":"TRO-01","version":2}}]}}}}]}}"#,
         "ab".repeat(32)
     );
     assert_eq!(texto.trim_end(), esperado);
@@ -231,7 +233,7 @@ fn un_fallo_no_cambia_lo_guardado() {
     let encima = abrir_caso(&mut almacen, &informe, &app);
     assert_eq!(encima, Err(ErrorCaso::Danados));
     assert_eq!(
-        actualizar_casos(&mut almacen, &informe),
+        actualizar_casos(&mut almacen, &informe, Caducidad::PROPUESTA),
         Err(ErrorCaso::Danados)
     );
     assert_eq!(almacen.bytes, Some(b"{".to_vec()));
@@ -359,7 +361,7 @@ fn los_casos_abiertos_cuentan_aunque_la_revision_no_traiga_su_app() {
         if abrir {
             abrir_caso(&mut almacen, &solo_espia, &espia).unwrap();
         } else {
-            actualizar_casos(&mut almacen, &solo_espia).unwrap();
+            actualizar_casos(&mut almacen, &solo_espia, Caducidad::PROPUESTA).unwrap();
         }
         let caso = avanzar_caso(&mut almacen, &troyano, Evento::AyudaRecibida, hoy()).unwrap();
         assert_eq!(caso.paso(), Paso::UsarOtroTelefono);
@@ -374,7 +376,7 @@ fn un_caso_que_empeora_guarda_tambien_la_regla_nueva() {
     abrir_caso(&mut almacen, &informe(&[("a.app", dudosa)]), &app).unwrap();
     let mut peor = informe(&[("a.app", ESPIA)]);
     peor.apps[0].resultado.hallazgos[0].regla.id = IdRegla::nuevo("ESP-01").unwrap();
-    actualizar_casos(&mut almacen, &peor).unwrap();
+    actualizar_casos(&mut almacen, &peor, Caducidad::PROPUESTA).unwrap();
     let caso = abrir_caso(&mut almacen, &peor, &app).unwrap();
     assert_eq!(caso.paso(), Paso::PedirAyuda);
     let reglas: Vec<_> = caso
@@ -458,4 +460,171 @@ fn lo_descubierto_despues_llega_a_seguridad() {
     avanzar_caso(&mut almacen, &app, Evento::Conservar, hoy()).unwrap();
     let otro = abrir_caso(&mut almacen, &dudosa, &app).unwrap();
     assert_eq!(otro.evidencia().reglas.len(), 2);
+}
+
+fn dia(texto: &str) -> Fecha {
+    Fecha::desde_texto(texto).unwrap()
+}
+
+fn guardado(almacen: &Memoria, app: &Paquete) -> Option<Caso> {
+    match almacen.leer().unwrap() {
+        EstadoCasos::Disponibles(casos) => casos.get(app).cloned(),
+        _ => None,
+    }
+}
+
+const DUDA: Option<Guia> = Some(Guia::ConfirmarSiLaReconoces);
+
+/// Un informe con una app de la que se leyeron los accesos.
+fn con_accesos(guia: Option<Guia>) -> InformeRevision {
+    let mut informe = informe(&[("a.dudosa", guia)]);
+    informe.apps[0].visto.permisos = Capacidad::TODOS
+        .iter()
+        .map(|&c| {
+            let no = PermisoGuardado {
+                declarado: Some(false),
+                concedido: Some(false),
+            };
+            (c, no)
+        })
+        .collect();
+    informe
+}
+
+fn conservada() -> (Memoria, Paquete) {
+    let mut almacen = Memoria::default();
+    let app = paquete("a.dudosa");
+    abrir_caso(&mut almacen, &con_accesos(DUDA), &app).unwrap();
+    let caso = avanzar_caso(&mut almacen, &app, Evento::LaReconoce, hoy()).unwrap();
+    assert_eq!(caso.progreso().cierre, Some(Cierre::Conservada));
+    (almacen, app)
+}
+
+#[test]
+fn un_caso_cerrado_caduca_en_su_plazo() {
+    let (original, app) = conservada();
+    for (plazo, fecha, sigue) in [
+        (Caducidad::PROPUESTA, "2026-12-26", true),
+        (Caducidad::PROPUESTA, "2027-03-25", true),
+        (Caducidad::PROPUESTA, "2027-03-26", false),
+        // El reloj se atrasó.
+        (Caducidad::PROPUESTA, "2020-01-01", true),
+        (Caducidad(Some(10)), "2027-01-05", false),
+        (Caducidad(Some(10)), "2027-01-04", true),
+        (Caducidad(None), "2999-12-31", true),
+    ] {
+        // Da igual que la app siga señalada, que ya no lo esté o que no viniera en la revisión.
+        for apps in [con_accesos(DUDA), con_accesos(None), informe(&[])] {
+            let mut almacen = Memoria {
+                bytes: original.bytes.clone(),
+                falla: false,
+            };
+            let informe = InformeRevision {
+                fecha: dia(fecha),
+                ..apps
+            };
+            actualizar_casos(&mut almacen, &informe, plazo).unwrap();
+            assert_eq!(guardado(&almacen, &app).is_some(), sigue, "{fecha}");
+        }
+    }
+    // Uno abierto no caduca nunca.
+    let mut almacen = Memoria::default();
+    abrir_caso(&mut almacen, &con_accesos(DUDA), &app).unwrap();
+    let mucho_despues = InformeRevision {
+        fecha: dia("2030-01-01"),
+        ..informe(&[])
+    };
+    actualizar_casos(&mut almacen, &mucho_despues, Caducidad(Some(1))).unwrap();
+    assert!(guardado(&almacen, &app).is_some());
+}
+
+#[test]
+fn un_caso_cerrado_se_reabre_si_algo_cambia() {
+    type Cambio = fn(&mut InformeApp);
+    let cambios: [(&str, Cambio, bool); 9] = [
+        ("nada", |_| {}, false),
+        ("versión", |a| a.visto.version_codigo = Some(8), true),
+        (
+            "certificado",
+            |a| a.visto.certificados = Some([Huella::desde_bytes([1; 32])].into()),
+            true,
+        ),
+        (
+            "acceso nuevo",
+            |a| {
+                a.visto
+                    .permisos
+                    .entry(Capacidad::Sms)
+                    .or_default()
+                    .concedido = Some(true)
+            },
+            true,
+        ),
+        (
+            "regla nueva",
+            |a| a.resultado.hallazgos[0].regla.id = IdRegla::nuevo("ESP-09").unwrap(),
+            true,
+        ),
+        (
+            "versión de la regla",
+            |a| a.resultado.hallazgos[0].regla.version = 3,
+            true,
+        ),
+        // No saberlo no demuestra un cambio.
+        ("versión ilegible", |a| a.visto.version_codigo = None, false),
+        (
+            "certificado ilegible",
+            |a| a.visto.certificados = None,
+            false,
+        ),
+        ("accesos ilegibles", |a| a.visto.permisos.clear(), false),
+    ];
+    for (nombre, cambio, reabre) in cambios {
+        let (mut almacen, app) = conservada();
+        // El último día de plazo: el cambio manda.
+        let mut informe = InformeRevision {
+            fecha: dia("2027-03-26"),
+            ..con_accesos(DUDA)
+        };
+        cambio(&mut informe.apps[0]);
+        actualizar_casos(&mut almacen, &informe, Caducidad::PROPUESTA).unwrap();
+        let caso = guardado(&almacen, &app);
+        assert_eq!(caso.is_some(), reabre, "{nombre}");
+        if let Some(caso) = caso {
+            assert_eq!(caso.paso(), Paso::Reconocer, "{nombre}");
+            assert_eq!(caso.abierto, dia("2027-03-26"));
+            // Cerrado otra vez con lo mismo delante, no vuelve a abrirse.
+            avanzar_caso(&mut almacen, &app, Evento::LaReconoce, informe.fecha).unwrap();
+            actualizar_casos(&mut almacen, &informe, Caducidad::PROPUESTA).unwrap();
+            assert_eq!(
+                guardado(&almacen, &app).unwrap().paso(),
+                Paso::Cerrado,
+                "{nombre}"
+            );
+        }
+    }
+}
+
+#[test]
+fn una_app_retirada_que_vuelve_reabre_su_caso() {
+    let mut almacen = Memoria::default();
+    let app = paquete("a.troyano");
+    let informe_1 = informe(&[("a.troyano", TROYANO)]);
+    abrir_caso(&mut almacen, &informe_1, &app).unwrap();
+    for evento in [
+        Evento::PresenciaObservada(NO),
+        Evento::ConexionCortada,
+        Evento::BancoAvisado,
+        Evento::EvidenciaEntregada,
+        Evento::CuentasRevisadas,
+    ] {
+        avanzar_caso(&mut almacen, &app, evento, hoy()).unwrap();
+    }
+    assert_eq!(guardado(&almacen, &app).unwrap().paso(), Paso::Cerrado);
+    actualizar_casos(&mut almacen, &informe(&[]), Caducidad::PROPUESTA).unwrap();
+    assert_eq!(guardado(&almacen, &app).unwrap().paso(), Paso::Cerrado);
+    actualizar_casos(&mut almacen, &informe_1, Caducidad::PROPUESTA).unwrap();
+    let caso = guardado(&almacen, &app).unwrap();
+    assert_eq!(caso.paso(), Paso::CortarConexion);
+    assert!(!caso.progreso().retirada);
 }

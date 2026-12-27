@@ -517,8 +517,8 @@ fn en_publicacion_no_hay_reglas_experimentales() {
     assert_eq!(
         de(Canal::Laboratorio),
         [
-            "ACC-01", "ACC-02", "DOB-01", "ESP-01", "ESP-02", "ESP-03", "ESP-04", "ESP-06",
-            "ESP-07", "ESP-08", "TRO-01", "TRO-02"
+            "ACC-01", "ACC-02", "ACC-03", "DOB-01", "ESP-01", "ESP-02", "ESP-03", "ESP-04",
+            "ESP-06", "ESP-07", "ESP-08", "TRO-01", "TRO-02"
         ]
     );
     assert_eq!(
@@ -544,7 +544,9 @@ fn publicacion_declara_las_detecciones_que_no_aplica() {
     let declaradas: Vec<_> = r.sin_activar.iter().map(|d| d.regla.id.texto()).collect();
     assert_eq!(
         declaradas,
-        ["ACC-01", "ACC-02", "ESP-02", "ESP-08", "TRO-01", "TRO-02"]
+        [
+            "ACC-01", "ACC-02", "ACC-03", "ESP-02", "ESP-08", "TRO-01", "TRO-02"
+        ]
     );
     // Esta app daría TRO-01 y ESP-02 en laboratorio.
     assert_eq!(ids(r.apps.first().unwrap()), Vec::<&str>::new());
@@ -742,7 +744,7 @@ fn lo_instalado_por_adb_se_avisa_aunque_android_lo_calle() {
         let r = evaluar(por_adb.clone());
         assert_eq!(ids(&r), ["ACC-02"]);
         assert!(r.resultado.incompleto() && !abre_p11(&r));
-        assert_eq!(r.resultado.gravedad(), Some(Gravedad::Media));
+        assert_eq!(r.resultado.gravedad(), Some(Gravedad::Alta));
         assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
     }
     // Una app corriente instalada igual no se avisa.
@@ -790,4 +792,361 @@ fn tro_02_cubre_lo_que_tro_01_deja_sin_duplicarlo() {
     let publicadas = reglas(Canal::Publicacion);
     let activa = |id| publicadas.reglas().iter().any(|r| r.id.texto() == id);
     assert_eq!(activa("TRO-01"), activa("TRO-02"));
+}
+
+/// Accesibilidad y administración, sin leer códigos y con icono.
+const CONTROL: [&str; 2] = ["accesibilidad.activo", "administrador.activo"];
+
+fn de_control(paquete: &str) -> ObservacionApp {
+    instalada_por(app(paquete, &CONTROL), ADB, ADB)
+}
+
+#[test]
+fn acc_03_pregunta_por_el_control_amplio_sin_acusar() {
+    let base = de_control("pe.ejemplo.app");
+    let r = evaluar(base.clone());
+    assert_eq!(ids(&r), ["ACC-03"]);
+    let h = r.resultado.hallazgos.first().unwrap();
+    assert_eq!(
+        (h.clasificacion, h.gravedad, h.guia),
+        (
+            Clasificacion::Revisar,
+            Gravedad::Media,
+            Guia::ConfirmarSiLaReconoces
+        )
+    );
+    assert!(h.experimental && !abre_p11(&r));
+    let texto = format!("{} {}", h.titulo, h.explicacion).to_lowercase();
+    for palabra in ["malware", "espía", "espionaje", "troyano", "malicios"] {
+        assert!(!texto.contains(palabra), "{palabra}");
+    }
+
+    // Da igual que la gestione la empresa o que venga con el sistema: no hay lista que diga que alguien la reconoce.
+    for senal in ["app.gestionada_por_mdm", "app.app_del_sistema"] {
+        let mut app = base.clone();
+        fijar(&mut app, senal, SI);
+        assert_eq!(ids(&evaluar(app)), ["ACC-03"], "{senal}");
+    }
+    // Asistencia remota que no administra, gestión que no usa accesibilidad, y cualquiera de las dos desde Play.
+    for (senal, valor) in [("administrador.activo", NO), ("accesibilidad.activo", NO)] {
+        let mut app = base.clone();
+        fijar(&mut app, senal, valor);
+        assert_eq!(ids(&evaluar(app)), Vec::<&str>::new(), "{senal}");
+    }
+    let de_play = evaluar(app("pe.ejemplo.app", &CONTROL));
+    assert_eq!(ids(&de_play), Vec::<&str>::new());
+    assert!(!de_play.resultado.incompleto());
+    // Sin poder leer una de las dos, queda pendiente.
+    for senal in CONTROL {
+        let mut app = base.clone();
+        fijar(&mut app, senal, DUDA);
+        let r = evaluar(app);
+        assert_eq!(ids(&r), Vec::<&str>::new());
+        assert!(pendientes(&r).contains(&"ACC-03"), "{senal}");
+    }
+}
+
+#[test]
+fn acc_03_queda_como_evidencia_de_las_mas_graves() {
+    let administrador = IdSenal::Capacidad(Capacidad::Administrador, Nivel::Activo);
+    let quitar = |senales: &[&str]| {
+        let mut app = instalada_por(peligrosa(), ADB, ADB);
+        fijar(&mut app, "administrador.activo", SI);
+        for senal in senales {
+            fijar(&mut app, senal, NO);
+        }
+        app
+    };
+    let con_tienda = |mut app: ObservacionApp| {
+        app = instalada_por(app, TIENDA, TIENDA);
+        app.iniciador_certificados_sha256 = Lectura::Presente(BTreeSet::from([huella("d1")]));
+        app
+    };
+    for (app, esperado) in [
+        (quitar(&["app.sin_icono_visible"]), "TRO-01"),
+        (
+            quitar(&["app.sin_icono_visible", "superposicion.declarado"]),
+            "TRO-02",
+        ),
+        (quitar(&["superposicion.declarado"]), "ESP-02"),
+    ] {
+        let mut dudosa = app.clone();
+        fijar(&mut dudosa, "app.app_del_sistema", DUDA);
+        // Ni rebajada, ni con una exclusión sin comprobar, aparece dos veces.
+        for app in [app.clone(), con_tienda(app), dudosa] {
+            let r = evaluar(app);
+            let vistos = ids(&r);
+            assert!(
+                vistos.contains(&esperado) && !vistos.contains(&"ACC-03"),
+                "{vistos:?}"
+            );
+            let h = r
+                .resultado
+                .hallazgos
+                .iter()
+                .find(|h| h.regla.id.texto() == esperado);
+            let h = h.unwrap();
+            assert!(h.sustituye.iter().any(|id| id.texto() == "ACC-03"));
+            assert!(h.causas.contains(&administrador));
+        }
+    }
+    // Si la otra queda descartada, ACC-03 no se pierde con ella.
+    let mut gestionada = quitar(&["app.sin_icono_visible"]);
+    fijar(&mut gestionada, "app.gestionada_por_mdm", SI);
+    assert_eq!(ids(&evaluar(gestionada)), ["ACC-03"]);
+}
+
+#[test]
+fn esp_02_conserva_las_evidencias_y_la_proteccion_de_las_cuentas() {
+    let mut app = instalada_por(peligrosa(), ADB, ADB);
+    fijar(&mut app, "superposicion.declarado", NO);
+    let paquete = app.paquete.clone();
+    let informe = informe(app);
+    let h = informe
+        .apps
+        .first()
+        .unwrap()
+        .resultado
+        .hallazgos
+        .first()
+        .unwrap();
+    assert_eq!(h.regla.id.texto(), "ESP-02");
+    assert_eq!(h.sustituye.len(), 1);
+    let causas: Vec<_> = h.causas.iter().map(|c| c.nombre()).collect();
+    for senal in [
+        "sms.concedido",
+        "notificaciones.activo",
+        "app.sin_icono_visible",
+    ] {
+        assert!(causas.iter().any(|c| c == senal), "{senal}");
+    }
+    let camino = aplicacion::clasificar(&informe, &aplicacion::Casos::new(), &paquete).unwrap();
+    assert!(camino.troyano() && camino.ruta() == Ruta::PedirAyuda);
+}
+
+/// En publicación ESP-08 no está: la pregunta la hace ESP-06, sin llamarla app de espionaje.
+#[test]
+fn una_firma_desconocida_no_queda_en_silencio_en_publicacion() {
+    let publicar = |app| {
+        let solicitud = SolicitudRevision {
+            paquete: None,
+            apps: vec![app],
+            inventario: None,
+            dispositivo: None,
+            hoy: Fecha::desde_texto("2026-12-26").unwrap(),
+        };
+        let reglas = reglas(Canal::Publicacion);
+        let mut r = revisar(&reglas, &indicadores(), &mut SinAlmacen, solicitud).unwrap();
+        r.apps.remove(0)
+    };
+    for paquete in [
+        "org.traccar.client",
+        "com.wisemo.host.v10",
+        "org.findmykids.child",
+    ] {
+        let r = publicar(app(paquete, &[]));
+        assert_eq!(ids(&r), ["ESP-06"], "{paquete}");
+        let h = r.resultado.hallazgos.first().unwrap();
+        assert_eq!(h.gravedad, Gravedad::Informativa);
+        assert_eq!(h.guia, Guia::ConfirmarSiLaReconoces);
+        assert_eq!(
+            h.explicacion,
+            "No pudimos confirmar la identidad de esta app. ¿La reconoces?"
+        );
+        assert!(!h.titulo.contains("espionaje") && !abre_p11(&r));
+        // En laboratorio manda ESP-08, y no se repite.
+        let r = evaluar(app(paquete, &[]));
+        assert_eq!(ids(&r), ["ESP-08"], "{paquete}");
+    }
+    // El nombre de una app de espionaje conserva su gravedad y su guía.
+    let familia = familias(Tipo::Espionaje).remove(0);
+    let espia = familia.paquetes.first().unwrap();
+    let r = publicar(app(espia.texto(), &[]));
+    assert_eq!(ids(&r), ["ESP-06"]);
+    assert_eq!(r.resultado.gravedad(), Some(Gravedad::Media));
+    assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
+}
+
+/// Revisiones seguidas con la misma línea base, guardada como en el teléfono.
+#[derive(Default)]
+struct Telefono(Option<Vec<u8>>);
+
+impl AlmacenLineaBase for Telefono {
+    fn leer(&self) -> Result<EstadoLineaBase, ErrorAlmacen> {
+        Ok(self.0.as_deref().map_or(EstadoLineaBase::NoCreada, |b| {
+            EstadoLineaBase::Disponible(aplicacion::contrato::leer_linea_base(b).unwrap())
+        }))
+    }
+    fn guardar(&mut self, base: &LineaBase) -> Result<(), ErrorAlmacen> {
+        self.0 = Some(aplicacion::contrato::escribir_linea_base(base).unwrap());
+        Ok(())
+    }
+    fn borrar(&mut self) -> Result<(), ErrorAlmacen> {
+        self.0 = None;
+        Ok(())
+    }
+}
+
+impl Telefono {
+    fn revisar(&mut self, dia: &str, app: ObservacionApp) -> InformeApp {
+        let solicitud = SolicitudRevision {
+            paquete: None,
+            inventario: Some(BTreeSet::from([app.paquete.clone()])),
+            apps: vec![app],
+            dispositivo: None,
+            hoy: Fecha::desde_texto(dia).unwrap(),
+        };
+        let reglas = reglas(Canal::Laboratorio);
+        let mut informe = revisar(&reglas, &indicadores(), self, solicitud).unwrap();
+        informe.apps.remove(0)
+    }
+}
+
+/// Lo que dice Android cuando ya no está la app que la instaló: nada, o que no puede decirlo.
+fn sin_instalador(app: &ObservacionApp) -> [ObservacionApp; 3] {
+    let restringido = Lectura::NoComprobable(Motivo::RestringidoPorSistema);
+    [
+        (Lectura::Ausente, Lectura::Ausente),
+        (Lectura::Ausente, restringido.clone()),
+        // El que la instaló dijo ser Google Play y ya no está para desmentirlo.
+        (
+            Lectura::Presente(Paquete::nuevo(PLAY).unwrap()),
+            restringido,
+        ),
+    ]
+    .map(|(instalador, iniciador)| ObservacionApp {
+        instalador,
+        iniciador,
+        iniciador_certificados_sha256: Lectura::NoComprobable(Motivo::InstaladorNoRegistrado),
+        ..app.clone()
+    })
+}
+
+#[test]
+fn quitar_el_instalador_no_reduce_el_riesgo_si_se_habia_visto() {
+    let con = instalada_por(peligrosa(), "pe.otra.app", "pe.otra.app");
+    for sin in sin_instalador(&con) {
+        let mut telefono = Telefono::default();
+        let antes = telefono.revisar("2026-12-01", con.clone());
+        assert_eq!(antes.origen_anterior, None);
+        // Se mantiene revisión tras revisión, con la fecha en que se vio.
+        for dia in ["2026-12-10", "2026-12-20"] {
+            let ahora = telefono.revisar(dia, sin.clone());
+            assert!(matches!(
+                ahora.origen,
+                Origen::Desconocido | Origen::NoComprobable
+            ));
+            let visto = ahora.origen_anterior.clone().unwrap();
+            assert_eq!(
+                (visto.origen, visto.fecha.to_string().as_str()),
+                (Origen::Otro, "2026-12-01")
+            );
+            assert_eq!(ids(&ahora), ids(&antes));
+            assert_eq!(ahora.resultado.gravedad(), Some(Gravedad::Critica));
+            assert_eq!(ahora.resultado.guia(), antes.resultado.guia());
+            assert!(!ahora.resultado.incompleto());
+        }
+        // No poder leer el certificado no demuestra que sea otra app.
+        let mut ilegible = sin.clone();
+        ilegible.certificados_sha256 = Lectura::NoComprobable(Motivo::ErrorLectura);
+        let r = telefono.revisar("2026-12-21", ilegible);
+        assert_eq!(r.resultado.gravedad(), Some(Gravedad::Critica));
+        // Sin los accesos ya no hay nada que mantener.
+        let mut sin_accesos = sin.clone();
+        for senal in PELIGROSOS {
+            fijar(&mut sin_accesos, senal, NO);
+        }
+        let r = telefono.revisar("2026-12-22", sin_accesos);
+        assert_eq!(ids(&r), Vec::<&str>::new());
+        // Si los recupera, tampoco se había olvidado. Con otro certificado es otra app, y su origen no se conoce.
+        let r = telefono.revisar("2026-12-23", sin.clone());
+        assert_eq!(r.resultado.gravedad(), Some(Gravedad::Critica));
+        let mut otra = sin;
+        otra.certificados_sha256 = Lectura::Presente(BTreeSet::from([huella("f7")]));
+        let r = telefono.revisar("2026-12-24", otra);
+        assert_eq!((ids(&r), &r.origen_anterior), (vec!["ACC-02"], &None));
+    }
+}
+
+#[test]
+fn un_origen_nunca_visto_es_alto_por_revisar_y_protege_las_cuentas() {
+    for sin in sin_instalador(&peligrosa()) {
+        let r = Telefono::default().revisar("2026-12-01", sin);
+        assert_eq!(ids(&r), ["ACC-02"]);
+        assert_eq!(r.origen_anterior, None);
+        let h = r.resultado.hallazgos.first().unwrap();
+        assert_eq!(
+            (h.clasificacion, h.gravedad, h.guia),
+            (Clasificacion::Revisar, Gravedad::Alta, Guia::Prudente)
+        );
+        assert_eq!(r.resultado.guia(), Some(Guia::Prudente));
+        assert!(!abre_p11(&r));
+        let pasos = Guia::Prudente.pasos().join(" ");
+        assert!(pasos.contains("revisa tus cuentas"));
+    }
+}
+
+#[test]
+fn un_origen_favorable_no_se_recuerda() {
+    let mut telefono = Telefono::default();
+    assert_eq!(
+        telefono.revisar("2026-12-01", peligrosa()).origen,
+        Origen::Play
+    );
+    let [sin, ..] = sin_instalador(&peligrosa());
+    let r = telefono.revisar("2026-12-02", sin);
+    assert_eq!((ids(&r), &r.origen_anterior), (vec!["ACC-02"], &None));
+}
+
+#[test]
+fn actualizar_desde_otra_tienda_cambia_lo_recordado() {
+    let desde = |quien: &str| instalada_por(peligrosa(), quien, quien);
+    let [sin, ..] = sin_instalador(&peligrosa());
+    // De una tienda ajena a otra: sigue siendo de fuera, con la fecha nueva.
+    let mut telefono = Telefono::default();
+    telefono.revisar("2026-12-01", desde("pe.una.tienda"));
+    let r = telefono.revisar("2026-12-05", desde("pe.otra.tienda"));
+    assert_eq!((r.origen, r.origen_anterior.clone()), (Origen::Otro, None));
+    assert_eq!(r.resultado.gravedad(), Some(Gravedad::Critica));
+    let r = telefono.revisar("2026-12-09", sin.clone());
+    assert_eq!(r.origen_anterior.unwrap().fecha.to_string(), "2026-12-05");
+    assert_eq!(r.resultado.gravedad(), Some(Gravedad::Critica));
+
+    // De Google Play a otra: cuenta la última.
+    let mut telefono = Telefono::default();
+    telefono.revisar("2026-12-01", desde(PLAY));
+    telefono.revisar("2026-12-05", desde("pe.otra.tienda"));
+    let r = telefono.revisar("2026-12-09", sin.clone());
+    assert_eq!(r.resultado.gravedad(), Some(Gravedad::Critica));
+
+    // De otra a Google Play, confirmado: ahora la entrega Google. Si después se pierde, no se da por buena.
+    let mut telefono = Telefono::default();
+    telefono.revisar("2026-12-01", desde("pe.otra.tienda"));
+    let r = telefono.revisar("2026-12-05", desde(PLAY));
+    assert_eq!((r.origen, ids(&r)), (Origen::Play, vec!["ACC-01"]));
+    let r = telefono.revisar("2026-12-09", sin);
+    assert_eq!((ids(&r), &r.origen_anterior), (vec!["ACC-02"], &None));
+}
+
+/// Hasta Android 10 el sistema nunca confirma a Google Play. Una app que pasó de otra tienda a Play no arrastra el origen
+/// viejo, pero tampoco se da por buena: las reglas quedan sin comprobar.
+#[test]
+fn en_android_10_google_play_sin_confirmar_no_es_un_instalador_perdido() {
+    let mut otra = instalada_por(peligrosa(), "pe.otra.tienda", "pe.otra.tienda");
+    otra.iniciador = Lectura::NoComprobable(Motivo::VersionAndroid);
+    let mut de_play = otra.clone();
+    de_play.instalador = Lectura::Presente(Paquete::nuevo(PLAY).unwrap());
+    let mut telefono = Telefono::default();
+    let r = telefono.revisar("2026-12-01", otra.clone());
+    assert_eq!(r.resultado.gravedad(), Some(Gravedad::Critica));
+    let r = telefono.revisar("2026-12-02", de_play);
+    assert_eq!((ids(&r), &r.origen_anterior), (vec![], &None));
+    assert_eq!(
+        r.resultado.gravedad_sin_comprobar(),
+        Some(Gravedad::Critica)
+    );
+    // Si lo que pasa es que desaparece, sí se recuerda.
+    otra.instalador = Lectura::Ausente;
+    let r = telefono.revisar("2026-12-03", otra);
+    assert_eq!(r.resultado.gravedad(), Some(Gravedad::Critica));
 }

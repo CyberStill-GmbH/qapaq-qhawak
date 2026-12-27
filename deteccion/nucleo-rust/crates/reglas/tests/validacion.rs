@@ -15,7 +15,7 @@ use dominio::{
 use reglas::compilador::{ARCHIVO_BYTES, Causa, catalogo, compilar};
 use reglas::{
     Canal, Condicion, ConjuntoReglas, ErrorPaquete, ErrorRegla, Estado, REGLA_DE_IDENTIDAD, Rebaja,
-    Regla, escribir_paquete, leer_paquete, limites,
+    Regla, Variante, escribir_paquete, leer_paquete, limites,
 };
 
 const PRU_01: &str = include_str!("datos/PRU-01.yaml");
@@ -106,10 +106,22 @@ fn una_exclusion_sin_comprobar_impide_ocultar_otra_regla() {
     ]);
     let mdm = IdSenal::desde_nombre("app.gestionada_por_mdm").unwrap();
     senales.fijar(mdm, Lectura::NoComprobable(dominio::Motivo::ErrorLectura));
-    let r = conjunto().evaluar(Ambito::App, &senales);
-    let ids: Vec<_> = r.hallazgos.iter().map(|h| h.regla.id.texto()).collect();
-    assert_eq!(ids, ["PRU-01", "PRU-02"]);
-    assert_eq!(r.hallazgos[0].sin_comprobar[0].senal, mdm);
+    // Salvo que la otra sea una simple «por revisar»: repetirla no añade nada, y queda como evidencia.
+    for (clasificacion, vistas) in [
+        (Clasificacion::Revisar, vec!["PRU-01"]),
+        (
+            Clasificacion::ConfiguracionDeRiesgo,
+            vec!["PRU-01", "PRU-02"],
+        ),
+    ] {
+        let mut reglas = conjunto().reglas().to_vec();
+        reglas[1].clasificacion = clasificacion;
+        let conjunto = ConjuntoReglas::nuevo(1, Canal::Laboratorio, reglas).unwrap();
+        let r = conjunto.evaluar(Ambito::App, &senales);
+        let ids: Vec<_> = r.hallazgos.iter().map(|h| h.regla.id.texto()).collect();
+        assert_eq!(ids, vistas);
+        assert_eq!(r.hallazgos[0].sin_comprobar[0].senal, mdm);
+    }
 }
 
 #[test]
@@ -485,8 +497,8 @@ fn el_paquete_se_valida_aunque_se_haya_compilado() {
     let leer = |t: String| leer_paquete(t.as_bytes(), Canal::Laboratorio).unwrap_err();
 
     assert_eq!(
-        leer(texto.replacen("\"formato\":3", "\"formato\":4", 1)),
-        ErrorPaquete::FormatoDesconocido(4)
+        leer(texto.replacen("\"formato\":4", "\"formato\":5", 1)),
+        ErrorPaquete::FormatoDesconocido(5)
     );
     assert_eq!(
         leer(texto.replacen("\"version\":5", "\"version\":0", 1)),
@@ -654,7 +666,8 @@ fn rebajable() -> Regla {
 fn una_tienda_verificada_rebaja_pero_no_descarta() {
     let mut especifica = rebajable();
     especifica.sustituye = vec![IdRegla::nuevo("PRU-02").unwrap()];
-    let general = conjunto().reglas()[1].clone();
+    let mut general = conjunto().reglas()[1].clone();
+    general.clasificacion = Clasificacion::ConfiguracionDeRiesgo;
     let conjunto = ConjuntoReglas::nuevo(1, Canal::Laboratorio, vec![especifica, general]).unwrap();
     let mut senales = presentes(&["accesibilidad.activo", "app.instalador_fuera_de_play"]);
     let tienda = IdSenal::desde_nombre("app.tienda_verificada").unwrap();
@@ -850,5 +863,120 @@ fn una_tienda_sin_comprobar_conserva_el_consejo_de_cortar_la_conexion() {
         senales.fijar(tienda, valor);
         let r = conjunto.evaluar(Ambito::App, &senales);
         assert_eq!(r.hallazgos[0].guia, guia, "{valor:?}");
+    }
+}
+
+/// Una señal fuerte y otra débil, que solo pregunta.
+fn con_variante() -> Regla {
+    let mut regla = regla(
+        "PRU-10",
+        Clasificacion::Revisar,
+        Guia::Prudente,
+        Gravedad::Media,
+    );
+    regla.condicion = Condicion::Alguna(vec![
+        senal("identidad.solo_paquete"),
+        senal("identidad.firma_distinta_no_espia"),
+    ]);
+    regla.variante = Some(Variante {
+        senal: IdSenal::desde_nombre("identidad.firma_distinta_no_espia").unwrap(),
+        titulo: "Pregunta".to_owned(),
+        explicacion: "¿La reconoces?".to_owned(),
+        gravedad: Gravedad::Informativa,
+        guia: Guia::ConfirmarSiLaReconoces,
+    });
+    regla
+}
+
+#[test]
+fn una_variante_solo_se_aplica_si_no_hay_nada_mas() {
+    let mut pregunta = regla(
+        "PRU-11",
+        Clasificacion::Revisar,
+        Guia::ConfirmarSiLaReconoces,
+        Gravedad::Media,
+    );
+    pregunta.condicion = senal("identidad.firma_distinta_no_espia");
+    pregunta.sustituye = vec![IdRegla::nuevo("PRU-10").unwrap()];
+    let sola = ConjuntoReglas::nuevo(1, Canal::Laboratorio, vec![con_variante()]).unwrap();
+    // El formato la conserva.
+    let bytes = escribir_paquete(&sola).unwrap();
+    assert_eq!(leer_paquete(&bytes, Canal::Laboratorio).unwrap(), sola);
+    let juntas =
+        ConjuntoReglas::nuevo(1, Canal::Laboratorio, vec![con_variante(), pregunta]).unwrap();
+    let (fuerte, debil) = (
+        "identidad.solo_paquete",
+        "identidad.firma_distinta_no_espia",
+    );
+
+    let r = sola.evaluar(Ambito::App, &presentes(&[debil]));
+    let h = &r.hallazgos[0];
+    assert_eq!(
+        (h.titulo.as_str(), h.gravedad),
+        ("Pregunta", Gravedad::Informativa)
+    );
+    let r = juntas.evaluar(Ambito::App, &presentes(&[debil]));
+    assert_eq!(r.hallazgos.len(), 1);
+    assert_eq!(r.hallazgos[0].regla.id.texto(), "PRU-11");
+
+    // Con la señal fuerte, presente o sin comprobar, no se suaviza ni se oculta.
+    let mut en_duda = presentes(&[debil]);
+    en_duda.fijar(
+        IdSenal::desde_nombre(fuerte).unwrap(),
+        Lectura::NoComprobable(dominio::Motivo::ErrorLectura),
+    );
+    for senales in [presentes(&[fuerte]), presentes(&[fuerte, debil]), en_duda] {
+        for conjunto in [&sola, &juntas] {
+            let r = conjunto.evaluar(Ambito::App, &senales);
+            let h = r
+                .hallazgos
+                .iter()
+                .find(|h| h.regla.id.texto() == "PRU-10")
+                .unwrap();
+            assert_eq!((h.gravedad, h.guia), (Gravedad::Media, Guia::Prudente));
+        }
+    }
+}
+
+#[test]
+fn una_variante_no_puede_suavizar_otras_reglas() {
+    assert_eq!(validar(con_variante()), Ok(()));
+    let casos: [fn(&mut Regla); 6] = [
+        // En una combinación.
+        |r| {
+            r.condicion = Condicion::Todas(vec![
+                senal("identidad.solo_paquete"),
+                senal("identidad.firma_distinta_no_espia"),
+            ]);
+        },
+        // Con una señal que no es de la regla.
+        |r| r.condicion = senal("identidad.solo_paquete"),
+        |r| r.gravedad = Gravedad::Informativa,
+        |r| {
+            if let Some(v) = &mut r.variante {
+                v.gravedad = Gravedad::Critica;
+            }
+        },
+        |r| {
+            if let Some(v) = &mut r.variante {
+                v.guia = Guia::CortarConexionYLlamarAlBanco;
+            }
+        },
+        |r| {
+            if let Some(v) = &mut r.variante {
+                v.explicacion = String::new();
+            }
+        },
+    ];
+    for (i, cambio) in casos.into_iter().enumerate() {
+        let mut regla = con_variante();
+        cambio(&mut regla);
+        // Bajar la gravedad de la regla hasta la de la variante es válido.
+        let esperado = if i == 2 {
+            Ok(())
+        } else {
+            Err(ErrorRegla::Variante)
+        };
+        assert_eq!(validar(regla), esperado, "{i}");
     }
 }

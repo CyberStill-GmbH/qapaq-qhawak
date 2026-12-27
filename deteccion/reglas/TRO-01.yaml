@@ -1,5 +1,5 @@
 id: TRO-01
-version: 1
+version: 2
 estado: experimental
 titulo: Posible troyano bancario
 clasificacion: troyano_bancario
@@ -23,6 +23,7 @@ condicion:
         - senal: sms.concedido
         - senal: notificaciones.activo
 salvo: [app.app_del_sistema, app.gestionada_por_mdm]
+sustituye: [ACC-03]
 tienda_verificada:
   titulo: App con accesos potentes de la tienda del fabricante
   gravedad: media

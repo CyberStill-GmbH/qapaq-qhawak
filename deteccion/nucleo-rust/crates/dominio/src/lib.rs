@@ -22,9 +22,9 @@ pub use hallazgo::{
 };
 pub use identidad::{DatoInvalido, Fecha, Huella, HuellaSha1, HuellaSha256, Paquete};
 pub use lectura::{Lectura, Motivo, Valor};
-pub use linea_base::{CambiosApp, LineaBase, PermisoGuardado, RegistroApp};
+pub use linea_base::{CambiosApp, LineaBase, OrigenVisto, PermisoGuardado, Permisos, RegistroApp};
 pub use observacion::{INSTALADOR_PLAY, ObservacionApp, ObservacionDispositivo};
 pub use respuesta::{
-    Camino, Caso, Cierre, Evento, EventoFueraDeLugar, Evidencia, Paso, Progreso, Ruta,
+    Caducidad, Camino, Caso, Cierre, Evento, EventoFueraDeLugar, Evidencia, Paso, Progreso, Ruta,
 };
 pub use senal::{Ambito, Capacidad, IdSenal, Identidad, Nivel, Rasgo, SenalDispositivo, Senales};

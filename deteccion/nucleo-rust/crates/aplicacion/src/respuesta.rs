@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use dominio::{
-    Camino, Caso, Cierre, Clasificacion, Evento, Evidencia, Fecha, Paquete, Paso, Ruta, Valor,
+    Caducidad, Camino, Caso, Cierre, Clasificacion, Evento, Evidencia, Fecha, Paquete, Paso, Ruta,
+    Valor,
 };
 
 use crate::casos::{InformeApp, InformeRevision};
@@ -157,14 +158,43 @@ fn leer_todos(almacen: &impl AlmacenCasos) -> Result<Casos, ErrorCaso> {
     }
 }
 
-/// Pone al día los casos abiertos. Hay que llamarla después de cada revisión y antes de seguir con cualquier caso: un
-/// hallazgo en otra app puede obligar a pedir ayuda antes de tocar esta.
+/// Reabre los cerrados cuya app cambió desde entonces, y olvida los que pasaron su plazo. Primero lo primero: un cambio no
+/// puede perderse porque el plazo venza ese mismo día.
+fn revisar_cerrados(casos: &mut Casos, informe: &InformeRevision, caducidad: Caducidad) {
+    let hoy = informe.fecha;
+    for app in &informe.apps {
+        let Some(caso) = casos.get(&app.paquete) else {
+            continue;
+        };
+        if app.resultado.hallazgos.is_empty() || !caso.debe_reabrirse(&evidencia(app, hoy)) {
+            continue;
+        }
+        if let Some(camino) = clasificar(informe, casos, &app.paquete) {
+            let nuevo = reabrir(caso, camino, app, hoy);
+            casos.insert(app.paquete.clone(), nuevo);
+        }
+    }
+    casos.retain(|_, caso| !caso.caducado(caducidad, hoy));
+}
+
+/// Un caso nuevo que pide al menos lo mismo que el cerrado y conserva las reglas que lo señalaron.
+fn reabrir(cerrado: &Caso, camino: Camino, app: &InformeApp, hoy: Fecha) -> Caso {
+    let mut evidencia = evidencia(app, hoy);
+    evidencia.sumar_reglas(cerrado.evidencia().reglas.clone());
+    let camino = camino.unir(cerrado.progreso().camino);
+    Caso::abrir(cerrado.paquete.clone(), camino, evidencia, hoy)
+}
+
+/// Pone al día los casos. Hay que llamarla una vez después de cada revisión y antes de seguir con cualquier caso: un
+/// hallazgo en otra app puede obligar a pedir ayuda antes de tocar esta. Con un informe viejo reabriría casos ya resueltos.
 pub fn actualizar_casos(
     almacen: &mut impl AlmacenCasos,
     informe: &InformeRevision,
+    caducidad: Caducidad,
 ) -> Result<(), ErrorCaso> {
     let antes = leer_todos(almacen)?;
     let mut casos = antes.clone();
+    revisar_cerrados(&mut casos, informe, caducidad);
     poner_al_dia(&mut casos, informe);
     if casos != antes {
         almacen.guardar(&casos)?;
@@ -181,20 +211,19 @@ pub fn abrir_caso(
 ) -> Result<Caso, ErrorCaso> {
     let mut casos = leer_todos(almacen)?;
     let app = senalada(informe, paquete).ok_or(ErrorCaso::SinHallazgos)?;
-    let mut camino = clasificar(informe, &casos, paquete).ok_or(ErrorCaso::SinHallazgos)?;
+    let camino = clasificar(informe, &casos, paquete).ok_or(ErrorCaso::SinHallazgos)?;
     let hoy = informe.fecha;
-    let anterior = casos
-        .get(paquete)
-        .map(|c| (c.paso(), c.progreso().camino, c.evidencia().reglas.clone()));
-    if anterior
-        .as_ref()
-        .is_none_or(|(paso, ..)| *paso == Paso::Cerrado)
-    {
-        let mut evidencia = evidencia(app, hoy);
-        if let Some((_, previo, reglas)) = anterior {
-            camino = camino.unir(previo);
-            evidencia.sumar_reglas(reglas);
-        }
+    let nuevo = match casos.get(paquete) {
+        None => Some(Caso::abrir(
+            paquete.clone(),
+            camino,
+            evidencia(app, hoy),
+            hoy,
+        )),
+        Some(c) if c.paso() == Paso::Cerrado => Some(reabrir(c, camino, app, hoy)),
+        Some(_) => None,
+    };
+    if let Some(nuevo) = nuevo {
         casos.remove(paquete);
         if casos.len() >= MAXIMO_CASOS {
             // Solo se olvida un caso cerrado, y el más antiguo.
@@ -206,7 +235,6 @@ pub fn abrir_caso(
                 .ok_or(ErrorCaso::Lleno)?;
             casos.remove(&antiguo);
         }
-        let nuevo = Caso::abrir(paquete.clone(), camino, evidencia, hoy);
         casos.insert(paquete.clone(), nuevo);
     }
     poner_al_dia(&mut casos, informe);
@@ -222,7 +250,11 @@ fn evidencia(app: &InformeApp, fecha: Fecha) -> Evidencia {
         version_codigo: visto.version_codigo,
         certificados: visto.certificados.clone(),
         instalador: visto.instalador.clone(),
-        origen: app.origen,
+        origen: app
+            .origen_anterior
+            .as_ref()
+            .map_or(app.origen, |visto| visto.origen),
+        permisos: visto.permisos.clone(),
         reglas: app
             .resultado
             .hallazgos

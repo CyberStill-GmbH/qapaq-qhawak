@@ -149,6 +149,19 @@ impl Fecha {
         };
         Ok(Self { anio, mes, dia })
     }
+
+    /// Días desde otra fecha. Negativo si es posterior.
+    pub fn dias_desde(self, otra: Self) -> i64 {
+        self.ordinal() - otra.ordinal()
+    }
+
+    /// Días del calendario gregoriano desde una fecha fija. El año empieza en marzo para que el día bisiesto sea el último.
+    fn ordinal(self) -> i64 {
+        let (mes, dia) = (i64::from(self.mes), i64::from(self.dia));
+        let anio = i64::from(self.anio) - i64::from(mes <= 2);
+        let desde_marzo = (mes + 9) % 12;
+        365 * anio + anio / 4 - anio / 100 + anio / 400 + (153 * desde_marzo + 2) / 5 + dia
+    }
 }
 
 impl fmt::Display for Fecha {
@@ -197,6 +210,27 @@ mod tests {
             &"ñ".repeat(20),
         ] {
             assert!(HuellaSha1::desde_hex(malo).is_err(), "{malo}");
+        }
+    }
+
+    #[test]
+    fn cuenta_los_dias_entre_fechas() {
+        let dias = |a, b| {
+            Fecha::desde_texto(a)
+                .unwrap()
+                .dias_desde(Fecha::desde_texto(b).unwrap())
+        };
+        for (despues, antes, esperado) in [
+            ("2026-12-26", "2026-12-26", 0),
+            ("2027-01-01", "2026-12-31", 1),
+            ("2024-03-01", "2024-02-28", 2),
+            ("2100-03-01", "2100-02-28", 1),
+            ("2000-03-01", "2000-02-28", 2),
+            ("2027-03-26", "2026-12-26", 90),
+            ("2400-01-01", "2000-01-01", 146_097),
+        ] {
+            assert_eq!(dias(despues, antes), esperado, "{despues} {antes}");
+            assert_eq!(dias(antes, despues), -esperado);
         }
     }
 

@@ -69,12 +69,21 @@ struct ReglaExcluidaSalida<'a> {
     por: Vec<SenalSalida>,
 }
 
+/// Lo que se supo antes y Android ya no dice.
+#[derive(Serialize)]
+struct OrigenAnteriorSalida {
+    origen: &'static str,
+    fecha: String,
+}
+
 #[derive(Serialize)]
 struct ResultadoSalida<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     paquete: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     origen: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    origen_anterior: Option<OrigenAnteriorSalida>,
     #[serde(skip_serializing_if = "Option::is_none")]
     cambios: Option<Vec<SenalSalida>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -182,6 +191,13 @@ fn informe_app(app: &InformeApp) -> ResultadoSalida<'_> {
     ResultadoSalida {
         paquete: Some(app.paquete.texto()),
         origen: Some(app.origen.nombre()),
+        origen_anterior: app
+            .origen_anterior
+            .as_ref()
+            .map(|visto| OrigenAnteriorSalida {
+                origen: visto.origen.nombre(),
+                fecha: visto.fecha.to_string(),
+            }),
         cambios: Some(cambios),
         cambios_sin_comprobar: Some(cambios_sin_comprobar),
         ..resultado(&app.resultado)
@@ -192,6 +208,7 @@ fn resultado(r: &ResultadoReglas) -> ResultadoSalida<'_> {
     ResultadoSalida {
         paquete: None,
         origen: None,
+        origen_anterior: None,
         cambios: None,
         cambios_sin_comprobar: None,
         version_reglas: r.version_reglas,

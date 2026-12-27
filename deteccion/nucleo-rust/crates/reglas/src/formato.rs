@@ -10,10 +10,10 @@ use serde::{Deserialize, Serialize};
 use crate::conjunto::{Canal, ConjuntoReglas};
 use crate::error::{ErrorPaquete, ErrorRegla};
 use crate::limites;
-use crate::regla::{Condicion, Estado, Rebaja, Regla};
+use crate::regla::{Condicion, Estado, Rebaja, Regla, Variante};
 
 /// Versión del formato compilado.
-pub const FORMATO: u64 = 3;
+pub const FORMATO: u64 = 4;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -70,6 +70,16 @@ struct RebajaTexto {
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct VarianteTexto {
+    senal: String,
+    titulo: String,
+    explicacion: String,
+    gravedad: String,
+    guia: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct ReglaTexto {
     pub(crate) id: String,
     version: u32,
@@ -90,6 +100,8 @@ pub(crate) struct ReglaTexto {
     sustituye: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     tienda_verificada: Option<RebajaTexto>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    variante: Option<VarianteTexto>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) pruebas: Option<Vec<PruebaTexto>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -204,6 +216,18 @@ impl ReglaTexto {
                     })
                 })
                 .transpose()?,
+            variante: self
+                .variante
+                .map(|v| {
+                    Ok(Variante {
+                        senal: senal(&v.senal)?,
+                        gravedad: Gravedad::desde_nombre(&v.gravedad).ok_or(campo("gravedad"))?,
+                        guia: Guia::desde_nombre(&v.guia).ok_or(campo("guia"))?,
+                        titulo: v.titulo,
+                        explicacion: v.explicacion,
+                    })
+                })
+                .transpose()?,
         })
     }
 }
@@ -229,6 +253,13 @@ impl From<&Regla> for ReglaTexto {
                 titulo: t.titulo.clone(),
                 explicacion: t.explicacion.clone(),
                 gravedad: t.gravedad.nombre().to_owned(),
+            }),
+            variante: r.variante.as_ref().map(|v| VarianteTexto {
+                senal: v.senal.nombre(),
+                titulo: v.titulo.clone(),
+                explicacion: v.explicacion.clone(),
+                gravedad: v.gravedad.nombre().to_owned(),
+                guia: v.guia.nombre().to_owned(),
             }),
             pruebas: None,
             escenarios: None,

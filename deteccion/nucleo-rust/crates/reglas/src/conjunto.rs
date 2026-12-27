@@ -178,29 +178,68 @@ impl EvaluadorReglas for ConjuntoReglas {
             version_reglas: self.version,
             ..ResultadoReglas::default()
         };
+        let mut debiles = BTreeSet::new();
         for regla in self.reglas.iter().filter(|r| r.ambito() == ambito) {
             resultado.reglas_evaluadas += 1;
-            evaluar_regla(regla, senales, &mut resultado);
+            if evaluar_regla(regla, senales, &mut resultado) {
+                debiles.insert(regla.id.clone());
+            }
         }
-        // Una regla que se cumple sustituye a otras aunque ella misma quede sustituida.
-        let sustituye: BTreeMap<IdRegla, Vec<IdRegla>> = resultado
-            .hallazgos
-            .iter()
-            .map(|h| (h.regla.id.clone(), h.sustituye.clone()))
-            .collect();
-        let sustituidas: BTreeSet<&IdRegla> = sustituye.values().flatten().collect();
-        resultado
-            .hallazgos
-            .retain(|h| !sustituidas.contains(&h.regla.id));
-        for hallazgo in &mut resultado.hallazgos {
-            hallazgo.sustituye = ocultas(&hallazgo.regla.id, &sustituye);
-        }
+        sustituir(&mut resultado.hallazgos, &debiles);
         resultado.hallazgos.sort_by(|a, b| {
             let clave = |h: &Hallazgo| (Reverse(h.gravedad), Reverse(h.confianza));
             clave(a).cmp(&clave(b)).then_with(|| a.regla.cmp(&b.regla))
         });
         resultado
     }
+}
+
+/// Quita los hallazgos sustituidos y pasa sus evidencias al que los sustituye. `debiles` son las reglas rebajadas o con una
+/// exclusión sin comprobar: solo ocultan una simple «por revisar».
+fn sustituir(hallazgos: &mut Vec<Hallazgo>, debiles: &BTreeSet<IdRegla>) {
+    let por_id: BTreeMap<IdRegla, Hallazgo> = hallazgos
+        .iter()
+        .map(|h| (h.regla.id.clone(), h.clone()))
+        .collect();
+    // Se mira lo que de verdad verá la persona, que puede estar rebajado o ser una variante.
+    let puede = |h: &Hallazgo, otro: &Hallazgo| {
+        h.gravedad >= otro.gravedad
+            && h.guia.combinar(otro.guia) == h.guia
+            && (!debiles.contains(&h.regla.id)
+                || otro.clasificacion == Clasificacion::Revisar && !otro.rebajado)
+    };
+    // Una regla que se cumple sustituye a otras aunque ella misma quede sustituida.
+    let sustituye: BTreeMap<IdRegla, Vec<IdRegla>> = por_id
+        .iter()
+        .map(|(id, h)| {
+            let destinos = h.sustituye.iter();
+            let destinos = destinos.filter(|d| por_id.get(*d).is_some_and(|otro| puede(h, otro)));
+            (id.clone(), destinos.cloned().collect())
+        })
+        .collect();
+    let sustituidas: BTreeSet<&IdRegla> = sustituye.values().flatten().collect();
+    hallazgos.retain(|h| !sustituidas.contains(&h.regla.id));
+    for hallazgo in hallazgos {
+        hallazgo.sustituye = ocultas(&hallazgo.regla.id, &sustituye);
+        let detras: Vec<_> = hallazgo
+            .sustituye
+            .iter()
+            .filter_map(|id| por_id.get(id))
+            .collect();
+        hallazgo.causas = unir(&hallazgo.causas, detras.iter().map(|h| &h.causas));
+        hallazgo.sin_comprobar = unir(
+            &hallazgo.sin_comprobar,
+            detras.iter().map(|h| &h.sin_comprobar),
+        );
+    }
+}
+
+fn unir<'a, T: Ord + Copy + 'a>(
+    propias: &'a [T],
+    otras: impl Iterator<Item = &'a Vec<T>>,
+) -> Vec<T> {
+    let todas: BTreeSet<T> = propias.iter().chain(otras.flatten()).copied().collect();
+    todas.into_iter().collect()
 }
 
 /// Reglas cumplidas que quedan detrás de `id`, siguiendo la cadena de sustituciones.
@@ -217,10 +256,11 @@ fn ocultas(id: &IdRegla, sustituye: &BTreeMap<IdRegla, Vec<IdRegla>>) -> Vec<IdR
     vistas.into_iter().collect()
 }
 
-fn evaluar_regla(regla: &Regla, senales: &Senales, resultado: &mut ResultadoReglas) {
+/// Devuelve si la regla quedó rebajada o con una exclusión sin comprobar.
+fn evaluar_regla(regla: &Regla, senales: &Senales, resultado: &mut ResultadoReglas) -> bool {
     let estado = evaluar_condicion(&regla.condicion, senales);
     if estado == Ternario::Falso {
-        return;
+        return false;
     }
     let referencia = ReferenciaRegla {
         id: regla.id.clone(),
@@ -237,29 +277,29 @@ fn evaluar_regla(regla: &Regla, senales: &Senales, resultado: &mut ResultadoRegl
             regla: referencia,
             por: exclusiones,
         });
-        return;
+        return false;
     }
     let mut evidencia = Evidencia::default();
     reunir(&regla.condicion, senales, &mut evidencia);
-    // Una exclusión sin comprobar no descarta la regla, pero se informa y le impide sustituir a otras: si no,
+    // Una exclusión sin comprobar no descarta la regla, pero se informa y le quita fuerza para sustituir a otras: si no,
     // un dato que falta podría ocultar un hallazgo más grave.
-    let mut sustituye = regla.sustituye.clone();
+    let mut debil = false;
     for &id in &regla.salvo {
         if let Lectura::NoComprobable(motivo) = senales.valor(id) {
-            sustituye.clear();
+            debil = true;
             evidencia
                 .faltan
                 .insert(SenalSinComprobar { senal: id, motivo });
         }
     }
-    // Solo una tienda comprobada rebaja la regla, y nunca la descarta. La regla rebajada no oculta a otras.
+    // Solo una tienda comprobada rebaja la regla, y nunca la descarta. La regla rebajada solo oculta las «por revisar».
     const TIENDA: IdSenal = IdSenal::Rasgo(Rasgo::TiendaVerificada);
     let rebaja = regla
         .tienda_verificada
         .as_ref()
         .filter(|_| match senales.valor(TIENDA) {
             Lectura::Presente(()) => {
-                sustituye.clear();
+                debil = true;
                 evidencia.presentes.insert(TIENDA);
                 true
             }
@@ -279,6 +319,17 @@ fn evaluar_regla(regla: &Regla, senales: &Senales, resultado: &mut ResultadoRegl
         None => (regla.clasificacion, regla.guia),
     };
     let gravedad = rebaja.map_or(regla.gravedad, |r| r.gravedad);
+    // Solo si no se cumple ni podría cumplirse nada más.
+    let variante = regla.variante.as_ref().filter(|v| {
+        evidencia.faltan.is_empty() && evidencia.presentes.iter().eq(std::iter::once(&v.senal))
+    });
+    let guia = variante.map_or(guia, |v| v.guia);
+    let gravedad = variante.map_or(gravedad, |v| v.gravedad);
+    let (titulo, explicacion) = match (rebaja, variante) {
+        (Some(r), _) => (&r.titulo, &r.explicacion),
+        (None, Some(v)) => (&v.titulo, &v.explicacion),
+        (None, None) => (&regla.titulo, &regla.explicacion),
+    };
     let experimental = regla.estado == Estado::Experimental;
     let presentes = evidencia.presentes.into_iter().collect();
     let faltan = evidencia.faltan.into_iter().collect();
@@ -293,7 +344,7 @@ fn evaluar_regla(regla: &Regla, senales: &Senales, resultado: &mut ResultadoRegl
             experimental,
             rebajado: rebaja.is_some(),
         });
-        return;
+        return debil;
     }
     resultado.hallazgos.push(Hallazgo {
         regla: referencia,
@@ -302,15 +353,14 @@ fn evaluar_regla(regla: &Regla, senales: &Senales, resultado: &mut ResultadoRegl
         confianza: regla.confianza,
         guia,
         tecnicas: regla.tecnicas.clone(),
-        titulo: rebaja.map_or(&regla.titulo, |r| &r.titulo).clone(),
-        explicacion: rebaja
-            .map_or(&regla.explicacion, |r| &r.explicacion)
-            .clone(),
+        titulo: titulo.clone(),
+        explicacion: explicacion.clone(),
         falsos_positivos: regla.falsos_positivos.clone(),
         causas: presentes,
         sin_comprobar: faltan,
-        sustituye,
+        sustituye: regla.sustituye.clone(),
         experimental,
         rebajado: rebaja.is_some(),
     });
+    debil
 }

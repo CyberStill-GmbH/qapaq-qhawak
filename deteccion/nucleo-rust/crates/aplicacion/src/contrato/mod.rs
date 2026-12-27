@@ -3,6 +3,7 @@
 //! Toda entrada se trata como hostil: el tamaño se comprueba antes de analizar y los errores no repiten el
 //! contenido recibido, que puede incluir nombres de apps.
 
+mod accesos;
 mod casos;
 mod entrada;
 mod linea_base;

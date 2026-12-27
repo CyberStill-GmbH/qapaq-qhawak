@@ -1,13 +1,12 @@
 //! Formato en reposo de los casos de respuesta. Solo se acepta la forma canónica que escribe el motor.
 
-use std::collections::BTreeSet;
-
 use dominio::{
-    Camino, Caso, Cierre, Evidencia, Fecha, Huella, IdRegla, Origen, Paquete, Paso, Progreso,
+    Camino, Caso, Cierre, Evidencia, Fecha, IdRegla, Origen, Paquete, Paso, Progreso,
     ReferenciaRegla, Ruta,
 };
 use serde::{Deserialize, Serialize};
 
+use super::accesos::{AccesosJson, certificados_a_json, certificados_de_json};
 use super::{ErrorContrato, VERSION, escribir_documento, leer_documento, limites};
 use crate::respuesta::{Casos, MAXIMO_CASOS};
 
@@ -28,6 +27,8 @@ struct EvidenciaJson {
     certificados_sha256: Option<Vec<String>>,
     instalador: Option<String>,
     origen: String,
+    declarados: AccesosJson,
+    concedidos: AccesosJson,
     reglas: Vec<ReglaJson>,
 }
 
@@ -87,12 +88,11 @@ fn caso_a_json(caso: &Caso) -> CasoJson {
         evidencia: EvidenciaJson {
             fecha: e.fecha.to_string(),
             version_codigo: e.version_codigo,
-            certificados_sha256: e
-                .certificados
-                .as_ref()
-                .map(|c| c.iter().map(ToString::to_string).collect()),
+            certificados_sha256: certificados_a_json(e.certificados.as_ref()),
             instalador: e.instalador.as_ref().map(|p| p.texto().to_owned()),
             origen: e.origen.nombre().to_owned(),
+            declarados: AccesosJson::nuevo(&e.permisos, |p| p.declarado),
+            concedidos: AccesosJson::nuevo(&e.permisos, |p| p.concedido),
             reglas: e
                 .reglas
                 .iter()
@@ -128,18 +128,6 @@ pub fn leer_casos(bytes: &[u8]) -> Result<Casos, ErrorContrato> {
 fn caso_de_json(json: CasoJson) -> Result<Caso, ErrorContrato> {
     let campo = ErrorContrato::CampoInvalido;
     let e = json.evidencia;
-    let certificados = e
-        .certificados_sha256
-        .map(|textos| {
-            if textos.is_empty() || textos.len() > limites::CERTIFICADOS {
-                return Err(ErrorContrato::FueraDeLimite("certificados_sha256"));
-            }
-            Ok(textos
-                .iter()
-                .map(|t| Huella::desde_hex(t))
-                .collect::<Result<BTreeSet<_>, _>>()?)
-        })
-        .transpose()?;
     if e.reglas.is_empty() || e.reglas.len() > limites::REGLAS_POR_CASO {
         return Err(ErrorContrato::FueraDeLimite("reglas"));
     }
@@ -152,9 +140,10 @@ fn caso_de_json(json: CasoJson) -> Result<Caso, ErrorContrato> {
     let evidencia = Evidencia {
         fecha: Fecha::desde_texto(&e.fecha)?,
         version_codigo: e.version_codigo,
-        certificados,
+        certificados: certificados_de_json(e.certificados_sha256)?,
         instalador: e.instalador.map(|t| Paquete::nuevo(&t)).transpose()?,
         origen: Origen::desde_nombre(&e.origen).ok_or(campo("origen"))?,
+        permisos: AccesosJson::leer(&e.declarados, &e.concedidos)?,
         reglas: reglas.collect::<Result<_, ErrorContrato>>()?,
     };
     let progreso = Progreso {

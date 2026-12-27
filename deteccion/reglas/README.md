@@ -14,7 +14,8 @@ Una regla por archivo, con el nombre de su identificador: `ESP-01.yaml`. Cada un
 | `condicion` | Una sola clave: `senal`, `todas`, `alguna` o `al_menos` (`cantidad` y `de`). No hay negación. |
 | `salvo` | Señales que descartan la regla si están comprobadas como presentes. |
 | `tienda_verificada` | Título, gravedad y explicación del hallazgo si la app viene de una tienda de fabricante verificada. Solo para reglas de vigilancia o de troyano que usan `app.instalador_fuera_de_play`. |
-| `sustituye` | Reglas más generales que dejan de mostrarse. Sin ciclos. No puede ocultar una regla más grave ni con una guía más prudente. A `software_espia`, `app_de_supervision` y `doble_uso` solo las sustituye otra `app_de_supervision` con la misma gravedad o mayor y al menos dos accesos distintos. |
+| `variante` | Título, gravedad, guía y explicación cuando lo único que se cumple es la señal indicada. Solo en reglas `revisar` cuya condición es una `alguna`, y nunca más grave que la regla. |
+| `sustituye` | Reglas más generales que dejan de mostrarse. Sus señales pasan a la que las sustituye. Sin ciclos. No puede ocultar una regla más grave ni con una guía más prudente. A `software_espia`, `app_de_supervision` y `doble_uso` solo las sustituye otra `app_de_supervision` con la misma gravedad o mayor y al menos dos accesos distintos. Una regla rebajada, o con una exclusión sin comprobar, solo sustituye a las `revisar`. |
 | `pruebas` | Al menos un caso `detecta`, uno `legitimo` y uno `incompleto`. Las señales de la regla que una prueba no menciona cuentan como ausentes. |
 | `escenarios` | Resultado esperado con tres apps de referencia: `espia_y_troyano`, `tienda_fabricante` y `supervision_con_accesos`. Valores: `detecta`, `rebajada` o `no_aplica`. Obligatorio en reglas de apps. |
 

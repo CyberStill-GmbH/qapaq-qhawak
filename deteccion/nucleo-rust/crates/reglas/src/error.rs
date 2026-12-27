@@ -25,6 +25,8 @@ pub enum ErrorRegla {
     IdentidadReservada,
     /// La rebaja por tienda verificada no corresponde a la regla.
     Rebaja,
+    /// La variante no corresponde a la regla.
+    Variante,
     /// Una regla experimental en un conjunto de publicación.
     ExperimentalEnPublicacion,
     /// Una detección sin activar mal declarada.
@@ -56,6 +58,7 @@ impl fmt::Display for ErrorRegla {
             }
             Self::IdentidadReservada => "usa una evidencia de identidad reservada a otra regla",
             Self::Rebaja => "la rebaja por tienda verificada no corresponde a la regla",
+            Self::Variante => "la variante no corresponde a la regla",
             Self::ExperimentalEnPublicacion => "una regla experimental no puede publicarse",
             Self::SinActivar => "detección sin activar mal declarada",
             Self::IdRepetido => "identificador de regla repetido",

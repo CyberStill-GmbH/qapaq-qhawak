@@ -311,6 +311,16 @@ fn describir_regla(regla: &Regla, texto: &mut String) {
             rebaja.explicacion
         ));
     }
+    if let Some(variante) = &regla.variante {
+        texto.push_str(&format!(
+            "\nSi solo se cumple `{}` pasa a «{}», gravedad {} y primer paso «{}»: {}\n",
+            variante.senal.nombre(),
+            variante.titulo,
+            variante.gravedad.nombre(),
+            variante.guia.descripcion(),
+            variante.explicacion
+        ));
+    }
     texto.push_str("\nFalsos positivos conocidos:\n\n");
     for causa in &regla.falsos_positivos {
         texto.push_str(&format!("- {causa}\n"));

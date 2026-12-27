@@ -124,6 +124,21 @@ pub struct Rebaja {
     pub gravedad: Gravedad,
 }
 
+/// Cómo se presenta la regla cuando lo único que se cumple es una señal más débil que las demás. Es siempre «revisar».
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Variante {
+    /// Señal de la condición. Solo se aplica si es la única presente.
+    pub senal: IdSenal,
+    /// Título.
+    pub titulo: String,
+    /// Explicación.
+    pub explicacion: String,
+    /// Gravedad. No supera la de la regla.
+    pub gravedad: Gravedad,
+    /// Primer paso.
+    pub guia: Guia,
+}
+
 /// Regla de detección.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Regla {
@@ -157,6 +172,8 @@ pub struct Regla {
     pub sustituye: Vec<IdRegla>,
     /// Rebaja si la instaló una tienda verificada.
     pub tienda_verificada: Option<Rebaja>,
+    /// Presentación propia de una de sus señales.
+    pub variante: Option<Variante>,
 }
 
 impl Regla {
@@ -187,6 +204,7 @@ impl Regla {
         }
         self.validar_identidad(&senales)?;
         self.validar_rebaja(&senales)?;
+        self.validar_variante()?;
         if !self.clasificacion.admite(self.guia) {
             return Err(ErrorRegla::GuiaIncompatible);
         }
@@ -270,6 +288,26 @@ impl Regla {
         }
     }
 
+    /// Solo en reglas «por revisar» y con una señal que baste por sí sola: así nunca suaviza una combinación.
+    fn validar_variante(&self) -> Result<(), ErrorRegla> {
+        let Some(variante) = &self.variante else {
+            return Ok(());
+        };
+        let suelta = |c: &Condicion| *c == Condicion::Senal(variante.senal);
+        let corresponde = self.clasificacion == Clasificacion::Revisar
+            && self.tienda_verificada.is_none()
+            && matches!(&self.condicion, Condicion::Alguna(partes) if partes.iter().any(suelta))
+            && variante.gravedad <= self.gravedad
+            && Clasificacion::Revisar.admite(variante.guia)
+            && texto_valido(&variante.titulo, limites::TITULO)
+            && texto_valido(&variante.explicacion, limites::TEXTO);
+        if corresponde {
+            Ok(())
+        } else {
+            Err(ErrorRegla::Variante)
+        }
+    }
+
     fn validar_textos(&self) -> Result<(), ErrorRegla> {
         if self.version == 0 {
             return Err(ErrorRegla::Campo("version"));
@@ -333,9 +371,15 @@ impl Regla {
         );
         let respaldada = self.clasificacion == Clasificacion::AppDeSupervision
             && !self.basta_un_acceso(&self.condicion.senales());
+        // Con la misma señal que una variante, lo que oculta es la variante. Al evaluar se comprueba otra vez.
+        let (gravedad, guia) = otra
+            .variante
+            .as_ref()
+            .filter(|v| self.condicion == Condicion::Senal(v.senal))
+            .map_or((otra.gravedad, otra.guia), |v| (v.gravedad, v.guia));
         !otra.es_identidad_confirmada()
-            && self.gravedad >= otra.gravedad
-            && self.guia.combinar(otra.guia) == self.guia
+            && self.gravedad >= gravedad
+            && self.guia.combinar(guia) == self.guia
             && (!delicada || respaldada)
     }
 }

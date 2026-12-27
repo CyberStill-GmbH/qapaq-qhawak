@@ -15,7 +15,7 @@ mod regla;
 pub use conjunto::{Canal, ConjuntoReglas};
 pub use error::{ErrorPaquete, ErrorRegla};
 pub use formato::{FORMATO, escribir_paquete, leer_paquete};
-pub use regla::{Condicion, Estado, REGLA_DE_IDENTIDAD, Rebaja, Regla};
+pub use regla::{Condicion, Estado, REGLA_DE_IDENTIDAD, Rebaja, Regla, Variante};
 
 /// Límites de reglas y paquetes. Se aplican al compilar y otra vez en el teléfono.
 pub mod limites {

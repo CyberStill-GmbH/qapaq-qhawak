@@ -25,14 +25,14 @@ Falsos positivos conocidos:
 
 ## ACC-02 · App con accesos delicados y origen sin confirmar
 
-Android no confirma quién instaló esta app, y tiene accesos que permiten ver la pantalla y leer códigos o protegerse para que no la quiten. Ocurre, por ejemplo, cuando se instala desde un ordenador. No demuestra que sea maliciosa. Confirma que la reconoces antes de seguir usando el teléfono para el banco.
+Android no confirma quién instaló esta app, y tiene accesos que permiten ver la pantalla y leer códigos o protegerse para que no la quiten. Ocurre, por ejemplo, cuando se instala desde un ordenador o cuando ya no está la app que la instaló. No demuestra que sea maliciosa. Confirma que la reconoces antes de seguir usando el teléfono para el banco.
 
 | Campo | Valor |
 | --- | --- |
-| Versión | 1 |
+| Versión | 2 |
 | Estado | experimental |
 | Clasificación | App por revisar |
-| Gravedad | Media |
+| Gravedad | Alta |
 | Confianza | Baja |
 | Primer paso | No usar el banco en este teléfono, revisar las cuentas y pedir ayuda a Seguridad desde otro teléfono, y no desinstalar todavía |
 | MITRE ATT&CK Mobile | ninguna |
@@ -45,6 +45,30 @@ Falsos positivos conocidos:
 - Una app instalada desde un ordenador por la propia persona o por soporte técnico.
 - Una app cuya tienda se desinstaló después.
 - Una app instalada antes de actualizar el teléfono a Android 11 y que no se ha actualizado desde entonces.
+
+## ACC-03 · App con control amplio y difícil de retirar
+
+Esta app no consta como instalada desde Google Play, usa un servicio de accesibilidad y es administradora del dispositivo. Puede ver y manejar la pantalla, y Android no deja quitarla sin desactivar antes ese permiso. Muchas apps de empresa y de asistencia lo necesitan. ¿La reconoces y sabes para qué la usas? Si no, no uses el banco en este teléfono, revisa tus cuentas desde otro y pide ayuda a Seguridad desde otro teléfono antes de quitarla.
+
+| Campo | Valor |
+| --- | --- |
+| Versión | 1 |
+| Estado | experimental |
+| Clasificación | App por revisar |
+| Gravedad | Media |
+| Confianza | Baja |
+| Primer paso | Confirmar si la reconoces. Si no la instalaste, pedir ayuda a Seguridad desde otro teléfono antes de desinstalar |
+| MITRE ATT&CK Mobile | ninguna |
+| Condición | (`accesibilidad.activo` y `administrador.activo` y `app.instalador_fuera_de_play`) |
+| Salvo | ninguna |
+| Sustituye a | ninguna |
+
+Falsos positivos conocidos:
+
+- Una app de gestión de la empresa instalada a mano o por su propio instalador.
+- Una herramienta de asistencia remota que la persona autorizó.
+- Un antivirus, un antirrobo o un control parental de otra tienda.
+- Una app que viene con el teléfono y se actualiza desde la tienda del fabricante.
 
 ## DOB-01 · App que puede compartir tu ubicación o actividad
 
@@ -96,7 +120,7 @@ Esta app no muestra un icono, no consta que venga de Google Play y usa un servic
 
 | Campo | Valor |
 | --- | --- |
-| Versión | 2 |
+| Versión | 3 |
 | Estado | experimental |
 | Clasificación | Posible app de vigilancia o control remoto |
 | Gravedad | Alta |
@@ -105,7 +129,7 @@ Esta app no muestra un icono, no consta que venga de Google Play y usa un servic
 | MITRE ATT&CK Mobile | T1453, T1517, T1628.001 |
 | Condición | (`accesibilidad.activo` y `app.sin_icono_visible` y `app.instalador_fuera_de_play` y (`notificaciones.activo` o `sms.concedido` o `administrador.activo`)) |
 | Salvo | `app.app_del_sistema`, `app.gestionada_por_mdm` |
-| Sustituye a | TRO-02 |
+| Sustituye a | ACC-03, TRO-02 |
 
 Desde una tienda del fabricante verificada pasa a «App sin icono con accesos delicados», gravedad media y guía prudente: Esta app viene de la tienda del fabricante, no muestra un icono y usa un servicio de accesibilidad junto con otro acceso delicado. Confirma que la reconoces antes de seguir usando el teléfono para el banco.
 
@@ -163,20 +187,23 @@ Esta app usa el mismo nombre de paquete que una app de espionaje conocida, pero 
 
 | Campo | Valor |
 | --- | --- |
-| Versión | 1 |
+| Versión | 2 |
 | Estado | activa |
 | Clasificación | App por revisar |
 | Gravedad | Media |
 | Confianza | Baja |
 | Primer paso | No usar el banco en este teléfono, revisar las cuentas y pedir ayuda a Seguridad desde otro teléfono, y no desinstalar todavía |
 | MITRE ATT&CK Mobile | ninguna |
-| Condición | `identidad.solo_paquete` |
+| Condición | (`identidad.solo_paquete` o `identidad.firma_distinta_no_espia`) |
 | Salvo | ninguna |
 | Sustituye a | ninguna |
+
+Si solo se cumple `identidad.firma_distinta_no_espia` pasa a «App sin identidad confirmada», gravedad informativa y primer paso «Confirmar si la reconoces. Si no la instalaste, pedir ayuda a Seguridad desde otro teléfono antes de desinstalar»: No pudimos confirmar la identidad de esta app. ¿La reconoces?
 
 Falsos positivos conocidos:
 
 - Otra app que eligió el mismo nombre de paquete.
+- Una versión legítima de una app de supervisión o de ubicación cuya firma no publica la fuente.
 
 ## ESP-07 · Coincide en parte con una app de supervisión o de doble uso
 
@@ -207,7 +234,7 @@ Esta app tiene el mismo nombre de paquete que una app conocida de supervisión o
 
 | Campo | Valor |
 | --- | --- |
-| Versión | 2 |
+| Versión | 3 |
 | Estado | experimental |
 | Clasificación | App por revisar |
 | Gravedad | Media |
@@ -216,7 +243,7 @@ Esta app tiene el mismo nombre de paquete que una app conocida de supervisión o
 | MITRE ATT&CK Mobile | ninguna |
 | Condición | `identidad.firma_distinta_no_espia` |
 | Salvo | ninguna |
-| Sustituye a | ninguna |
+| Sustituye a | ESP-06 |
 
 Falsos positivos conocidos:
 
@@ -229,7 +256,7 @@ Esta app no consta como instalada desde Google Play, pide mostrarse sobre otras 
 
 | Campo | Valor |
 | --- | --- |
-| Versión | 1 |
+| Versión | 2 |
 | Estado | experimental |
 | Clasificación | Posible troyano bancario |
 | Gravedad | Crítica |
@@ -238,7 +265,7 @@ Esta app no consta como instalada desde Google Play, pide mostrarse sobre otras 
 | MITRE ATT&CK Mobile | T1417.002, T1453, T1517, T1636.004 |
 | Condición | (`accesibilidad.activo` y `superposicion.declarado` y `app.instalador_fuera_de_play` y (`sms.concedido` o `notificaciones.activo`)) |
 | Salvo | `app.app_del_sistema`, `app.gestionada_por_mdm` |
-| Sustituye a | ninguna |
+| Sustituye a | ACC-03 |
 
 Desde una tienda del fabricante verificada pasa a «App con accesos potentes de la tienda del fabricante», gravedad media y guía prudente: Esta app viene de la tienda del fabricante y reúne accesos que permiten ver la pantalla y leer códigos. Confirma que la reconoces antes de seguir usando el teléfono para el banco.
 
@@ -253,7 +280,7 @@ Esta app no consta como instalada desde Google Play, usa un servicio de accesibi
 
 | Campo | Valor |
 | --- | --- |
-| Versión | 1 |
+| Versión | 2 |
 | Estado | experimental |
 | Clasificación | Posible app de vigilancia o control remoto |
 | Gravedad | Alta |
@@ -262,7 +289,7 @@ Esta app no consta como instalada desde Google Play, usa un servicio de accesibi
 | MITRE ATT&CK Mobile | T1453, T1517, T1636.004 |
 | Condición | (`accesibilidad.activo` y `app.instalador_fuera_de_play` y (`sms.concedido` o `notificaciones.activo`)) |
 | Salvo | `superposicion.declarado`, `app.app_del_sistema`, `app.gestionada_por_mdm` |
-| Sustituye a | ninguna |
+| Sustituye a | ACC-03 |
 
 Desde una tienda del fabricante verificada pasa a «App con accesos delicados de la tienda del fabricante», gravedad media y guía prudente: Esta app viene de la tienda del fabricante, usa un servicio de accesibilidad y puede leer códigos. Confirma que la reconoces antes de seguir usando el teléfono para el banco.
 
