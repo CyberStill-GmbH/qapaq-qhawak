@@ -21,13 +21,13 @@ La fuente cuenta como espionaje localizadores, antirrobos y reenviadores de SMS 
 | --- | --- | --- |
 | El paquete de una app de supervisión o de doble uso, sin certificado con que compararlo o sin poder leerlo | ESP-07 | Confirmar si la reconoce |
 | El certificado de una de doble uso, con un paquete desconocido | ESP-07 | Confirmar si la reconoce |
-| El paquete, pero su firma se leyó y no es ninguna de las conocidas | ESP-08, experimental | Confirmar si la reconoce |
+| El paquete, pero su firma se leyó y no es ninguna de las conocidas | ESP-08, experimental. En publicación, ESP-06 con gravedad informativa | Confirmar si la reconoce |
 
 Todas son «por revisar» y ninguna acusa. ESP-08 no afirma que sea una copia falsa: la fuente puede no conocer todas las firmas legítimas.
 
 ESP-07 resuelve las 14 familias de supervisión cuyo certificado no publica la fuente: antes dejaban un pendiente que la persona no podía resolver. ESP-04 sigue sin comprobar, y la revisión incompleta, **solo si el paquete está instalado**.
 
-ESP-03 y ESP-06 quedan para el espionaje. Si una familia de espionaje no publica certificado, ESP-01 también queda sin comprobar.
+ESP-03 y ESP-06 quedan para el espionaje, salvo la pregunta que ESP-06 hace en lugar de ESP-08. Si una familia de espionaje no publica certificado, ESP-01 también queda sin comprobar.
 
 DOB-01 y ESP-07 nacen activas, a diferencia de lo que pide la [0006](0006-reglas-experimentales.md). No se basan en combinaciones de accesos sino en listas revisadas, y las pidió el responsable del proyecto. ESP-08 es experimental hasta medirla. **Mientras tanto, la versión publicada no da ningún hallazgo por una app con el nombre de Traccar o de una de supervisión y una firma desconocida.** Lo declara en `detecciones_sin_activar`.
 

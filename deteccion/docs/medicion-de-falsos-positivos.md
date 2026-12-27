@@ -1,6 +1,6 @@
 # Medición de falsos positivos
 
-**Sin hacer.** La herramienta existe y funciona en emulador. Falta medir en teléfonos. ESP-02, ESP-08, TRO-01, TRO-02, ACC-01 y ACC-02 siguen experimentales hasta completarla.
+**Sin hacer.** La herramienta existe y funciona en emulador. Falta medir en teléfonos. ESP-02, ESP-08, TRO-01, TRO-02, ACC-01, ACC-02 y ACC-03 siguen experimentales hasta completarla.
 
 ## Para activar una regla
 
@@ -93,5 +93,6 @@ Son hipótesis para diseñar la prueba, no resultados.
 - **TRO-01:** automatización y asistencia remota instaladas desde un archivo, con lectura de notificaciones.
 - **ESP-02:** agentes de empresa instalados a mano, que no muestran icono.
 - **TRO-02:** lo mismo que TRO-01, y además apps de mensajes y relojes instalados desde un archivo.
-- **ACC-02:** apps instaladas por ADB, y herramientas de desarrollo.
+- **ACC-02:** apps instaladas por ADB, apps cuya tienda ya no está y herramientas de desarrollo.
+- **ACC-03:** gestión de la empresa, asistencia remota, antirrobo y control parental instalados fuera de Play, y apps del fabricante que su tienda actualiza.
 - **ACC-01:** muchas apps útiles de Play. Al ser informativa, importa sobre todo cuántas veces aparece por teléfono.

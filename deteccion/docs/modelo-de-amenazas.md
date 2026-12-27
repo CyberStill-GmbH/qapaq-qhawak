@@ -24,11 +24,12 @@ El resultado de la revisión, el inventario de apps, la línea base, los casos d
 | Manipulación | Reglas alteradas para ocultar un hallazgo | La firma se comprueba antes de analizar. Además se rechazan reglas inválidas, ciclos de sustitución y formas no canónicas. **La app debe abrir las reglas siempre con `motor::abrir`** | Existe en el motor. App: *pendiente* |
 | Manipulación | Un cambio en la fuente pública añade una app legítima | Commit y hash fijados, importación estricta. Actualizar exige revisar el cambio | Parcial: un dato erróneo bien formado se importa |
 | Manipulación | Una regla leve que oculta otra grave | El validador rechaza esa sustitución | Existe |
-| Manipulación | Volver a un paquete antiguo | La versión solo crece y una marca aparte lo recuerda. Con root se puede volver a otro firmado, si es más nuevo que el incluido, borrando también la marca | Existe en el motor. Almacén de Android: *pendiente* |
+| Manipulación | Volver a un paquete antiguo | La versión solo crece y una marca aparte lo recuerda. Con root se puede volver a otro firmado, si es más nuevo que el incluido, borrando también la marca: riesgo aceptado | Existe en el motor. Almacén de Android: *pendiente* |
 | Manipulación | Robo de la clave que firma | Custodia fuera del repositorio y del CI, dos personas, rotación con la app. [Procedimiento](claves-de-reglas.md) | *Pendiente*: sin aprobar y sin clave |
 | Manipulación | Un caso guardado se edita para saltarse pasos | Solo se acepta la forma canónica y coherente. Una edición coherente no se detecta | Parcial |
 | Divulgación | Quien controla el teléfono ve que la persona pidió ayuda | El caso guarda lo mínimo y se puede borrar. La interfaz no debe mostrar avisos visibles | Núcleo: existe. Interfaz: *pendiente* |
 | Manipulación | Línea base truncada o editada | Un archivo no canónico cuenta como dañado. Una edición canónica no se detecta | Parcial |
+| Denegación | Una versión demasiado alta firmada por error bloquea las siguientes | La herramienta exige la siguiente o dos aprobaciones firmadas. Se recupera con una actualización de la app | Existe. Sin aprobadores nombrados: no hay excepciones |
 | Repudio | No se sabe qué regla causó un aviso | Cada hallazgo incluye regla, versión, versión del conjunto y señales | Existe |
 | Divulgación | Nombres de apps en registros | Los errores indican campo y posición, nunca el valor. El núcleo no escribe registros ni usa la red | Existe |
 | Divulgación | Copia de seguridad con la línea base | Se guarda en `noBackupFilesDir`, que Android excluye de copias y transferencias | Existe |
@@ -47,11 +48,11 @@ El resultado de la revisión, el inventario de apps, la línea base, los casos d
 - **Ocultar el servicio de accesibilidad.** En Android 8 a 13 basta con no declarar su tipo de respuesta para salir de la lista pública. El recolector lo cruza con Ajustes.
 - **Instalarse por ADB en Android 11 a 13.** No queda iniciador, así que ESP-02, TRO-01 y TRO-02 quedan pendientes. ACC-02, experimental, avisa «por revisar».
 - **Declarar Google Play como instalador.** `adb install -i` lo permite. Desde Android 11 el iniciador lo delata y el origen pasa a ser «otro». Si no hay iniciador, el origen queda sin comprobar. Ver [0005](decisiones/0005-origen-y-tiendas.md).
-- **Volver a firmar o renombrar la app.** Cambiar el certificado o el paquete evita ESP-01. Con solo uno de los dos queda ESP-03, ESP-06, ESP-07 o ESP-08, esta última experimental; con ambos, las reglas de comportamiento, que aún son experimentales.
+- **Volver a firmar o renombrar la app.** Cambiar el certificado o el paquete evita ESP-01. Con solo uno de los dos queda ESP-03, ESP-06 o ESP-07, y en laboratorio ESP-08; con ambos, las reglas de comportamiento, que aún son experimentales.
 - **Usar una app de doble uso para vigilar.** No abre P11: da DOB-01, que pide decir si la reconoce. ESP-02 y TRO-01 siguen aplicando.
 - **Conservar el icono.** Evita ESP-02. Las demás no dependen de él.
-- **Que un instalador malicioso se desinstale después.** Android calla entonces quién instaló la app. TRO-01, crítica, queda pendiente y solo avisa ACC-02, media y experimental, con la guía prudente. Desde Android 14 es más sospechoso, porque ADB sí consta, pero ninguna regla lo distingue todavía.
-- **Accesibilidad y administración, con icono y sin leer códigos.** Si el origen consta fuera de Play, ninguna regla avisa. Si está en duda, avisa ACC-02. *Pendiente de decidir.*
+- **Que un instalador malicioso se desinstale después.** Android calla entonces quién instaló la app. Si una revisión anterior vio que venía de fuera de Play, las reglas mantienen su gravedad. Si nunca se vio, avisa ACC-02, alta y experimental, con la guía prudente, y las demás quedan pendientes. Ver [0005](decisiones/0005-origen-y-tiendas.md).
+- **Accesibilidad y administración, con icono y sin leer códigos.** Si el origen consta fuera de Play, pregunta ACC-03, experimental. Si está en duda, avisa ACC-02.
 - **No declarar la superposición.** Evita TRO-01 y ACC-01. TRO-02, experimental, lo cubre si la app no viene de Play.
 - **Venir preinstalada.** Descarta las reglas de comportamiento. El informe lo muestra en `reglas_excluidas`.
 - **Usar un nombre de paquete raro.** El contrato admite todo lo que Android instala. Los catálogos propios siguen exigiendo la forma habitual.

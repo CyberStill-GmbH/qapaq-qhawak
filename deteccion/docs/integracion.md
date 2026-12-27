@@ -1,14 +1,17 @@
 # Integración
 
-Plan para unir este motor con la app. **Nada de esto está hecho**: aquí solo se escribe en `deteccion/`.
+Plan para unir este motor con la app, **aprobado el 2026-12-26 y sin empezar**. No se ejecuta hasta que el responsable avise de que los PR 1 y 3 están en `main`.
 
 Referencias del 2026-12-26: [PR 1](https://github.com/CyberStill-GmbH/qapaq-qhawak/pull/1), `cursor/fase-2-base-android-7999` en `01587f0`, y [PR 3](https://github.com/CyberStill-GmbH/qapaq-qhawak/pull/3), `cursor/p05-inicio-7999` en `2b6a0ec`, que se apoya en el 1. Si cambian, hay que repasar las rutas.
 
 ## Orden
 
 1. Fusionar el PR 1, después el PR 3 y después `claude/motor-deteccion`. El único conflicto es `app/build.gradle.kts`: **vale la eliminación del PR 1**.
-2. Crear una rama de integración aparte. `AGENTS.md` prohíbe hoy tocar `deteccion/` y abrir P11, así que antes hay que cambiar esa regla con aprobación.
+2. Crear una rama de integración aparte. `AGENTS.md` prohíbe hoy tocar `deteccion/` y abrir P11. Se cambia **dentro de ese PR** y solo para permitir las rutas necesarias.
 3. Hacer los cinco pasos de abajo. Los pasos 3 y 4 van juntos. Cada confirmación deja la app compilando y se revierte sola.
+4. **Antes de proponer el PR**, compilar la app integrada en sus dos variantes, `personal` y `gestionada`, y hacer el recorrido completo en emulador: revisar, ver el resultado, abrir un caso, abandonarlo, retomarlo y borrar los datos.
+
+**Los dos motores conviven solo durante la transición, y en publicación nunca se muestran resultados de ambos.** Mientras tanto, la versión publicada usa el actual. Compararlos solo se permite en compilaciones de desarrollo. El PR final cambia al nuevo y retira el antiguo a la vez.
 
 ## Paso 1 · Enlazar los crates
 
@@ -77,14 +80,14 @@ Con los dos tipos asociados, `MotorDeteccionActual` implementa el mismo puerto s
 | Archivo | Cambio |
 | --- | --- |
 | `nucleo/crates/aplicacion/src/motor.rs` | El puerto con sus dos tipos. `MotorDeteccionActual` los fija en los de hoy |
-| `nucleo/crates/aplicacion/src/lib.rs` | `ejecutar_revision` no cambia. Una función nueva, `ejecutar_deteccion`, usa el motor nuevo y une sus hallazgos con los del actual antes de guardar |
+| `nucleo/crates/aplicacion/src/lib.rs` | `ejecutar_revision` no cambia. Una función nueva, `ejecutar_deteccion`, usa **solo** el motor nuevo. Nunca une ni guarda juntos los hallazgos de los dos |
 | `nucleo/crates/puente-ffi/src/lib.rs` | El adaptador `MotorQhawak`: abre las reglas con `motor::abrir`, lee cada observación con `contrato::leer_observacion_app`, llama a `revisar` y traduce. Contiene los pánicos con `catch_unwind` y no permite dos revisiones a la vez |
-| `nucleo/crates/puente-ffi/src/lib.rs`, funciones nuevas | `ejecutar_deteccion_ffi` junto a `ejecutar_revision_ffi`; `aceptar_cambios`, `borrar_datos` y los casos de respuesta: `actualizar_casos` después de **cada** revisión, `abrir_caso`, `avanzar_caso`, `retomar_caso` y `borrar_caso`. Siempre de uno en uno: dos a la vez se pisan |
+| `nucleo/crates/puente-ffi/src/lib.rs`, funciones nuevas | `ejecutar_deteccion_ffi` junto a `ejecutar_revision_ffi`; `aceptar_cambios`, `borrar_datos` y los casos de respuesta: `actualizar_casos` una vez después de **cada** revisión, con el plazo que apruebe Seguridad, `abrir_caso`, `avanzar_caso`, `retomar_caso` y `borrar_caso`. Siempre de uno en uno: dos a la vez se pisan |
 | `nucleo/crates/puente-ffi/src/conversion.rs` | La traducción del paso 4, que va en la misma confirmación |
 | `android/core/puente-nucleo/…/PuenteNucleo.kt` y `ModelosPuente.kt` | Los tipos nuevos y las interfaces de los almacenes. Sin depender de `:deteccion:android` |
 | `android/adaptadores/sistema-android/…/AlmacenesDeteccion.kt`, nuevo | Implementa esas interfaces, con `almacenLineaBaseAndroid(contexto)` para la línea base. Un `null` es `NoCreada`; una `IOException`, error de lectura o escritura |
 | `android/funcionalidades/inicio/…/InicioViewModel.kt` y `InicioViewModelTest.kt` | Hoy usan `ObservacionPuente` en sus parámetros. Pasan a recibir una sola función `revisar`, para no conocer ningún recolector |
-| `android/app/…/InicioFactory.kt` y `MainActivity.kt` | Aquí se conecta todo: crean los dos recolectores y eligen `ejecutar_deteccion_ffi`. **Es el interruptor para volver atrás** |
+| `android/app/…/InicioFactory.kt` y `MainActivity.kt` | Aquí se conecta todo: crean los dos recolectores y eligen **uno** de los dos: en publicación, `ejecutar_revision_ffi` hasta el PR final. **Es el interruptor para volver atrás** |
 | `android/adaptadores/almacenamiento/…/PreferenciasLocales.kt` y `RevisionTipada.kt` | La app no ofrece todavía «Borrar datos». Cuando lo haga, debe llamar a `borrar_datos` y también a `RepositorioRevisionLocal.borrar()`. Si falta el segundo, queda guardado el nombre de la app señalada |
 
 **No existen todavía en Android** los almacenes del paquete, de su marca y de los casos. `AlmacenEnArchivo` sirve de base, con un archivo para cada uno. El del paquete puede esperar mientras no haya clave de producción: basta uno que siempre responda que no hay ninguno.
@@ -111,7 +114,7 @@ Se pierde la diferencia entre crítica y alta. Es mejor añadir `Critica`, pero 
 
 ## Paso 5 · Retirar lo que sobra
 
-Solo cuando los pasos anteriores estén en uso y sus pruebas pasen.
+Es el PR final. Solo cuando los pasos anteriores estén probados en desarrollo y cada fila de la equivalencia tenga una decisión.
 
 | Código | Se retira |
 | --- | --- |
@@ -119,15 +122,15 @@ Solo cuando los pasos anteriores estén en uso y sus pruebas pasen.
 | `MotorDeteccionActual`, `ejecutar_revision` y `ejecutar_revision_ffi` | Cuando no quede ninguna |
 | `RecolectorObservacion.kt`; `ObservacionPuente`, `AppPuente`, `ServicioPuente`, `AdminPuente` y `LecturaPuente` en `ModelosPuente.kt`; sus equivalentes `*Ffi` | Después de lo anterior, nunca antes |
 
-Hasta entonces **los dos motores funcionan a la vez**. Quitar el actual antes dejaría de avisar de la depuración, por USB o inalámbrica, y de los accesos sueltos.
+Hasta entonces los dos están en el código, pero cada compilación muestra solo uno. **Cambiar al nuevo sin cerrar la tabla dejaría de avisar** de la depuración, por USB o inalámbrica, y de los accesos sueltos.
 
 ### Equivalencia
 
 | Regla de la app | En este motor | Falta |
 | --- | --- | --- |
 | Depuración USB e inalámbrica | Señales `dispositivo.*`, sin regla. También lee el bloqueo de pantalla y las opciones de desarrollador, que la app no mira | Aprobar reglas de configuración |
-| Servicio de accesibilidad | ESP-02, TRO-01, TRO-02, ACC-01 y ACC-02 usan `accesibilidad.activo`, siempre con otro acceso | Decidir si se sigue avisando del servicio solo |
-| Administrador | ESP-02 y ACC-02, con otros accesos | Lo mismo |
+| Servicio de accesibilidad | ESP-02, TRO-01, TRO-02, ACC-01, ACC-02 y ACC-03 usan `accesibilidad.activo`, siempre con otro acceso | Decidir si se sigue avisando del servicio solo |
+| Administrador | ESP-02, ACC-02 y ACC-03, con otros accesos | Lo mismo |
 | Control remoto | ESP-04 reconoce familias de supervisión, que son otra fuente | Llevar su catálogo aquí o conservarlo |
 | Origen | `app.origen_play` y `app.instalador_fuera_de_play`. Mira también el iniciador, así que un APK que dice venir de Play **da otro resultado** | Decidir si se avisa del origen solo. Aquí nunca basta |
 
@@ -165,7 +168,8 @@ Hasta entonces **los dos motores funcionan a la vez**. Quitar el actual antes de
 - Mostrar `detecciones_sin_activar` junto al resultado: «Esta versión todavía no busca…». No es un error ni un pendiente de la persona.
 - En los casos de respuesta, ofrecer siempre «necesito ayuda», usar `FLAG_SECURE` y no mostrar avisos visibles. Si están dañados, decirlo y ofrecer borrarlos.
 - Mostrar títulos y explicaciones como texto plano, nunca como HTML.
-- Presentar DOB-01, ESP-07 y ESP-08 como una pregunta, sin colores ni palabras de alarma.
+- Si hay `origen_anterior`, decir «Android ya no indica quién la instaló. El día … constaba que venía de fuera de Google Play».
+- Presentar DOB-01, ESP-06 informativa, ESP-07, ESP-08 y ACC-03 como una pregunta, sin colores ni palabras de alarma.
 - Mostrar `guia_pasos` en su orden, sin reescribirlos.
 - Si `incompleta` es verdadero, decirlo junto al resultado y nombrar qué faltó, aunque haya hallazgos.
 - Mostrar ACC-01 y todo lo de gravedad `informativa` sin colores ni sonidos de alarma.

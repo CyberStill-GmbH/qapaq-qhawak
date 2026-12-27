@@ -2,7 +2,7 @@
 
 ## Detección
 
-**Nada de esto se ha probado en un teléfono.** ESP-02, TRO-01, TRO-02 y ACC-02 se han probado de principio a fin en emulador, con el recolector. Las demás pruebas usan apps sintéticas y, para las reglas de identidad, los indicadores reales importados.
+**Nada de esto se ha probado en un teléfono.** ESP-02, TRO-01, TRO-02 y ACC-02 se han probado de principio a fin en emulador, con el recolector. También que el riesgo se mantiene al desinstalar la app que instaló a otra. Las demás pruebas usan apps sintéticas y, para las reglas de identidad, los indicadores reales importados.
 
 | Amenaza | Regla | Estado | Prueba | Límite |
 | --- | --- | --- | --- | --- |
@@ -10,11 +10,12 @@
 | Coincidencia parcial | ESP-03, ESP-06 · revisar | Activa | `una_coincidencia_parcial_no_abre_p11` | Un paquete se puede imitar |
 | App de supervisión | ESP-04 | Activa | `la_supervision_solo_anula_el_espionaje_confirmado` | 13 de 27 familias |
 | App de doble uso | DOB-01 | Activa | `traccar_del_autor_es_doble_uso_y_solo_anula_esp_01`, `el_resto_de_traccar_sigue_como_espionaje`, `no_hay_mas_reclasificaciones_que_las_probadas` | Solo la [revisada](../firmas/reclasificacion.yaml) |
-| Coincidencia parcial con una de supervisión o de doble uso | ESP-07 activa, ESP-08 experimental · revisar | Ver regla | `una_supervision_sin_certificado_publicado_se_muestra_por_revisar`, `otra_app_del_autor_de_una_de_doble_uso_se_muestra_por_revisar` | Un paquete se puede imitar |
+| Coincidencia parcial con una de supervisión o de doble uso | ESP-07 y ESP-06 activas, ESP-08 experimental · revisar | Ver regla | `una_supervision_sin_certificado_publicado_se_muestra_por_revisar`, `una_firma_desconocida_no_queda_en_silencio_en_publicacion`, `otra_app_del_autor_de_una_de_doble_uso_se_muestra_por_revisar` | Un paquete se puede imitar |
 | Vigilancia o control remoto | ESP-02 | Experimental | `espionaje_y_troyano_a_la_vez_dan_la_guia_prudente` | Exige que no haya icono |
 | Troyano bancario | TRO-01 | Experimental | `el_troyano_exige_leer_los_codigos_no_solo_pedirlo` | Exige accesibilidad activa |
 | Control remoto sin declarar la superposición | TRO-02 | Experimental | `tro_02_cubre_lo_que_tro_01_deja_sin_duplicarlo` | Exige accesibilidad activa, y SMS concedido o lectura de notificaciones |
-| Accesos delicados con el origen en duda, como lo instalado por ADB en Android 11 a 13 | ACC-02 · revisar | Experimental | `lo_instalado_por_adb_se_avisa_aunque_android_lo_calle` | No acusa: pide revisarla |
+| Accesos delicados con el origen en duda, como lo instalado por ADB en Android 11 a 13 | ACC-02 · revisar | Experimental | `lo_instalado_por_adb_se_avisa_aunque_android_lo_calle`, `un_origen_nunca_visto_es_alto_por_revisar_y_protege_las_cuentas` | No acusa: pide revisarla |
+| Control amplio y difícil de retirar: accesibilidad y administración fuera de Play | ACC-03 · revisar | Experimental | `acc_03_pregunta_por_el_control_amplio_sin_acusar`, `acc_03_queda_como_evidencia_de_las_mas_graves` | No acusa. Avisa también de apps legítimas de la empresa |
 | Accesos potentes en una app de Play | ACC-01 · informativa | Experimental | `una_app_de_play_con_accesos_potentes_solo_se_informa` | No es una alarma |
 | Acceso suelto u origen | Ninguna, por diseño | | `software_espia_exige_dos_accesos_distintos` | Lo impone el validador |
 
@@ -29,7 +30,7 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | **Falsos positivos de ESP-01 con apps de doble uso** | Las familias dudosas siguen como espionaje | Resolver las dudas de la [revisión](reclasificacion-doble-uso.md) |
 | **Suplantación** | Hay 25 [candidatas](propuesta-apps-protegidas.md), sin certificados oficiales | Obtener cada certificado de dos fuentes |
 | Supervisión conocida solo por el paquete | 14 de 27 familias no publican certificado. Se avisa con ESP-07, sin confirmarla | Certificados de una fuente aprobada |
-| **ESP-08 no se publica todavía.** Una app con el nombre de Traccar o de una de supervisión y una firma desconocida no da ningún hallazgo en la versión publicada | Contrastado con Exodus Privacy el 2026-12-26: de los paquetes de supervisión con certificado, coinciden 13, difiere `com.wisemo.wsmguest.v18` y no hay dato de `com.life360.android.safetymapd`, `org.findmykids.app` ni otros tres | Leer las firmas vigentes en un teléfono |
+| **ESP-08 no se publica todavía.** Mientras tanto, ESP-06 pregunta si se reconoce la app, con gravedad informativa | Contrastado con Exodus Privacy el 2026-12-26: de los paquetes de supervisión con certificado, coinciden 13, difiere `com.wisemo.wsmguest.v18` y no hay dato de `com.life360.android.safetymapd`, `org.findmykids.app` ni otros tres | Leer las firmas vigentes en un teléfono |
 | Dispositivo: USB, root, VPN, bloqueo, parche | Las señales existen, las reglas no | Aprobar reglas |
 | Cambios tras una actualización | La línea base los anota, ninguna regla los usa | Aprobar reglas |
 | Apps instaladas por ADB en Android 11 a 13 | El sistema no guarda el iniciador. ESP-02, TRO-01 y TRO-02 quedan pendientes; ACC-02 avisa «por revisar» | Medir ACC-02 para publicarla |
@@ -43,7 +44,7 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | --- | --- |
 | El orden de reglas, señales y archivos no cambia el resultado | `el_orden_no_influye`, `compilar_es_reproducible`, `el_informe_coincide_con_el_ejemplo_del_contrato` |
 | Lo no comprobable no reduce la gravedad ni parece limpio | `lo_no_comprobable_nunca_tranquiliza`, `sin_datos_el_resultado_es_incompleto_y_conserva_la_gravedad` |
-| Una exclusión sin comprobar no descarta ni oculta | `una_exclusion_sin_comprobar_impide_ocultar_otra_regla` |
+| Una exclusión sin comprobar no descarta, y solo oculta otra «por revisar» | `una_exclusion_sin_comprobar_impide_ocultar_otra_regla` |
 | Un dato que falta no lleva a una guía menos prudente | `un_espionaje_sin_comprobar_no_deja_una_guia_menos_prudente`, `una_tienda_dudosa_equivale_a_ninguna`, `lo_no_comprobable_nunca_tranquiliza` |
 | Ninguna regla oculta otra más grave, más prudente o de espionaje | `una_regla_no_oculta_otra_mas_grave_mas_prudente_o_de_espionaje`, `la_sustitucion_nunca_deja_el_resultado_vacio` |
 | Sin reglas o con exclusiones no se dice «sin coincidencias» | `sin_reglas_o_con_exclusiones_no_dice_sin_coincidencias` |
@@ -73,6 +74,9 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | No se vuelve a una versión anterior | `la_version_solo_crece`, `cambiar_el_archivo_por_uno_anterior_no_sirve` |
 | Si un paquete falla, sigue el último válido; si vence, se avisa y se sigue | `si_falla_sigue_el_ultimo_valido`, `al_vencer_se_avisa_y_se_sigue` |
 | Cambiar de clave, y que una robada no bloquee las actualizaciones | `rotacion_y_clave_filtrada`, `probar-firma.sh` |
+| Quitar el instalador no reduce el riesgo | `quitar_el_instalador_no_reduce_el_riesgo_si_se_habia_visto`, `actualizar_desde_otra_tienda_cambia_lo_recordado`, `un_origen_favorable_no_se_recuerda` |
+| Quien sustituye a otra regla conserva sus evidencias y la protección de las cuentas | `esp_02_conserva_las_evidencias_y_la_proteccion_de_las_cuentas` |
+| No se firma por error una versión que bloquee las siguientes, y se puede salir de ella | `quien_firma_no_puede_saltarse_versiones`, `un_salto_exige_dos_personas_y_vale_solo_para_ese_paquete`, `se_sale_de_una_version_demasiado_alta` |
 | La respuesta nunca empieza por desinstalar | Ver [respuesta](respuesta-a-incidentes.md) |
 
 ## Fuzzing

@@ -9,8 +9,10 @@
 | `pedir_ayuda_antes_de_desinstalar` | Posible software espía o app de supervisión | Pedir ayuda a Seguridad desde otro teléfono. Desinstalar puede alertar a quien la instaló |
 | `cortar_conexion_y_llamar_al_banco` | Posible troyano bancario | Cortar la conexión y llamar al banco desde otro teléfono |
 | `prudente` | No se distingue espionaje de troyano | No usar apps bancarias ni escribir claves en este teléfono |
-| `confirmar_si_la_reconoces` | App de doble uso, o coincidencia solo por el nombre con una de supervisión o de doble uso | Decir si la reconoce. Si no la instaló, pedir ayuda a Seguridad desde otro teléfono antes de desinstalar |
+| `confirmar_si_la_reconoces` | App de doble uso, coincidencia solo por el nombre con una de supervisión o de doble uso, o control amplio (ACC-03) | Decir si la reconoce. Si no la instaló, pedir ayuda a Seguridad desde otro teléfono antes de desinstalar |
 | `revisar_en_ajustes` | Configuración o app por revisar | Comprobar en Ajustes si se reconoce y se autorizó |
+
+En ACC-03, si la persona no la reconoce, el caso sigue los pasos de la guía prudente: ayuda, otro teléfono para el banco y nada de desinstalar todavía.
 
 La guía prudente tiene cuatro pasos, y el informe los entrega en este orden en `guia_pasos`:
 
@@ -61,6 +63,8 @@ Desde cualquier paso se puede pedir ayuda. Después de recibirla, Seguridad pued
 | Abandono y vuelta | Sigue donde estaba y mira otra vez el teléfono | `abandonar_y_retomar_vuelve_a_mirar_el_telefono` |
 | Eventos en cualquier orden | No se salta ningún paso y siempre se puede terminar | `ningun_orden_salta_un_paso`, `siempre_se_puede_terminar` |
 | La app desaparece sola | No se saltan la ayuda ni el banco | `si_desaparece_sola_no_se_saltan_la_ayuda_ni_el_banco` |
+| Un caso cerrado, sin cambios | Se olvida al pasar su plazo, que la app configura. 90 días es una propuesta para Seguridad | `un_caso_cerrado_caduca_en_su_plazo` |
+| Un caso cerrado, y algo cambia | Se reabre | `un_caso_cerrado_se_reabre_si_algo_cambia`, `una_app_retirada_que_vuelve_reabre_su_caso` |
 | Los casos guardados están dañados | Se dice. No se tapan: hay que borrarlos | `un_fallo_no_cambia_lo_guardado` |
 | No se puede guardar | El caso no avanza | `un_fallo_no_cambia_lo_guardado` |
 

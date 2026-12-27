@@ -1,6 +1,6 @@
 # Qué se puede leer en Android
 
-Lo que hace [`recolector-android`](../recolector-android). «Emulador» significa comprobado en el CI con emuladores de API 26 y 28 a 37 y una [app sintética](../recolector-android/app-sintetica). «AOSP» significa leído en el código público. **Nada se ha comprobado en un teléfono**, y los fabricantes pueden cambiarlo.
+Lo que hace [`recolector-android`](../recolector-android). «Emulador» significa comprobado en el CI con emuladores de API 26 a 37 y una [app sintética](../recolector-android/app-sintetica). «AOSP» significa leído en el código público. **Nada se ha comprobado en un teléfono**, y los fabricantes pueden cambiarlo.
 
 ## Accesos
 
@@ -31,13 +31,13 @@ Se prueba en emulador con la imagen `android-37.0`, **con la interfaz del sistem
 - **Los permisos de un usuario compartido** (`sharedUserId`) son de todas sus apps. Se atribuyen a cada una. Comprobado en emulador con dos apps: la segunda no pide los SMS y los tiene.
 
 - **Una etiqueta enorme no detiene la revisión.** Se recorta a 200 caracteres o, si no cabe en memoria, queda sin leer. En el emulador de Android 10 hizo caer al propio Android al instalarla. Desde Android 15 se rechaza. La repetición con `etiquetas = false` termina en todas las versiones.
-- **Android 12 y 12L (API 31 y 32) se comportan como Android 13** en el origen y en la accesibilidad. La versión mínima del proyecto es la 8 (API 26) y también se prueba. La API 27 no.
+- **Android 12 y 12L (API 31 y 32) se comportan como Android 13** en el origen y en la accesibilidad. La versión mínima del proyecto es la 8 (API 26) y también se prueba. La API 27 usa la imagen sin servicios de Google, la única de 64 bits que hay.
 
 ## Origen
 
 | Señal | De dónde sale | Límite | Comprobado |
 | --- | --- | --- | --- |
-| Instalador | `getInstallSourceInfo` desde API 30, antes `getInstallerPackageName` | ADB puede falsearlo | Emulador |
+| Instalador | `getInstallSourceInfo` desde API 30, antes `getInstallerPackageName` | ADB puede falsearlo. Si se desinstala, queda `ausente` | Emulador |
 | Iniciador | `getInstallSourceInfo`, desde API 30 | **En Android 11 a 13 el sistema no lo guarda para lo instalado por ADB.** Tampoco lo da si el iniciador se desinstaló. En ambos casos es `no_comprobable`. Desde Android 14 es `com.android.shell` | Emulador y AOSP |
 | Certificados del iniciador | `initiatingPackageSigningInfo` | El sistema no los da para `com.android.shell` | Emulador. Sin comprobar con Google Play ni con una tienda |
 | `app.iniciador_del_sistema`, `app.app_del_sistema` | `FLAG_SYSTEM`, que fija el sistema | Google [advierte](https://developer.android.com/reference/android/content/pm/ApplicationInfo) que no se use para decisiones de seguridad. Una app instalada por la persona no puede ponérselo sin root | Emulador |

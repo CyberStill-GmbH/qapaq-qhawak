@@ -17,7 +17,7 @@ Siguen vigentes el análisis local, la ausencia de permiso de Internet, la decis
 
 ## Decisión
 
-- Por app se guarda: paquete, versión, SHA-256 de los certificados, instalador, accesos sensibles declarados y concedidos, y fecha de la última revisión. Ni etiqueta, ni contenido, ni uso.
+- Por app se guarda: paquete, versión, SHA-256 de los certificados, instalador, último origen confirmado con su fecha y sus certificados, accesos sensibles declarados y concedidos, y fecha de la última revisión. Ni etiqueta, ni contenido, ni uso.
 - La primera revisión crea la línea base y no informa cambios: son no comprobables, con motivo `primera_revision`.
 - Si falta el registro de una app o la línea base está dañada, el cambio es no comprobable. Una línea base dañada se reemplaza y el informe lo dice. Lo que pudo cambiar queda en duda en cada revisión hasta que la persona lo acepta, y el informe lo enumera en `cambios_sin_comprobar`.
 - Si la lectura falla, no se guarda nada: el fallo puede ser pasajero y guardar borraría datos válidos.

@@ -18,8 +18,10 @@ Cada app señalada tiene un caso, una máquina de estados en `dominio`. No conoc
 
 - **Ningún camino empieza por desinstalar.** Antes hay ayuda o banco, evidencia entregada y accesos quitados.
 - **Un posible troyano que también puede ser espionaje pide las dos cosas:** ayuda primero, y después cortar la conexión y llamar al banco. Mientras llega la ayuda ya puede hacer las dos últimas. Ocurre con un posible control remoto, si cumple reglas de ambos tipos aunque una quede sin comprobar, o si otra app señalada u un caso cuya app puede seguir instalada pide ayuda.
-- **Un caso solo puede hacerse más prudente.** Si empeora, se piden los pasos que falten y no se repite lo hecho, salvo mirar otra vez los accesos. La app debe llamar a `actualizar_casos` después de cada revisión.
+- **Un caso solo puede hacerse más prudente.** Si empeora, se piden los pasos que falten y no se repite lo hecho, salvo mirar otra vez los accesos. La app debe llamar a `actualizar_casos` una vez después de cada revisión, nunca con un informe viejo.
 - **Un caso cerrado se recuerda.** Si la app vuelve a señalarse, el nuevo pide al menos lo mismo.
+- **Se reabre solo si algo cambia** y la app sigue señalada: su versión, su certificado, sus accesos o las reglas. También si se había retirado y vuelve. Lo que no se pudo leer no cuenta como cambio, salvo un acceso que ahora consta y antes no se sabía.
+- **Caduca.** `actualizar_casos` olvida los cerrados cuyo plazo pasó. El plazo lo pone la app: `Caducidad::PROPUESTA` son 90 días, pendientes de que Seguridad los apruebe. Uno abierto no caduca nunca, y un cambio manda sobre el plazo.
 - **Siempre se puede pedir ayuda**, en cualquier paso. Tras recibirla, Seguridad puede encargarse del resto y el caso se cierra como `derivada`, que no dice que la app se quitara.
 - **Lo que dice la persona y lo que se observa son eventos distintos.** Quitar los accesos y desinstalar se comprueban en el teléfono. Si Android no deja comprobar un acceso, vale la palabra de la persona y queda anotado.
 - **Cerrar el diálogo de Android no prueba nada.** Hay que ver que la app ya no está. Si sigue, se vuelve a quitar los accesos.
@@ -30,7 +32,7 @@ Cada app señalada tiene un caso, una máquina de estados en `dominio`. No conoc
 
 ## Evidencia
 
-Se toma al abrir el caso, antes de tocar nada: paquete, versión, certificados, instalador, origen, fecha y reglas. Si una revisión posterior encuentra otra regla o lee un dato que faltaba, se añade sin reemplazar nada y hay que volver a entregarla. Ni nombre visible, ni contenido, ni uso, ni otras apps. **No se copia el APK.**
+Se toma al abrir el caso, antes de tocar nada: paquete, versión, certificados, instalador, origen, accesos sensibles, fecha y reglas. Si una revisión posterior encuentra otra regla o lee un dato que faltaba, se añade sin reemplazar nada y hay que volver a entregarla. Ni nombre visible, ni contenido, ni uso, ni otras apps. **No se copia el APK.**
 
 ## Límites
 
@@ -38,6 +40,8 @@ Se toma al abrir el caso, antes de tocar nada: paquete, versión, certificados, 
 - Quien tenga el teléfono desbloqueado podría ver el caso. La interfaz debe ofrecer borrarlo y no mostrar avisos visibles.
 - **Una app espía con accesibilidad o captura de pantalla también vería el caso.** La interfaz debe usar `FLAG_SECURE` y textos neutros, aunque eso no detiene a la accesibilidad. Por eso se insiste en hablar desde otro teléfono.
 - De las otras apps solo cuentan los hallazgos, no las reglas sin comprobar. Un dato ilegible en cualquiera de ellas cambiaría el primer paso de un troyano. No se ha medido con qué frecuencia ocurre en teléfonos reales.
-- Los casos cerrados no caducan solos: se olvidan al llegar a 50 o al borrarlos. *Pendiente de que Seguridad fije un plazo.*
+- Cada actualización de una app conservada reabre su caso, porque cambia su versión. Es lo pedido, pero puede cansar: conviene medirlo.
+- Un caso solo caduca cuando hay una revisión. Si la app no se abre, sigue guardado.
+- Adelantar la fecha del teléfono hace caducar los cerrados antes de tiempo.
 - La máquina no sabe si la persona de verdad llamó al banco o recibió ayuda.
 - Seguridad debe confirmar que una persona vigilada está a salvo antes de seguir. Eso no lo puede comprobar una app.

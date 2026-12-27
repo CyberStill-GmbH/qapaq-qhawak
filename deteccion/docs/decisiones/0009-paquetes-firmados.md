@@ -33,8 +33,8 @@ Las claves públicas van en la app. Una actualización añade la nueva y limita 
 
 ## Límites
 
-- Con root se pueden cambiar el paquete y la marca. **Se puede volver a cualquier paquete firmado más nuevo que el incluido, sin aviso si se borra la marca.** Nunca a uno sin firma. Publicar la app con un incluido reciente reduce ese margen.
-- Una versión enorme firmada por error bloquea las siguientes hasta actualizar la app con otra clave. El procedimiento pide comprobarla antes de firmar.
+- **Riesgo aceptado (2026-12-26).** Con root se pueden cambiar el paquete y la marca, y volver a cualquier paquete firmado más nuevo que el incluido, sin aviso si se borra la marca. Nunca a uno sin firma. Quien controla el sistema puede alterar cualquier dato local y también lo que lee el motor. Publicar la app con un incluido reciente reduce ese margen.
+- Una versión enorme firmada por error bloquea las siguientes. `qhawak-lab` se niega a preparar o sellar una que no siga a la anterior, salvo con dos aprobaciones firmadas. Solo protege de errores: quien tenga la clave puede firmar sin la herramienta. La salida, con una actualización de la app, está en [claves](../claves-de-reglas.md) y probada en `se_sale_de_una_version_demasiado_alta`.
 - Una clave robada vale hasta que la persona actualiza la app. No hay lista de revocación, porque no hay red.
 - La fecha es la del teléfono y se puede cambiar. Decide el aviso de vencimiento y si se instala un paquete vencido: adelantada, rechaza uno válido; atrasada, admite uno vencido.
 

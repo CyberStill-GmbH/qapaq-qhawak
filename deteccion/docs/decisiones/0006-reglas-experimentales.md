@@ -4,7 +4,7 @@
 
 ## Contexto
 
-ESP-02, TRO-01, TRO-02, ACC-01 y ACC-02 describen combinaciones que también usan apps legítimas. No deben llegar al público sin medirlas.
+ESP-02, TRO-01, TRO-02, ACC-01, ACC-02 y ACC-03 describen combinaciones que también usan apps legítimas. No deben llegar al público sin medirlas.
 
 ## Decisión
 
@@ -15,6 +15,10 @@ ESP-02, TRO-01, TRO-02, ACC-01 y ACC-02 describen combinaciones que también usa
 - En laboratorio, cada hallazgo indica si viene de una regla experimental.
 
 Para activar una regla hay que cumplir la [medición](../medicion-de-falsos-positivos.md) y cambiar su `estado` en una revisión.
+
+## ESP-08 en publicación
+
+ESP-08 sigue experimental, pero lo que busca no queda en silencio. ESP-06, ya activa, pregunta «No pudimos confirmar la identidad de esta app. ¿La reconoces?», con gravedad informativa. Con ESP-08 activa, la sustituye y no se repite. El nombre de una app de espionaje conserva en ESP-06 su gravedad media y la guía prudente.
 
 ## Consecuencias
 
