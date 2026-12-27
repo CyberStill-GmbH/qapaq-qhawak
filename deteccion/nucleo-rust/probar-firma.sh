@@ -19,10 +19,10 @@ clave() { # nombre
   openssl genpkey -algorithm ed25519 -out "$t/$1.pem"
   openssl pkey -in "$t/$1.pem" -pubout -outform DER | tail -c 32 > "$t/$1.pub"
 }
-firmar() { # clave y versión
-  "$lab" mensaje "$t/$2.paquete" "$t/mensaje"
+firmar() { # clave, versión y paquete anterior
+  "$lab" mensaje "$t/$2.paquete" "$t/$3" "$t/mensaje"
   openssl pkeyutl -sign -rawin -inkey "$t/$1.pem" -in "$t/mensaje" -out "$t/firma"
-  "$lab" sellar "$t/$2.paquete" "$t/$1.pub" "$t/firma" "$t/$2.$1"
+  "$lab" sellar "$t/$2.paquete" "$t/$3" "$t/$1.pub" "$t/firma" "$t/$2.$1"
 }
 instalar() { "$lab" instalar "$t/1.paquete" "$1" "$t/telefono" 2027-01-15 "$2" 2>&1 || true; }
 abrir() { "$lab" abrir "$t/1.paquete" "$1" "$t/telefono" "${2:-2027-01-15}" 2>&1; }
@@ -37,11 +37,28 @@ espera() { # descripción, texto real y esperado
 for version in 1 2 3 4; do paquete $version 2027-03-26; done
 clave vieja
 clave nueva
-for version in 2 3 4; do firmar vieja $version; done
-firmar nueva 4
+firmar vieja 2 1.paquete
+firmar vieja 3 2.vieja
+firmar vieja 4 3.vieja
+firmar nueva 4 3.vieja
 mkdir "$t/telefono"
 vieja=$t/vieja.pub nueva=$t/nueva.pub
 incluido='version=1 procedencia=incluido vigencia=vigente guardado_descartado=false marca_sin_comprobar=false version_perdida=ninguna'
+
+# Quien firma: un salto se rechaza antes de crear la firma y otra vez al sellar.
+salto='la versión 4 no sigue a la 2: hacen falta dos aprobaciones'
+rm -f "$t/mensaje"
+espera 'mensaje con salto' "$("$lab" mensaje "$t/4.paquete" "$t/2.vieja" "$t/mensaje" 2>&1 || true)" "$salto"
+[[ ! -e $t/mensaje ]]
+espera 'sellar con salto' \
+  "$("$lab" sellar "$t/4.paquete" "$t/2.vieja" "$vieja" "$t/firma" "$t/malo" 2>&1 || true)" "$salto"
+"$lab" excepcion "$t/4.paquete" "$t/2.vieja" "$t/excepcion"
+openssl pkeyutl -sign -rawin -inkey "$t/vieja.pem" -in "$t/excepcion" -out "$t/a1"
+openssl pkeyutl -sign -rawin -inkey "$t/nueva.pem" -in "$t/excepcion" -out "$t/a2"
+espera 'aprobadores sin nombrar' \
+  "$("$lab" mensaje "$t/4.paquete" "$t/2.vieja" "$t/mensaje" "$vieja" "$t/a1" "$nueva" "$t/a2" 2>&1 || true)" "$salto"
+espera 'versión repetida al firmar' \
+  "$("$lab" mensaje "$t/3.paquete" "$t/3.vieja" "$t/mensaje" 2>&1 || true)" 'la versión no es mayor que la anterior'
 
 espera 'sin claves' "$(instalar ninguna "$t/2.vieja")" 'la clave del paquete no es de confianza'
 espera 'sin firma' "$(instalar "$vieja" "$t/2.paquete")" 'estructura del paquete no válida'

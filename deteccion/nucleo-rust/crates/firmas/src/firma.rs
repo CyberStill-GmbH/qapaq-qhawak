@@ -60,6 +60,14 @@ impl ClavesDeConfianza {
     }
 }
 
+/// El paquete sin su firma, sin comprobarla. Si no la tiene, tal cual.
+pub(crate) fn cuerpo_de(bytes: &[u8]) -> &[u8] {
+    bytes
+        .strip_prefix(MAGIA)
+        .and_then(|resto| resto.get(32 + 64..))
+        .unwrap_or(bytes)
+}
+
 /// Bytes exactos que hay que firmar.
 pub fn mensaje(cuerpo: &[u8]) -> Vec<u8> {
     [CONTEXTO, cuerpo].concat()

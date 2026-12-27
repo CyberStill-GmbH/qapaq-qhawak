@@ -33,17 +33,42 @@ Se añade `reglas.pub` a `CLAVES_DE_PRODUCCION` en `crates/firmas/src/firma.rs`.
    qhawak-lab compilar ../reglas 2 publicacion reglas.json
    qhawak-lab indicadores ../firmas 2 indicadores.json
    qhawak-lab empaquetar reglas.json indicadores.json 2026-12-26 2027-03-26 2.paquete
-   qhawak-lab mensaje 2.paquete 2.mensaje
+   qhawak-lab mensaje 2.paquete 1.paquete 2.mensaje
    ```
 
-3. Quien firma repite el paso 2 desde el mismo commit y comprueba que obtiene los mismos bytes y que la versión es la siguiente a la última firmada. Una demasiado alta bloquearía las siguientes. Después firma:
+   El segundo argumento es **el último paquete firmado** o, si no hay ninguno, el incluido en la app. La herramienta se niega si la versión no es la siguiente.
+
+3. Quien firma repite el paso 2 desde el mismo commit y comprueba que obtiene los mismos bytes y que el paquete anterior es de verdad el último del registro: la herramienta compara con el que se le da. Después firma:
 
    ```sh
    openssl pkeyutl -sign -rawin -inkey reglas.pem -in 2.mensaje -out 2.firma
-   qhawak-lab sellar 2.paquete reglas.pub 2.firma 2.firmado
+   qhawak-lab sellar 2.paquete 1.paquete reglas.pub 2.firma 2.firmado
    ```
 
-`sellar` se niega si la firma no corresponde. Se propone un vencimiento de 90 días y publicar cada 60.
+`sellar` se niega si la firma no corresponde y repite la comprobación de la versión. Se propone un vencimiento de 90 días y publicar cada 60.
+
+## Saltarse una versión
+
+Solo si hay un motivo, como salir de una versión demasiado alta. Lo aprueban dos personas, cada una con su propia clave Ed25519:
+
+```sh
+qhawak-lab excepcion 901.paquete 900.firmado 901.excepcion
+openssl pkeyutl -sign -rawin -inkey persona.pem -in 901.excepcion -out persona.firma
+qhawak-lab mensaje 901.paquete 900.firmado 901.mensaje ana.pub ana.firma luz.pub luz.firma
+```
+
+`sellar` pide las mismas dos al final. Cada aprobación vale solo para esos dos paquetes. Nunca permiten repetir una versión ni bajarla. Sus claves públicas van en `APROBADORES_DE_SALTOS`, en `crates/firmas/src/salto.rs`. **Hoy está vacía, así que no hay excepciones** hasta que Seguridad nombre a esas personas.
+
+## Si se firmó una versión demasiado alta
+
+Los teléfonos que la instalaron rechazan las siguientes. Se sale con una actualización de la app, de una de estas dos formas:
+
+| Forma | Qué lleva la app nueva | Cómo sigue la numeración |
+| --- | --- | --- |
+| Paquete incluido mayor | Un paquete incluido con una versión aún más alta | Desde ese número |
+| Rotación | Una clave nueva, y la anterior con `hasta_version` en la última versión buena | Vuelve al número correcto. Es la única salida si la versión era la máxima posible |
+
+Quien no actualice sigue con el paquete alto, que es válido, pero no recibe otros. Hay que retirarlo de donde se publique. Las dos formas se prueban en `se_sale_de_una_version_demasiado_alta`.
 
 ## Rotación
 
@@ -69,4 +94,4 @@ Si solo se pierde, sin sospecha de robo, basta con rotarla.
 
 ## Comprobado
 
-`probar-firma.sh` recorre en el CI, con OpenSSL y claves de usar y tirar, la firma, el rechazo, la rotación y la vuelta atrás. Nada se ha probado con un HSM ni con una clave real.
+`probar-firma.sh` recorre en el CI, con OpenSSL y claves de usar y tirar, la firma, el rechazo, los saltos de versión, la rotación y la vuelta atrás. Nada se ha probado con un HSM ni con una clave real.

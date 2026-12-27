@@ -410,3 +410,99 @@ fn sin_poder_leer_la_marca_se_sigue_y_se_avisa() {
         }
     }
 }
+
+fn aprobar(semilla: u8, anterior: &[u8], cuerpo: &[u8]) -> Aprobacion {
+    let clave = clave(semilla);
+    Aprobacion {
+        publica: clave.verifying_key().to_bytes(),
+        firma: clave.sign(&mensaje_de_salto(anterior, cuerpo)).to_bytes(),
+    }
+}
+
+#[test]
+fn quien_firma_no_puede_saltarse_versiones() {
+    let sin_nadie = |anterior: &[u8], nuevo: &[u8]| {
+        comprobar_salto(anterior, nuevo, &[], APROBADORES_DE_SALTOS)
+    };
+    let tres = cuerpo(3, "");
+    // Sirve el incluido en la app, sin firma, o el último firmado con cualquier clave.
+    for anterior in [tres.clone(), firmado(1, &tres), firmado(2, &tres)] {
+        assert_eq!(sin_nadie(&anterior, &cuerpo(4, "")), Ok(()));
+        for repetida in [1, 2, 3] {
+            let r = sin_nadie(&anterior, &cuerpo(repetida, "otro"));
+            assert_eq!(r, Err(ErrorSalto::NoEsPosterior));
+        }
+        for nueva in [5, 30, u64::MAX] {
+            let r = sin_nadie(&anterior, &cuerpo(nueva, ""));
+            assert_eq!(r, Err(ErrorSalto::SinAprobar { anterior: 3, nueva }));
+        }
+    }
+    let ultima = cuerpo(u64::MAX, "");
+    assert_eq!(sin_nadie(&ultima, &ultima), Err(ErrorSalto::NoEsPosterior));
+    let roto = Err(ErrorSalto::Paquete(ErrorPaquete::Estructura));
+    assert_eq!(sin_nadie(b"QHAWAKP1corto", &tres), roto);
+}
+
+#[test]
+fn un_salto_exige_dos_personas_y_vale_solo_para_ese_paquete() {
+    assert!(APROBADORES_DE_SALTOS.is_empty());
+    let (tres, nueve) = (firmado(1, &cuerpo(3, "")), cuerpo(9, ""));
+    let aprobadores = [7, 8].map(|s| clave(s).verifying_key().to_bytes());
+    let (ana, luz) = (aprobar(7, &tres, &nueve), aprobar(8, &tres, &nueve));
+    let ajena = aprobar(9, &tres, &nueve);
+    let probar = |cuerpo: &[u8], quienes: &[Aprobacion]| {
+        comprobar_salto(&tres, cuerpo, quienes, &aprobadores)
+    };
+    assert_eq!(probar(&nueve, &[ana, luz]), Ok(()));
+    for insuficiente in [vec![], vec![ana], vec![ana, ana], vec![ana, ajena]] {
+        assert!(probar(&nueve, &insuficiente).is_err());
+    }
+    // Con otro contenido u otra versión no valen, y nunca permiten volver atrás.
+    assert!(probar(&cuerpo(9, "otro"), &[ana, luz]).is_err());
+    assert!(probar(&cuerpo(10, ""), &[ana, luz]).is_err());
+    let dos = cuerpo(2, "");
+    let atras = [aprobar(7, &tres, &dos), aprobar(8, &tres, &dos)];
+    assert_eq!(probar(&dos, &atras), Err(ErrorSalto::NoEsPosterior));
+    // La firma de un paquete no sirve como aprobación.
+    let firma = clave(8).sign(&mensaje(&nueve)).to_bytes();
+    assert!(probar(&nueve, &[ana, Aprobacion { firma, ..luz }]).is_err());
+}
+
+/// Se firmó por error la 900 y los teléfonos ya la tienen: la 4 no entra.
+#[test]
+fn se_sale_de_una_version_demasiado_alta() {
+    let incluido = cuerpo(3, "");
+    let antes = verificador(&incluido, &[publica(1, None)]);
+    let mut bloqueado = Memoria::default();
+    instalar(&antes, &mut bloqueado, &firmado(1, &cuerpo(900, ""))).unwrap();
+    let cuatro = firmado(1, &cuerpo(4, ""));
+    let anterior = Err(ErrorInstalar::VersionAnterior);
+    assert_eq!(instalar(&antes, &mut bloqueado, &cuatro), anterior);
+
+    // Una actualización de la app con un paquete incluido aún mayor. La numeración sigue desde ahí.
+    let mut almacen = bloqueado.clone();
+    let mayor = cuerpo(901, "");
+    let app = verificador(&mayor, &[publica(1, None)]);
+    let estado = abrir(&app, &mut almacen, hoy());
+    assert_eq!(
+        (estado.version, estado.procedencia, estado.version_perdida),
+        (901, Procedencia::Incluido, None)
+    );
+    let siguiente = firmado(1, &cuerpo(902, ""));
+    assert_eq!(instalar(&app, &mut almacen, &siguiente), Ok(902));
+
+    // O una rotación que limita la clave a la última versión buena. La numeración vuelve a su sitio, incluso desde la
+    // última posible, de la que no se podría salir por arriba.
+    let mut al_limite = Memoria::default();
+    instalar(&antes, &mut al_limite, &firmado(1, &cuerpo(u64::MAX, ""))).unwrap();
+    for mut almacen in [bloqueado, al_limite] {
+        let app = verificador(&incluido, &[publica(2, None), publica(1, Some(3))]);
+        let estado = abrir(&app, &mut almacen, hoy());
+        assert_eq!((estado.version, estado.version_perdida), (3, None));
+        assert!(estado.guardado_descartado);
+        let cuatro = firmado(2, &cuerpo(4, ""));
+        assert_eq!(instalar(&app, &mut almacen, &cuatro), Ok(4));
+        let estado = abrir(&app, &mut almacen, hoy());
+        assert_eq!((estado.version, estado.guardado_descartado), (4, false));
+    }
+}

@@ -28,8 +28,9 @@ const USO: &str = "Uso:
   qhawak-lab indicadores <carpeta-firmas> <version> <indicadores.json>
   qhawak-lab verificar <reglas.json> <indicadores.json> <laboratorio|publicacion>
   qhawak-lab empaquetar <reglas.json> <indicadores.json> <emitido> <vence> <paquete>
-  qhawak-lab mensaje <paquete> <mensaje-por-firmar>
-  qhawak-lab sellar <paquete> <clave-publica.bin> <firma.bin> <paquete-firmado>
+  qhawak-lab mensaje <paquete> <paquete-anterior> <mensaje-por-firmar> [<clave-publica.bin> <aprobacion.bin>]...
+  qhawak-lab sellar <paquete> <paquete-anterior> <clave-publica.bin> <firma.bin> <paquete-firmado> [<clave-publica.bin> <aprobacion.bin>]...
+  qhawak-lab excepcion <paquete> <paquete-anterior> <mensaje-por-aprobar>
   qhawak-lab instalar <paquete-incluido> <claves|ninguna> <carpeta> <AAAA-MM-DD> <paquete-firmado>
   qhawak-lab abrir <paquete-incluido> <claves|ninguna> <carpeta> <AAAA-MM-DD>
   qhawak-lab catalogo <carpeta-yaml>
@@ -89,10 +90,19 @@ fn ejecutar(argumentos: &[String]) -> Resultado<()> {
         ["empaquetar", reglas, indicadores, emitido, vence, salida] => {
             paquetes::empaquetar(reglas, indicadores, emitido, vence, salida)
         }
-        ["mensaje", paquete, salida] => paquetes::mensaje(paquete, salida),
-        ["sellar", paquete, clave, firma, salida] => {
-            paquetes::sellar(paquete, clave, firma, salida)
+        ["mensaje", paquete, anterior, salida, aprobaciones @ ..] => {
+            paquetes::mensaje(paquete, anterior, salida, aprobaciones)
         }
+        [
+            "sellar",
+            paquete,
+            anterior,
+            clave,
+            firma,
+            salida,
+            aprobaciones @ ..,
+        ] => paquetes::sellar([paquete, anterior, clave, firma, salida], aprobaciones),
+        ["excepcion", paquete, anterior, salida] => paquetes::excepcion(paquete, anterior, salida),
         ["instalar", incluido, claves, carpeta, hoy, paquete] => {
             Telefono::nuevo(incluido, claves, carpeta, hoy)?.instalar(paquete)
         }

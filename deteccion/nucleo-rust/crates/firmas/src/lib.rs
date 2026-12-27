@@ -13,12 +13,14 @@ mod formato;
 mod indicadores;
 mod paquete;
 mod publicos;
+mod salto;
 
 pub use error::{ErrorIndicador, ErrorIndicadores};
 pub use firma::{CLAVES_DE_PRODUCCION, Clave, ClavesDeConfianza, Verificador, mensaje, sellar};
 pub use formato::{FORMATO, escribir_indicadores, leer_indicadores};
 pub use indicadores::{Familia, Indicadores, Tienda, Tipo};
 pub use paquete::{abrir_incluido, escribir_paquete, huella};
+pub use salto::{APROBADORES_DE_SALTOS, Aprobacion, ErrorSalto, comprobar_salto, mensaje_de_salto};
 
 /// Límites. Se aplican al importar y otra vez en el teléfono.
 pub mod limites {

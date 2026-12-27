@@ -10,7 +10,10 @@ use aplicacion::{
     PaqueteReglas, abrir_paquete, instalar_paquete,
 };
 use dominio::Fecha;
-use firmas::{Clave, ClavesDeConfianza, Verificador};
+use firmas::{
+    APROBADORES_DE_SALTOS, Aprobacion, Clave, ClavesDeConfianza, Verificador, comprobar_salto,
+    mensaje_de_salto,
+};
 use motor::Contenido;
 use reglas::Canal;
 
@@ -90,19 +93,60 @@ pub(crate) fn empaquetar(
     Ok(())
 }
 
-/// Escribe los bytes que hay que firmar fuera de aquí.
-pub(crate) fn mensaje(cuerpo: &str, salida: &str) -> Resultado<()> {
+/// Lee el paquete por firmar y comprueba que sigue al anterior. `aprobaciones` son parejas de clave pública y firma.
+fn por_firmar(cuerpo: &str, anterior: &str, aprobaciones: &[&str]) -> Resultado<Vec<u8>> {
     let cuerpo = leer(Path::new(cuerpo), firmas::limites::PAQUETE_COMPLETO_BYTES)?;
+    let anterior = leer(Path::new(anterior), firmas::limites::PAQUETE_FIRMADO_BYTES)?;
+    let (parejas, sueltas) = aprobaciones.as_chunks::<2>();
+    if !sueltas.is_empty() {
+        return Err("cada aprobación lleva una clave pública y una firma".into());
+    }
+    let aprobaciones = parejas
+        .iter()
+        .map(|[clave, firma]| {
+            Ok(Aprobacion {
+                publica: clave_publica(clave)?,
+                firma: leer_firma(firma)?,
+            })
+        })
+        .collect::<Resultado<Vec<_>>>()?;
+    comprobar_salto(&anterior, &cuerpo, &aprobaciones, APROBADORES_DE_SALTOS)?;
+    Ok(cuerpo)
+}
+
+fn leer_firma(ruta: &str) -> Resultado<[u8; 64]> {
+    Ok(leer(Path::new(ruta), 64)?
+        .try_into()
+        .map_err(|_| "la firma debe tener 64 bytes")?)
+}
+
+/// Escribe lo que cada persona firma para aprobar un salto de versión.
+pub(crate) fn excepcion(cuerpo: &str, anterior: &str, salida: &str) -> Resultado<()> {
+    let cuerpo = leer(Path::new(cuerpo), firmas::limites::PAQUETE_COMPLETO_BYTES)?;
+    let anterior = leer(Path::new(anterior), firmas::limites::PAQUETE_FIRMADO_BYTES)?;
+    fs::write(salida, mensaje_de_salto(&anterior, &cuerpo))?;
+    Ok(())
+}
+
+/// Escribe los bytes que hay que firmar fuera de aquí.
+pub(crate) fn mensaje(
+    cuerpo: &str,
+    anterior: &str,
+    salida: &str,
+    aprobaciones: &[&str],
+) -> Resultado<()> {
+    let cuerpo = por_firmar(cuerpo, anterior, aprobaciones)?;
     fs::write(salida, firmas::mensaje(&cuerpo))?;
     Ok(())
 }
 
-/// Une el paquete con su firma, después de comprobarla.
-pub(crate) fn sellar(cuerpo: &str, clave: &str, firma: &str, salida: &str) -> Resultado<()> {
-    let cuerpo = leer(Path::new(cuerpo), firmas::limites::PAQUETE_COMPLETO_BYTES)?;
-    let firma = leer(Path::new(firma), 64)?
-        .try_into()
-        .map_err(|_| "la firma debe tener 64 bytes")?;
+/// Une el paquete con su firma, después de comprobar la firma y otra vez la versión.
+pub(crate) fn sellar(
+    [cuerpo, anterior, clave, firma, salida]: [&str; 5],
+    aprobaciones: &[&str],
+) -> Resultado<()> {
+    let cuerpo = por_firmar(cuerpo, anterior, aprobaciones)?;
+    let firma = leer_firma(firma)?;
     fs::write(
         salida,
         firmas::sellar(&cuerpo, clave_publica(clave)?, firma)?,
