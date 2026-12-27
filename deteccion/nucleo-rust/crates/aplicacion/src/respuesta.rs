@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use dominio::{Camino, Caso, Evento, Evidencia, Fecha, Guia, Paquete, Paso, Ruta, Valor};
+use dominio::{
+    Camino, Caso, Cierre, Clasificacion, Evento, Evidencia, Fecha, Paquete, Paso, Ruta, Valor,
+};
 
 use crate::casos::{InformeApp, InformeRevision};
 use crate::puertos::ErrorAlmacen;
@@ -76,15 +78,19 @@ impl From<ErrorAlmacen> for ErrorCaso {
 /// Lo que pide una app en el conjunto del informe y de los casos abiertos. `None` si ningún hallazgo la señala.
 ///
 /// Si otra app pide ayuda primero, un troyano también: quitar una puede avisar a quien instaló la otra. De las otras
-/// solo cuentan los hallazgos. En Android 10 o anterior casi todas tienen alguna regla sin comprobar, y contarlas
-/// cambiaría el primer paso de todos los troyanos.
+/// solo cuentan los hallazgos: un dato ilegible en cualquiera de ellas no debe cambiar el primer paso de un troyano. De la
+/// propia cuentan también las reglas sin comprobar, porque un dato que falta no puede ahorrar la llamada al banco.
 pub fn clasificar(informe: &InformeRevision, casos: &Casos, paquete: &Paquete) -> Option<Camino> {
     let app = senalada(informe, paquete)?;
-    let troyano = app
-        .resultado
-        .hallazgos
-        .iter()
-        .any(|h| h.guia == Guia::CortarConexionYLlamarAlBanco);
+    // El control remoto cuenta: puede leer los códigos del banco.
+    let hallazgos = app.resultado.hallazgos.iter().map(|h| h.clasificacion);
+    let pendientes = app.resultado.sin_comprobar.iter().map(|r| r.clasificacion);
+    let troyano = hallazgos.chain(pendientes).any(|c| {
+        matches!(
+            c,
+            Clasificacion::TroyanoBancario | Clasificacion::VigilanciaOControlRemoto
+        )
+    });
     let propio = Camino::nuevo(Ruta::de_guia(app.resultado.guia()?), troyano);
     Some(junto_a_otras(propio, informe, casos, paquete))
 }
@@ -110,7 +116,8 @@ fn junto_a_otras(
         .any(|h| Ruta::de_guia(h.guia) == Ruta::PedirAyuda);
     let en_casos = casos
         .values()
-        .filter(|c| c.paquete != *paquete && c.paso() != Paso::Cerrado)
+        // Una conservada, o en manos de Seguridad, puede seguir instalada.
+        .filter(|c| c.paquete != *paquete && c.progreso().cierre != Some(Cierre::Retirada))
         .any(|c| c.progreso().camino.ruta() == Ruta::PedirAyuda);
     if propio.ruta() == Ruta::Troyano && (en_informe || en_casos) {
         propio.unir(Ruta::PedirAyuda.into())
@@ -176,10 +183,17 @@ pub fn abrir_caso(
     let app = senalada(informe, paquete).ok_or(ErrorCaso::SinHallazgos)?;
     let mut camino = clasificar(informe, &casos, paquete).ok_or(ErrorCaso::SinHallazgos)?;
     let hoy = informe.fecha;
-    let anterior = casos.get(paquete).map(|c| (c.paso(), c.progreso().camino));
-    if anterior.is_none_or(|(paso, _)| paso == Paso::Cerrado) {
-        if let Some((_, previo)) = anterior {
+    let anterior = casos
+        .get(paquete)
+        .map(|c| (c.paso(), c.progreso().camino, c.evidencia().reglas.clone()));
+    if anterior
+        .as_ref()
+        .is_none_or(|(paso, ..)| *paso == Paso::Cerrado)
+    {
+        let mut evidencia = evidencia(app, hoy);
+        if let Some((_, previo, reglas)) = anterior {
             camino = camino.unir(previo);
+            evidencia.sumar_reglas(reglas);
         }
         casos.remove(paquete);
         if casos.len() >= MAXIMO_CASOS {
@@ -192,7 +206,7 @@ pub fn abrir_caso(
                 .ok_or(ErrorCaso::Lleno)?;
             casos.remove(&antiguo);
         }
-        let nuevo = Caso::abrir(paquete.clone(), camino, evidencia(app, hoy), hoy);
+        let nuevo = Caso::abrir(paquete.clone(), camino, evidencia, hoy);
         casos.insert(paquete.clone(), nuevo);
     }
     poner_al_dia(&mut casos, informe);

@@ -8,7 +8,7 @@ Referencias del 2026-12-26: [PR 1](https://github.com/CyberStill-GmbH/qapaq-qhaw
 
 1. Fusionar el PR 1, después el PR 3 y después `claude/motor-deteccion`. El único conflicto es `app/build.gradle.kts`: **vale la eliminación del PR 1**.
 2. Crear una rama de integración aparte. `AGENTS.md` prohíbe hoy tocar `deteccion/` y abrir P11, así que antes hay que cambiar esa regla con aprobación.
-3. Hacer los cinco pasos de abajo, uno por confirmación. Cada uno deja la app compilando y se puede revertir solo.
+3. Hacer los cinco pasos de abajo. Los pasos 3 y 4 van juntos. Cada confirmación deja la app compilando y se revierte sola.
 
 ## Paso 1 · Enlazar los crates
 
@@ -32,7 +32,9 @@ Los crates **no se mueven**. Se quedan en `deteccion/nucleo-rust` con su propio 
 
 *Comprobado en una copia:* con el nombre corto, Cargo se niega por paquetes repetidos. Con `deteccion-*`, `cargo check -p puente-ffi` termina bien en el equipo de desarrollo. `motor` pasa `cargo check` para las cuatro arquitecturas de la app, también solo en ese equipo: el CI de este motor cubre arm64. Falta generar y ejecutar la biblioteca.
 
-## Paso 2 · Cambiar el recolector
+## Paso 2 · Añadir el recolector
+
+El nuevo entra **al lado** del actual, que se queda hasta el paso 5: `MotorDeteccionActual` solo entiende lo que ese recolector produce.
 
 | Archivo | Cambio |
 | --- | --- |
@@ -42,40 +44,48 @@ Los crates **no se mueven**. Se quedan en `deteccion/nucleo-rust` con su propio 
 | `gradle/verification-metadata.xml` | Añadir las sumas del complemento `kotlin-jvm` |
 | `android/adaptadores/sistema-android/build.gradle.kts` | Depender de `:deteccion:android` |
 | `android/app/src/main/AndroidManifest.xml` | Añadir `ACCESS_NETWORK_STATE`. `QUERY_ALL_PACKAGES` ya está. Ninguno da acceso a Internet |
-| `…/adaptadores/sistema/RecolectorObservacion.kt` | Se sustituye por un adaptador pequeño que llama a `recolectorAndroid(contexto)` en `Dispatchers.IO`, pasa la cancelación de la corrutina y entrega cada observación en JSON |
-| `…/adaptadores/sistema/AjustesSistema.kt` | Se queda |
-| `InicioFactory.kt`, `MainActivity.kt`, `RevisionInstrumentadaTest.kt` | Dejan de usar `ObservacionPuente` |
+| `…/adaptadores/sistema/RecolectorDeteccion.kt`, nuevo | Llama a `recolectorAndroid(contexto)` en `Dispatchers.IO`, pasa la cancelación de la corrutina y entrega cada observación en JSON |
+| `…/adaptadores/sistema/RecolectorObservacion.kt` y `AjustesSistema.kt` | Sin cambios |
 
-**Por qué sustituirlo.** El actual lee la accesibilidad solo de `AccessibilityManager`, así que en Android 8 a 13 no ve los servicios que no declaran su tipo de respuesta. Además convierte los fallos de lectura en listas vacías y toma solo el primer firmante.
+Al acabar, la app compila y se comporta igual. El recolector nuevo solo lo usan sus pruebas.
+
+**Por qué sustituir el actual.** Hoy lee la accesibilidad solo de `AccessibilityManager`, así que en Android 8 a 13 no ve los servicios que no declaran su tipo de respuesta. Además convierte los fallos de lectura en listas vacías y toma solo el primer firmante.
 
 Al usarlo:
 
 - Pasar `Resumen.inventario` como inventario. Con `solo`, siempre es `null`.
 - Mostrar `pendientes` como no revisadas, y avisar si `sinDescribir` no es cero. `sinFicha` casi siempre cuenta alguna biblioteca: no es una alarma, pero tampoco se revisaron.
 - Anotar en disco cuándo empieza y termina una revisión. Si el proceso murió a mitad, repetirla con `etiquetas = false`.
+- Si lanza `InventarioIlegible`, ya entregó el estado del teléfono, pero ninguna app: decir que no se pudieron revisar. Nunca mostrarlo como una revisión sin hallazgos.
 - Permitir cancelar siempre. El límite de tiempo no cubre la lista de apps.
 - No activar `android:hasFragileUserData`: conservaría la línea base al desinstalar.
 
-## Paso 3 · Adaptar el puerto
+## Paso 3 · Adaptar el puerto y conectar
 
 `MotorDeteccion` no sirve tal cual:
 
 | Hoy | Problema | Cambio |
 | --- | --- | --- |
-| Recibe `ObservacionDispositivo` | Le faltan señales de tres estados, iniciador, todos los certificados e inventario | Recibir una solicitud con las observaciones JSON, el inventario y la fecha |
-| `&self`, sin almacén | El motor guarda la línea base | `&mut self`, o que el adaptador tenga el almacén |
-| Devuelve `Vec<Hallazgo>` | Se pierden lo no comprobado, lo excluido, la guía y las detecciones sin activar | Devolver un resultado que conserve el informe completo |
+| Recibe `ObservacionDispositivo` | Le faltan señales de tres estados, iniciador, todos los certificados e inventario | `type Observacion`: cada motor declara la suya. La del nuevo lleva las observaciones JSON, el inventario y la fecha |
+| `&self`, sin almacén | El motor guarda la línea base | `&mut self` |
+| Devuelve `Vec<Hallazgo>` | Se pierden lo no comprobado, lo excluido, la guía y las detecciones sin activar | `type Resultado`: el nuevo conserva el informe completo |
 | `validar()` rechaza toda la revisión por un nombre raro | Una sola app podría impedir la revisión | Rechazar solo esa app y mostrarla como no comprobada |
 | Hasta 4000 apps | Aquí el máximo es 2000 | Decidir uno. Por encima, error y no un resultado parcial |
 
+Con los dos tipos asociados, `MotorDeteccionActual` implementa el mismo puerto sin cambiar sus reglas.
+
 | Archivo | Cambio |
 | --- | --- |
-| `nucleo/crates/aplicacion/src/motor.rs` | El puerto nuevo. `MotorDeteccionActual` se queda hasta el paso 5 |
-| `nucleo/crates/aplicacion/src/lib.rs` | `ejecutar_revision_con` ya permite elegir motor. `ejecutar_revision` deja de fijar el actual |
+| `nucleo/crates/aplicacion/src/motor.rs` | El puerto con sus dos tipos. `MotorDeteccionActual` los fija en los de hoy |
+| `nucleo/crates/aplicacion/src/lib.rs` | `ejecutar_revision` no cambia. Una función nueva, `ejecutar_deteccion`, usa el motor nuevo y une sus hallazgos con los del actual antes de guardar |
 | `nucleo/crates/puente-ffi/src/lib.rs` | El adaptador `MotorQhawak`: abre las reglas con `motor::abrir`, lee cada observación con `contrato::leer_observacion_app`, llama a `revisar` y traduce. Contiene los pánicos con `catch_unwind` y no permite dos revisiones a la vez |
-| `nucleo/crates/puente-ffi/src/conversion.rs` | La traducción de la tabla siguiente |
-| `nucleo/crates/puente-ffi/src/lib.rs`, funciones nuevas | `aceptar_cambios`, `borrar_datos` y los casos de respuesta: `actualizar_casos` después de **cada** revisión, `abrir_caso`, `avanzar_caso`, `retomar_caso` y `borrar_caso`. Siempre de uno en uno: dos a la vez se pisan |
-| `android/core/puente-nucleo/…/PuenteNucleo.kt` y `ModelosPuente.kt` | Los tipos nuevos, y `AlmacenLineaBase` sobre `almacenLineaBaseAndroid(contexto)`. Un `null` es `NoCreada`; una `IOException`, error de lectura o escritura |
+| `nucleo/crates/puente-ffi/src/lib.rs`, funciones nuevas | `ejecutar_deteccion_ffi` junto a `ejecutar_revision_ffi`; `aceptar_cambios`, `borrar_datos` y los casos de respuesta: `actualizar_casos` después de **cada** revisión, `abrir_caso`, `avanzar_caso`, `retomar_caso` y `borrar_caso`. Siempre de uno en uno: dos a la vez se pisan |
+| `nucleo/crates/puente-ffi/src/conversion.rs` | La traducción del paso 4, que va en la misma confirmación |
+| `android/core/puente-nucleo/…/PuenteNucleo.kt` y `ModelosPuente.kt` | Los tipos nuevos y las interfaces de los almacenes. Sin depender de `:deteccion:android` |
+| `android/adaptadores/sistema-android/…/AlmacenesDeteccion.kt`, nuevo | Implementa esas interfaces, con `almacenLineaBaseAndroid(contexto)` para la línea base. Un `null` es `NoCreada`; una `IOException`, error de lectura o escritura |
+| `android/funcionalidades/inicio/…/InicioViewModel.kt` y `InicioViewModelTest.kt` | Hoy usan `ObservacionPuente` en sus parámetros. Pasan a recibir una sola función `revisar`, para no conocer ningún recolector |
+| `android/app/…/InicioFactory.kt` y `MainActivity.kt` | Aquí se conecta todo: crean los dos recolectores y eligen `ejecutar_deteccion_ffi`. **Es el interruptor para volver atrás** |
+| `android/adaptadores/almacenamiento/…/PreferenciasLocales.kt` y `RevisionTipada.kt` | La app no ofrece todavía «Borrar datos». Cuando lo haga, debe llamar a `borrar_datos` y también a `RepositorioRevisionLocal.borrar()`. Si falta el segundo, queda guardado el nombre de la app señalada |
 
 **No existen todavía en Android** los almacenes del paquete, de su marca y de los casos. `AlmacenEnArchivo` sirve de base, con un archivo para cada uno. El del paquete puede esperar mientras no haya clave de producción: basta uno que siempre responda que no hay ninguno.
 
@@ -93,7 +103,7 @@ Al usarlo:
 | `paquete`, `nombre_app` | Paquete, y etiqueta saneada |
 | `abre_alerta_espia` | Verdadero **solo** si la clasificación es `software_espia` |
 
-Se pierde la diferencia entre crítica y alta. Es mejor añadir `Critica` al tipo de la app y cambiar `InicioEstado.kt`, que hoy solo cuenta `alta` como urgente.
+Se pierde la diferencia entre crítica y alta. Es mejor añadir `Critica`, pero **en todos estos sitios a la vez**: `Gravedad` en `nucleo/crates/dominio`, el recuento de `resumen.rs`, `conversion.rs` e `InicioEstado.kt`. El recuento y la pantalla solo miran `alta`: si falta uno, un espía confirmado no contaría como urgente.
 
 **Sin sitio en la interfaz actual:** `aviso`, `guia_pasos`, `causas`, `sin_comprobar`, `reglas_excluidas`, `detecciones_sin_activar`, `cambios`, `paquete`, `linea_base` y los casos de respuesta. Ninguna pantalla muestra todavía un hallazgo suelto y P11 no existe. **Hasta tener al menos los pasos de la guía, lo no comprobado y P11, no conviene publicar.**
 
@@ -105,18 +115,17 @@ Solo cuando los pasos anteriores estén en uso y sus pruebas pasen.
 
 | Código | Se retira |
 | --- | --- |
-| `RecolectorObservacion.kt` | Al acabar el paso 2 |
-| `ObservacionPuente`, `AppPuente`, `ServicioPuente`, `AdminPuente`, `LecturaPuente` en `ModelosPuente.kt`, y sus equivalentes `*Ffi` | Al acabar el paso 3 |
-| `MotorDeteccionActual` | Cuando cada regla de la tabla de equivalencia tenga sustituta |
-| `depuracion`, `accesibilidad`, `administradores`, `control_remoto` y `origen` en `nucleo/crates/dominio/src/lib.rs`, y `catalogo.rs` | Una a una, con su prueba |
+| `depuracion`, `accesibilidad`, `administradores`, `control_remoto` y `origen` en `nucleo/crates/dominio/src/lib.rs`, y `catalogo.rs` | Una a una, con su prueba, cuando tengan sustituta en la tabla de abajo |
+| `MotorDeteccionActual`, `ejecutar_revision` y `ejecutar_revision_ffi` | Cuando no quede ninguna |
+| `RecolectorObservacion.kt`; `ObservacionPuente`, `AppPuente`, `ServicioPuente`, `AdminPuente` y `LecturaPuente` en `ModelosPuente.kt`; sus equivalentes `*Ffi` | Después de lo anterior, nunca antes |
 
-Mientras falten reglas de configuración, **los dos motores funcionan a la vez** y la app une sus resultados. Quitar el actual antes dejaría de avisar de la depuración USB, el bloqueo y los accesos sueltos.
+Hasta entonces **los dos motores funcionan a la vez**. Quitar el actual antes dejaría de avisar de la depuración, por USB o inalámbrica, y de los accesos sueltos.
 
 ### Equivalencia
 
 | Regla de la app | En este motor | Falta |
 | --- | --- | --- |
-| Depuración, opciones de desarrollador y bloqueo | Señales `dispositivo.*`, sin regla | Aprobar reglas de configuración |
+| Depuración USB e inalámbrica | Señales `dispositivo.*`, sin regla. También lee el bloqueo de pantalla y las opciones de desarrollador, que la app no mira | Aprobar reglas de configuración |
 | Servicio de accesibilidad | ESP-02, TRO-01, TRO-02, ACC-01 y ACC-02 usan `accesibilidad.activo`, siempre con otro acceso | Decidir si se sigue avisando del servicio solo |
 | Administrador | ESP-02 y ACC-02, con otros accesos | Lo mismo |
 | Control remoto | ESP-04 reconoce familias de supervisión, que son otra fuente | Llevar su catálogo aquí o conservarlo |
@@ -135,8 +144,8 @@ Mientras falten reglas de configuración, **los dos motores funcionan a la vez**
 
 ## Revertir
 
-- Cada paso es una confirmación. `git revert` del último devuelve el estado anterior sin tocar los demás.
-- Hasta el paso 5, volver al motor actual es cambiar una línea: el motor que recibe `ejecutar_revision_con`.
+- `git revert` del último devuelve el estado anterior sin tocar los demás.
+- Hasta el paso 5, volver al motor actual es cambiar `InicioFactory.kt` para que llame otra vez a `ejecutar_revision_ffi`. Ni su recolector ni sus reglas se tocaron.
 - Al volver atrás quedan archivos en `noBackupFilesDir`. Los hallazgos guardados con el formato nuevo no los entiende la versión antigua: debe tratarlos como «sin revisión» y no fallar.
 - Android no permite instalar una versión menor. Revertir en producción es publicar otra mayor con el código anterior.
 

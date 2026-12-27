@@ -17,7 +17,7 @@ Cada app señalada tiene un caso, una máquina de estados en `dominio`. No conoc
 | Pedir ayuda | Espionaje, vigilancia y todo caso ambiguo | Pedir ayuda desde otro teléfono |
 
 - **Ningún camino empieza por desinstalar.** Antes hay ayuda o banco, evidencia entregada y accesos quitados.
-- **Un posible troyano que también puede ser espionaje pide las dos cosas:** ayuda primero, y después cortar la conexión y llamar al banco. Ocurre si cumple reglas de ambos tipos, o si otra app señalada u otro caso abierto pide ayuda.
+- **Un posible troyano que también puede ser espionaje pide las dos cosas:** ayuda primero, y después cortar la conexión y llamar al banco. Mientras llega la ayuda ya puede hacer las dos últimas. Ocurre con un posible control remoto, si cumple reglas de ambos tipos aunque una quede sin comprobar, o si otra app señalada u un caso cuya app puede seguir instalada pide ayuda.
 - **Un caso solo puede hacerse más prudente.** Si empeora, se piden los pasos que falten y no se repite lo hecho, salvo mirar otra vez los accesos. La app debe llamar a `actualizar_casos` después de cada revisión.
 - **Un caso cerrado se recuerda.** Si la app vuelve a señalarse, el nuevo pide al menos lo mismo.
 - **Siempre se puede pedir ayuda**, en cualquier paso. Tras recibirla, Seguridad puede encargarse del resto y el caso se cierra como `derivada`, que no dice que la app se quitara.
@@ -30,14 +30,14 @@ Cada app señalada tiene un caso, una máquina de estados en `dominio`. No conoc
 
 ## Evidencia
 
-Se toma al abrir el caso, antes de tocar nada: paquete, versión, certificados, instalador, origen, fecha y reglas. Si una revisión posterior encuentra otra regla o lee un dato que faltaba, se añade sin reemplazar nada. Ni nombre visible, ni contenido, ni uso, ni otras apps. **No se copia el APK.**
+Se toma al abrir el caso, antes de tocar nada: paquete, versión, certificados, instalador, origen, fecha y reglas. Si una revisión posterior encuentra otra regla o lee un dato que faltaba, se añade sin reemplazar nada y hay que volver a entregarla. Ni nombre visible, ni contenido, ni uso, ni otras apps. **No se copia el APK.**
 
 ## Límites
 
 - Una app del sistema no se puede desinstalar. La persona pide ayuda, o la máquina la pide al tercer intento, y Seguridad cierra el caso.
 - Quien tenga el teléfono desbloqueado podría ver el caso. La interfaz debe ofrecer borrarlo y no mostrar avisos visibles.
 - **Una app espía con accesibilidad o captura de pantalla también vería el caso.** La interfaz debe usar `FLAG_SECURE` y textos neutros, aunque eso no detiene a la accesibilidad. Por eso se insiste en hablar desde otro teléfono.
-- De las otras apps solo cuentan los hallazgos, no las reglas sin comprobar. En Android 10 o anterior casi todas tienen alguna, y contarlas cambiaría el primer paso de todos los troyanos.
+- De las otras apps solo cuentan los hallazgos, no las reglas sin comprobar. Un dato ilegible en cualquiera de ellas cambiaría el primer paso de un troyano. No se ha medido con qué frecuencia ocurre en teléfonos reales.
 - Los casos cerrados no caducan solos: se olvidan al llegar a 50 o al borrarlos. *Pendiente de que Seguridad fije un plazo.*
 - La máquina no sabe si la persona de verdad llamó al banco o recibió ayuda.
 - Seguridad debe confirmar que una persona vigilada está a salvo antes de seguir. Eso no lo puede comprobar una app.

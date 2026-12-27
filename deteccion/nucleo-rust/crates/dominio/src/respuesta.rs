@@ -117,6 +117,17 @@ pub struct Evidencia {
     pub reglas: BTreeSet<ReferenciaRegla>,
 }
 
+impl Evidencia {
+    /// Añade reglas. De cada una se conserva la versión que ya estaba.
+    pub fn sumar_reglas(&mut self, otras: impl IntoIterator<Item = ReferenciaRegla>) {
+        for regla in otras {
+            if !self.reglas.iter().any(|r| r.id == regla.id) {
+                self.reglas.insert(regla);
+            }
+        }
+    }
+}
+
 /// Algo que ocurrió. Lo que dice la persona y lo que se observa son eventos distintos.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Evento {
@@ -359,14 +370,11 @@ impl Caso {
         &self.evidencia
     }
 
-    /// Añade lo que otra revisión supo después: reglas nuevas y datos que faltaban. No reemplaza nada.
+    /// Añade lo que otra revisión supo después: reglas nuevas y datos que faltaban. No reemplaza nada. Si Seguridad ya
+    /// tenía la evidencia, hay que volver a entregarla.
     pub fn completar_evidencia(&mut self, otra: Evidencia, hoy: Fecha) {
         let mut nueva = self.evidencia.clone();
-        for regla in otra.reglas {
-            if !nueva.reglas.iter().any(|r| r.id == regla.id) {
-                nueva.reglas.insert(regla);
-            }
-        }
+        nueva.sumar_reglas(otra.reglas);
         nueva.version_codigo = nueva.version_codigo.or(otra.version_codigo);
         nueva.certificados = nueva.certificados.or(otra.certificados);
         nueva.instalador = nueva.instalador.or(otra.instalador);
@@ -376,6 +384,10 @@ impl Caso {
         if nueva != self.evidencia {
             self.evidencia = nueva;
             self.actualizado = hoy;
+            if self.progreso.cierre.is_none() {
+                self.progreso.hechos.remove(&Paso::GuardarEvidencia);
+                self.progreso.repetir_retirada();
+            }
         }
     }
 
@@ -395,9 +407,13 @@ impl Caso {
         if nuevo.cierre.is_some() || nuevo.camino == self.progreso.camino {
             return;
         }
-        // Quien ya tiene ayuda no la pierde porque ahora parezca un troyano.
-        if nuevo.hecho(Paso::PedirAyuda) {
+        // Quien no la reconoce ya necesitaba ayuda, y no la pierde porque ahora parezca un troyano.
+        if nuevo.hecho(Paso::Reconocer) || nuevo.hecho(Paso::PedirAyuda) {
             nuevo.camino = nuevo.camino.unir(Ruta::PedirAyuda.into());
+        }
+        // La ayuda que se acordó para una duda no vale para un posible espionaje.
+        if camino.ruta == Ruta::PedirAyuda && self.progreso.camino.ruta != Ruta::PedirAyuda {
+            nuevo.hechos.remove(&Paso::PedirAyuda);
         }
         nuevo.repetir_retirada();
         self.cambiar(nuevo, hoy);
@@ -426,6 +442,13 @@ fn transitar(p: &mut Progreso, paso: Paso, evento: Evento) -> Result<(), EventoF
         (Paso::PedirAyuda, Evento::AyudaRecibida) => {
             p.intentos = 0;
             p.hechos.insert(paso);
+        }
+        // Mientras llega la ayuda no hay que dejar al troyano conectado ni al banco sin avisar.
+        (Paso::PedirAyuda, Evento::ConexionCortada) if p.camino.troyano => {
+            p.hechos.insert(Paso::CortarConexion);
+        }
+        (Paso::PedirAyuda, Evento::BancoAvisado) if p.camino.troyano => {
+            p.hechos.insert(Paso::LlamarAlBanco);
         }
         (Paso::Reconocer, Evento::NoLaReconoce)
         | (Paso::CortarConexion, Evento::ConexionCortada)

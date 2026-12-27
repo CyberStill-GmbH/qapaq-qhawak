@@ -392,6 +392,39 @@ fn la_evidencia_se_completa_sin_reemplazar_nada() {
     assert_eq!(e.reglas, [regla("TRO-01", 1), regla("ESP-01", 1)].into());
 }
 
+#[test]
+fn mientras_llega_la_ayuda_se_puede_cortar_la_conexion_y_avisar_al_banco() {
+    let mut caso = caso(Ruta::Troyano);
+    use Paso::*;
+    assert_eq!(
+        recorrer(
+            &mut caso,
+            &[
+                Evento::NecesitaAyuda,
+                Evento::ConexionCortada,
+                Evento::BancoAvisado,
+                Evento::AyudaRecibida,
+            ]
+        ),
+        [
+            CortarConexion,
+            PedirAyuda,
+            PedirAyuda,
+            PedirAyuda,
+            UsarOtroTelefono
+        ]
+    );
+}
+
+#[test]
+fn parecer_un_troyano_no_quita_la_ayuda_pendiente() {
+    let mut dudosa = caso(Ruta::Reconocer);
+    recorrer(&mut dudosa, &[Evento::NoLaReconoce]);
+    dudosa.agravar(Ruta::Troyano.into(), hoy());
+    assert_eq!(paso(&dudosa), Paso::PedirAyuda);
+    assert!(dudosa.progreso().camino.troyano());
+}
+
 fn camino() -> impl Strategy<Value = Camino> {
     (prop::sample::select(Ruta::TODOS), any::<bool>()).prop_map(|(r, t)| Camino::nuevo(r, t))
 }
@@ -423,6 +456,7 @@ fn evento() -> impl Strategy<Value = Evento> {
 /// Lo que cada paso exige haber hecho antes, contado fuera de la máquina.
 #[derive(Default)]
 struct Hecho {
+    no_la_reconoce: bool,
     ayuda: bool,
     conexion: bool,
     banco: bool,
@@ -432,6 +466,7 @@ struct Hecho {
 impl Hecho {
     fn anotar(&mut self, evento: Evento) {
         match evento {
+            Evento::NoLaReconoce => self.no_la_reconoce = true,
             Evento::AyudaRecibida => self.ayuda = true,
             Evento::NecesitaAyuda => self.ayuda = false,
             Evento::ConexionCortada => self.conexion = true,
@@ -443,7 +478,7 @@ impl Hecho {
 
     /// Ayuda si el caso la pide, y banco si puede ser un troyano. Los dos si es ambas cosas.
     fn basta(&self, camino: Camino) -> bool {
-        (camino.ruta() == Ruta::Troyano || self.ayuda)
+        (camino.ruta() == Ruta::Troyano && !self.no_la_reconoce || self.ayuda)
             && (!camino.troyano() || self.conexion && self.banco)
     }
 }

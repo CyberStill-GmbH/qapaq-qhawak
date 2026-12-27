@@ -50,7 +50,11 @@ fn hallazgo(guia: Guia) -> Hallazgo {
             id: IdRegla::nuevo("TRO-01").unwrap(),
             version: 2,
         },
-        clasificacion: Clasificacion::Revisar,
+        clasificacion: if guia == Guia::CortarConexionYLlamarAlBanco {
+            Clasificacion::TroyanoBancario
+        } else {
+            Clasificacion::Revisar
+        },
         gravedad: Gravedad::Alta,
         confianza: Confianza::Media,
         guia,
@@ -387,4 +391,71 @@ fn un_caso_que_empeora_guarda_tambien_la_regla_nueva() {
     }
     let otro = abrir_caso(&mut almacen, &informe(&[("a.app", dudosa)]), &app).unwrap();
     assert_eq!(otro.paso(), Paso::PedirAyuda);
+}
+
+#[test]
+fn lo_que_no_se_pudo_comprobar_no_ahorra_la_llamada_al_banco() {
+    // Instalada por ADB en Android 11 a 13: avisa ACC-02 y TRO-01 queda pendiente.
+    let app = paquete("a.adb");
+    let mut dudoso = informe(&[("a.adb", Some(Guia::Prudente))]);
+    let sin_dudas = clasificar(&dudoso, &Casos::new(), &app).unwrap();
+    assert!(!sin_dudas.troyano());
+    let modelo = hallazgo(Guia::CortarConexionYLlamarAlBanco);
+    dudoso.apps[0].resultado.sin_comprobar = vec![ReglaSinComprobar {
+        regla: modelo.regla,
+        clasificacion: modelo.clasificacion,
+        guia: modelo.guia,
+        gravedad: Gravedad::Critica,
+        presentes: vec![],
+        faltan: vec![],
+        experimental: false,
+        rebajado: false,
+    }];
+    let esperado = Camino::nuevo(Ruta::PedirAyuda, true);
+    assert_eq!(clasificar(&dudoso, &Casos::new(), &app), Some(esperado));
+    // TRO-02 lee los códigos aunque no se clasifique como troyano.
+    let mut remota = informe(&[("a.adb", Some(Guia::Prudente))]);
+    remota.apps[0].resultado.hallazgos[0].clasificacion = Clasificacion::VigilanciaOControlRemoto;
+    assert_eq!(clasificar(&remota, &Casos::new(), &app), Some(esperado));
+}
+
+#[test]
+fn un_espia_que_sigue_instalado_cuenta_aunque_su_caso_este_cerrado() {
+    for cierre in [Evento::Conservar, Evento::SeguridadSeEncarga] {
+        let mut almacen = Memoria::default();
+        let espia = paquete("b.espia");
+        abrir_caso(&mut almacen, &informe(&[("b.espia", ESPIA)]), &espia).unwrap();
+        for evento in [Evento::AyudaRecibida, cierre] {
+            avanzar_caso(&mut almacen, &espia, evento, hoy()).unwrap();
+        }
+        let troyano = paquete("a.troyano");
+        let caso = abrir_caso(&mut almacen, &informe(&[("a.troyano", TROYANO)]), &troyano).unwrap();
+        assert_eq!(caso.paso(), Paso::PedirAyuda);
+    }
+}
+
+#[test]
+fn lo_descubierto_despues_llega_a_seguridad() {
+    let mut almacen = Memoria::default();
+    let app = paquete("a.app");
+    let dudosa = informe(&[("a.app", Some(Guia::ConfirmarSiLaReconoces))]);
+    abrir_caso(&mut almacen, &dudosa, &app).unwrap();
+    for evento in [
+        Evento::NoLaReconoce,
+        Evento::AyudaRecibida,
+        Evento::OtroTelefonoListo,
+        Evento::EvidenciaEntregada,
+    ] {
+        avanzar_caso(&mut almacen, &app, evento, hoy()).unwrap();
+    }
+    let mut peor = informe(&[("a.app", ESPIA)]);
+    peor.apps[0].resultado.hallazgos[0].regla.id = IdRegla::nuevo("ESP-01").unwrap();
+    let caso = abrir_caso(&mut almacen, &peor, &app).unwrap();
+    assert_eq!(caso.paso(), Paso::PedirAyuda);
+    let caso = avanzar_caso(&mut almacen, &app, Evento::AyudaRecibida, hoy()).unwrap();
+    assert_eq!(caso.paso(), Paso::GuardarEvidencia);
+    // El siguiente caso recuerda por qué se abrió este.
+    avanzar_caso(&mut almacen, &app, Evento::Conservar, hoy()).unwrap();
+    let otro = abrir_caso(&mut almacen, &dudosa, &app).unwrap();
+    assert_eq!(otro.evidencia().reglas.len(), 2);
 }
