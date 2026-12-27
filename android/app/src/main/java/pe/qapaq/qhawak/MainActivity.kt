@@ -3,6 +3,7 @@ package pe.qapaq.qhawak
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -27,7 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavType
@@ -190,11 +193,15 @@ class MainActivity : ComponentActivity() {
                                     alcance.launch {
                                         try {
                                             preferencias.marcarBienvenidaVista()
-                                            nav.navigate(Rutas.INICIO) {
-                                                popUpTo(Rutas.BIENVENIDA) { inclusive = true }
-                                            }
-                                        } catch (_: Exception) {
+                                        } catch (cancelada: CancellationException) {
+                                            throw cancelada
+                                        } catch (error: Exception) {
+                                            Log.e("Qhawak", "No se pudo guardar la bienvenida", error)
                                             errorBienvenida = getString(R.string.error_guardar_bienvenida)
+                                            return@launch
+                                        }
+                                        withContext(Dispatchers.Main.immediate) {
+                                            nav.abrirInicioTrasBienvenida()
                                         }
                                     }
                                 }
@@ -218,11 +225,15 @@ class MainActivity : ComponentActivity() {
                                                     CamposEnvioOrganizacion.VERSION_AVISO,
                                                     System.currentTimeMillis(),
                                                 )
-                                                nav.navigate(Rutas.INICIO) {
-                                                    popUpTo(Rutas.BIENVENIDA) { inclusive = true }
-                                                }
-                                            } catch (_: Exception) {
+                                            } catch (cancelada: CancellationException) {
+                                                throw cancelada
+                                            } catch (error: Exception) {
+                                                Log.e("Qhawak", "No se pudo guardar el aviso gestionado", error)
                                                 errorGestionada = getString(R.string.error_guardar_bienvenida)
+                                                return@launch
+                                            }
+                                            withContext(Dispatchers.Main.immediate) {
+                                                nav.abrirInicioTrasBienvenida()
                                             }
                                         }
                                     },
@@ -556,6 +567,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+/** Sale de la bienvenida sin dejarla debajo de Inicio. El atrás desde Inicio cierra la app. */
+private fun NavController.abrirInicioTrasBienvenida() {
+    navigate(Rutas.INICIO) {
+        popUpTo(graph.id) { inclusive = true }
+        launchSingleTop = true
     }
 }
 

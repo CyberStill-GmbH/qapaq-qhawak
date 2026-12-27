@@ -50,7 +50,11 @@ class BienvenidaInstrumentadaTest {
         }
         compose.esperarHasta {
             compose.onAllNodesWithText("Revisar ahora").fetchSemanticsNodes().isNotEmpty() ||
-                compose.onAllNodesWithText("Aún no has revisado este teléfono").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithText("Aún no has revisado este teléfono").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithText("No se pudo guardar la bienvenida.").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (compose.onAllNodesWithText("No se pudo guardar la bienvenida.").fetchSemanticsNodes().isNotEmpty()) {
+            throw AssertionError("No se pudo guardar la bienvenida.\n${logcatReciente()}")
         }
     }
 }

@@ -30,6 +30,16 @@ import pe.qapaq.qhawak.core.puente.PuenteNucleo
 @RunWith(AndroidJUnit4::class)
 class RevisionInstrumentadaTest {
     @Test
+    fun guardaYLeeLaBienvenida() = runBlocking {
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+        val preferencias = PreferenciasLocales(contexto)
+        preferencias.marcarBienvenidaVista(false)
+        assertFalse(preferencias.bienvenidaVista())
+        preferencias.marcarBienvenidaVista(true)
+        assertTrue(preferencias.bienvenidaVista())
+    }
+
+    @Test
     fun unaRevisionCanceladaLiberaElHiloDeConsulta() = runBlocking {
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
         val trabajo = async(start = CoroutineStart.LAZY) {
