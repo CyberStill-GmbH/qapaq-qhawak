@@ -11,7 +11,8 @@ use std::fmt;
 
 use crate::catalogo::enumeracion;
 use crate::{
-    Fecha, Guia, HuellaSha256, Lectura, Origen, Paquete, Permisos, ReferenciaRegla, Valor,
+    Capacidad, Fecha, Guia, HuellaSha256, IdRegla, Lectura, Origen, Paquete, Permisos,
+    ReferenciaRegla, Valor,
 };
 
 enumeracion! {
@@ -130,25 +131,80 @@ impl Evidencia {
             }
         }
     }
+}
 
-    /// ¿Hay algo distinto en lo observado ahora? Cuentan la versión, el certificado, los accesos y las reglas. Lo que no se
-    /// pudo leer en una de las dos veces no cuenta, porque no saberlo no demuestra un cambio, salvo
-    /// un acceso que ahora consta y del que antes no se sabía.
+/// Lo último que se vio de la app, para saber si cambió después de cerrar el caso. La evidencia no sirve para eso: guarda
+/// cómo estaba al abrirlo, antes de quitarle nada.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Observado {
+    /// Versión, si se pudo leer alguna vez.
+    pub version_codigo: Option<u64>,
+    /// Certificados, si se pudieron leer alguna vez.
+    pub certificados: Option<BTreeSet<HuellaSha256>>,
+    /// Accesos sensibles.
+    pub permisos: Permisos,
+    /// Reglas que la señalaron, con su última versión.
+    pub reglas: BTreeSet<ReferenciaRegla>,
+    /// Reglas que quedaron detrás de otra más grave. Si un día aparecen solas, no son una novedad.
+    pub detras: BTreeSet<IdRegla>,
+}
+
+impl From<&Evidencia> for Observado {
+    fn from(evidencia: &Evidencia) -> Self {
+        Self {
+            version_codigo: evidencia.version_codigo,
+            certificados: evidencia.certificados.clone(),
+            permisos: evidencia.permisos.clone(),
+            reglas: evidencia.reglas.clone(),
+            detras: BTreeSet::new(),
+        }
+    }
+}
+
+impl Observado {
+    /// ¿Hay algo nuevo? Cuentan otra versión, otro certificado, un acceso ganado y otra regla. Lo que no se pudo leer no
+    /// cuenta, porque no saberlo no demuestra un cambio. Perder un acceso tampoco: es lo que se busca al responder.
     fn difiere(&self, ahora: &Self) -> bool {
         fn cambio<T: PartialEq>(antes: &Option<T>, ahora: &Option<T>) -> bool {
             matches!((antes, ahora), (Some(a), Some(b)) if a != b)
         }
-        let acceso = |antes: Option<bool>, ahora: Option<bool>| {
-            cambio(&antes, &ahora) || antes.is_none() && ahora == Some(true)
-        };
+        let ganado = |antes, ahora| ahora == Some(true) && antes != Some(true);
         let accesos = ahora.permisos.iter().any(|(capacidad, b)| {
             let a = self.permisos.get(capacidad).copied().unwrap_or_default();
-            acceso(a.declarado, b.declarado) || acceso(a.concedido, b.concedido)
+            ganado(a.declarado, b.declarado) || ganado(a.concedido, b.concedido)
         });
+        let reglas = ahora
+            .reglas
+            .iter()
+            .any(|r| match self.reglas.iter().find(|v| v.id == r.id) {
+                Some(vista) => vista.version != r.version,
+                None => !self.detras.contains(&r.id),
+            });
         accesos
+            || reglas
             || cambio(&self.version_codigo, &ahora.version_codigo)
             || cambio(&self.certificados, &ahora.certificados)
-            || !ahora.reglas.is_subset(&self.reglas)
+    }
+
+    /// Se queda con lo de ahora. Lo que no se pudo leer conserva el último dato.
+    fn actualizar(&mut self, ahora: Self) {
+        self.version_codigo = ahora.version_codigo.or(self.version_codigo);
+        self.certificados = ahora.certificados.or(self.certificados.take());
+        for (capacidad, b) in ahora.permisos {
+            let a = self.permisos.entry(capacidad).or_default();
+            a.declarado = b.declarado.or(a.declarado);
+            a.concedido = b.concedido.or(a.concedido);
+        }
+        self.reglas
+            .retain(|vista| ahora.reglas.iter().all(|r| r.id != vista.id));
+        self.reglas.extend(ahora.reglas);
+        self.detras.extend(ahora.detras);
+    }
+
+    fn acceso_visto(&mut self, capacidad: Capacidad, valor: Valor) {
+        if let Some(concedido) = valor.comprobado() {
+            self.permisos.entry(capacidad).or_default().concedido = Some(concedido);
+        }
     }
 }
 
@@ -223,6 +279,7 @@ pub struct Caso {
     /// Último día con un cambio.
     pub actualizado: Fecha,
     evidencia: Evidencia,
+    visto: Observado,
     progreso: Progreso,
 }
 
@@ -356,6 +413,7 @@ impl Caso {
             paquete,
             abierto: hoy,
             actualizado: hoy,
+            visto: Observado::from(&evidencia),
             evidencia,
             progreso: Progreso {
                 camino,
@@ -372,7 +430,7 @@ impl Caso {
     pub fn restaurar(
         paquete: Paquete,
         (abierto, actualizado): (Fecha, Fecha),
-        evidencia: Evidencia,
+        (evidencia, visto): (Evidencia, Observado),
         progreso: Progreso,
     ) -> Option<Self> {
         progreso.coherente().then_some(Self {
@@ -380,6 +438,7 @@ impl Caso {
             abierto,
             actualizado,
             evidencia,
+            visto,
             progreso,
         })
     }
@@ -411,12 +470,39 @@ impl Caso {
                 .is_some_and(|dias| hoy.dias_desde(self.actualizado) >= i64::from(dias))
     }
 
-    /// Está cerrado, pero lo que se decidió ya no vale para lo que se ve ahora: cambió algo, o la app ha vuelto.
-    pub fn debe_reabrirse(&self, ahora: &Evidencia) -> bool {
+    /// Lo último que se vio de la app.
+    pub const fn visto(&self) -> &Observado {
+        &self.visto
+    }
+
+    /// Anota lo que ve una revisión. Vale también con el caso cerrado, y no alarga su plazo.
+    pub fn observar(&mut self, ahora: Observado) {
+        self.visto.actualizar(ahora);
+    }
+
+    /// Anota solo los accesos que perdió, cuando ninguna regla la señala. Así cuenta si después los recupera.
+    pub fn anotar_perdidos(&mut self, permisos: &Permisos) {
+        for (capacidad, ahora) in permisos {
+            let visto = self.visto.permisos.entry(*capacidad).or_default();
+            if ahora.declarado == Some(false) {
+                visto.declarado = ahora.declarado;
+            }
+            if ahora.concedido == Some(false) {
+                visto.concedido = ahora.concedido;
+            }
+        }
+    }
+
+    /// Está cerrado, pero lo que se decidió ya no vale: cambió algo, la app ha vuelto, o lo que hoy se comprueba en ella
+    /// pide más que entonces, aunque la regla sea la misma.
+    pub fn debe_reabrirse(&self, ahora: &Observado, camino: Camino) -> bool {
         match self.progreso.cierre {
             None => false,
             Some(Cierre::Retirada) => true,
-            Some(Cierre::Conservada | Cierre::Derivada) => self.evidencia.difiere(ahora),
+            Some(Cierre::Conservada | Cierre::Derivada) => {
+                let cerrado = self.progreso.camino;
+                self.visto.difiere(ahora) || cerrado.unir(camino) != cerrado
+            }
         }
     }
 
@@ -450,6 +536,17 @@ impl Caso {
     pub fn aplicar(&mut self, evento: Evento, hoy: Fecha) -> Result<(), EventoFueraDeLugar> {
         let mut nuevo = self.progreso.clone();
         transitar(&mut nuevo, self.paso(), evento)?;
+        if let Evento::AccesosObservados {
+            accesibilidad,
+            administrador,
+            ..
+        } = evento
+        {
+            self.visto
+                .acceso_visto(Capacidad::Accesibilidad, accesibilidad);
+            self.visto
+                .acceso_visto(Capacidad::Administrador, administrador);
+        }
         self.cambiar(nuevo, hoy);
         Ok(())
     }

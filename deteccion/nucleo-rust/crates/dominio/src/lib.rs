@@ -25,6 +25,7 @@ pub use lectura::{Lectura, Motivo, Valor};
 pub use linea_base::{CambiosApp, LineaBase, OrigenVisto, PermisoGuardado, Permisos, RegistroApp};
 pub use observacion::{INSTALADOR_PLAY, ObservacionApp, ObservacionDispositivo};
 pub use respuesta::{
-    Caducidad, Camino, Caso, Cierre, Evento, EventoFueraDeLugar, Evidencia, Paso, Progreso, Ruta,
+    Caducidad, Camino, Caso, Cierre, Evento, EventoFueraDeLugar, Evidencia, Observado, Paso,
+    Progreso, Ruta,
 };
 pub use senal::{Ambito, Capacidad, IdSenal, Identidad, Nivel, Rasgo, SenalDispositivo, Senales};

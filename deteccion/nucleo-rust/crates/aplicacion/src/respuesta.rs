@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use dominio::{
-    Caducidad, Camino, Caso, Cierre, Clasificacion, Evento, Evidencia, Fecha, Paquete, Paso, Ruta,
-    Valor,
+    Caducidad, Camino, Caso, Cierre, Clasificacion, Evento, Evidencia, Fecha, Observado, Paquete,
+    Paso, Ruta, Valor,
 };
 
 use crate::casos::{InformeApp, InformeRevision};
@@ -83,17 +83,28 @@ impl From<ErrorAlmacen> for ErrorCaso {
 /// propia cuentan también las reglas sin comprobar, porque un dato que falta no puede ahorrar la llamada al banco.
 pub fn clasificar(informe: &InformeRevision, casos: &Casos, paquete: &Paquete) -> Option<Camino> {
     let app = senalada(informe, paquete)?;
-    // El control remoto cuenta: puede leer los códigos del banco.
     let hallazgos = app.resultado.hallazgos.iter().map(|h| h.clasificacion);
     let pendientes = app.resultado.sin_comprobar.iter().map(|r| r.clasificacion);
-    let troyano = hallazgos.chain(pendientes).any(|c| {
-        matches!(
-            c,
-            Clasificacion::TroyanoBancario | Clasificacion::VigilanciaOControlRemoto
-        )
-    });
+    let troyano = hallazgos.chain(pendientes).any(puede_ser_troyano);
     let propio = Camino::nuevo(Ruta::de_guia(app.resultado.guia()?), troyano);
     Some(junto_a_otras(propio, informe, casos, paquete))
+}
+
+/// Lo que piden solo sus hallazgos. Un dato que hoy no se pudo leer no reabre un caso cerrado, ni tampoco otra app.
+fn comprobado(app: &InformeApp) -> Camino {
+    app.resultado
+        .hallazgos
+        .iter()
+        .map(|h| Camino::nuevo(Ruta::de_guia(h.guia), puede_ser_troyano(h.clasificacion)))
+        .fold(Ruta::Reconocer.into(), Camino::unir)
+}
+
+/// El control remoto cuenta: puede leer los códigos del banco.
+fn puede_ser_troyano(clasificacion: Clasificacion) -> bool {
+    matches!(
+        clasificacion,
+        Clasificacion::TroyanoBancario | Clasificacion::VigilanciaOControlRemoto
+    )
 }
 
 fn senalada<'a>(informe: &'a InformeRevision, paquete: &Paquete) -> Option<&'a InformeApp> {
@@ -140,6 +151,7 @@ fn poner_al_dia(casos: &mut Casos, informe: &InformeRevision) {
                 caso.agravar(camino, hoy);
             }
             caso.completar_evidencia(evidencia(app, hoy), hoy);
+            caso.observar(observado(app));
         }
     }
     // Después, lo que cambia por los otros casos.
@@ -163,18 +175,34 @@ fn leer_todos(almacen: &impl AlmacenCasos) -> Result<Casos, ErrorCaso> {
 fn revisar_cerrados(casos: &mut Casos, informe: &InformeRevision, caducidad: Caducidad) {
     let hoy = informe.fecha;
     for app in &informe.apps {
-        let Some(caso) = casos.get(&app.paquete) else {
+        let Some(caso) = casos.get_mut(&app.paquete) else {
             continue;
         };
-        if app.resultado.hallazgos.is_empty() || !caso.debe_reabrirse(&evidencia(app, hoy)) {
+        if caso.paso() != Paso::Cerrado {
             continue;
         }
+        if app.resultado.hallazgos.is_empty() {
+            caso.anotar_perdidos(&app.visto.permisos);
+            continue;
+        }
+        let ahora = observado(app);
+        if !caso.debe_reabrirse(&ahora, comprobado(app)) {
+            caso.observar(ahora);
+            continue;
+        }
+        let caso = caso.clone();
         if let Some(camino) = clasificar(informe, casos, &app.paquete) {
-            let nuevo = reabrir(caso, camino, app, hoy);
+            let nuevo = reabrir(&caso, camino, app, hoy);
             casos.insert(app.paquete.clone(), nuevo);
         }
     }
-    casos.retain(|_, caso| !caso.caducado(caducidad, hoy));
+    casos.retain(|_, caso| {
+        // Se cerró con el reloj adelantado: su plazo cuenta desde hoy.
+        if caso.paso() == Paso::Cerrado {
+            caso.actualizado = caso.actualizado.min(hoy);
+        }
+        !caso.caducado(caducidad, hoy)
+    });
 }
 
 /// Un caso nuevo que pide al menos lo mismo que el cerrado y conserva las reglas que lo señalaron.
@@ -241,6 +269,17 @@ pub fn abrir_caso(
     let caso = casos.get(paquete).ok_or(ErrorCaso::SinCaso)?.clone();
     almacen.guardar(&casos)?;
     Ok(caso)
+}
+
+fn observado(app: &InformeApp) -> Observado {
+    let hallazgos = &app.resultado.hallazgos;
+    Observado {
+        version_codigo: app.visto.version_codigo,
+        certificados: app.visto.certificados.clone(),
+        permisos: app.visto.permisos.clone(),
+        reglas: hallazgos.iter().map(|h| h.regla.clone()).collect(),
+        detras: hallazgos.iter().flat_map(|h| h.sustituye.clone()).collect(),
+    }
 }
 
 fn evidencia(app: &InformeApp, fecha: Fecha) -> Evidencia {

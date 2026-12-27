@@ -68,7 +68,7 @@ pub fn mensaje_de_salto(anterior: &[u8], cuerpo: &[u8]) -> Vec<u8> {
     [CONTEXTO, anterior.bytes(), cuerpo.bytes()].concat()
 }
 
-/// Comprueba que el paquete sigue al anterior, que es el último firmado o, si no hay ninguno, el incluido en la app.
+/// Comprueba que el paquete sigue al anterior, que es el de versión más alta que la app publicada acepta.
 /// `aprobadores` son [`APROBADORES_DE_SALTOS`] salvo en las pruebas.
 pub fn comprobar_salto(
     anterior: &[u8],

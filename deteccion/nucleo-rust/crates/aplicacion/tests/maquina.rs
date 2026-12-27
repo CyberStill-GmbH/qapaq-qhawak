@@ -544,7 +544,7 @@ proptest! {
             let recuperado = Caso::restaurar(
                 caso.paquete.clone(),
                 (caso.abierto, caso.actualizado),
-                caso.evidencia().clone(),
+                (caso.evidencia().clone(), caso.visto().clone()),
                 caso.progreso().clone(),
             );
             prop_assert_eq!(recuperado.as_ref(), Some(&caso));

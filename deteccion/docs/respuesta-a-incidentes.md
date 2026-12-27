@@ -64,7 +64,8 @@ Desde cualquier paso se puede pedir ayuda. Después de recibirla, Seguridad pued
 | Eventos en cualquier orden | No se salta ningún paso y siempre se puede terminar | `ningun_orden_salta_un_paso`, `siempre_se_puede_terminar` |
 | La app desaparece sola | No se saltan la ayuda ni el banco | `si_desaparece_sola_no_se_saltan_la_ayuda_ni_el_banco` |
 | Un caso cerrado, sin cambios | Se olvida al pasar su plazo, que la app configura. 90 días es una propuesta para Seguridad | `un_caso_cerrado_caduca_en_su_plazo` |
-| Un caso cerrado, y algo cambia | Se reabre | `un_caso_cerrado_se_reabre_si_algo_cambia`, `una_app_retirada_que_vuelve_reabre_su_caso` |
+| Un caso cerrado, y algo cambia | Se reabre | `un_caso_cerrado_se_reabre_si_algo_cambia`, `un_caso_cerrado_se_reabre_si_la_misma_regla_se_agrava`, `una_app_retirada_que_vuelve_reabre_su_caso` |
+| Quitarle los accesos como pide el caso | No lo reabre | `seguir_los_pasos_no_reabre_el_caso` |
 | Los casos guardados están dañados | Se dice. No se tapan: hay que borrarlos | `un_fallo_no_cambia_lo_guardado` |
 | No se puede guardar | El caso no avanza | `un_fallo_no_cambia_lo_guardado` |
 

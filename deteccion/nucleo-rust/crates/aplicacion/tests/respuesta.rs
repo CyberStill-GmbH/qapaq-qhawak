@@ -132,7 +132,7 @@ fn guarda_la_evidencia_minima_al_abrir() {
     assert_eq!(caso.evidencia().reglas.len(), 1);
     let texto = String::from_utf8(almacen.bytes.clone().unwrap()).unwrap();
     let esperado = format!(
-        r#"{{"contrato":1,"tipo":"casos_respuesta","casos":[{{"paquete":"a.troyano","abierto":"2026-12-26","actualizado":"2026-12-26","ruta":"troyano","troyano":true,"hechos":[],"cierre":null,"retirada":false,"accesos_sin_comprobar":false,"intentos":0,"evidencia":{{"fecha":"2026-12-26","version_codigo":7,"certificados_sha256":["{}"],"instalador":"pe.ejemplo.tienda","origen":"otro","declarados":{{"si":[],"no":[]}},"concedidos":{{"si":[],"no":[]}},"reglas":[{{"id":"TRO-01","version":2}}]}}}}]}}"#,
+        r#"{{"contrato":1,"tipo":"casos_respuesta","casos":[{{"paquete":"a.troyano","abierto":"2026-12-26","actualizado":"2026-12-26","ruta":"troyano","troyano":true,"hechos":[],"cierre":null,"retirada":false,"accesos_sin_comprobar":false,"intentos":0,"evidencia":{{"fecha":"2026-12-26","version_codigo":7,"certificados_sha256":["{0}"],"instalador":"pe.ejemplo.tienda","origen":"otro","declarados":{{"si":[],"no":[]}},"concedidos":{{"si":[],"no":[]}},"reglas":[{{"id":"TRO-01","version":2}}]}},"visto":{{"version_codigo":7,"certificados_sha256":["{0}"],"declarados":{{"si":[],"no":[]}},"concedidos":{{"si":[],"no":[]}},"reglas":[{{"id":"TRO-01","version":2}}],"detras":[]}}}}]}}"#,
         "ab".repeat(32)
     );
     assert_eq!(texto.trim_end(), esperado);
@@ -627,4 +627,152 @@ fn una_app_retirada_que_vuelve_reabre_su_caso() {
     let caso = guardado(&almacen, &app).unwrap();
     assert_eq!(caso.paso(), Paso::CortarConexion);
     assert!(!caso.progreso().retirada);
+}
+
+fn revisar(almacen: &mut Memoria, informe: &InformeRevision, app: &Paquete) -> Caso {
+    actualizar_casos(almacen, informe, Caducidad::PROPUESTA).unwrap();
+    guardado(almacen, app).unwrap()
+}
+
+fn conceder(informe: &mut InformeRevision, capacidad: Capacidad, valor: Option<bool>) {
+    let permisos = &mut informe.apps[0].visto.permisos;
+    permisos.entry(capacidad).or_default().concedido = valor;
+}
+
+#[test]
+fn un_caso_cerrado_se_reabre_si_la_misma_regla_se_agrava() {
+    // Una tienda verificada la rebajaba, o su nombre pasó a ser el de una app de espionaje. Regla y versión no cambian.
+    for (guia, paso, troyano) in [
+        (TROYANO, Paso::CortarConexion, true),
+        (Some(Guia::Prudente), Paso::PedirAyuda, false),
+    ] {
+        let (mut almacen, app) = conservada();
+        let caso = revisar(&mut almacen, &con_accesos(guia), &app);
+        assert_eq!(
+            (caso.paso(), caso.progreso().camino.troyano()),
+            (paso, troyano)
+        );
+    }
+    // Que otra app sea de espionaje, o que una regla quede sin comprobar, no cambia lo que se decidió sobre esta.
+    let (mut almacen, app) = conservada();
+    let mut informe = con_accesos(DUDA);
+    informe
+        .apps
+        .extend(self::informe(&[("b.espia", ESPIA)]).apps);
+    let modelo = hallazgo(Guia::CortarConexionYLlamarAlBanco);
+    informe.apps[0].resultado.sin_comprobar = vec![ReglaSinComprobar {
+        regla: modelo.regla,
+        clasificacion: modelo.clasificacion,
+        guia: modelo.guia,
+        gravedad: Gravedad::Critica,
+        presentes: vec![],
+        faltan: vec![],
+        experimental: false,
+        rebajado: false,
+    }];
+    assert_eq!(revisar(&mut almacen, &informe, &app).paso(), Paso::Cerrado);
+}
+
+#[test]
+fn seguir_los_pasos_no_reabre_el_caso() {
+    for cierre in [Evento::Conservar, Evento::SeguridadSeEncarga] {
+        let mut almacen = Memoria::default();
+        let app = paquete("a.dudosa");
+        let mut antes = con_accesos(ESPIA);
+        for capacidad in [
+            Capacidad::Accesibilidad,
+            Capacidad::Administrador,
+            Capacidad::Sms,
+        ] {
+            conceder(&mut antes, capacidad, Some(true));
+        }
+        abrir_caso(&mut almacen, &antes, &app).unwrap();
+        // Se actualiza con el caso abierto: la persona ya decide con la versión nueva delante.
+        antes.apps[0].visto.version_codigo = Some(8);
+        revisar(&mut almacen, &antes, &app);
+        let sin_accesos = Evento::AccesosObservados {
+            accesibilidad: NO,
+            administrador: NO,
+            segun_la_persona: false,
+        };
+        for evento in [
+            Evento::AyudaRecibida,
+            Evento::OtroTelefonoListo,
+            Evento::EvidenciaEntregada,
+            sin_accesos,
+            cierre,
+        ] {
+            avanzar_caso(&mut almacen, &app, evento, hoy()).unwrap();
+        }
+        let cerrado = almacen.bytes.clone();
+        // La evidencia sigue siendo la del primer día.
+        let evidencia = guardado(&almacen, &app).unwrap().evidencia().clone();
+        assert_eq!(evidencia.version_codigo, Some(7));
+        assert_eq!(
+            evidencia.permisos[&Capacidad::Accesibilidad].concedido,
+            Some(true)
+        );
+
+        let mut ahora = antes.clone();
+        conceder(&mut ahora, Capacidad::Accesibilidad, Some(false));
+        conceder(&mut ahora, Capacidad::Administrador, Some(false));
+        assert_eq!(revisar(&mut almacen, &ahora, &app).paso(), Paso::Cerrado);
+        // Tampoco si Seguridad le quita otro después. Pero recuperarlo sí cuenta.
+        conceder(&mut ahora, Capacidad::Sms, Some(false));
+        assert_eq!(revisar(&mut almacen, &ahora, &app).paso(), Paso::Cerrado);
+        conceder(&mut ahora, Capacidad::Sms, Some(true));
+        assert_eq!(revisar(&mut almacen, &ahora, &app).paso(), Paso::PedirAyuda);
+
+        // Y también si recupera la accesibilidad antes de la primera revisión.
+        almacen.bytes = cerrado;
+        assert_eq!(revisar(&mut almacen, &antes, &app).paso(), Paso::PedirAyuda);
+    }
+}
+
+#[test]
+fn recuperar_un_acceso_cuenta_aunque_entretanto_nada_la_senalara() {
+    let (_, app) = conservada();
+    let mut almacen = Memoria::default();
+    let mut con = con_accesos(DUDA);
+    conceder(&mut con, Capacidad::Accesibilidad, Some(true));
+    abrir_caso(&mut almacen, &con, &app).unwrap();
+    avanzar_caso(&mut almacen, &app, Evento::LaReconoce, hoy()).unwrap();
+    assert_eq!(
+        revisar(&mut almacen, &con_accesos(None), &app).paso(),
+        Paso::Cerrado
+    );
+    assert_eq!(revisar(&mut almacen, &con, &app).paso(), Paso::Reconocer);
+}
+
+#[test]
+fn una_regla_que_estaba_detras_de_otra_no_es_nueva() {
+    let regla = |texto: &str| IdRegla::nuevo(texto).unwrap();
+    let mut almacen = Memoria::default();
+    let app = paquete("a.dudosa");
+    let mut informe = con_accesos(DUDA);
+    informe.apps[0].resultado.hallazgos[0].sustituye = vec![regla("TRO-02")];
+    abrir_caso(&mut almacen, &informe, &app).unwrap();
+    avanzar_caso(&mut almacen, &app, Evento::LaReconoce, hoy()).unwrap();
+    // Una lectura fallida deja de ocultarla.
+    let mut otra = hallazgo(Guia::ConfirmarSiLaReconoces);
+    otra.regla.id = regla("TRO-02");
+    informe.apps[0].resultado.hallazgos[0].sustituye.clear();
+    informe.apps[0].resultado.hallazgos.push(otra);
+    assert_eq!(revisar(&mut almacen, &informe, &app).paso(), Paso::Cerrado);
+}
+
+#[test]
+fn un_reloj_adelantado_al_cerrar_no_alarga_el_plazo() {
+    let mut almacen = Memoria::default();
+    let app = paquete("a.dudosa");
+    abrir_caso(&mut almacen, &con_accesos(DUDA), &app).unwrap();
+    avanzar_caso(&mut almacen, &app, Evento::LaReconoce, dia("2090-01-01")).unwrap();
+    let revision = |fecha| InformeRevision {
+        fecha: dia(fecha),
+        ..con_accesos(DUDA)
+    };
+    let caso = revisar(&mut almacen, &revision("2026-12-27"), &app);
+    assert_eq!(caso.actualizado, dia("2026-12-27"));
+    actualizar_casos(&mut almacen, &revision("2027-03-27"), Caducidad::PROPUESTA).unwrap();
+    assert_eq!(guardado(&almacen, &app), None);
 }

@@ -36,9 +36,9 @@ Se añade `reglas.pub` a `CLAVES_DE_PRODUCCION` en `crates/firmas/src/firma.rs`.
    qhawak-lab mensaje 2.paquete 1.paquete 2.mensaje
    ```
 
-   El segundo argumento es **el último paquete firmado** o, si no hay ninguno, el incluido en la app. La herramienta se niega si la versión no es la siguiente.
+   El segundo argumento es **el paquete anterior: el de versión más alta que la app publicada acepta**, entre el incluido en ella y los firmados con una clave que siga valiendo para esa versión. La herramienta se niega si el nuevo no es el siguiente.
 
-3. Quien firma repite el paso 2 desde el mismo commit y comprueba que obtiene los mismos bytes y que el paquete anterior es de verdad el último del registro: la herramienta compara con el que se le da. Después firma:
+3. Quien firma repite el paso 2 desde el mismo commit y comprueba que obtiene los mismos bytes y que el paquete anterior es el que dice el registro: la herramienta compara con el que se le da. Después firma:
 
    ```sh
    openssl pkeyutl -sign -rawin -inkey reglas.pem -in 2.mensaje -out 2.firma
@@ -49,12 +49,12 @@ Se añade `reglas.pub` a `CLAVES_DE_PRODUCCION` en `crates/firmas/src/firma.rs`.
 
 ## Saltarse una versión
 
-Solo si hay un motivo, como salir de una versión demasiado alta. Lo aprueban dos personas, cada una con su propia clave Ed25519:
+Solo si hay un motivo. Para salir de una versión demasiado alta no hace falta. Lo aprueban dos personas, cada una con su propia clave Ed25519:
 
 ```sh
-qhawak-lab excepcion 901.paquete 900.firmado 901.excepcion
-openssl pkeyutl -sign -rawin -inkey persona.pem -in 901.excepcion -out persona.firma
-qhawak-lab mensaje 901.paquete 900.firmado 901.mensaje ana.pub ana.firma luz.pub luz.firma
+qhawak-lab excepcion 5.paquete 3.firmado 5.excepcion
+openssl pkeyutl -sign -rawin -inkey persona.pem -in 5.excepcion -out persona.firma
+qhawak-lab mensaje 5.paquete 3.firmado 5.mensaje ana.pub ana.firma luz.pub luz.firma
 ```
 
 `sellar` pide las mismas dos al final. Cada aprobación vale solo para esos dos paquetes. Nunca permiten repetir una versión ni bajarla. Sus claves públicas van en `APROBADORES_DE_SALTOS`, en `crates/firmas/src/salto.rs`. **Hoy está vacía, así que no hay excepciones** hasta que Seguridad nombre a esas personas.
@@ -63,12 +63,16 @@ qhawak-lab mensaje 901.paquete 900.firmado 901.mensaje ana.pub ana.firma luz.pub
 
 Los teléfonos que la instalaron rechazan las siguientes. Se sale con una actualización de la app, de una de estas dos formas:
 
-| Forma | Qué lleva la app nueva | Cómo sigue la numeración |
-| --- | --- | --- |
-| Paquete incluido mayor | Un paquete incluido con una versión aún más alta | Desde ese número |
-| Rotación | Una clave nueva, y la anterior con `hasta_version` en la última versión buena | Vuelve al número correcto. Es la única salida si la versión era la máxima posible |
+Ejemplo: la última buena es la 3 y se firmó la 900.
 
-Quien no actualice sigue con el paquete alto, que es válido, pero no recibe otros. Hay que retirarlo de donde se publique. Las dos formas se prueban en `se_sale_de_una_version_demasiado_alta`.
+| Forma | Qué lleva la app nueva | Qué se firma después | Paquete anterior que se da |
+| --- | --- | --- | --- |
+| Paquete incluido mayor | El incluido, con la versión 901. No necesita firma | La 902 | El incluido 901 |
+| Rotación | Una clave nueva, y la anterior con `hasta_version: 3` | La 4, con la clave nueva | El 3 |
+
+La rotación es la única salida si la versión era la máxima posible. En las dos, el registro anota que la 900 queda anulada, para que nadie la dé como anterior.
+
+Quien no actualice sigue con el paquete alto, que es válido, pero no recibe otros. Hay que retirarlo de donde se publique. Las dos formas se prueban en `se_sale_de_una_version_demasiado_alta` y, con la herramienta, en `probar-firma.sh`.
 
 ## Rotación
 

@@ -1,7 +1,9 @@
 //! Formato en reposo de los casos de respuesta. Solo se acepta la forma canónica que escribe el motor.
 
+use std::collections::BTreeSet;
+
 use dominio::{
-    Camino, Caso, Cierre, Evidencia, Fecha, IdRegla, Origen, Paquete, Paso, Progreso,
+    Camino, Caso, Cierre, Evidencia, Fecha, IdRegla, Observado, Origen, Paquete, Paso, Progreso,
     ReferenciaRegla, Ruta,
 };
 use serde::{Deserialize, Serialize};
@@ -34,6 +36,17 @@ struct EvidenciaJson {
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct VistoJson {
+    version_codigo: Option<u64>,
+    certificados_sha256: Option<Vec<String>>,
+    declarados: AccesosJson,
+    concedidos: AccesosJson,
+    reglas: Vec<ReglaJson>,
+    detras: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct CasoJson {
     paquete: String,
     abierto: String,
@@ -46,6 +59,7 @@ struct CasoJson {
     accesos_sin_comprobar: bool,
     intentos: u8,
     evidencia: EvidenciaJson,
+    visto: VistoJson,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -72,8 +86,29 @@ pub fn escribir_casos(casos: &Casos) -> Result<Vec<u8>, ErrorContrato> {
     Ok(bytes)
 }
 
+fn reglas_a_json(reglas: &BTreeSet<ReferenciaRegla>) -> Vec<ReglaJson> {
+    let a_json = |r: &ReferenciaRegla| ReglaJson {
+        id: r.id.texto().to_owned(),
+        version: r.version,
+    };
+    reglas.iter().map(a_json).collect()
+}
+
+fn reglas_de_json(reglas: Vec<ReglaJson>) -> Result<BTreeSet<ReferenciaRegla>, ErrorContrato> {
+    if reglas.is_empty() || reglas.len() > limites::REGLAS_POR_CASO {
+        return Err(ErrorContrato::FueraDeLimite("reglas"));
+    }
+    let de_json = |r: ReglaJson| {
+        Ok(ReferenciaRegla {
+            id: IdRegla::nuevo(&r.id)?,
+            version: r.version,
+        })
+    };
+    reglas.into_iter().map(de_json).collect()
+}
+
 fn caso_a_json(caso: &Caso) -> CasoJson {
-    let (p, e) = (caso.progreso(), caso.evidencia());
+    let (p, e, v) = (caso.progreso(), caso.evidencia(), caso.visto());
     CasoJson {
         paquete: caso.paquete.texto().to_owned(),
         abierto: caso.abierto.to_string(),
@@ -93,14 +128,15 @@ fn caso_a_json(caso: &Caso) -> CasoJson {
             origen: e.origen.nombre().to_owned(),
             declarados: AccesosJson::nuevo(&e.permisos, |p| p.declarado),
             concedidos: AccesosJson::nuevo(&e.permisos, |p| p.concedido),
-            reglas: e
-                .reglas
-                .iter()
-                .map(|r| ReglaJson {
-                    id: r.id.texto().to_owned(),
-                    version: r.version,
-                })
-                .collect(),
+            reglas: reglas_a_json(&e.reglas),
+        },
+        visto: VistoJson {
+            version_codigo: v.version_codigo,
+            certificados_sha256: certificados_a_json(v.certificados.as_ref()),
+            declarados: AccesosJson::nuevo(&v.permisos, |p| p.declarado),
+            concedidos: AccesosJson::nuevo(&v.permisos, |p| p.concedido),
+            reglas: reglas_a_json(&v.reglas),
+            detras: v.detras.iter().map(|id| id.texto().to_owned()).collect(),
         },
     }
 }
@@ -127,16 +163,10 @@ pub fn leer_casos(bytes: &[u8]) -> Result<Casos, ErrorContrato> {
 
 fn caso_de_json(json: CasoJson) -> Result<Caso, ErrorContrato> {
     let campo = ErrorContrato::CampoInvalido;
-    let e = json.evidencia;
-    if e.reglas.is_empty() || e.reglas.len() > limites::REGLAS_POR_CASO {
-        return Err(ErrorContrato::FueraDeLimite("reglas"));
+    let (e, v) = (json.evidencia, json.visto);
+    if v.detras.len() > limites::REGLAS_POR_CASO {
+        return Err(ErrorContrato::FueraDeLimite("detras"));
     }
-    let reglas = e.reglas.into_iter().map(|r| {
-        Ok(ReferenciaRegla {
-            id: IdRegla::nuevo(&r.id)?,
-            version: r.version,
-        })
-    });
     let evidencia = Evidencia {
         fecha: Fecha::desde_texto(&e.fecha)?,
         version_codigo: e.version_codigo,
@@ -144,7 +174,18 @@ fn caso_de_json(json: CasoJson) -> Result<Caso, ErrorContrato> {
         instalador: e.instalador.map(|t| Paquete::nuevo(&t)).transpose()?,
         origen: Origen::desde_nombre(&e.origen).ok_or(campo("origen"))?,
         permisos: AccesosJson::leer(&e.declarados, &e.concedidos)?,
-        reglas: reglas.collect::<Result<_, ErrorContrato>>()?,
+        reglas: reglas_de_json(e.reglas)?,
+    };
+    let visto = Observado {
+        version_codigo: v.version_codigo,
+        certificados: certificados_de_json(v.certificados_sha256)?,
+        permisos: AccesosJson::leer(&v.declarados, &v.concedidos)?,
+        reglas: reglas_de_json(v.reglas)?,
+        detras: v
+            .detras
+            .iter()
+            .map(|id| IdRegla::nuevo(id))
+            .collect::<Result<_, _>>()?,
     };
     let progreso = Progreso {
         camino: Camino::nuevo(
@@ -168,6 +209,6 @@ fn caso_de_json(json: CasoJson) -> Result<Caso, ErrorContrato> {
         Fecha::desde_texto(&json.abierto)?,
         Fecha::desde_texto(&json.actualizado)?,
     );
-    Caso::restaurar(Paquete::nuevo(&json.paquete)?, fechas, evidencia, progreso)
-        .ok_or(campo("hechos"))
+    let app = Paquete::nuevo(&json.paquete)?;
+    Caso::restaurar(app, fechas, (evidencia, visto), progreso).ok_or(campo("hechos"))
 }

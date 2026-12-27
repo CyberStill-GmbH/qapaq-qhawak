@@ -24,8 +24,9 @@ firmar() { # clave, versión y paquete anterior
   openssl pkeyutl -sign -rawin -inkey "$t/$1.pem" -in "$t/mensaje" -out "$t/firma"
   "$lab" sellar "$t/$2.paquete" "$t/$3" "$t/$1.pub" "$t/firma" "$t/$2.$1"
 }
-instalar() { "$lab" instalar "$t/1.paquete" "$1" "$t/telefono" 2027-01-15 "$2" 2>&1 || true; }
-abrir() { "$lab" abrir "$t/1.paquete" "$1" "$t/telefono" "${2:-2027-01-15}" 2>&1; }
+incluye=1 # versión del paquete incluido en la app
+instalar() { "$lab" instalar "$t/$incluye.paquete" "$1" "$t/telefono" 2027-01-15 "$2" 2>&1 || true; }
+abrir() { "$lab" abrir "$t/$incluye.paquete" "$1" "$t/telefono" "${2:-2027-01-15}" 2>&1; }
 espera() { # descripción, texto real y esperado
   if [[ $2 != "$3" ]]; then
     echo "FALLO  $1 = «$2», se esperaba «$3»"
@@ -34,7 +35,7 @@ espera() { # descripción, texto real y esperado
   echo "bien   $1: $2"
 }
 
-for version in 1 2 3 4; do paquete $version 2027-03-26; done
+for version in 1 2 3 4 899 900 901 902; do paquete $version 2027-03-26; done
 clave vieja
 clave nueva
 firmar vieja 2 1.paquete
@@ -76,3 +77,16 @@ espera 'clave nueva' "$(instalar "$nueva,$vieja:3" "$t/4.nueva")" 'Instalado el 
 cp "$t/3.vieja" "$t/telefono/paquete.bin"
 espera 'cambiado por uno anterior' "$(abrir "$nueva,$vieja:3")" \
   'version=1 procedencia=incluido vigencia=vigente guardado_descartado=true marca_sin_comprobar=false version_perdida=4'
+
+# Una versión demasiado alta, firmada por error porque se dio un paquete anterior equivocado. Dos formas de salir.
+firmar vieja 900 899.paquete
+rm -rf "$t/telefono" && mkdir "$t/telefono"
+espera 'la 900 por error' "$(instalar "$vieja" "$t/900.vieja")" 'Instalado el paquete 900'
+espera 'bloquea la 4' "$(instalar "$vieja" "$t/4.vieja")" 'el paquete no es más nuevo que el último aceptado'
+cp -r "$t/telefono" "$t/bloqueado"
+incluye=901
+firmar vieja 902 901.paquete
+espera 'salir con un incluido mayor' "$(instalar "$vieja" "$t/902.vieja")" 'Instalado el paquete 902'
+rm -rf "$t/telefono" && mv "$t/bloqueado" "$t/telefono"
+incluye=1
+espera 'salir con una rotación' "$(instalar "$nueva,$vieja:3" "$t/4.nueva")" 'Instalado el paquete 4'
