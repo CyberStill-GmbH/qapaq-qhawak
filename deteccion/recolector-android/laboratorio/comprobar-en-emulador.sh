@@ -171,7 +171,29 @@ espera 'TRO-02 no duplica TRO-01' "$(regla TRO-02 hallazgo $app)" 0
 # Lo instalado por ADB no se queda solo en pendiente.
 if ((api >= 34)); then por_revisar=0; else por_revisar=1; fi
 espera ACC-02 "$(regla ACC-02 hallazgo $app)" $por_revisar
+espera 'ACC-03 no duplica las más graves' "$(regla ACC-03 hallazgo $app)" 0
 cp "$medicion" "$resultados/medicion-con-accesos.jsonl"
+
+echo '== Se desinstala la app que la instaló'
+adb install -t -r "$apks/compartida-a.apk"
+adb install -t -r -i pe.qapaq.compartida.a "$apks/app-sintetica-debug.apk"
+esperar_activo accesibilidad
+espera 'con instalador' "$(dato $app instalador)" presente:pe.qapaq.compartida.a
+evaluar() { # revisa solo la app sintética, con la línea base de las revisiones anteriores
+    jq -c --arg p "$app" 'select(.tipo == "observacion_app" and .paquete == $p)' "$medicion" > "$resultados/observacion.json"
+    "$apks/qhawak-lab" evaluar "$apks/reglas.json" "$apks/indicadores.json" "$1" --linea-base "$resultados/base.json" \
+        "$resultados/observacion.json" > "$resultados/informe-$1.json"
+    jq -r '.apps[0] | [.gravedad, .origen_anterior.origen // "sin", .origen_anterior.fecha // "fecha"] | join(" ")' "$resultados/informe-$1.json"
+}
+espera 'con instalador: gravedad' "$(evaluar 2026-12-26)" 'critica sin fecha'
+adb uninstall pe.qapaq.compartida.a
+exportar
+espera 'sin instalador' "$(dato $app instalador)" ausente
+# Desde Android 14 consta que la inició ADB, así que el origen no se llega a perder.
+if ((api >= 34)); then recuerdo='sin fecha'; else recuerdo='otro 2026-12-26'; fi
+for dia in 2026-12-27 2026-12-28; do espera "sin instalador: gravedad, $dia" "$(evaluar $dia)" "critica $recuerdo"; done
+rm "$resultados/base.json"
+espera 'sin instalador ni memoria' "$(evaluar 2026-12-29)" "$(if ((api >= 34)); then echo critica; else echo alta; fi) sin fecha"
 
 echo '== Servicio de accesibilidad que no declara su tipo de respuesta'
 adb shell settings put secure enabled_accessibility_services $app/.AccesibilidadSinTipo

@@ -154,6 +154,8 @@ jobs:
         # La mínima, los cambios de comportamiento que usa el recolector y las más recientes.
         include:
           - { api: 26, imagen: 'system-images;android-26;google_apis;x86_64' }
+          # Para la 27 no hay imagen de 64 bits con servicios de Google. El recolector no los necesita.
+          - { api: 27, imagen: 'system-images;android-27;default;x86_64' }
           - { api: 28, imagen: 'system-images;android-28;google_apis;x86_64' }
           - { api: 29, imagen: 'system-images;android-29;google_apis;x86_64' }
           - { api: 30, imagen: 'system-images;android-30;google_apis;x86_64' }
