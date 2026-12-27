@@ -776,3 +776,62 @@ fn un_reloj_adelantado_al_cerrar_no_alarga_el_plazo() {
     actualizar_casos(&mut almacen, &revision("2027-03-27"), Caducidad::PROPUESTA).unwrap();
     assert_eq!(guardado(&almacen, &app), None);
 }
+
+#[test]
+fn un_reloj_atrasado_un_dia_no_olvida_los_cerrados() {
+    let (mut almacen, app) = conservada();
+    for fecha in ["2020-01-01", "2026-12-27"] {
+        let informe = InformeRevision {
+            fecha: dia(fecha),
+            ..con_accesos(DUDA)
+        };
+        assert_eq!(revisar(&mut almacen, &informe, &app).actualizado, hoy());
+    }
+}
+
+#[test]
+fn si_dijo_haber_quitado_los_accesos_y_siguen_se_reabre() {
+    const NO_SE: Valor = Lectura::NoComprobable(Motivo::ErrorLectura);
+    let mut almacen = Memoria::default();
+    let app = paquete("a.dudosa");
+    let mut informe = con_accesos(ESPIA);
+    conceder(&mut informe, Capacidad::Accesibilidad, Some(true));
+    abrir_caso(&mut almacen, &informe, &app).unwrap();
+    let segun_la_persona = Evento::AccesosObservados {
+        accesibilidad: NO_SE,
+        administrador: NO_SE,
+        segun_la_persona: true,
+    };
+    for evento in [
+        Evento::AyudaRecibida,
+        Evento::OtroTelefonoListo,
+        Evento::EvidenciaEntregada,
+        segun_la_persona,
+        Evento::SeguridadSeEncarga,
+    ] {
+        avanzar_caso(&mut almacen, &app, evento, hoy()).unwrap();
+    }
+    let mut sin_leer = informe.clone();
+    conceder(&mut sin_leer, Capacidad::Accesibilidad, None);
+    assert_eq!(revisar(&mut almacen, &sin_leer, &app).paso(), Paso::Cerrado);
+    assert_eq!(
+        revisar(&mut almacen, &informe, &app).paso(),
+        Paso::PedirAyuda
+    );
+}
+
+#[test]
+fn un_acceso_perdido_con_el_caso_abierto_y_recuperado_despues_lo_reabre() {
+    let mut almacen = Memoria::default();
+    let app = paquete("a.dudosa");
+    let mut con = con_accesos(DUDA);
+    conceder(&mut con, Capacidad::Accesibilidad, Some(true));
+    abrir_caso(&mut almacen, &con, &app).unwrap();
+    // Sin el acceso, ninguna regla la señala. La persona cierra el caso.
+    assert_eq!(
+        revisar(&mut almacen, &con_accesos(None), &app).paso(),
+        Paso::Reconocer
+    );
+    avanzar_caso(&mut almacen, &app, Evento::LaReconoce, hoy()).unwrap();
+    assert_eq!(revisar(&mut almacen, &con, &app).paso(), Paso::Reconocer);
+}

@@ -152,6 +152,8 @@ fn poner_al_dia(casos: &mut Casos, informe: &InformeRevision) {
             }
             caso.completar_evidencia(evidencia(app, hoy), hoy);
             caso.observar(observado(app));
+        } else if let Some(app) = informe.apps.iter().find(|a| a.paquete == *paquete) {
+            caso.anotar_perdidos(&app.visto.permisos);
         }
     }
     // Después, lo que cambia por los otros casos.
@@ -197,8 +199,9 @@ fn revisar_cerrados(casos: &mut Casos, informe: &InformeRevision, caducidad: Cad
         }
     }
     casos.retain(|_, caso| {
-        // Se cerró con el reloj adelantado: su plazo cuenta desde hoy.
-        if caso.paso() == Paso::Cerrado {
+        // Se cerró con el reloj adelantado: su plazo cuenta desde hoy. Si hoy es anterior a su apertura, el reloj que está
+        // mal es el de ahora, y no se toca.
+        if caso.paso() == Paso::Cerrado && hoy >= caso.abierto {
             caso.actualizado = caso.actualizado.min(hoy);
         }
         !caso.caducado(caducidad, hoy)

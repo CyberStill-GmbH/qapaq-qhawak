@@ -162,8 +162,8 @@ impl From<&Evidencia> for Observado {
 }
 
 impl Observado {
-    /// ¿Hay algo nuevo? Cuentan otra versión, otro certificado, un acceso ganado y otra regla. Lo que no se pudo leer no
-    /// cuenta, porque no saberlo no demuestra un cambio. Perder un acceso tampoco: es lo que se busca al responder.
+    /// ¿Hay algo nuevo? Cuentan otra versión, otro certificado, un acceso ganado y otra regla. No poder leer ahora un dato
+    /// no cuenta. Sí cuenta un acceso que consta y nunca se había podido leer. Perder un acceso tampoco: es lo que se busca al responder.
     fn difiere(&self, ahora: &Self) -> bool {
         fn cambio<T: PartialEq>(antes: &Option<T>, ahora: &Option<T>) -> bool {
             matches!((antes, ahora), (Some(a), Some(b)) if a != b)
@@ -201,8 +201,10 @@ impl Observado {
         self.detras.extend(ahora.detras);
     }
 
-    fn acceso_visto(&mut self, capacidad: Capacidad, valor: Valor) {
-        if let Some(concedido) = valor.comprobado() {
+    /// Si Android no deja comprobarlo, vale lo que dice la persona. Si después consta que lo tiene, será una novedad.
+    fn acceso_visto(&mut self, capacidad: Capacidad, valor: Valor, segun_la_persona: bool) {
+        let visto = valor.comprobado().or(segun_la_persona.then_some(false));
+        if let Some(concedido) = visto {
             self.permisos.entry(capacidad).or_default().concedido = Some(concedido);
         }
     }
@@ -539,13 +541,13 @@ impl Caso {
         if let Evento::AccesosObservados {
             accesibilidad,
             administrador,
-            ..
+            segun_la_persona,
         } = evento
         {
             self.visto
-                .acceso_visto(Capacidad::Accesibilidad, accesibilidad);
+                .acceso_visto(Capacidad::Accesibilidad, accesibilidad, segun_la_persona);
             self.visto
-                .acceso_visto(Capacidad::Administrador, administrador);
+                .acceso_visto(Capacidad::Administrador, administrador, segun_la_persona);
         }
         self.cambiar(nuevo, hoy);
         Ok(())

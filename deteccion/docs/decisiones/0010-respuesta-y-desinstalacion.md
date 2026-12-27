@@ -21,7 +21,7 @@ Cada app señalada tiene un caso, una máquina de estados en `dominio`. No conoc
 - **Un caso solo puede hacerse más prudente.** Si empeora, se piden los pasos que falten y no se repite lo hecho, salvo mirar otra vez los accesos. La app debe llamar a `actualizar_casos` una vez después de cada revisión, nunca con un informe viejo.
 - **Un caso cerrado se recuerda.** Si la app vuelve a señalarse, el nuevo pide al menos lo mismo.
 - **Se reabre solo si algo cambia** y la app sigue señalada: otra versión, otro certificado, un acceso ganado u otra regla. También si la misma regla pide ahora más prudencia, o si se había retirado y vuelve. Se compara con lo último que se vio, no con la evidencia, que sigue siendo la del primer día.
-- **No reabre un caso:** perder un acceso, porque es lo que se busca al responder; un dato que no se pudo leer; una regla que ya estaba detrás de otra; ni un hallazgo en otra app. Recuperar un acceso perdido sí lo reabre.
+- **No reabre un caso:** perder un acceso, porque es lo que se busca al responder; un dato que esta vez no se pudo leer, si no hace aparecer otra regla; una regla que ya estaba detrás de otra; ni un hallazgo en otra app. Sí lo reabre recuperar un acceso perdido, o que conste uno que nunca se había podido leer.
 - **Caduca.** `actualizar_casos` olvida los cerrados cuyo plazo pasó. El plazo lo pone la app: `Caducidad::PROPUESTA` son 90 días, pendientes de que Seguridad los apruebe. Uno abierto no caduca nunca, y un cambio manda sobre el plazo.
 - **Siempre se puede pedir ayuda**, en cualquier paso. Tras recibirla, Seguridad puede encargarse del resto y el caso se cierra como `derivada`, que no dice que la app se quitara.
 - **Lo que dice la persona y lo que se observa son eventos distintos.** Quitar los accesos y desinstalar se comprueban en el teléfono. Si Android no deja comprobar un acceso, vale la palabra de la persona y queda anotado.
@@ -43,6 +43,7 @@ Se toma al abrir el caso, antes de tocar nada: paquete, versión, certificados, 
 - De las otras apps solo cuentan los hallazgos, no las reglas sin comprobar. Un dato ilegible en cualquiera de ellas cambiaría el primer paso de un troyano. No se ha medido con qué frecuencia ocurre en teléfonos reales.
 - Cada actualización de una app conservada reabre su caso, porque cambia su versión. Es lo pedido, pero puede cansar: conviene medirlo.
 - Un caso solo caduca cuando hay una revisión. Si la app no se abre, sigue guardado.
-- Adelantar la fecha del teléfono hace caducar los cerrados antes de tiempo. Si se cerró con la fecha adelantada, el plazo cuenta desde la primera revisión con la fecha corregida.
+- Adelantar la fecha del teléfono hace caducar los cerrados antes de tiempo. Si se cerró con la fecha adelantada, el plazo cuenta desde la primera revisión con la fecha corregida. Si también se abrió con ella adelantada, no caduca hasta entonces: hay que borrarlo a mano.
+- Un permiso «solo esta vez», como la ubicación, se pierde y se recupera. Cada vez que una revisión lo vea volver, reabre el caso. *Pendiente de medir y de que Seguridad decida si la ubicación, la cámara y el micrófono deben contar.*
 - La máquina no sabe si la persona de verdad llamó al banco o recibió ayuda.
 - Seguridad debe confirmar que una persona vigilada está a salvo antes de seguir. Eso no lo puede comprobar una app.
