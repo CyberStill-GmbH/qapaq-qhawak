@@ -128,17 +128,25 @@ class RevisionInstrumentadaTest {
         assertEquals(Intent.ACTION_MAIN, inicio.action)
         ActivityScenario.launch<MainActivity>(inicio).use {
             val automatizacion = InstrumentationRegistry.getInstrumentation().uiAutomation
-            val limite = System.nanoTime() + 5_000_000_000L
+            val limite = System.nanoTime() + 15_000_000_000L
             var visible = false
+            var ultimoArbol = "sin ventana activa"
             while (!visible && System.nanoTime() < limite) {
                 val raiz = automatizacion.rootInActiveWindow
-                visible = raiz != null && cabeceraVisible(raiz, "Qapaq Qhawak")
+                if (raiz != null) {
+                    ultimoArbol = describirArbol(raiz)
+                    visible = cabeceraVisible(raiz, "Qapaq Qhawak") && cabeceraDeInicio(raiz)
+                }
                 if (!visible) {
                     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
                     Thread.sleep(50)
                 }
             }
-            assertTrue("La cabecera debe ser visible al abrir la actividad", visible)
+            if (!visible) {
+                throw AssertionError(
+                    "La cabecera debe ser visible al abrir la actividad\n$ultimoArbol\n${logcatReciente()}",
+                )
+            }
         }
     }
 
@@ -187,5 +195,28 @@ class RevisionInstrumentadaTest {
             if (nodoVisibleConTexto(hijo, texto)) return true
         }
         return false
+    }
+
+    private fun cabeceraDeInicio(nodo: AccessibilityNodeInfo): Boolean {
+        if (nodo.contentDescription?.toString() == "Avisos" && nodo.isVisibleToUser) return true
+        for (indice in 0 until nodo.childCount) {
+            val hijo = nodo.getChild(indice) ?: continue
+            if (cabeceraDeInicio(hijo)) return true
+        }
+        return false
+    }
+
+    private fun describirArbol(nodo: AccessibilityNodeInfo, nivel: Int = 0): String {
+        val texto = nodo.text?.toString().orEmpty()
+        val descripcion = nodo.contentDescription?.toString().orEmpty()
+        val linea = "${"  ".repeat(nivel)}texto=$texto desc=$descripcion visible=${nodo.isVisibleToUser}"
+        val hijos = buildString {
+            for (indice in 0 until nodo.childCount) {
+                val hijo = nodo.getChild(indice) ?: continue
+                append('\n')
+                append(describirArbol(hijo, nivel + 1))
+            }
+        }
+        return linea + hijos
     }
 }

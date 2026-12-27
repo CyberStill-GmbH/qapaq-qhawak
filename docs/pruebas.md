@@ -54,7 +54,7 @@ Gradle guarda el informe HTML bajo `android/app/build/reports/androidTests/conne
 | Cancelar la consulta | `unaRevisionCanceladaLiberaElHiloDeConsulta` | La misma prueba instrumentada. Cancela la corrutina de `RecolectorObservacion` antes de consultar el perfil. |
 | Destinos de Ajustes | `dirigeLaNavegacionSoloAComponentesExplicitosDeAjustes` | La misma prueba, otra vez con la comprobación del paquete de Ajustes resuelto. |
 | Sanitizar etiquetas | `conservaLasLetrasOriginalesYQuitaLosControlesDeDireccion` | Sigue instrumentada: mete la etiqueta con controles en una observación real y lee el hallazgo por UniFFI. También está `conserva_letras_y_quita_controles_de_direccion` en `texto.rs`. |
-| Abrir desde el lanzador | `abreDesdeElLanzadorYPresentaLaRevision` | `abreDesdeElLanzadorYPresentaLaMarca` abre la actividad y, con la automatización de accesibilidad activa, exige que el nodo «Qapaq Qhawak» esté visible. |
+| Abrir desde el lanzador | `abreDesdeElLanzadorYPresentaLaRevision` | `abreDesdeElLanzadorYPresentaLaMarca` abre la actividad y, con la automatización de accesibilidad activa, espera hasta 15 s a que la cabecera de Inicio muestre «Qapaq Qhawak» y «Avisos». El splash también muestra la marca, así que la prueba exige la cabecera de Inicio. |
 | Consultar el perfil real | `consultaElPerfilYAsociaLosPendientesConAjustes` | `recolectaElPerfilYElNucleoDevuelveResumen` recolecta el perfil del emulador, ejecuta `EjecutarRevision` y `ObtenerResumen` por UniFFI y comprueba hallazgos de depuración, accesibilidad, administración, control remoto y origen. Los destinos de Ajustes siguen en la prueba de navegación. |
 | Cargar el clasificador nativo | `cargaLaBibliotecaNativaYConservaElOrdenDelLote` | `cargaUniffiYConservaLasMarcasDelCatalogo` clasifica el mismo lote por UniFFI y exige las marcas `1, 2, 0, 0, 1`. |
 
@@ -68,7 +68,7 @@ Ninguna prueba de `9bb34bd` desaparece sin esta fila.
 | FN-03, FN-05, NFN-03 | `cargaUniffiYConservaLasMarcasDelCatalogo` | Carga UniFFI en Android y conserva las marcas del lote. |
 | FN-07 | `dirigeLaNavegacionSoloAComponentesExplicitosDeAjustes` | Resuelve una actividad del sistema, descarta el paquete de la aplicación y comprueba la URI cuando hay una ficha específica. |
 | NFN-04, NFN-07 | `conservaLasLetrasOriginalesYQuitaLosControlesDeDireccion` | Comprueba texto con controles bidireccionales a través del núcleo. |
-| NFN-06 | `abreDesdeElLanzadorYPresentaLaMarca` | Abre la actividad principal y comprueba la cabecera. |
+| NFN-06 | `abreDesdeElLanzadorYPresentaLaMarca` | Abre la actividad principal y comprueba la cabecera de Inicio, no solo la marca del splash. |
 | NFN-02, NFN-05 | `unaRevisionCanceladaLiberaElHiloDeConsulta` | Una corrutina cancelada no entrega el perfil. |
 | Ventana segura | `inicioNoDejaFlagSecureFijoYElMecanismoCubreDialogos` | En Inicio, `FLAG_SECURE` no queda fijo. El mecanismo lo aplica y lo retira en la actividad y en un diálogo. |
 | Ventana segura | `PoliticaVentanaSeguraTest` | Solo las rutas `sesion`, `alerta` y `vincular` piden ventana segura. |
