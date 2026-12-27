@@ -13,7 +13,7 @@ El movimiento explica qué cambió. No decora ni retrasa. Las duraciones viven e
 
 Si `ANIMATOR_DURATION_SCALE` es 0, las transiciones y los conteos cambian al instante.
 
-P11 y las guías de emergencia no llevarán animación, vibración ni sonido. Esas pantallas todavía no están abiertas.
+P11 y las recomendaciones de emergencia no llevan animación, vibración ni sonido. La ruta de alerta entra y sale sin transición. `SinMovimiento` deja quietos también los botones.
 
 ## Carga
 

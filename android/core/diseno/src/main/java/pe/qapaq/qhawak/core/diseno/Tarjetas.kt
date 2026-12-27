@@ -113,10 +113,42 @@ fun TarjetaMetrica(
 }
 
 @Composable
-fun FilaNavegable(titulo: String, detalle: String? = null, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(MedidaQhawak.relleno)) {
-        Text(titulo, color = ColorQhawak.textoPrincipal)
-        if (detalle != null) Text(detalle, color = ColorQhawak.textoSecundario)
+fun FilaNavegable(
+    titulo: String,
+    detalle: String? = null,
+    modifier: Modifier = Modifier,
+    alPulsar: (() -> Unit)? = null,
+    icono: @Composable (() -> Unit)? = null,
+    extremo: String? = null,
+    atenuada: Boolean = false,
+) {
+    val colorTitulo = if (atenuada) ColorQhawak.textoSecundario else ColorQhawak.textoPrincipal
+    val apilar = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+    Column(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = MedidaQhawak.tactil)
+            .then(if (alPulsar != null) Modifier.clickable(role = Role.Button, onClick = alPulsar) else Modifier)
+            .padding(MedidaQhawak.relleno),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (icono != null) {
+                icono()
+            }
+            Column(Modifier.weight(1f).padding(start = if (icono != null) MedidaQhawak.entreTarjetas else MedidaQhawak.base * 0)) {
+                Text(titulo, color = colorTitulo)
+                if (detalle != null) Text(detalle, color = ColorQhawak.textoSecundario)
+                if (apilar && extremo != null) {
+                    Text(extremo, color = ColorQhawak.textoSecundario)
+                }
+            }
+            if (!apilar && extremo != null) {
+                Text(extremo, color = ColorQhawak.textoSecundario, modifier = Modifier.padding(start = MedidaQhawak.base))
+            }
+            if (alPulsar != null) {
+                Text("›", color = ColorQhawak.textoSecundario, modifier = Modifier.padding(start = MedidaQhawak.base))
+            }
+        }
     }
 }
 

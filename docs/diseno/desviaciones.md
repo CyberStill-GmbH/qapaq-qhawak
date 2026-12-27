@@ -4,7 +4,7 @@ Diferencias entre el código y `docs/diseno/PROMPT_MAESTRO.md`. Este archivo reg
 
 Prioridad del prompt cuando algo no coincide: correcciones de la sección 2, luego la ficha, luego la imagen.
 
-P05, P06, P09 y P10 tienen pantalla propia. P01 usa la API SplashScreen. El resto de P02–P04, P07, P08 y P11–P13 sigue provisional o ausente.
+P05, P06, P07, P08, P09, P10 y P11 tienen pantalla propia. P01 usa la API SplashScreen. P02–P04, P12 y P13 siguen ausentes.
 
 ## Alcance
 
@@ -49,7 +49,7 @@ Archivos: `InicioPantalla.kt`, `InicioViewModel.kt`, `InicioEstado.kt`, `FechaRe
 | «Apps con accesos sensibles» cuenta apps únicas, no la suma de P07 | El núcleo cuenta paquetes únicos con hallazgo `acceso` que no está `correcto` e informa `categorias_accesos_comprobadas`: hoy `accesibilidad` y `administracion`. Inicio muestra «Conteo parcial», también en TalkBack. FN-11 y las demás categorías de P07 no entran. |
 | «Revisar ahora» a ancho completo | `BotonPrincipal` sin el icono de actualizar de la imagen. |
 | Barra con icono y etiqueta | Icono y etiqueta. Fondo `barraNavegacion`. La barra se desplaza en horizontal si no caben las cuatro pestañas. |
-| Campana, métricas y tarjeta urgente abren los destinos de la ficha | Campana abre `provisional/Avisos`. Apps abre la pestaña `accesos` provisional. Por revisar y Reconocidos abren provisionales propias, no P06 con filtro. Un urgente abre `provisional/Detalle del hallazgo`; varios abren `hallazgos` provisional. |
+| Campana, métricas y tarjeta urgente abren los destinos de la ficha | La campana abre el centro de avisos, vacío porque el núcleo no entrega avisos. Apps abre P07. Por revisar y Reconocidos abren P06 con filtro. Un urgente abre P09. |
 | «Revisar ahora» muestra el avance en el mismo botón, permite navegar y no inicia dos revisiones | El texto del botón pasa a «Revisando este teléfono…» y el botón se deshabilita. `enCurso` ignora un segundo toque. Las pestañas siguen disponibles. |
 | Estados: nunca revisado, revisando, urgentes, sin urgentes, incompleta, error que conserva el último resultado | Los seis existen. En error con resumen previo, la pantalla pinta la tarjeta de error y debajo el último resultado. En incompleta con urgentes pinta las dos tarjetas. |
 | Nunca dice «tu teléfono es seguro» | Los textos de inicio no usan esa frase. «Sin hallazgos urgentes» añade «Según lo que se pudo revisar.» |
@@ -66,9 +66,9 @@ Si la revisión está incompleta y una métrica vale 0, esa métrica muestra «N
 
 | Ficha | Código |
 | --- | --- |
-| P06 lista, filtros, pull-to-refresh, detalle o P11 | Lista, pastillas y campana. Revisar de nuevo se pide con un toque, no con el gesto de deslizar. Un hallazgo con `abreAlertaEspia` abre el provisional de alerta. Hoy esa marca permanece en falso. |
-| P07 categorías y cantidades | Título «Apps y accesos» y texto provisional. |
-| P08 vigilancia y filas | Título «Ajustes» y texto provisional. Sin «Mi organización». |
+| P06 lista, filtros, pull-to-refresh, detalle o P11 | Lista, pastillas y campana. Revisar de nuevo se pide con un toque, no con el gesto de deslizar. Un hallazgo con `abreAlertaEspia` abre P11. Hoy esa marca permanece en falso. |
+| P07 categorías y cantidades | Las siete filas existen. Solo accesibilidad y administración tienen cantidad, sacada de los hallazgos guardados. Las otras dicen «Sin comprobar». El filtro por origen no aparece: la revisión guardada no conserva el instalador. |
+| P08 vigilancia y filas | Interruptor ligado a WorkManager, con batería no baja. Sin «Mi organización». No hay notificaciones todavía. |
 | P09 tres bloques de la imagen | El encargo de acabado pide qué hacer, por qué importa y evidencia técnica al desplegar. Esos textos salen de `dominio::explicar`. |
 | P10 pasos de desinstalación de la imagen | La guía prudente abre Ajustes primero y no empieza por desinstalar. Samsung y Xiaomi quedan sin verificar. |
 
@@ -108,7 +108,7 @@ P06 lee la misma revisión guardada que Inicio.
 | Ningún conteo escrito a mano | Los números de Inicio salen de `ResumenPuente`. Las capturas Paparazzi sí fijan 1, 7 y 0 como datos de prueba. |
 | Gravedad y conteos llegan del núcleo | Inicio usa urgentes, por revisar, reconocidos, incompleta y apps con accesos sensibles del resumen. |
 | Datos falsos solo en pruebas, previas y desarrollo | `ObservacionFalsa` es una constante. Las capturas de Inicio construyen `InicioEstado` a mano. Inicio en la app revisa el perfil real. |
-| P11 no se abre hasta la tabla de señales | `abre_alerta_espia` es siempre `false`. |
+| P11 no se abre hasta la tabla de señales | La pantalla existe. `abre_alerta_espia` sigue en `false`, así que ningún hallazgo la abre. Sin contacto configurado, el botón de ayuda permanece oculto. |
 | Resumen del puente | `ResumenFfi` / `ResumenPuente` incluyen `apps_con_accesos_sensibles` y `categorias_accesos_comprobadas`. |
 
 ## Correcciones de la sección 2

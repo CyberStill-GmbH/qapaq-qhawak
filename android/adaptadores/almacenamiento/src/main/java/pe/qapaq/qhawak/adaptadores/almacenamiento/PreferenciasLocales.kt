@@ -17,7 +17,15 @@ class PreferenciasLocales(private val contexto: Context) {
         contexto.preferencias.edit { it[BIENVENIDA] = true }
     }
 
+    suspend fun vigilanciaActiva(): Boolean =
+        contexto.preferencias.data.map { it[VIGILANCIA] ?: false }.first()
+
+    suspend fun marcarVigilancia(activa: Boolean) {
+        contexto.preferencias.edit { it[VIGILANCIA] = activa }
+    }
+
     companion object {
         private val BIENVENIDA = booleanPreferencesKey("bienvenida_vista")
+        private val VIGILANCIA = booleanPreferencesKey("vigilancia_continua")
     }
 }

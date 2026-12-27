@@ -15,6 +15,7 @@ Mapa de los módulos que el código declara hoy. La estructura objetivo del prom
 - `:android:funcionalidades:hallazgos`
 - `:android:funcionalidades:accesos`
 - `:android:funcionalidades:ajustes`
+- `:android:funcionalidades:avisos`
 
 El workspace de Cargo (`nucleo/Cargo.toml`) incluye `dominio`, `aplicacion` y `puente-ffi`.
 

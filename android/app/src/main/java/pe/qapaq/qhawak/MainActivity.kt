@@ -1,8 +1,14 @@
 package pe.qapaq.qhawak
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.DisposableEffect
@@ -39,8 +45,20 @@ import pe.qapaq.qhawak.core.diseno.movimientoReducido
 import pe.qapaq.qhawak.core.diseno.recordarConfirmacionHaptica
 import pe.qapaq.qhawak.core.navegacion.PoliticaVentanaSegura
 import pe.qapaq.qhawak.core.navegacion.Rutas
-import pe.qapaq.qhawak.funcionalidades.accesos.AccesosProvisionalPantalla
-import pe.qapaq.qhawak.funcionalidades.ajustes.AjustesProvisionalPantalla
+import pe.qapaq.qhawak.funcionalidades.accesos.AccesosPantalla
+import pe.qapaq.qhawak.funcionalidades.accesos.AccesosViewModel
+import pe.qapaq.qhawak.funcionalidades.accesos.CategoriaAcceso
+import pe.qapaq.qhawak.funcionalidades.accesos.ListaCategoriaEstado
+import pe.qapaq.qhawak.funcionalidades.accesos.ListaCategoriaPantalla
+import pe.qapaq.qhawak.funcionalidades.ajustes.AcercaDePantalla
+import pe.qapaq.qhawak.funcionalidades.ajustes.AjustesAvisosPantalla
+import pe.qapaq.qhawak.funcionalidades.ajustes.AjustesPantalla
+import pe.qapaq.qhawak.funcionalidades.ajustes.AjustesViewModel
+import pe.qapaq.qhawak.funcionalidades.ajustes.AppsReconocidasPantalla
+import pe.qapaq.qhawak.funcionalidades.ajustes.PrivacidadPantalla
+import pe.qapaq.qhawak.funcionalidades.avisos.AvisosPantalla
+import pe.qapaq.qhawak.funcionalidades.avisos.FiltroAvisos
+import pe.qapaq.qhawak.funcionalidades.hallazgos.AlertaEspiaPantalla
 import pe.qapaq.qhawak.funcionalidades.hallazgos.DetalleHallazgoPantalla
 import pe.qapaq.qhawak.funcionalidades.hallazgos.DetalleViewModel
 import pe.qapaq.qhawak.funcionalidades.hallazgos.FiltroHallazgos
@@ -48,6 +66,7 @@ import pe.qapaq.qhawak.funcionalidades.hallazgos.GuiaHallazgoPantalla
 import pe.qapaq.qhawak.funcionalidades.hallazgos.GuiaViewModel
 import pe.qapaq.qhawak.funcionalidades.hallazgos.HallazgosViewModel
 import pe.qapaq.qhawak.funcionalidades.hallazgos.ListaHallazgosPantalla
+import pe.qapaq.qhawak.funcionalidades.hallazgos.RecomendacionesPantalla
 import pe.qapaq.qhawak.funcionalidades.inicio.AccionesInicio
 import pe.qapaq.qhawak.funcionalidades.inicio.InicioPantalla
 import pe.qapaq.qhawak.funcionalidades.inicio.InicioViewModel
@@ -65,7 +84,10 @@ class MainActivity : ComponentActivity() {
         val recolector = RecolectorObservacion(applicationContext)
         val revision = RepositorioRevisionLocal(applicationContext)
         val iconos = CacheIconosApp(applicationContext)
-        PreferenciasLocales(applicationContext)
+        val preferencias = PreferenciasLocales(applicationContext)
+        kotlinx.coroutines.runBlocking {
+            if (preferencias.vigilanciaActiva()) VigilanciaProgramada.programar(applicationContext)
+        }
         setContent {
             TemaQhawak {
                 val reducido = movimientoReducido()
@@ -74,6 +96,11 @@ class MainActivity : ComponentActivity() {
                 val entrada by nav.currentBackStackEntryAsState()
                 val ruta = entrada?.destination?.route ?: Rutas.INICIO
                 val hallazgosVm: HallazgosViewModel = viewModel(factory = HallazgosFactory(recolector, revision))
+                val accesosVm: AccesosViewModel = viewModel(factory = AccesosFactory(revision))
+                val ajustesVm: AjustesViewModel = viewModel(factory = AjustesFactory(applicationContext, preferencias))
+                val pedirAvisos = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+                    ajustesVm.informarPermisoAvisos()
+                }
                 DisposableEffect(nav) {
                     val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
                         window.aplicarVentanaSegura(PoliticaVentanaSegura.requiere(destination.route))
@@ -93,7 +120,7 @@ class MainActivity : ComponentActivity() {
                 )
                 val indice = Rutas.pestanas.indexOf(ruta).coerceAtLeast(0)
                 val enPestana = Rutas.pestanas.contains(ruta)
-                val avisos = stringResource(R.string.destino_avisos)
+                val abrirAvisos = { nav.navigate(Rutas.AVISOS) }
                 Scaffold(
                     containerColor = ColorQhawak.fondo,
                     bottomBar = {
@@ -176,7 +203,7 @@ class MainActivity : ComponentActivity() {
                                                 restoreState = true
                                             }
                                         },
-                                        alAbrirAvisos = { nav.navigate(Rutas.provisional(avisos)) },
+                                        alAbrirAvisos = abrirAvisos,
                                     ),
                                 )
                             }
@@ -189,14 +216,14 @@ class MainActivity : ComponentActivity() {
                                 alFiltrar = hallazgosVm::filtrar,
                                 alAbrir = { hallazgo ->
                                     if (hallazgo.abreAlertaEspia) {
-                                        nav.navigate(Rutas.provisional("Alerta"))
+                                        nav.navigate(Rutas.ALERTA)
                                     } else {
                                         nav.navigate(Rutas.detalle(hallazgo.id))
                                     }
                                 },
                                 alReintentar = hallazgosVm::cargar,
                                 alRevisar = hallazgosVm::revisar,
-                                alAbrirAvisos = { nav.navigate(Rutas.provisional(avisos)) },
+                                alAbrirAvisos = abrirAvisos,
                                 alDeshacer = hallazgosVm::deshacer,
                                 alOcultarDeshacer = hallazgosVm::ocultarDeshacer,
                                 iconoApp = { paquete -> IconoAppVisible(paquete, iconos) },
@@ -285,8 +312,137 @@ class MainActivity : ComponentActivity() {
                                 },
                             )
                         }
-                        composable(Rutas.ACCESOS) { AccesosProvisionalPantalla() }
-                        composable(Rutas.AJUSTES) { AjustesProvisionalPantalla() }
+                        composable(Rutas.ACCESOS) {
+                            val estadoAccesos by accesosVm.estado.collectAsState()
+                            LaunchedEffect(Unit) { accesosVm.cargar() }
+                            AccesosPantalla(
+                                estadoAccesos,
+                                alAbrirCategoria = { nav.navigate(Rutas.categoria(it.id)) },
+                                alReintentar = accesosVm::cargar,
+                                alAbrirAvisos = abrirAvisos,
+                            )
+                        }
+                        composable(
+                            Rutas.CATEGORIA,
+                            arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                            enterTransition = { TransicionesQhawak.entradaDetalle(reducido) },
+                            exitTransition = { TransicionesQhawak.salidaDetalle(reducido) },
+                            popEnterTransition = { TransicionesQhawak.entradaAlVolver(reducido) },
+                            popExitTransition = { TransicionesQhawak.salidaAlVolver(reducido) },
+                        ) { entradaCategoria ->
+                            val id = Rutas.idDesdeRuta(entradaCategoria.arguments?.getString("id").orEmpty())
+                            val categoria = CategoriaAcceso.entries.firstOrNull { it.id == id } ?: CategoriaAcceso.Accesibilidad
+                            val estadoAccesos by accesosVm.estado.collectAsState()
+                            val busqueda by accesosVm.busqueda.collectAsState()
+                            ListaCategoriaPantalla(
+                                ListaCategoriaEstado(
+                                    categoria = categoria,
+                                    cargando = estadoAccesos.cargando,
+                                    error = estadoAccesos.error,
+                                    busqueda = busqueda,
+                                    apps = estadoAccesos.appsDe(categoria),
+                                ),
+                                alVolver = { nav.popBackStack() },
+                                alBuscar = accesosVm::buscar,
+                                alAbrir = { nav.navigate(Rutas.detalle(it.id)) },
+                                alReintentar = accesosVm::cargar,
+                                iconoApp = { paquete -> IconoAppVisible(paquete, iconos) },
+                            )
+                        }
+                        composable(Rutas.AJUSTES) {
+                            val estadoAjustes by ajustesVm.estado.collectAsState()
+                            LaunchedEffect(Unit) { ajustesVm.refrescar() }
+                            AjustesPantalla(
+                                estadoAjustes,
+                                alCambiarVigilancia = ajustesVm::pedirCambio,
+                                alConfirmarVigilancia = {
+                                    ajustesVm.confirmarActivacion()
+                                    if (Build.VERSION.SDK_INT >= 33) {
+                                        pedirAvisos.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                },
+                                alCancelarVigilancia = ajustesVm::cancelarActivacion,
+                                alAbrirAvisos = abrirAvisos,
+                                alAbrirFilaAvisos = { nav.navigate(Rutas.AJUSTES_AVISOS) },
+                                alAbrirReconocidas = { nav.navigate(Rutas.RECONOCIDAS) },
+                                alAbrirPrivacidad = { nav.navigate(Rutas.PRIVACIDAD) },
+                                alAbrirAcerca = { nav.navigate(Rutas.ACERCA) },
+                            )
+                        }
+                        composable(
+                            Rutas.AVISOS,
+                            enterTransition = { TransicionesQhawak.entradaDetalle(reducido) },
+                            exitTransition = { TransicionesQhawak.salidaDetalle(reducido) },
+                            popEnterTransition = { TransicionesQhawak.entradaAlVolver(reducido) },
+                            popExitTransition = { TransicionesQhawak.salidaAlVolver(reducido) },
+                        ) {
+                            var filtro by remember { mutableStateOf(FiltroAvisos.Todos) }
+                            AvisosPantalla(emptyList(), filtro, { filtro = it }) { nav.popBackStack() }
+                        }
+                        composable(
+                            Rutas.AJUSTES_AVISOS,
+                            enterTransition = { TransicionesQhawak.entradaDetalle(reducido) },
+                            exitTransition = { TransicionesQhawak.salidaDetalle(reducido) },
+                            popEnterTransition = { TransicionesQhawak.entradaAlVolver(reducido) },
+                            popExitTransition = { TransicionesQhawak.salidaAlVolver(reducido) },
+                        ) { AjustesAvisosPantalla { nav.popBackStack() } }
+                        composable(
+                            Rutas.RECONOCIDAS,
+                            enterTransition = { TransicionesQhawak.entradaDetalle(reducido) },
+                            exitTransition = { TransicionesQhawak.salidaDetalle(reducido) },
+                            popEnterTransition = { TransicionesQhawak.entradaAlVolver(reducido) },
+                            popExitTransition = { TransicionesQhawak.salidaAlVolver(reducido) },
+                        ) {
+                            val estadoHallazgos by hallazgosVm.estado.collectAsState()
+                            LaunchedEffect(Unit) { hallazgosVm.cargar() }
+                            AppsReconocidasPantalla(
+                                estadoHallazgos.reconocidos,
+                                estadoHallazgos.cargando,
+                                estadoHallazgos.nuncaRevisado,
+                                estadoHallazgos.error,
+                                alVolver = { nav.popBackStack() },
+                                alAbrir = { nav.navigate(Rutas.detalle(it.id)) },
+                                alReintentar = hallazgosVm::cargar,
+                            )
+                        }
+                        composable(
+                            Rutas.PRIVACIDAD,
+                            enterTransition = { TransicionesQhawak.entradaDetalle(reducido) },
+                            exitTransition = { TransicionesQhawak.salidaDetalle(reducido) },
+                            popEnterTransition = { TransicionesQhawak.entradaAlVolver(reducido) },
+                            popExitTransition = { TransicionesQhawak.salidaAlVolver(reducido) },
+                        ) { PrivacidadPantalla { nav.popBackStack() } }
+                        composable(
+                            Rutas.ACERCA,
+                            enterTransition = { TransicionesQhawak.entradaDetalle(reducido) },
+                            exitTransition = { TransicionesQhawak.salidaDetalle(reducido) },
+                            popEnterTransition = { TransicionesQhawak.entradaAlVolver(reducido) },
+                            popExitTransition = { TransicionesQhawak.salidaAlVolver(reducido) },
+                        ) { AcercaDePantalla(BuildConfig.VERSION_NAME) { nav.popBackStack() } }
+                        composable(
+                            Rutas.ALERTA,
+                            enterTransition = { EnterTransition.None },
+                            exitTransition = { ExitTransition.None },
+                            popEnterTransition = { EnterTransition.None },
+                            popExitTransition = { ExitTransition.None },
+                        ) {
+                            AlertaEspiaPantalla(
+                                gestionada = BuildConfig.FLAVOR == "gestionada",
+                                hayContacto = false,
+                                alVolver = { nav.popBackStack() },
+                                alPedirAyuda = {},
+                                alVerRecomendaciones = { nav.navigate(Rutas.RECOMENDACIONES) },
+                            )
+                        }
+                        composable(
+                            Rutas.RECOMENDACIONES,
+                            enterTransition = { EnterTransition.None },
+                            exitTransition = { ExitTransition.None },
+                            popEnterTransition = { EnterTransition.None },
+                            popExitTransition = { ExitTransition.None },
+                        ) {
+                            RecomendacionesPantalla { nav.popBackStack() }
+                        }
                         composable(
                             Rutas.PROVISIONAL,
                             arguments = listOf(navArgument("titulo") { type = NavType.StringType }),
