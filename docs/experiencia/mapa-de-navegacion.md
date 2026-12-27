@@ -6,7 +6,7 @@ Fuentes: `android/app/src/main/java/pe/qapaq/qhawak/MainActivity.kt`, `android/c
 
 ## Grafo actual
 
-El lanzador es `MainActivity`. El destino inicial es `inicio`. La barra inferior permanece visible en las cuatro pestañas y se oculta en `provisional/{titulo}`.
+El lanzador es `MainActivity`. El destino inicial es `splash`. Si la bienvenida no se ha visto, sigue `bienvenida` y, en `gestionada`, `bienvenida-gestionada`. Después entra a `inicio`. La barra inferior permanece visible en las cuatro pestañas y se oculta en splash, bienvenida y los destinos que no son pestaña.
 
 ```mermaid
 flowchart TD

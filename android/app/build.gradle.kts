@@ -67,6 +67,7 @@ dependencies {
     implementation(project(":android:funcionalidades:accesos"))
     implementation(project(":android:funcionalidades:ajustes"))
     implementation(project(":android:funcionalidades:avisos"))
+    implementation(project(":android:funcionalidades:bienvenida"))
     implementation(libs.workRuntime)
     debugImplementation(project(":android:core:pruebas"))
     implementation(platform(libs.compose.bom))

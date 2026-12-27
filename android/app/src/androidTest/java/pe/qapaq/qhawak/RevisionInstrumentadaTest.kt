@@ -22,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
+import pe.qapaq.qhawak.adaptadores.almacenamiento.PreferenciasLocales
 import pe.qapaq.qhawak.adaptadores.sistema.RecolectorObservacion
 import pe.qapaq.qhawak.adaptadores.sistema.resolverAjustes
 import pe.qapaq.qhawak.core.puente.PuenteNucleo
@@ -112,6 +113,7 @@ class RevisionInstrumentadaTest {
     @Test
     fun abreDesdeElLanzadorYPresentaLaMarca() {
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        runBlocking { PreferenciasLocales(contexto).marcarBienvenidaVista() }
         val inicio = requireNotNull(contexto.packageManager.getLaunchIntentForPackage(contexto.packageName))
         assertEquals(Intent.ACTION_MAIN, inicio.action)
         ActivityScenario.launch<MainActivity>(inicio).use {

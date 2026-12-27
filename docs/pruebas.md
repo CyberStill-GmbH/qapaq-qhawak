@@ -12,7 +12,7 @@ cargo tree --locked --manifest-path nucleo/Cargo.toml -i basic-toml -e normal,bu
 cargo install cargo-audit --version 0.23.0 --locked
 cargo audit --file nucleo/Cargo.lock
 python3 scripts/comprobar_dependencias.py
-./gradlew :android:app:assemblePersonalDebug :android:app:assembleGestionadaDebug :android:app:assemblePersonalRelease :android:app:assemblePersonalDebugAndroidTest :android:app:assembleGestionadaDebugAndroidTest :android:core:diseno:verifyPaparazziDebug :android:funcionalidades:inicio:verifyPaparazziDebug :android:funcionalidades:hallazgos:verifyPaparazziDebug :android:funcionalidades:accesos:verifyPaparazziDebug :android:funcionalidades:ajustes:verifyPaparazziDebug :android:funcionalidades:avisos:verifyPaparazziDebug :android:funcionalidades:inicio:testDebugUnitTest :android:funcionalidades:hallazgos:testDebugUnitTest :android:funcionalidades:accesos:testDebugUnitTest :android:funcionalidades:ajustes:testDebugUnitTest :android:core:diseno:testDebugUnitTest :android:adaptadores:sistema-android:testDebugUnitTest :android:core:navegacion:testDebugUnitTest :android:app:lintPersonalDebug :android:app:lintGestionadaDebug
+./gradlew :android:app:assemblePersonalDebug :android:app:assembleGestionadaDebug :android:app:assemblePersonalRelease :android:app:assemblePersonalDebugAndroidTest :android:app:assembleGestionadaDebugAndroidTest :android:core:diseno:verifyPaparazziDebug :android:funcionalidades:inicio:verifyPaparazziDebug :android:funcionalidades:hallazgos:verifyPaparazziDebug :android:funcionalidades:accesos:verifyPaparazziDebug :android:funcionalidades:ajustes:verifyPaparazziDebug :android:funcionalidades:avisos:verifyPaparazziDebug :android:funcionalidades:bienvenida:verifyPaparazziDebug :android:funcionalidades:inicio:testDebugUnitTest :android:funcionalidades:bienvenida:testDebugUnitTest :android:funcionalidades:hallazgos:testDebugUnitTest :android:funcionalidades:accesos:testDebugUnitTest :android:funcionalidades:ajustes:testDebugUnitTest :android:core:diseno:testDebugUnitTest :android:adaptadores:sistema-android:testDebugUnitTest :android:core:navegacion:testDebugUnitTest :android:app:lintPersonalDebug :android:app:lintGestionadaDebug
 python3 scripts/comprobar_manifiesto.py
 bash scripts/demostrar_gestionada_release.sh
 python3 scripts/inspeccionar_apk.py debug android/app/build/outputs/apk/personal/debug/app-personal-debug.apk android/app/build/outputs/apk/gestionada/debug/app-gestionada-debug.apk
@@ -94,7 +94,10 @@ Archivos:
 - `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/FechaRevisionTest.kt`
 - `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioCapturaTest.kt`
 - `android/app/src/androidTest/java/pe/qapaq/qhawak/InicioP05InstrumentadaTest.kt`
+- `android/app/src/androidTest/java/pe/qapaq/qhawak/BienvenidaInstrumentadaTest.kt`
 - `android/app/src/androidTest/java/pe/qapaq/qhawak/RevisionInstrumentadaTest.kt`
+- `android/funcionalidades/bienvenida/src/test/java/pe/qapaq/qhawak/funcionalidades/bienvenida/DestinoArranqueTest.kt`
+- `android/funcionalidades/bienvenida/src/test/java/pe/qapaq/qhawak/funcionalidades/bienvenida/BienvenidaCapturaTest.kt`
 - `nucleo/crates/dominio/src/resumen.rs`
 
 `InicioCapturaTest` monta `InicioPantalla` con `AccionesInicio()` vacío y una `BarraNavegacion` de prueba. No recorre la navegación real de `MainActivity`.

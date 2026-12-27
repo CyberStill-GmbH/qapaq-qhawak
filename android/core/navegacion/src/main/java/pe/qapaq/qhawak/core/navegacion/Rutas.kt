@@ -1,6 +1,9 @@
 package pe.qapaq.qhawak.core.navegacion
 
 object Rutas {
+    const val SPLASH = "splash"
+    const val BIENVENIDA = "bienvenida"
+    const val GESTIONADA = "bienvenida-gestionada"
     const val INICIO = "inicio"
     const val HALLAZGOS = "hallazgos"
     const val ACCESOS = "accesos"

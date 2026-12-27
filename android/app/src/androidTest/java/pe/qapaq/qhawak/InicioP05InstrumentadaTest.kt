@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -25,6 +26,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import pe.qapaq.qhawak.adaptadores.almacenamiento.PreferenciasLocales
 import pe.qapaq.qhawak.adaptadores.almacenamiento.RepositorioRevisionLocal
 
 @RunWith(AndroidJUnit4::class)
@@ -37,9 +39,14 @@ class InicioP05InstrumentadaTest {
     @Before
     fun limpiarRevisionGuardada() {
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
-        runBlocking { RepositorioRevisionLocal(contexto).borrar() }
+        runBlocking {
+            RepositorioRevisionLocal(contexto).borrar()
+            PreferenciasLocales(contexto).marcarBienvenidaVista()
+        }
         escenario = ActivityScenario.launch(MainActivity::class.java)
-        compose.waitForIdle()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithContentDescription("Avisos").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @After
@@ -121,7 +128,9 @@ class InicioP05InstrumentadaTest {
         esperarResultado()
         assertEquals(1, compose.onAllNodesWithText("Última revisión").fetchSemanticsNodes().size)
         escenario.recreate()
-        compose.waitForIdle()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Última revisión").fetchSemanticsNodes().isNotEmpty()
+        }
         assertEquals(1, compose.onAllNodesWithText("Última revisión").fetchSemanticsNodes().size)
         assertTrue(compose.onAllNodesWithText("Revisando este teléfono…").fetchSemanticsNodes().isEmpty())
     }

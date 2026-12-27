@@ -8,4 +8,6 @@
     <string name="destino_detalle">Detalle del hallazgo</string>
     <string name="destino_por_revisar">Hallazgos por revisar</string>
     <string name="destino_reconocidos">Reconocidos</string>
+    <string name="splash_error">No se pudo abrir la app.</string>
+    <string name="error_guardar_bienvenida">No se pudo guardar la bienvenida.</string>
 </resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="marca">Qapaq Qhawak</string>
+    <string name="splash_subtitulo">Seguridad del dispositivo\npara el equipo de Bank Plus</string>
+    <string name="splash_error">No se pudo abrir la app.</string>
+    <string name="reintentar">Reintentar</string>
+    <string name="bienvenida_titulo">Bienvenido a Qapaq Qhawak</string>
+    <string name="que_revisa">Qué revisa</string>
+    <string name="que_revisa_detalle">Apps, permisos sensibles y configuraciones de riesgo.</string>
+    <string name="que_no_ve">Qué no puede ver</string>
+    <string name="que_no_ve_detalle">Tus fotos, mensajes, archivos o contenido personal.</string>
+    <string name="tus_datos">Tus datos</string>
+    <string name="tus_datos_personal">La información se queda en este teléfono y no se comparte sin tu acción.</string>
+    <string name="tus_datos_gestionada">Algunos resultados se enviarán a tu organización cuando exista la vinculación. Esta versión todavía no envía nada.</string>
+    <string name="continuar">Continuar</string>
+    <string name="gestionada_titulo">Versión gestionada por tu organización</string>
+    <string name="gestionada_cuerpo">Esta versión está preparada para la consola de seguridad de Financiera Qapaq. Todavía no envía resultados: falta el servicio de vinculación.</string>
+    <string name="que_se_enviara">Qué se enviará cuando exista la vinculación</string>
+    <string name="envio_hallazgos">Resultados de análisis (hallazgos)</string>
+    <string name="envio_riesgos">Estado de riesgos y configuración</string>
+    <string name="envio_dispositivo">Información básica del dispositivo (modelo, versión de Android, ID)</string>
+    <string name="error_guardar">No se pudo guardar la bienvenida.</string>
+</resources>

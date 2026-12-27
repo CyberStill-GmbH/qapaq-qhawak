@@ -4,7 +4,7 @@ Diferencias entre el código y `docs/diseno/PROMPT_MAESTRO.md`. Este archivo reg
 
 Prioridad del prompt cuando algo no coincide: correcciones de la sección 2, luego la ficha, luego la imagen.
 
-P05, P06, P07, P08, P09, P10 y P11 tienen pantalla propia. P01 usa la API SplashScreen. P02–P04, P12 y P13 siguen ausentes.
+P01, P02, P03 y P05 a P11 tienen pantalla propia. P04, P12 y P13 siguen ausentes.
 
 ## Alcance
 
@@ -12,16 +12,20 @@ P05, P06, P07, P08, P09, P10 y P11 tienen pantalla propia. P01 usa la API Splash
 | --- | --- |
 | Recorrido principal: P05, P06, P09, P10 | P05 en `InicioPantalla`. P06 en `ListaHallazgosPantalla`. P09 en `DetalleHallazgoPantalla`. P10 en `GuiaHallazgoPantalla`. |
 | Destinos sin diseño: ruta, título y botón atrás | `MainActivity` registra `Rutas.PROVISIONAL`. La campana abre Avisos. Por revisar y Reconocidos abren P06 con el filtro correspondiente. |
-| Documentar cada pantalla aprobada | Fichas en `docs/diseno/pantallas/` para P05, P06, P09 y P10. |
+| Documentar cada pantalla aprobada | Fichas en `docs/diseno/pantallas/` para P01, P02, P03, P05, P06, P09, P10 y P11. |
 
 ## Arranque y variantes
 
 | Ficha o regla | Código |
 | --- | --- |
-| P01 Splash con API SplashScreen y destino según primera vez | `MainActivity` es el lanzador y entra directo a Inicio (`android/app/src/main/AndroidManifest.xml`, `MainActivity.kt`). |
-| P02 no reaparece una vez completada | No hay bienvenida. `MainActivity` instancia `PreferenciasLocales` y no llama a `bienvenidaVista` ni a `marcarBienvenidaVista`. |
-| `personal` y `gestionada` cambian textos y rutas «solo gestionada» | Ambas variantes muestran el mismo grafo. `gestionada` debug añade «Desarrollo» en Inicio. `gestionada` declara `INTERNET` sin usarlo. |
-| Tras bienvenida o sesión no se vuelve a ellas | No aplica: esas pantallas no existen. |
+| P01 Splash con API SplashScreen y destino según primera vez | `MainActivity` instala SplashScreen y muestra `SplashPantalla`. Luego abre bienvenida o Inicio según `bienvenidaVista`. El escudo se dibuja en `Canvas`. El logo del pie es el PNG existente de Financiera Qapaq, no el logotipo con nombre de la imagen. Las ilustraciones de P02 y P03 son variantes de los iconos de línea, no las ilustraciones de la referencia. |
+| Medición de Baseline Profile y Macrobenchmark | Esta máquina no tiene emulador. No hay cifras de arranque ni de cuadros lentos. |
+| P02 no reaparece una vez completada | `marcarBienvenidaVista` se guarda al continuar. El splash lee `bienvenidaVista`. |
+| P02 textos de personal y gestionada | `personal` dice que la información se queda en el teléfono. `gestionada` dice que el envío ocurrirá cuando exista la vinculación y que esta versión todavía no envía nada. |
+| P03 lista igual a lo que envía el adaptador | No hay adaptador de envío. La lista es el contrato `CamposEnvioOrganizacion` y la pantalla dice que todavía no se envía nada. |
+| P03 Continuar abre inicio de sesión | P04 no existe. Tras guardar la versión y la fecha del aviso, se abre Inicio. |
+| `personal` y `gestionada` cambian textos y rutas «solo gestionada» | P03 solo está en el grafo de `gestionada`. `gestionada` declara `INTERNET` sin usarlo. |
+| Tras bienvenida o sesión no se vuelve a ellas | Al terminar la bienvenida, la ruta se saca de la pila. P04 no existe. |
 
 ## Navegación
 
@@ -92,7 +96,7 @@ P06 lee la misma revisión guardada que Inicio.
 | Sección 4 | Código |
 | --- | --- |
 | Dominio y casos de uso solo en Rust | La evaluación, el resumen y el conteo de apps con accesos sensibles están en Rust. Kotlin recolecta, persiste en DataStore y presenta. |
-| Módulos de bienvenida, sesión, organización, identidad, canal remoto y vigilancia | No creados. |
+| Módulos de bienvenida, sesión, organización, identidad, canal remoto y vigilancia | Existe `funcionalidades/bienvenida`. Sesión, organización, identidad y canal remoto no están creados. La vigilancia usa WorkManager desde la app. |
 | Puertos mínimos como traits | Hay `RepositorioHallazgos`, `Reloj` y `MotorDeteccion`. El resto de lecturas y preferencias son clases Kotlin. `MotorDeteccion` no está en la lista mínima del prompt; [ADR 0012](../arquitectura/decisiones/0012-puerto-motor-deteccion.md) lo añade. |
 | Doce casos de uso | Tres: ejecutar revisión, obtener resumen, listar hallazgos. |
 | Adaptadores implementan puertos y no dependen de la interfaz | Los adaptadores no dependen de Compose. Sí dependen de `core/puente-nucleo` para los modelos. |
@@ -113,7 +117,7 @@ P06 lee la misma revisión guardada que Inicio.
 
 ## Correcciones de la sección 2
 
-La corrección de contadores (Inicio y Hallazgos leen el mismo dato) sigue abierta: Hallazgos no muestra números. Las demás correcciones de P02, P03, P10, P12 y P13 no se pueden contrastar: esas pantallas no existen.
+La corrección de contadores (Inicio y Hallazgos leen el mismo dato) sigue abierta: Hallazgos no muestra números. P02 y P03 ya existen; P12 y P13 no. El texto de P02 y P03 no promete un envío que el adaptador todavía no hace.
 
 ## Documentos previos que ya no describen el código
 
