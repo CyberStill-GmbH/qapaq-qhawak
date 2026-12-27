@@ -28,7 +28,7 @@ class BienvenidaInstrumentadaTest {
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
         runBlocking { PreferenciasLocales(contexto).marcarBienvenidaVista(false) }
         escenario = ActivityScenario.launch(MainActivity::class.java)
-        compose.waitUntil(5_000) {
+        compose.esperarHasta {
             compose.onAllNodesWithText("Bienvenido a Qapaq Qhawak").fetchSemanticsNodes().isNotEmpty()
         }
     }
@@ -43,12 +43,12 @@ class BienvenidaInstrumentadaTest {
         compose.onNodeWithText("Bienvenido a Qapaq Qhawak").assertIsDisplayed()
         compose.onNodeWithText("Continuar").performClick()
         if (BuildConfig.FLAVOR == "gestionada") {
-            compose.waitUntil(5_000) {
+            compose.esperarHasta {
                 compose.onAllNodesWithText("Versión gestionada por tu organización").fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithText("Continuar").performClick()
         }
-        compose.waitUntil(5_000) {
+        compose.esperarHasta {
             compose.onAllNodesWithText("Revisar ahora").fetchSemanticsNodes().isNotEmpty() ||
                 compose.onAllNodesWithText("Aún no has revisado este teléfono").fetchSemanticsNodes().isNotEmpty()
         }

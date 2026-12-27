@@ -18,9 +18,9 @@ P01, P02, P03 y P05 a P11 tienen pantalla propia. P04, P12 y P13 siguen ausentes
 
 | Ficha o regla | Código |
 | --- | --- |
-| P01 Splash con API SplashScreen y destino según primera vez | `MainActivity` instala SplashScreen y muestra `SplashPantalla`. Luego abre bienvenida o Inicio según `bienvenidaVista`. El escudo se dibuja en `Canvas`. El logo del pie es el PNG existente de Financiera Qapaq, no el logotipo con nombre de la imagen. Las ilustraciones de P02 y P03 son variantes de los iconos de línea, no las ilustraciones de la referencia. |
+| P01 Splash con API SplashScreen y destino según primera vez | `MainActivity` instala SplashScreen, lee `bienvenidaVista` y abre bienvenida o Inicio. `SplashPantalla` cubre esa primera pantalla y se retira cuando el destino ya está compuesto. El escudo se dibuja en `Canvas`. El logo del pie es el PNG existente de Financiera Qapaq, no el logotipo con nombre de la imagen. Las ilustraciones de P02 y P03 son variantes de los iconos de línea, no las ilustraciones de la referencia. |
 | Medición de Baseline Profile y Macrobenchmark | Esta máquina no tiene emulador. No hay cifras de arranque ni de cuadros lentos. |
-| P02 no reaparece una vez completada | `marcarBienvenidaVista` se guarda al continuar. El splash lee `bienvenidaVista`. |
+| P02 no reaparece una vez completada | `marcarBienvenidaVista` se guarda al continuar. El arranque lee `bienvenidaVista` antes de abrir el grafo. |
 | P02 textos de personal y gestionada | `personal` dice que la información se queda en el teléfono. `gestionada` dice que el envío ocurrirá cuando exista la vinculación y que esta versión todavía no envía nada. |
 | P03 lista igual a lo que envía el adaptador | No hay adaptador de envío. La lista es el contrato `CamposEnvioOrganizacion` y la pantalla dice que todavía no se envía nada. |
 | P03 Continuar abre inicio de sesión | P04 no existe. Tras guardar la versión y la fecha del aviso, se abre Inicio. |

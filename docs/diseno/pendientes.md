@@ -66,8 +66,8 @@ El detalle de cada componente está en [sistema-de-diseno.md](sistema-de-diseno.
 
 ## Navegación y flujo de entrada
 
-- Decidir el destino inicial según primera vez, variante y sesión (sección 7 del prompt). Hoy el destino inicial es siempre Inicio.
-- Ocultar la barra inferior en splash, bienvenida, sesión, detalle, guía, alerta y organización. Hoy se oculta solo en `provisional/{titulo}`.
+- Decidir el destino inicial según sesión (sección 7 del prompt). Hoy, tras la bienvenida, el destino es Inicio. P04 sigue ausente.
+- Ocultar la barra inferior en sesión. Hoy se oculta en splash, bienvenida, detalle, guía, alerta y los destinos que no son pestaña.
 - Conservar filtro y desplazamiento de Hallazgos cuando exista P06.
 - Abrir el hallazgo desde un aviso del sistema. No hay notificaciones.
 - Campana en P06, P07 y P08.

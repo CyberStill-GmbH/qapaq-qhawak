@@ -9,6 +9,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.DisposableEffect
@@ -23,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -92,8 +96,17 @@ class MainActivity : ComponentActivity() {
         val revision = RepositorioRevisionLocal(applicationContext)
         val iconos = CacheIconosApp(applicationContext)
         val preferencias = PreferenciasLocales(applicationContext)
+        var destinoInicial: String? = null
+        var errorInicial: String? = null
         kotlinx.coroutines.runBlocking {
             if (preferencias.vigilanciaActiva()) VigilanciaProgramada.programar(applicationContext)
+            try {
+                destinoInicial = destinoTrasSplash(preferencias.bienvenidaVista())
+            } catch (cancelada: CancellationException) {
+                throw cancelada
+            } catch (_: Exception) {
+                errorInicial = getString(R.string.splash_error)
+            }
         }
         setContent {
             TemaQhawak {
@@ -102,7 +115,10 @@ class MainActivity : ComponentActivity() {
                 val alcance = rememberCoroutineScope()
                 val nav = rememberNavController()
                 val entrada by nav.currentBackStackEntryAsState()
-                val ruta = entrada?.destination?.route ?: Rutas.SPLASH
+                var destinoActual by remember { mutableStateOf(destinoInicial) }
+                var errorSplash by remember { mutableStateOf(errorInicial) }
+                var splashVisible by remember { mutableStateOf(true) }
+                val ruta = entrada?.destination?.route ?: destinoActual ?: Rutas.SPLASH
                 val hallazgosVm: HallazgosViewModel = viewModel(factory = HallazgosFactory(recolector, revision))
                 val accesosVm: AccesosViewModel = viewModel(factory = AccesosFactory(revision))
                 val ajustesVm: AjustesViewModel = viewModel(factory = AjustesFactory(applicationContext, preferencias))
@@ -127,8 +143,14 @@ class MainActivity : ComponentActivity() {
                     stringResource(R.string.pestana_ajustes),
                 )
                 val indice = Rutas.pestanas.indexOf(ruta).coerceAtLeast(0)
-                val enPestana = Rutas.pestanas.contains(ruta)
+                val enPestana = !splashVisible && Rutas.pestanas.contains(ruta)
                 val abrirAvisos = { nav.navigate(Rutas.AVISOS) }
+                LaunchedEffect(destinoActual) {
+                    if (destinoActual != null) splashVisible = false
+                }
+                Box(Modifier.fillMaxSize().background(ColorQhawak.fondo)) {
+                val destinoArranque = destinoActual
+                if (destinoArranque != null) {
                 Scaffold(
                     containerColor = ColorQhawak.fondo,
                     bottomBar = {
@@ -149,33 +171,13 @@ class MainActivity : ComponentActivity() {
                 ) { relleno ->
                     NavHost(
                         nav,
-                        startDestination = Rutas.SPLASH,
+                        startDestination = destinoArranque,
                         Modifier.padding(relleno),
                         enterTransition = { TransicionesQhawak.entradaPestana(reducido) },
                         exitTransition = { TransicionesQhawak.salidaPestana(reducido) },
                         popEnterTransition = { TransicionesQhawak.entradaPestana(reducido) },
                         popExitTransition = { TransicionesQhawak.salidaPestana(reducido) },
                     ) {
-                        composable(
-                            Rutas.SPLASH,
-                            enterTransition = { EnterTransition.None },
-                            exitTransition = { TransicionesQhawak.salidaPestana(reducido) },
-                        ) {
-                            var errorSplash by remember { mutableStateOf<String?>(null) }
-                            var intento by remember { mutableStateOf(0) }
-                            SplashPantalla(errorSplash) { intento += 1 }
-                            LaunchedEffect(intento) {
-                                errorSplash = null
-                                try {
-                                    val destino = destinoTrasSplash(preferencias.bienvenidaVista())
-                                    nav.navigate(destino) {
-                                        popUpTo(Rutas.SPLASH) { inclusive = true }
-                                    }
-                                } catch (_: Exception) {
-                                    errorSplash = getString(R.string.splash_error)
-                                }
-                            }
-                        }
                         composable(Rutas.BIENVENIDA) {
                             var errorBienvenida by remember { mutableStateOf<String?>(null) }
                             val gestionada = BuildConfig.FLAVOR == "gestionada"
@@ -535,6 +537,22 @@ class MainActivity : ComponentActivity() {
                             PantallaProvisional(titulo) { nav.popBackStack() }
                         }
                     }
+                }
+                }
+                if (splashVisible) {
+                    SplashPantalla(errorSplash) {
+                        alcance.launch {
+                            try {
+                                destinoActual = destinoTrasSplash(preferencias.bienvenidaVista())
+                                errorSplash = null
+                            } catch (cancelada: CancellationException) {
+                                throw cancelada
+                            } catch (_: Exception) {
+                                errorSplash = getString(R.string.splash_error)
+                            }
+                        }
+                    }
+                }
                 }
             }
         }

@@ -1,12 +1,12 @@
 # Mapa de navegación
 
-Arquitectura de información que el código ofrece hoy. El flujo completo de P01–P13 del prompt maestro no está en el `NavHost`. P05 a P11 ya son pantallas de diseño, salvo P01 a P04.
+Arquitectura de información que el código ofrece hoy. El flujo completo de P01–P13 del prompt maestro no está en el `NavHost`. P01 se muestra al arrancar, fuera del grafo. P02, P03 y P05 a P11 ya son pantallas de diseño. P04, P12 y P13 siguen ausentes.
 
 Fuentes: `android/app/src/main/java/pe/qapaq/qhawak/MainActivity.kt`, `android/core/navegacion/src/main/java/pe/qapaq/qhawak/core/navegacion/Rutas.kt`, `android/funcionalidades/inicio/`, pantallas provisionales de hallazgos, accesos y ajustes.
 
 ## Grafo actual
 
-El lanzador es `MainActivity`. El destino inicial es `splash`. Si la bienvenida no se ha visto, sigue `bienvenida` y, en `gestionada`, `bienvenida-gestionada`. Después entra a `inicio`. La barra inferior permanece visible en las cuatro pestañas y se oculta en splash, bienvenida y los destinos que no son pestaña.
+El lanzador es `MainActivity`. P01 se muestra encima mientras se conoce el destino. Si la bienvenida no se ha visto, el grafo empieza en `bienvenida` y, en `gestionada`, sigue `bienvenida-gestionada`. Si ya se vio, empieza en `inicio`. La barra inferior permanece visible en las cuatro pestañas y se oculta en splash, bienvenida y los destinos que no son pestaña.
 
 ```mermaid
 flowchart TD
@@ -68,11 +68,11 @@ flowchart TD
     inicio --> otras["Pestañas Hallazgos, Apps y accesos o Ajustes"]
 ```
 
-No hay splash, bienvenida, sesión, detalle real, guía, alerta ni organización. `personal` y `gestionada` recorren el mismo grafo. En `gestionada` debug, Inicio muestra además «Desarrollo».
+El splash cubre el arranque y no forma parte del grafo. No hay sesión, P12 ni P13. `personal` abre Inicio tras la bienvenida. `gestionada` pasa por el aviso de organización. En `gestionada` debug, Inicio muestra además «Desarrollo».
 
 ## Relación con el flujo previsto
 
-El prompt describe este flujo. En el código, P05 es la única caja de uso diario con diseño. P06, P09 y P10 no están implementadas.
+El prompt describe este flujo. En el código, P01 a P03 y P05 a P11 tienen pantalla propia. P04, P12 y P13 siguen ausentes.
 
 ```mermaid
 flowchart TD

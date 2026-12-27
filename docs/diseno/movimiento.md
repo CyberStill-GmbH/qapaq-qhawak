@@ -17,7 +17,7 @@ P11 y las recomendaciones de emergencia no llevan animación, vibración ni soni
 
 ## Carga
 
-La actividad usa la API SplashScreen con fondo `#00101B`. Después muestra P01 con el escudo y una animación única de la lupa, de como máximo 900 ms. Si el destino está listo antes, no se espera. El splash se retira con un fundido breve hacia la bienvenida o hacia Inicio. No hay espera artificial ni destello blanco: el fondo de la ventana es el mismo `fondo`.
+La actividad usa la API SplashScreen con fondo `#00101B`. Después muestra P01 con el escudo y una animación única de la lupa, de como máximo 900 ms. El destino se lee al crear la actividad. Si ya está listo, el splash se retira sin esperar la animación. No hay espera artificial ni destello blanco: el fondo de la ventana es el mismo `fondo`.
 
 La primera revisión, sin resultado guardado, abre `PrimeraRevisionPantalla`. Muestra la etapa real: leer las apps, evaluar en el núcleo o guardar. El núcleo no entrega total ni avance, así que no hay porcentaje. Cancelar detiene la revisión y deja usar la app.
 

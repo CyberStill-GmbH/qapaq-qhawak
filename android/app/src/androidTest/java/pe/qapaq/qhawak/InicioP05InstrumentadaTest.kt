@@ -44,7 +44,7 @@ class InicioP05InstrumentadaTest {
             PreferenciasLocales(contexto).marcarBienvenidaVista()
         }
         escenario = ActivityScenario.launch(MainActivity::class.java)
-        compose.waitUntil(5_000) {
+        compose.esperarHasta {
             compose.onAllNodesWithContentDescription("Avisos").fetchSemanticsNodes().isNotEmpty()
         }
     }
