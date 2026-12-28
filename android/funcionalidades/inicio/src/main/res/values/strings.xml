@@ -20,6 +20,11 @@
     <string name="no_comprobable">No comprobable</string>
     <string name="avisos">Avisos</string>
     <string name="error_revision">No se pudo completar la revisión.</string>
+    <string name="primera_revision_titulo">Primera revisión</string>
+    <string name="etapa_leyendo">Leyendo las apps de este teléfono</string>
+    <string name="etapa_evaluando">Revisando lo que se pudo leer</string>
+    <string name="etapa_guardando">Guardando el resultado en este teléfono</string>
+    <string name="cancelar_revision">Cancelar y seguir usando la app</string>
     <string name="fecha_hoy">Hoy, %1$s</string>
     <string name="fecha_ayer">Ayer, %1$s</string>
     <plurals name="urgentes">

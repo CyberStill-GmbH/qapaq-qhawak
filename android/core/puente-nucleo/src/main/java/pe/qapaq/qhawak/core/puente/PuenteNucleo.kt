@@ -9,6 +9,7 @@ import uniffi.qhawak.ObservacionFfi
 import uniffi.qhawak.ServicioFfi
 import uniffi.qhawak.clasificarPaquete
 import uniffi.qhawak.ejecutarRevisionFfi
+import uniffi.qhawak.etapaRevisionFfi
 import uniffi.qhawak.listarHallazgosFfi
 import uniffi.qhawak.obtenerResumenFfi
 
@@ -22,12 +23,15 @@ object PuenteNucleo {
     }
 
     suspend fun listarHallazgos(): List<HallazgoPuente> = withContext(Dispatchers.Default) {
-        listarHallazgosFfi().map { it.aPuente() }
+        listarHallazgosFfi().map { it.aHallazgoPuente() }
     }
 
     suspend fun clasificar(paquete: String): UByte = withContext(Dispatchers.Default) {
         clasificarPaquete(paquete)
     }
+
+    /** Etapa real del núcleo: 0 inactiva, 1 evaluando, 2 guardando, 3 terminada. */
+    fun etapaRevision(): UByte = etapaRevisionFfi()
 }
 
 private fun ObservacionPuente.aFfi() = ObservacionFfi(
@@ -63,6 +67,3 @@ private fun uniffi.qhawak.ResumenFfi.aPuente() = ResumenPuente(
     categoriasAccesosComprobadas = categoriasAccesosComprobadas,
 )
 
-private fun uniffi.qhawak.HallazgoFfi.aPuente() = HallazgoPuente(
-    id, tipo, estado, gravedad, titulo, detalle, paquete, nombreApp, abreAlertaEspia,
-)

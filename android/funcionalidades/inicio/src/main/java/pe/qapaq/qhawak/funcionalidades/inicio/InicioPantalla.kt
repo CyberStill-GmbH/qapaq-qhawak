@@ -71,6 +71,13 @@ fun InicioPantalla(
         LogoFinancieraDecorativo(Modifier.height(MedidaQhawak.logoFinancieraAlto))
         CuerpoInicio(estado, acciones, ahoraEpochMs, zona, locale)
         Metricas(estado.resumen, apilar, acciones)
+        if (estado.cargando && estado.resumen != null) {
+            Text(
+                textoEtapa(estado.etapa),
+                color = ColorQhawak.textoSecundario,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         BotonPrincipal(
             texto = if (estado.cargando) stringResource(R.string.revisando) else stringResource(R.string.revisar_ahora),
             habilitado = !estado.cargando,

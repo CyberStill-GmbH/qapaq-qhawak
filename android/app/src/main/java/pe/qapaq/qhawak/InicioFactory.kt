@@ -22,6 +22,7 @@ class InicioFactory(
                 val guardada = revision.leer()
                 guardada.resumen?.let { it to guardada.hallazgos }
             },
+            etapaNucleo = { PuenteNucleo.etapaRevision() },
         ) as T
     }
 }

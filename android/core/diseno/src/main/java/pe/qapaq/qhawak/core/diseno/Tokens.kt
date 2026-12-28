@@ -44,7 +44,12 @@ object TipoQhawak {
 }
 
 object MovimientoQhawak {
-    const val cortoMs = 150
-    const val medioMs = 220
-    const val largoMs = 300
+    const val rapidoMs = 150
+    const val normalMs = 220
+    const val amplioMs = 300
+    const val cortoMs = rapidoMs
+    const val medioMs = normalMs
+    const val largoMs = amplioMs
+    const val esperaEsqueletoMs = amplioMs
+    const val splashMaxMs = 900
 }

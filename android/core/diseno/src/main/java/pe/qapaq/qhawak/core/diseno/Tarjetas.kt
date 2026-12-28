@@ -99,7 +99,9 @@ fun TarjetaMetrica(
             } else {
                 MaterialTheme.typography.bodyMedium
             }
-            Text(valor, color = colorValor, style = estiloValor)
+            val numero = valor.toIntOrNull()
+            val visible = if (numero != null) textoConteoVisible(valor, conteoSuave(numero)) else valor
+            Text(visible, color = colorValor, style = estiloValor)
             Text(etiqueta, color = ColorQhawak.textoSecundario, style = MaterialTheme.typography.labelSmall)
             if (nota != null) {
                 Text(nota, color = ColorQhawak.textoSecundario, style = MaterialTheme.typography.labelSmall)
