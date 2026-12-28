@@ -1,12 +1,27 @@
 # Hoja de ruta
 
+**En breve.** Las fases A, B, C y E están hechas. Desde aquí se trabaja por entregas, con la especificación primero. La entrega 1 es solo diseño y espera aprobación.
+
+## Hecho
+
 | Fase | Contenido | Estado |
 | --- | --- | --- |
 | A | Contrato, motor de reglas, línea base, laboratorio | Implementada. Ver [arquitectura](arquitectura.md) |
 | B | Indicadores, primeras reglas y crate `firmas` | Implementada. Suplantación y NFC, pospuestas |
 | C | Recolector Kotlin, almacén de la línea base y herramienta para medir | Implementada y probada en emulador. Falta en teléfonos y sin conectar a la app |
-| D | Análisis de APK. YARA-X se decide con cifras de un arm64 real | Aplazada hasta tener un arm64 real |
+| D | Análisis de APK | Sustituida por S01. YARA-X se decide con cifras de un arm64 real |
 | E | Paquete firmado y flujo de desinstalación segura | Implementada en Rust. Faltan la clave de producción, los almacenes de Android y las pantallas |
+
+## Entregas del motor avanzado
+
+| Entrega | Contenido | Estado |
+| --- | --- | --- |
+| 1 | [Especificaciones](../specs/README.md) de S01 a S04 y S10, [reutilización](reutilizacion.md) y [arquitectura](arquitectura.md#arquitectura-objetivo) | Escrita. **Pendiente de aprobación** |
+| 2 | S01, S02 y S03, y el control de trazabilidad en el CI | Sin empezar |
+| 3 | S04, S07 y S09 | Sin empezar |
+| 4 | S10 y S11. Se detiene para revisar las guías con el SOC | Sin empezar |
+| 5 | S05, S06, S08 y S12 | Sin empezar. S05 necesita la lista de apps protegidas |
+| 6 | S13, documentación final y revisión adversaria | Bloqueada hasta que los PR 1 y 3 estén en `main` |
 
 ## Después, sin diseño ni compromiso
 

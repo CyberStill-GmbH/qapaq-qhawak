@@ -1,11 +1,13 @@
 # Arquitectura del motor de detección
 
-Estado: fase E, con la D aplazada. Existen el núcleo en Rust, los indicadores, doce reglas, el recolector de Android, los paquetes firmados y la respuesta guiada, sin conexión con la app. Lo planeado se indica como tal.
+**En breve.** Un recolector en Kotlin lee Android y un núcleo en Rust decide. Hoy existen los indicadores, trece reglas, los paquetes firmados y la respuesta guiada, sin conexión con la app. La primera parte describe lo que **existe**; «[Arquitectura objetivo](#arquitectura-objetivo)», lo **planeado** en la entrega 1, pendiente de aprobación.
 
 ## C4 · Contenedores
 
 ```mermaid
 flowchart LR
+    accTitle: Contenedores del motor
+    accDescr: La interfaz pide una revisión al recolector, que consulta Android y entrega observaciones al núcleo. Las reglas llegan en un paquete del equipo de compilación.
     persona["Persona"]
     subgraph app["Qapaq Qhawak"]
         ui["Interfaz · otra rama"]
@@ -32,6 +34,8 @@ flowchart LR
 
 ```mermaid
 flowchart TB
+    accTitle: Crates que existen y sus dependencias
+    accDescr: Todos dependen de dominio, directa o indirectamente. dominio no depende de ninguno.
     cli["cli<br/>qhawak-lab, almacén en archivo"]
     reglas["reglas<br/>validación, evaluación, paquete<br/>compilador YAML opcional"]
     firmas["firmas<br/>indicadores y tiendas<br/>importador YAML opcional"]
@@ -75,12 +79,14 @@ Los paquetes de Cargo de los dos primeros se llaman `deteccion-dominio` y `detec
 
 `Recolector.recolectar` entrega cada app en cuanto la lee. Entre una app y la siguiente comprueba la cancelación y el límite de tiempo. Lo que falta queda en `pendientes` y se puede pedir en otra llamada. Una llamada a Android que ya empezó no se puede interrumpir. No depende de corrutinas: la app lo envuelve como prefiera.
 
-`analisis-apk` (fase D) está aplazado hasta medir en un arm64 real y no se ha creado, para no dejar un crate vacío. En Android, los almacenes del paquete y de los casos **no existen todavía**: hoy solo hay el de la línea base.
+`analisis-apk` no se ha creado. Lo propone [S01](../specs/S01-analisis-apk/spec.md). En Android, los almacenes del paquete y de los casos **no existen todavía**: hoy solo hay el de la línea base.
 
 ## Flujo de una revisión
 
 ```mermaid
 sequenceDiagram
+    accTitle: Una revisión, paso a paso
+    accDescr: El contrato valida, revisar compara cada app con la línea base, pide coincidencias y evalúa reglas. Al final guarda y entrega el informe.
     participant R as Recolector
     participant C as contrato
     participant V as revisar
@@ -105,6 +111,81 @@ sequenceDiagram
 
 La fecha es un dato de entrada: el núcleo no consulta el reloj, la red ni el sistema de archivos. Las mismas entradas, en cualquier orden, producen los mismos bytes.
 
+## Arquitectura objetivo
+
+**Planeado.** Nada de esta sección existe todavía, salvo lo marcado. El detalle está en las [especificaciones](../specs/README.md).
+
+### Del teléfono al hallazgo
+
+```mermaid
+flowchart LR
+    accTitle: Recorrido de los datos hasta el hallazgo
+    accDescr: El recolector entrega señales. Si hace falta se analiza el APK. Con reglas y grafo se correlaciona y sale un hallazgo explicado.
+    A["Recolector Kotlin<br/>existe"] --> C["Señales<br/>existe"]
+    C --> G["Reglas<br/>existe"]
+    C --> D{"¿Análisis profundo?"}
+    D -->|"Sí"| E["Análisis del APK<br/>S01"]
+    D -->|"No"| F["Grafo de evidencias<br/>S03"]
+    E --> F
+    C --> P["Perfil<br/>S02"]
+    G --> H["Correlación<br/>S04"]
+    F --> H
+    P --> F
+    H --> I["Hallazgo explicado"]
+```
+
+*Qué mirar: las reglas no dependen del grafo. Si la correlación falla o está apagada, los hallazgos salen igual.*
+
+El encargo dibuja las reglas después del grafo. Aquí van en paralelo y se juntan en la correlación, para que lo nuevo no pueda ocultar un aviso que hoy funciona. Una regla que necesite datos de S01 los recibirá como señales.
+
+### Del hallazgo a la comprobación
+
+```mermaid
+flowchart LR
+    accTitle: Recorrido del hallazgo hasta comprobar
+    accDescr: El hallazgo produce un plan, la persona actúa y una revisión nueva lo comprueba.
+    I["Hallazgo explicado"] --> J["Plan de respuesta<br/>S10, amplía lo que existe"]
+    J --> P["La persona actúa<br/>en Ajustes"]
+    P --> K["Comprobación<br/>S11, entrega 4"]
+    K -->|"revisión nueva"| A["Recolector"]
+```
+
+*Qué mirar: el plan nunca se cierra por lo que hizo Qhawak, sino por lo que se observa después.*
+
+### Crates
+
+```mermaid
+flowchart TB
+    accTitle: Dependencias entre crates con los nuevos
+    accDescr: Los crates nuevos analisis-apk y correlacion dependen de aplicacion y dominio, y motor los une. No dependen entre sí.
+    motor --> correlacion["correlacion<br/>NUEVO"]
+    motor --> apk["analisis-apk<br/>NUEVO, por aprobar"]
+    motor --> reglas
+    motor --> firmas
+    correlacion --> aplicacion
+    apk --> aplicacion
+    reglas --> aplicacion
+    firmas --> aplicacion
+    aplicacion --> dominio
+```
+
+*Qué mirar: ningún crate nuevo depende de otro nuevo, y `dominio` sigue sin depender de nada.*
+
+`similitud` se decide en S05. `respuesta` no se crea: ya vive en `dominio`. Los motivos, en el [ADR 0014](decisiones/0014-crates-nuevos.md).
+
+### Modelo de confianza
+
+Cada evidencia tiene una raíz y una fuerza: determinante, fuerte, apoyo o contexto. Las de la misma raíz cuentan una vez y el contexto no cambia nada. Se combinan con una [tabla corta](../specs/S03-grafo-de-evidencias/diseno.md#tabla-de-combinaciones), sin porcentajes. **La gravedad y la guía siguen saliendo solo de las reglas.**
+
+### Qué no puede empeorar
+
+| Garantía | Requisitos |
+| --- | --- |
+| Lo nuevo nunca rebaja la gravedad ni la prudencia de lo que hay hoy | S01-R23, S02-R13, S03-R20, S04-R20, S04-R21 |
+| Apagado, el informe es idéntico al actual | S04-R26 |
+| Ningún límite agotado se lee como «sin hallazgos» | S01-R04, S01-R05, S03-R22 |
+| Que desaparezca el instalador no tranquiliza | S02-R14, S03-R06, S04-R15, S04-R16, S10-R21 |
+
 ## Decisiones
 
 - [0001 · Línea base persistente](decisiones/0001-linea-base-persistente.md)
@@ -117,3 +198,10 @@ La fecha es un dato de entrada: el núcleo no consulta el reloj, la red ni el si
 - [0008 · Apps de la empresa](decisiones/0008-apps-de-la-empresa.md), propuesta
 - [0009 · Paquetes firmados](decisiones/0009-paquetes-firmados.md)
 - [0010 · Respuesta y desinstalación](decisiones/0010-respuesta-y-desinstalacion.md)
+- [0011 · Especificaciones y trazabilidad](decisiones/0011-especificaciones-y-trazabilidad.md), propuesta
+- [0012 · Fuerza y confianza](decisiones/0012-fuerza-y-confianza.md), propuesta
+- [0013 · Lector de APK propio](decisiones/0013-lector-de-apk-propio.md), propuesta
+- [0014 · Crates nuevos](decisiones/0014-crates-nuevos.md), propuesta
+- [0015 · Plan de remediación](decisiones/0015-plan-de-remediacion.md), propuesta
+
+Qué se reutiliza de otros proyectos: [reutilización](reutilizacion.md).

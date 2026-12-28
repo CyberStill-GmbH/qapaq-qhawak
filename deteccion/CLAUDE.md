@@ -8,6 +8,7 @@
 - `software_espia` exige al menos dos accesos sensibles distintos. El origen, los rasgos y los cambios no cuentan. La única excepción es ESP-01 con `identidad.espionaje_confirmado`, y ninguna otra regla puede usarla. Solo un hallazgo con esa clasificación abre la pantalla P11.
 - No inventes certificados, hashes ni paquetes. Sin malware real, ni siquiera de prueba. Sin código GPL, AGPL ni de MVT.
 - Los errores y registros no repiten nombres de apps ni contenido recibido. El inventario no sale del teléfono.
+- Primero la especificación, después una prueba que falla y después el código. Ver `specs/README.md`. Un número de requisito nunca se reutiliza.
 - Una regla nueva nace `experimental`. Pasarla a `activa` exige medir falsos positivos y aprobación. Ver `docs/medicion-de-falsos-positivos.md`.
 - `firmas/tiendas.yaml` rebaja avisos: no añadas ninguna tienda sin fuente oficial y aprobación.
 - `firmas/reclasificacion.yaml` también rebaja avisos: cada entrada exige motivo, fuente, fecha, paquetes y certificados concretos, y su prueba. Ante la duda, sigue como espionaje. Ver `docs/decisiones/0007-doble-uso.md`.

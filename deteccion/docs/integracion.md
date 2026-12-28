@@ -158,6 +158,7 @@ Hasta entonces los dos están en el código, pero cada compilación muestra solo
 - **`iniciador`** y sus certificados, desde API 30. En versiones anteriores, `no_comprobable` con `version_android`.
 - **Los certificados en SHA-1 y SHA-256.** El SHA-1 solo sirve para comparar con la fuente pública.
 - **`<queries>`** o el permiso equivalente para ver Google Play y las tiendas. Si no se ven, Android devuelve un iniciador nulo. Incluir también `com.android.shell`, para reconocer las instalaciones por ADB.
+- **Para S10, planeado:** la app deberá declarar `REQUEST_DELETE_PACKAGES`, para abrir la desinstalación, y `HIDE_OVERLAY_WINDOWS`, para ocultar ventanas ajenas desde Android 12. El recolector no los necesita.
 - **`app.iniciador_del_sistema`**, necesario para confirmar Google Play y las tiendas.
 - **`superposicion.declarado`** es lo que usan las reglas. `concedido` solo se puede leer desde Android 11.
 
