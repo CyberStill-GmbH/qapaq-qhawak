@@ -22,6 +22,7 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Motivo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.esPaquete
 import pe.qapaq.qhawak.deteccion.recolector.modelo.paquetesDeAjuste
+import pe.qapaq.qhawak.deteccion.recolector.modelo.transformar
 
 /** Lee las apps del perfil en el que se ejecuta. */
 public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolean) : FuenteDeApps {
@@ -37,10 +38,18 @@ public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolea
             veTodas = veTodas,
             conIcono = conIcono(),
             accesibilidadAutorizada = ajuste(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
-            accesibilidadEnMarcha = accesibilidadEnMarcha(),
+            serviciosAutorizados = serviciosAutorizados(),
+            serviciosEnMarcha = serviciosEnMarcha(),
             notificaciones = ajuste("enabled_notification_listeners"),
             administradores = administradores(),
             administradoras = administradoras(),
+            // Desde Android 15 manda el papel de billetera, y solo cada app sabe si lo tiene ella.
+            appDePago = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                Lectura.NoComprobable(Motivo.RESTRINGIDO_POR_SISTEMA)
+            } else {
+                leer { Settings.Secure.getString(contexto.contentResolver, "nfc_payment_default_component") }
+                    .transformar { it.substringBefore('/') }
+            },
         )
         val lector = LectorDeApp(
             paquetes,
@@ -53,6 +62,7 @@ public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolea
         val validos = lista.nombres.filterTo(mutableSetOf(), ::esPaquete)
         val sinDescribir = lista.nombres.size - validos.size
         val completa = veTodas && lista.completa && sinDescribir == 0
+        if (completa) lector.instaladas = Lectura.Presente(validos)
         return Vista(validos, sinDescribir, lista.sinFicha, completa, lector)
     }
 
@@ -104,10 +114,16 @@ public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolea
     private fun ajuste(nombre: String): Lectura<Set<String>> =
         leer { paquetesDeAjuste(Settings.Secure.getString(contexto.contentResolver, nombre)) }
 
-    private fun accesibilidadEnMarcha(): Lectura<Set<String>> = leer {
+    private fun serviciosAutorizados(): Lectura<Set<ComponentName>> = leer {
+        Settings.Secure.getString(contexto.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+            .split(':').mapNotNullTo(mutableSetOf()) { ComponentName.unflattenFromString(it.trim()) }
+    }
+
+    /** Con la configuración que usan ahora, que la app puede haber cambiado. */
+    private fun serviciosEnMarcha(): Lectura<Map<ComponentName, AccessibilityServiceInfo>> = leer {
         contexto.getSystemService(AccessibilityManager::class.java)
             .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-            .mapNotNullTo(mutableSetOf()) { ComponentName.unflattenFromString(it.id)?.packageName }
+            .mapNotNull { info -> ComponentName.unflattenFromString(info.id)?.let { it to info } }.toMap()
     }
 
     private fun administradores(): Lectura<Set<String>> = leer {
@@ -149,8 +165,14 @@ internal class EstadoGlobal(
     val veTodas: Boolean,
     val conIcono: Lectura<Set<String>>,
     val accesibilidadAutorizada: Lectura<Set<String>>,
-    val accesibilidadEnMarcha: Lectura<Set<String>>,
+    val serviciosAutorizados: Lectura<Set<ComponentName>>,
+    val serviciosEnMarcha: Lectura<Map<ComponentName, AccessibilityServiceInfo>>,
     val notificaciones: Lectura<Set<String>>,
     val administradores: Lectura<Set<String>>,
     val administradoras: Lectura<Set<String>>,
-)
+    /** Ausente si no hay ninguna elegida. */
+    val appDePago: Lectura<String>,
+) {
+    val accesibilidadEnMarcha: Lectura<Set<String>> =
+        serviciosEnMarcha.transformar { it.keys.mapTo(mutableSetOf(), ComponentName::getPackageName) }
+}

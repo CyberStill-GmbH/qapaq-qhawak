@@ -7,15 +7,24 @@ import org.junit.Test
 import pe.qapaq.qhawak.deteccion.recolector.contrato.escribirObservacionApp
 import pe.qapaq.qhawak.deteccion.recolector.contrato.escribirObservacionDispositivo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Capacidad
+import pe.qapaq.qhawak.deteccion.recolector.modelo.CapacidadServicio
+import pe.qapaq.qhawak.deteccion.recolector.modelo.CategoriaNfc
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Certificados
+import pe.qapaq.qhawak.deteccion.recolector.modelo.ConfiguracionServicio
+import pe.qapaq.qhawak.deteccion.recolector.modelo.DetalleAccesibilidad
+import pe.qapaq.qhawak.deteccion.recolector.modelo.DetalleAccesos
+import pe.qapaq.qhawak.deteccion.recolector.modelo.DetalleNfc
 import pe.qapaq.qhawak.deteccion.recolector.modelo.EstadoCapacidad
+import pe.qapaq.qhawak.deteccion.recolector.modelo.EventoServicio
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Motivo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionApp
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionDispositivo
+import pe.qapaq.qhawak.deteccion.recolector.modelo.Objetivo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Origen
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Rasgo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.SenalDispositivo
+import pe.qapaq.qhawak.deteccion.recolector.modelo.ServicioAccesibilidad
 import pe.qapaq.qhawak.deteccion.recolector.modelo.valor
 
 /** Los archivos de `contratos/v1/ejemplos/recolector` los lee también el motor, en su prueba `recolector`. */
@@ -38,6 +47,21 @@ class ContratoTest {
                 EstadoCapacidad(valor(true), valor(false), Lectura.NoComprobable(Motivo.RESTRINGIDO_POR_SISTEMA))
             },
             rasgos = Rasgo.entries.associateWith { valor(it.ordinal % 2 == 0) },
+            detalle = DetalleAccesos(
+                Lectura.Presente(
+                    DetalleAccesibilidad(
+                        listOf(
+                            ServicioAccesibilidad(
+                                valor(true),
+                                Lectura.Presente(servicio(listOf("pe.ejemplo.banco", "pe.ejemplo.otra"))),
+                                Lectura.Presente(servicio(null)),
+                            ),
+                        ),
+                        omitidos = 3,
+                    ),
+                ),
+                DetalleNfc(valor(true), Lectura.Presente(setOf(CategoriaNfc.OTROS, CategoriaNfc.PAGO)), valor(false)),
+            ),
         )
         comparar("app-completa.json", escribirObservacionApp(app))
     }
@@ -59,6 +83,12 @@ class ContratoTest {
         )
         comparar("dispositivo.json", escribirObservacionDispositivo(telefono))
     }
+
+    private fun servicio(apps: List<String>?) = ConfiguracionServicio(
+        CapacidadServicio.de(1 or 32), EventoServicio.de(0x20 or 0x40),
+        Lectura.Presente(Objetivo.de(apps, Lectura.Presente(setOf("pe.ejemplo.banco")))),
+        Lectura.NoComprobable(Motivo.VERSION_ANDROID),
+    )
 
     private fun comparar(nombre: String, json: String) {
         assertTrue("debe ocupar una línea en ASCII", json.all { it in ' '..'~' })

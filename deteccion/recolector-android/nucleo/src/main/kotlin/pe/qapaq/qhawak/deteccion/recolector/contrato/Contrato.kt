@@ -1,13 +1,24 @@
 package pe.qapaq.qhawak.deteccion.recolector.contrato
 
+import pe.qapaq.qhawak.deteccion.recolector.modelo.ConfiguracionServicio
+import pe.qapaq.qhawak.deteccion.recolector.modelo.DetalleAccesibilidad
+import pe.qapaq.qhawak.deteccion.recolector.modelo.DetalleNfc
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
+import pe.qapaq.qhawak.deteccion.recolector.modelo.Objetivo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionApp
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionDispositivo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Valor
+import pe.qapaq.qhawak.deteccion.recolector.modelo.recortado
 import pe.qapaq.qhawak.deteccion.recolector.modelo.transformar
 
 /** Versión del contrato que entiende el motor. */
 private const val CONTRATO = 1L
+
+/**
+ * Lo que puede ocupar el detalle de accesibilidad. El motor rechaza una observación de más de 64 KiB, y sin este detalle
+ * ninguna pasa de 20.
+ */
+private const val DETALLE_MAXIMO = 32 * 1024
 
 /** Documento `observacion_app` del contrato v1, en una sola línea. */
 public fun escribirObservacionApp(app: ObservacionApp): String = documento("observacion_app") {
@@ -29,6 +40,51 @@ public fun escribirObservacionApp(app: ObservacionApp): String = documento("obse
             for ((rasgo, estado) in app.rasgos) senal("app.${rasgo.codigo}", estado)
         }
     }
+    val accesibilidad = app.detalle.accesibilidad.transformar { detalle ->
+        detalle.recortado { EscritorJson().apply { servicios(it) }.toString().length <= DETALLE_MAXIMO }
+    }
+    lectura("accesibilidad_servicios", accesibilidad) { servicios(it) }
+    campo("nfc_detalle") { nfc(app.detalle.nfc) }
+}
+
+private fun EscritorJson.servicios(detalle: DetalleAccesibilidad) = objeto {
+    campo("servicios") {
+        lista {
+            for (servicio in detalle.servicios) {
+                objeto {
+                    valor("autorizado", servicio.autorizado)
+                    lectura("manifiesto", servicio.manifiesto) { configuracion(it) }
+                    lectura("enlazada", servicio.enlazada) { configuracion(it) }
+                }
+            }
+        }
+    }
+    campo("omitidos", detalle.omitidos.toLong())
+}
+
+private fun EscritorJson.configuracion(configuracion: ConfiguracionServicio) = objeto {
+    campo("capacidades") { lista { configuracion.capacidades.sorted().forEach { texto(it.codigo) } } }
+    campo("eventos") { lista { configuracion.eventos.sorted().forEach { texto(it.codigo) } } }
+    lectura("objetivo", configuracion.objetivo) { objetivo ->
+        objeto {
+            when (objetivo) {
+                Objetivo.Todas -> campo("tipo", "todas")
+                is Objetivo.Concretas -> {
+                    campo("tipo", "concretas")
+                    campo("total", objetivo.total.toLong())
+                    lectura("instaladas", objetivo.instaladas) { numero(it.toLong()) }
+                    lectura("paquetes", objetivo.paquetes) { nombres -> lista { nombres.sorted().forEach { texto(it) } } }
+                }
+            }
+        }
+    }
+    valor("herramienta", configuracion.herramienta)
+}
+
+private fun EscritorJson.nfc(detalle: DetalleNfc) = objeto {
+    valor("permiso", detalle.permiso)
+    lectura("categorias", detalle.categorias) { categorias -> lista { categorias.sorted().forEach { texto(it.codigo) } } }
+    valor("elegida_para_pagar", detalle.elegidaParaPagar)
 }
 
 /** Documento `observacion_dispositivo` del contrato v1, en una sola línea. */
@@ -60,6 +116,8 @@ private fun <T> EscritorJson.lectura(nombre: String, lectura: Lectura<T>, valor:
             if (lectura is Lectura.Presente) campo("valor") { valor(lectura.valor) }
         }
     }
+
+private fun EscritorJson.valor(nombre: String, valor: Valor) = campo(nombre) { objeto { estado(valor) } }
 
 private fun EscritorJson.senal(nombre: String, valor: Valor) = objeto {
     campo("senal", nombre)

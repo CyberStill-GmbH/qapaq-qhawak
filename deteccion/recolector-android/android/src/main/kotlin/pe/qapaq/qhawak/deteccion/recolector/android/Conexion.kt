@@ -9,8 +9,9 @@ import pe.qapaq.qhawak.deteccion.recolector.Recolector
 /**
  * Recolector conectado a Android.
  *
- * La etiqueta es lo único que carga recursos de otra app. Si una revisión cerró el proceso, hay que repetirla con
- * [etiquetas] en `false`: puede que una app lo provoque a propósito.
+ * La etiqueta y lo que declaran sus servicios es lo único que carga recursos de otra app. Si una revisión cerró el
+ * proceso, hay que repetirla con [etiquetas] en `false`, que no lee ninguno de los dos: puede que una app lo provoque a
+ * propósito.
  */
 public fun recolectorAndroid(context: Context, etiquetas: Boolean = true): Recolector =
     Recolector(FuenteDeAppsAndroid(context, etiquetas), FuenteDeDispositivoAndroid(context), SystemClock::elapsedRealtime)

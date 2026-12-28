@@ -32,6 +32,7 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.estadoPorLista
 import pe.qapaq.qhawak.deteccion.recolector.modelo.estadoSinActividad
 import pe.qapaq.qhawak.deteccion.recolector.modelo.gestionadaPorMdm
 import pe.qapaq.qhawak.deteccion.recolector.modelo.recortarEtiqueta
+import pe.qapaq.qhawak.deteccion.recolector.modelo.transformar
 import pe.qapaq.qhawak.deteccion.recolector.modelo.valor
 
 /** Lee una app cada vez. */
@@ -42,6 +43,11 @@ internal class LectorDeApp(
     private val estado: EstadoGlobal,
     private val etiquetas: Boolean,
 ) {
+    /** Apps instaladas, si la lista es completa. */
+    var instaladas: Lectura<Set<String>> = Lectura.NoComprobable(Motivo.ERROR_LECTURA)
+
+    private val detalles = LectorDeDetalle(paquetes, estado)
+
     /** Un usuario compartido puede tener cien apps del sistema: se lee una vez. */
     private val pedidosPorUsuario = mutableMapOf<Int, Lectura<Set<String>>>()
 
@@ -55,8 +61,10 @@ internal class LectorDeApp(
         val app = info.dato { it.applicationInfo }
         val uid = leer { paquetes.getPackageUid(paquete, 0) }
         val pedidos = permisosPedidos(paquete, info, uid)
-        val servicios =
-            permisosDeComponentes(paquete, PackageManager.GET_SERVICES) { it.services?.map { s -> s.permission } }
+        val declarados = leer {
+            paquetes.getPackageInfo(paquete, PackageManager.GET_SERVICES or CON_DESACTIVADOS).services.orEmpty().toList()
+        }
+        val servicios = declarados.transformar { lista -> lista.mapNotNullTo(mutableSetOf()) { it.permission } }
         val receptores =
             permisosDeComponentes(paquete, PackageManager.GET_RECEIVERS) { it.receivers?.map { r -> r.permission } }
         val origen = origen(paquete)
@@ -68,6 +76,9 @@ internal class LectorDeApp(
             capacidades = capacidades(paquete, uid, pedidos, servicios, receptores),
             rasgos = rasgos(paquete, app, pedidos, servicios, origen),
             // Al final, porque es lo único que carga recursos de la otra app.
+            detalle = detalles.leer(
+                paquete, declarados, pedidos.contiene(permission.NFC), instaladas, conRecursos = etiquetas,
+            ),
             etiqueta = if (etiquetas) {
                 app.dato { recortarEtiqueta(paquetes.getApplicationLabel(it).toString()) }
             } else {

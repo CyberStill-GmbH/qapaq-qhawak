@@ -51,6 +51,7 @@ public data class ObservacionApp(
     val origen: Origen,
     val capacidades: Map<Capacidad, EstadoCapacidad>,
     val rasgos: Map<Rasgo, Valor>,
+    val detalle: DetalleAccesos,
 ) {
     public companion object {
         /** Una app que está instalada y no se pudo leer. */
@@ -60,6 +61,7 @@ public data class ObservacionApp(
                 paquete, lectura, lectura, lectura, Origen.noComprobable(motivo),
                 Capacidad.entries.associateWith { EstadoCapacidad(lectura, lectura, lectura) },
                 Rasgo.entries.associateWith { lectura },
+                DetalleAccesos.noComprobable(motivo),
             )
         }
     }

@@ -21,7 +21,7 @@ fi
 api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 
 exportar() { # opciones de más para la exportación
-    adb shell am instrument -w "$@" -e paquetes "$app,com.android.settings,pe.qapaq..raro,pe.qapaq.permisos,pe.qapaq.ficha,pe.qapaq.biblioteca,pe.qapaq.biblioteca_1,pe.qapaq.compartida.a,pe.qapaq.compartida.b,pe.qapaq.larga,pe.qapaq.etiqueta" "$lab/.ExportarMedicion" > "$resultados/salida.txt"
+    adb shell am instrument -w "$@" -e paquetes "$app,com.android.settings,com.google.android.gms,pe.qapaq..raro,pe.qapaq.permisos,pe.qapaq.ficha,pe.qapaq.biblioteca,pe.qapaq.biblioteca_1,pe.qapaq.compartida.a,pe.qapaq.compartida.b,pe.qapaq.larga,pe.qapaq.etiqueta" "$lab/.ExportarMedicion" > "$resultados/salida.txt"
     adb exec-out run-as "$lab" cat files/medicion.jsonl > "$medicion"
 }
 medida() { # campo de la primera línea
@@ -34,6 +34,16 @@ senal() { # paquete, o «dispositivo», y señal
 }
 dato() { # paquete y campo
     jq -r --arg p "$1" --arg c "$2" 'select(.paquete == $p) | .[$c] | [.estado, .motivo // empty, (.valor // empty | if type == "array" then join(",") else tostring end)] | join(":")' "$medicion"
+}
+servicio() { # orden del servicio y expresión sobre él
+    jq -r --arg p "$app" --argjson n "$1" "select(.paquete == \$p) | .accesibilidad_servicios.valor.servicios
+        | map(select(.autorizado.estado == \"presente\")) | .[\$n] | $2" "$medicion"
+}
+configuracion() { # manifiesto o enlazada: capacidades, eventos y apps vigiladas
+    servicio 0 ".$1 | if .valor then .valor | [(.capacidades | join(\"+\")), (.eventos | join(\"+\")), (.objetivo.valor | [.tipo, .total, .instaladas.valor] | map(tostring) | join(\"/\"))] | join(\" \") else [.estado, .motivo // empty] | join(\":\") end"
+}
+capacidad() { # qué puede hacer según el informe: capacidad y nivel
+    jq -r --arg c "$1" --arg n "$2" '.apps[0].perfil.capacidades[] | select(.id == $c) | .[$n] | [.estado, .alcance // .motivo // empty] | join(":")' "$resultados/informe-$3.json"
 }
 espera() { # descripción, valor real y valores admitidos
     local que=$1 real=$2 admitido
@@ -101,6 +111,9 @@ espera mdm "$(senal $app app.gestionada_por_mdm)" ausente
 espera arranque "$(senal $app app.arranque_automatico)" presente
 espera bateria "$(senal $app app.exenta_de_bateria)" ausente
 espera nfc "$(senal $app app.emula_tarjeta_nfc)" ausente
+espera nfc.categorias "$(jq -r --arg p "$app" 'select(.paquete == $p) | .nfc_detalle.categorias.estado' "$medicion")" ausente
+espera 'servicios de accesibilidad' "$(jq -r --arg p "$app" 'select(.paquete == $p) | .accesibilidad_servicios.valor.servicios | length' "$medicion")" 3
+echo "nota   NFC de Google: $(jq -c 'select(.paquete == "com.google.android.gms") | .nfc_detalle' "$medicion")"
 espera primer_plano "$(senal $app app.servicio_en_primer_plano)" ausente
 espera ajustes.sin_icono "$(senal com.android.settings app.sin_icono_visible)" ausente
 espera ajustes.del_sistema "$(senal com.android.settings app.app_del_sistema)" presente
@@ -159,6 +172,11 @@ else
     acceso superposicion presente $version $version
 fi
 espera bateria "$(senal $app app.exenta_de_bateria)" presente
+declarada='leer_ventana+gestos ventana concretas/2/1'
+espera 's02_r06 declarada' "$(configuracion manifiesto)" "$declarada"
+espera 's02_r06 en marcha' "$(configuracion enlazada)" "$declarada"
+if ((api >= 31)); then herramienta=ausente; else herramienta=no_comprobable; fi
+espera 's02_r06 herramienta' "$(servicio 0 .manifiesto.valor.herramienta.estado)" $herramienta
 "$apks/qhawak-lab" medir "$apks/reglas.json" "$apks/indicadores.json" 2026-12-26 "$medicion" | tee "$resultados/reglas.txt"
 # Sin iniciador, el origen no se puede comprobar y las reglas que lo usan quedan pendientes.
 if ((api >= 34)); then estado=hallazgo; else estado=pendiente; fi
@@ -186,6 +204,8 @@ evaluar() { # revisa solo la app sintética, con la línea base de las revisione
     jq -r '.apps[0] | [.gravedad, .origen_anterior.origen // "sin", .origen_anterior.fecha // "fecha"] | join(" ")' "$resultados/informe-$1.json"
 }
 espera 'con instalador: gravedad' "$(evaluar 2026-12-26)" 'critica sin fecha'
+espera 's02_r01 leer' "$(capacidad leer_pantalla activa 2026-12-26)" presente:parcial
+espera 's02_r01 tocar' "$(capacidad tocar_por_la_persona activa 2026-12-26)" presente:parcial
 adb uninstall pe.qapaq.compartida.a
 exportar
 espera 'sin instalador' "$(dato $app instalador)" ausente
@@ -195,11 +215,26 @@ for dia in 2026-12-27 2026-12-28; do espera "sin instalador: gravedad, $dia" "$(
 rm "$resultados/base.json"
 espera 'sin instalador ni memoria' "$(evaluar 2026-12-29)" "$(if ((api >= 34)); then echo critica; else echo alta; fi) sin fecha"
 
+echo '== Servicio de accesibilidad que cambia en marcha'
+adb shell settings put secure enabled_accessibility_services $app/.AccesibilidadCambiante
+for _ in $(seq 10); do
+    sleep 2
+    exportar
+    [[ $(configuracion enlazada) == *todas* ]] && break
+done
+espera 's02_r09 declarada' "$(configuracion manifiesto)" "$declarada"
+espera 's02_r09 en marcha' "$(configuracion enlazada)" 'leer_ventana+gestos notificacion todas/null/null'
+evaluar 2026-12-30 > /dev/null
+espera 's02_r09 anota el cambio' "$(jq -r '[.apps[0].perfil.accesibilidad.servicios[].cambio_en_marcha.estado] | index("presente") != null' "$resultados/informe-2026-12-30.json")" true
+espera 's02_r09 leer todas' "$(capacidad leer_pantalla activa 2026-12-30)" presente:total
+
 echo '== Servicio de accesibilidad que no declara su tipo de respuesta'
 adb shell settings put secure enabled_accessibility_services $app/.AccesibilidadSinTipo
 sleep 5
 exportar
 acceso accesibilidad presente presente presente
+espera 's02_r08 sin tipo: declarada' "$(configuracion manifiesto)" ' todas/null/null' '  todas/null/null'
+espera 's02_r08 sin tipo: en marcha' "$(configuracion enlazada)" $restringido '  todas/null/null'
 
 echo '== Accesos retirados'
 adb shell settings delete secure enabled_accessibility_services
@@ -372,6 +407,7 @@ fi
 exportar -e etiquetas no
 espera 'sin etiquetas: termina y ve todas' "$(medida apps)" "$(adb shell pm list packages | wc -l)"
 espera 'sin etiquetas: ninguna se lee' "$(dato $app etiqueta)" no_comprobable:error_lectura
+espera 'sin etiquetas: tampoco los servicios' "$(jq -r --arg p "$app" 'select(.paquete == $p) | .accesibilidad_servicios.valor.servicios | map(.manifiesto.estado) | unique | join(",")' "$medicion")" no_comprobable
 espera 'sin etiquetas: el resto de la app sí' "$(dato $app version_codigo)" presente:7
 if [[ $instalada == si ]]; then
     espera 'sin etiquetas: la enorme también se lee' "$(dato pe.qapaq.etiqueta version_codigo)" presente:1
