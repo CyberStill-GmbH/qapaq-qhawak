@@ -85,6 +85,10 @@ class InicioViewModel(
         trabajo?.cancel()
     }
 
+    fun recargar() {
+        viewModelScope.launch { restaurar() }
+    }
+
     private suspend fun seguirEtapaDelNucleo() {
         while (kotlinx.coroutines.currentCoroutineContext().isActive) {
             val etapa = when (etapaNucleo()) {

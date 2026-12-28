@@ -82,7 +82,7 @@ Ninguna funcionalidad depende de otra funcionalidad ni de un adaptador. Solo `an
 | `sistema-android` | `android/adaptadores/sistema-android/` | Recolección de la observación y funciones para abrir Ajustes. Las pantallas actuales no llaman a esas funciones de Ajustes. |
 | `almacenamiento` | `android/adaptadores/almacenamiento/` | DataStore de revisión y preferencia `bienvenida_vista`. |
 | `inicio` | `android/funcionalidades/inicio/` | `InicioPantalla`, `InicioViewModel`, `InicioEstado`, `FechaRevision` y `strings.xml`. Pruebas unitarias, Paparazzi e instrumentada de P05. |
-| `hallazgos` | `android/funcionalidades/hallazgos/` | `HallazgosProvisionalPantalla`. |
+| `hallazgos` | `android/funcionalidades/hallazgos/` | P06, P09 y P10: lista, detalle y guía. |
 | `accesos` | `android/funcionalidades/accesos/` | `AccesosProvisionalPantalla`. |
 | `ajustes` | `android/funcionalidades/ajustes/` | `AjustesProvisionalPantalla`. |
 | `dominio` | `nucleo/crates/dominio/` | Observación, hallazgos, resumen, catálogo, validación y sanitizado. Sin dependencias del proyecto. |

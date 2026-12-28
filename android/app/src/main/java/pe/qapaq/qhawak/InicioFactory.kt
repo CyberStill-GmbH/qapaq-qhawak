@@ -20,7 +20,13 @@ class InicioFactory(
             guardar = { resumen, hallazgos -> revision.guardar(resumen, hallazgos) },
             leerGuardado = {
                 val guardada = revision.leer()
-                guardada.resumen?.let { it to guardada.hallazgos }
+                val resumen = guardada.resumen
+                if (resumen != null) {
+                    PuenteNucleo.restaurar(resumen.instanteEpochMs, guardada.hallazgos)
+                    resumen to guardada.hallazgos
+                } else {
+                    null
+                }
             },
             etapaNucleo = { PuenteNucleo.etapaRevision() },
         ) as T

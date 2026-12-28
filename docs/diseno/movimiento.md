@@ -7,7 +7,7 @@ El movimiento explica qué cambió. No decora ni retrasa. Las duraciones viven e
 - Entre pestañas: fundido de 150 ms. `NavHost` conserva el estado con `saveState` y `restoreState`. El desplazamiento de Inicio usa `rememberScrollState`.
 - De lista a detalle y de detalle a guía: desplazamiento horizontal corto con fundido, de 220 ms. Al volver, el desplazamiento es el inverso. El manifiesto activa `enableOnBackInvokedCallback`.
 - De tarjeta a detalle: la transición normal. El elemento compartido de Compose sigue experimental en BOM 2024.10.01.
-- Filtros y listas: cuando exista la lista, los elementos usarán `animateItem`.
+- Filtros y listas: P06 usa `animateItem` para que las filas entren, salgan y se muevan. Los conteos de las pastillas usan `conteoSuave`.
 - Conteos: `conteoSuave` anima desde el valor anterior.
 - Botones: la escala baja un poco al pulsar, en 150 ms. La vibración ligera ocurre solo al terminar una revisión correcta.
 

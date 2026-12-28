@@ -12,7 +12,7 @@ cargo tree --locked --manifest-path nucleo/Cargo.toml -i basic-toml -e normal,bu
 cargo install cargo-audit --version 0.23.0 --locked
 cargo audit --file nucleo/Cargo.lock
 python3 scripts/comprobar_dependencias.py
-./gradlew :android:app:assemblePersonalDebug :android:app:assembleGestionadaDebug :android:app:assemblePersonalRelease :android:app:assemblePersonalDebugAndroidTest :android:app:assembleGestionadaDebugAndroidTest :android:core:diseno:verifyPaparazziDebug :android:funcionalidades:inicio:verifyPaparazziDebug :android:funcionalidades:inicio:testDebugUnitTest :android:core:diseno:testDebugUnitTest :android:adaptadores:sistema-android:testDebugUnitTest :android:core:navegacion:testDebugUnitTest :android:app:lintPersonalDebug :android:app:lintGestionadaDebug
+./gradlew :android:app:assemblePersonalDebug :android:app:assembleGestionadaDebug :android:app:assemblePersonalRelease :android:app:assemblePersonalDebugAndroidTest :android:app:assembleGestionadaDebugAndroidTest :android:core:diseno:verifyPaparazziDebug :android:funcionalidades:inicio:verifyPaparazziDebug :android:funcionalidades:hallazgos:verifyPaparazziDebug :android:funcionalidades:inicio:testDebugUnitTest :android:funcionalidades:hallazgos:testDebugUnitTest :android:core:diseno:testDebugUnitTest :android:adaptadores:sistema-android:testDebugUnitTest :android:core:navegacion:testDebugUnitTest :android:app:lintPersonalDebug :android:app:lintGestionadaDebug
 python3 scripts/comprobar_manifiesto.py
 bash scripts/demostrar_gestionada_release.sh
 python3 scripts/inspeccionar_apk.py debug android/app/build/outputs/apk/personal/debug/app-personal-debug.apk android/app/build/outputs/apk/gestionada/debug/app-gestionada-debug.apk
@@ -21,7 +21,7 @@ python3 scripts/comprobar_clases_release.py android/app/build/outputs/apk/person
 bash scripts/escanear_secretos.sh
 ```
 
-Paparazzi compara las previas de botones y tarjetas en `android/core/diseno` y las capturas de P05 en `android/funcionalidades/inicio`. Esas capturas se contrastan con los PNG de `src/test/snapshots/images`, no con `docs/diseno/referencia/pantallas/05-inicio.png`. El manifiesto fusionado de `personalDebug` y `personalRelease` no declara `INTERNET`. `personalRelease` no es depurable. `gestionadaDebug` sí declara `INTERNET`. `assembleGestionadaRelease` falla porque la variante sigue deshabilitada y Gradle no crea esa tarea.
+Paparazzi compara las previas de botones y tarjetas en `android/core/diseno`, las capturas de P05 en `android/funcionalidades/inicio` y las de P06, P09 y P10 en `android/funcionalidades/hallazgos`. Esas capturas se contrastan con los PNG de `src/test/snapshots/images`, no con `docs/diseno/referencia/pantallas/05-inicio.png`. El manifiesto fusionado de `personalDebug` y `personalRelease` no declara `INTERNET`. `personalRelease` no es depurable. `gestionadaDebug` sí declara `INTERNET`. `assembleGestionadaRelease` falla porque la variante sigue deshabilitada y Gradle no crea esa tarea.
 
 `personalRelease` se ensambla sin firmar. `scripts/inspeccionar_apk.py` abre la APK y rechaza `ObservacionFalsa`, `pe.qapaq.prueba`, el módulo `core/pruebas` y el texto de desarrollo. `scripts/comprobar_clases_release.py` busca en el DEX el paquete `pe.qapaq.qhawak.core.pruebas` y la clase `ObservacionFalsa`. Si R8 ofuscó el nombre, el mapa `mapping.txt` de `personalRelease` da el nombre que habría quedado en el DEX. La misma búsqueda debe encontrar la clase en `personalDebug`. También revisa la alineación ELF de todas las `.so` de 64 bits, incluida `libjnidispatch.so`, y la alineación de esas bibliotecas dentro del APK. El texto «Desarrollo» vive solo en `android/funcionalidades/inicio/src/debug/res/values/strings.xml`.
 
@@ -31,7 +31,7 @@ Gitleaks 8.30.1 recorre todo el historial. El script trae todas las ramas de `or
 
 `RUSTSEC-2026-0374` afecta a `basic-toml` 0.1.10. `cargo tree -i basic-toml` lo muestra bajo `askama_derive`, proc-macro de `uniffi_bindgen`. La excepción está solo para ese aviso en `.cargo/audit.toml` y `nucleo/.cargo/audit.toml`, con revisión prevista el 2027-03-26.
 
-El flujo [`.github/workflows/android.yml`](../.github/workflows/android.yml) incluye `verifyPaparazziDebug` y `testDebugUnitTest` del módulo inicio. En el emulador, `scripts/probar_instrumentadas.sh` ejecuta la instrumentación de `personalDebug` y `gestionadaDebug` tres veces y guarda los XML de cada pasada en `entregables/informes/pasada-1`, `pasada-2` y `pasada-3`. El runner del emulador lanza cada línea del `script` con `sh -c`, así que el bucle vive en ese archivo.
+El flujo [`.github/workflows/android.yml`](../.github/workflows/android.yml) incluye `verifyPaparazziDebug` y `testDebugUnitTest` de inicio y de hallazgos. En el emulador, `scripts/probar_instrumentadas.sh` ejecuta la instrumentación de `personalDebug` y `gestionadaDebug` tres veces y guarda los XML de cada pasada en `entregables/informes/pasada-1`, `pasada-2` y `pasada-3`. El runner del emulador lanza cada línea del `script` con `sh -c`, así que el bucle vive en ese archivo.
 
 ## Pruebas instrumentadas
 

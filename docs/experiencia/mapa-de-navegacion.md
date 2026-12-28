@@ -1,6 +1,6 @@
 # Mapa de navegación
 
-Arquitectura de información que el código ofrece hoy. El flujo completo de P01–P13 del prompt maestro no está en el `NavHost`. P05 Inicio ya es una pantalla de diseño. P06, P07 y P08 siguen provisionales. P09 y P10 no tienen pantalla propia.
+Arquitectura de información que el código ofrece hoy. El flujo completo de P01–P13 del prompt maestro no está en el `NavHost`. P05, P06, P09 y P10 ya son pantallas de diseño. P07 y P08 siguen provisionales.
 
 Fuentes: `android/app/src/main/java/pe/qapaq/qhawak/MainActivity.kt`, `android/core/navegacion/src/main/java/pe/qapaq/qhawak/core/navegacion/Rutas.kt`, `android/funcionalidades/inicio/`, pantallas provisionales de hallazgos, accesos y ajustes.
 
@@ -32,7 +32,9 @@ flowchart TD
 | Ruta | Constante | Pantalla | Qué puede hacer la persona |
 | --- | --- | --- | --- |
 | `inicio` | `Rutas.INICIO` | `InicioPantalla` | Ver marca, estado, métricas, revisar, abrir campana, tarjeta urgente y métricas. |
-| `hallazgos` | `Rutas.HALLAZGOS` | `HallazgosProvisionalPantalla` | Leer el título y el aviso de pantalla provisional. |
+| `hallazgos` | `Rutas.HALLAZGOS` | `ListaHallazgosPantalla` | Filtrar, abrir un hallazgo y revisar de nuevo. |
+| `detalle/{id}` | `Rutas.DETALLE` | `DetalleHallazgoPantalla` | Leer qué hacer, por qué importa y la evidencia; resolver o reconocer. |
+| `guia/{id}` | `Rutas.GUIA` | `GuiaHallazgoPantalla` | Seguir los pasos, abrir Ajustes y volver a comprobar. |
 | `accesos` | `Rutas.ACCESOS` | `AccesosProvisionalPantalla` | Leer el título y el aviso de pantalla provisional. |
 | `ajustes` | `Rutas.AJUSTES` | `AjustesProvisionalPantalla` | Leer el título y el aviso de pantalla provisional. |
 | `provisional/{titulo}` | `Rutas.PROVISIONAL` | `PantallaProvisional` | Leer el título del destino y volver atrás. |

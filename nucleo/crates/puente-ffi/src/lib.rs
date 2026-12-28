@@ -7,12 +7,13 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use aplicacion::{
-    ejecutar_revision_con, obtener_resumen, ErrorAplicacion, EtapaRevision, MotorDeteccionActual,
-    ObservadorEtapa, Reloj, RepositorioHallazgos,
+    ejecutar_revision_con, hallazgo_sigue_presente, obtener_detalle, obtener_guia, obtener_resumen,
+    reconocer_hallazgo, restaurar_revision, volver_a_revisar_hallazgo, ErrorAplicacion,
+    EtapaRevision, MotorDeteccionActual, ObservadorEtapa, Reloj, RepositorioHallazgos,
 };
 use dominio::Hallazgo;
 
-pub use conversion::{HallazgoFfi, ObservacionFfi, ResumenFfi};
+pub use conversion::{DetalleFfi, GuiaFfi, HallazgoFfi, ObservacionFfi, ResumenFfi};
 
 uniffi::setup_scaffolding!();
 
@@ -120,4 +121,66 @@ pub fn listar_hallazgos_ffi() -> Result<Vec<HallazgoFfi>, ErrorPuente> {
 #[uniffi::export]
 pub fn clasificar_paquete(paquete: String) -> u8 {
     dominio::clasificar(paquete.as_bytes())
+}
+
+#[uniffi::export]
+pub fn restaurar_revision_ffi(
+    instante_epoch_ms: i64,
+    hallazgos: Vec<HallazgoFfi>,
+) -> Result<(), ErrorPuente> {
+    let mut dominio = Vec::new();
+    for hallazgo in hallazgos {
+        dominio.push(
+            hallazgo
+                .hacia_dominio()
+                .map_err(|mensaje| ErrorPuente::Fallo { mensaje })?,
+        );
+    }
+    let mut repo = bloquear_repo()?;
+    restaurar_revision(&mut *repo, instante_epoch_ms, &dominio)?;
+    Ok(())
+}
+
+#[uniffi::export]
+pub fn obtener_detalle_ffi(id: String) -> Result<DetalleFfi, ErrorPuente> {
+    let repo = bloquear_repo()?;
+    let (hallazgo, explicacion) = obtener_detalle(&*repo, &id)?;
+    Ok(DetalleFfi {
+        hallazgo: HallazgoFfi::desde(&hallazgo),
+        que_hacer: explicacion.que_hacer,
+        por_que_importa: explicacion.por_que_importa,
+        evidencia: explicacion.evidencia,
+    })
+}
+
+#[uniffi::export]
+pub fn obtener_guia_ffi(id: String, fabricante: String) -> Result<GuiaFfi, ErrorPuente> {
+    let repo = bloquear_repo()?;
+    let (guia, paquete) = obtener_guia(&*repo, &id, &fabricante)?;
+    Ok(GuiaFfi {
+        titulo: guia.titulo,
+        pasos: guia.pasos,
+        fabricante_sin_verificar: guia.fabricante_sin_verificar,
+        paquete,
+    })
+}
+
+#[uniffi::export]
+pub fn hallazgo_sigue_presente_ffi(id: String) -> Result<bool, ErrorPuente> {
+    let repo = bloquear_repo()?;
+    Ok(hallazgo_sigue_presente(&*repo, &id)?)
+}
+
+#[uniffi::export]
+pub fn reconocer_hallazgo_ffi(id: String) -> Result<ResumenFfi, ErrorPuente> {
+    let mut repo = bloquear_repo()?;
+    let resumen = reconocer_hallazgo(&mut *repo, &id)?;
+    Ok(ResumenFfi::desde(&resumen))
+}
+
+#[uniffi::export]
+pub fn volver_a_revisar_ffi(id: String) -> Result<ResumenFfi, ErrorPuente> {
+    let mut repo = bloquear_repo()?;
+    let resumen = volver_a_revisar_hallazgo(&mut *repo, &id)?;
+    Ok(ResumenFfi::desde(&resumen))
 }

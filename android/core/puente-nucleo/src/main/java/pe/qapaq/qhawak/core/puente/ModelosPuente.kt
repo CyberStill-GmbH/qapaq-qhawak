@@ -48,3 +48,17 @@ data class HallazgoPuente(
     val nombreApp: String?,
     val abreAlertaEspia: Boolean,
 )
+
+data class DetallePuente(
+    val hallazgo: HallazgoPuente,
+    val queHacer: String,
+    val porQueImporta: String,
+    val evidencia: String,
+)
+
+data class GuiaPuente(
+    val titulo: String,
+    val pasos: List<String>,
+    val fabricanteSinVerificar: Boolean,
+    val paquete: String?,
+)
