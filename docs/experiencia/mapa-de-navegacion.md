@@ -1,61 +1,76 @@
 # Mapa de navegación
 
-Arquitectura de información que el código ofrece hoy. El flujo de P01–P13 del prompt maestro es el destino de fases posteriores; no está en el `NavHost`.
+Arquitectura de información que el código ofrece hoy. El flujo completo de P01–P13 del prompt maestro no está en el `NavHost`. P05 Inicio ya es una pantalla de diseño. P06, P07 y P08 siguen provisionales. P09 y P10 no tienen pantalla propia.
 
-Fuentes: `android/app/src/main/java/pe/qapaq/qhawak/MainActivity.kt`, `android/core/navegacion/src/main/java/pe/qapaq/qhawak/core/navegacion/Rutas.kt`, pantallas provisionales de `android/funcionalidades/`.
+Fuentes: `android/app/src/main/java/pe/qapaq/qhawak/MainActivity.kt`, `android/core/navegacion/src/main/java/pe/qapaq/qhawak/core/navegacion/Rutas.kt`, `android/funcionalidades/inicio/`, pantallas provisionales de hallazgos, accesos y ajustes.
 
 ## Grafo actual
 
-El lanzador es `MainActivity`. El destino inicial es `inicio`. La barra inferior permanece visible en las cuatro rutas.
+El lanzador es `MainActivity`. El destino inicial es `inicio`. La barra inferior permanece visible en las cuatro pestañas y se oculta en `provisional/{titulo}`.
 
 ```mermaid
 flowchart TD
-    arranque["Arranque de la APK"] --> inicio["inicio<br/>Inicio provisional"]
+    arranque["Arranque de la APK"] --> inicio["inicio<br/>P05 Inicio"]
     inicio --- hallazgos["hallazgos<br/>Hallazgos provisional"]
     inicio --- accesos["accesos<br/>Apps y accesos provisional"]
     inicio --- ajustes["ajustes<br/>Ajustes provisional"]
     hallazgos --- accesos
     hallazgos --- ajustes
     accesos --- ajustes
+    inicio -->|"campana"| avisos["provisional/Avisos"]
+    inicio -->|"un urgente"| detalle["provisional/Detalle del hallazgo"]
+    inicio -->|"varios urgentes"| hallazgos
+    inicio -->|"métrica apps"| accesos
+    inicio -->|"métrica por revisar"| porRevisar["provisional/Hallazgos por revisar"]
+    inicio -->|"métrica reconocidos"| reconocidos["provisional/Reconocidos"]
+    avisos -->|"atrás"| inicio
+    detalle -->|"atrás"| inicio
+    porRevisar -->|"atrás"| inicio
+    reconocidos -->|"atrás"| inicio
 ```
 
 | Ruta | Constante | Pantalla | Qué puede hacer la persona |
 | --- | --- | --- | --- |
-| `inicio` | `Rutas.INICIO` | `InicioProvisionalPantalla` | Ver marca, estado de la última revisión guardada, error o carga, y pulsar «Revisar ahora» o «Reintentar». |
+| `inicio` | `Rutas.INICIO` | `InicioPantalla` | Ver marca, estado, métricas, revisar, abrir campana, tarjeta urgente y métricas. |
 | `hallazgos` | `Rutas.HALLAZGOS` | `HallazgosProvisionalPantalla` | Leer el título y el aviso de pantalla provisional. |
 | `accesos` | `Rutas.ACCESOS` | `AccesosProvisionalPantalla` | Leer el título y el aviso de pantalla provisional. |
 | `ajustes` | `Rutas.AJUSTES` | `AjustesProvisionalPantalla` | Leer el título y el aviso de pantalla provisional. |
-| `provisional/{titulo}` | `Rutas.PROVISIONAL` | Ninguna | La constante existe. El `NavHost` no tiene `composable` para ella. |
+| `provisional/{titulo}` | `Rutas.PROVISIONAL` | `PantallaProvisional` | Leer el título del destino y volver atrás. |
 
-Las etiquetas de la barra son literales en `MainActivity`: Inicio, Hallazgos, Apps y accesos, Ajustes. El índice activo sale de `Rutas.pestanas.indexOf(ruta)`. Si la ruta no está en esa lista, el índice queda en 0.
+Las etiquetas de la barra salen de `android/app/src/main/res/values/strings.xml`: Inicio, Hallazgos, Apps y accesos, Ajustes. Cada pestaña muestra icono y etiqueta. El índice activo sale de `Rutas.pestanas.indexOf(ruta)`. Si la ruta no está en esa lista, el índice queda en 0; en un provisional la barra no se muestra.
 
-Al elegir una pestaña, `navigate` hace `popUpTo(inicio)` con `saveState`, `launchSingleTop` y `restoreState`.
+Al elegir una pestaña, `navigate` hace `popUpTo(inicio)` con `saveState`, `launchSingleTop` y `restoreState`. La métrica de apps usa la misma navegación de pestaña. Por revisar, reconocidos, avisos y el detalle de un urgente usan `nav.navigate` sin ese `popUpTo`.
 
-## Recorrido de la persona en esta fase
+## Recorrido de la persona en Inicio
 
 ```mermaid
 flowchart TD
     abrir["Abre Qapaq Qhawak"] --> inicio["Pestaña Inicio"]
     inicio --> nunca{"¿Hay resumen en DataStore?"}
     nunca -->|No| vacio["Aún no has revisado este teléfono"]
-    nunca -->|Sí| resumen["Tarjeta de urgentes o sin urgentes y conteos"]
+    nunca -->|Sí| resumen["Tarjeta de estado, última revisión y métricas"]
     vacio --> revisar["Pulsa Revisar ahora"]
     resumen --> revisar
-    revisar --> carga["Revisando este teléfono"]
+    revisar --> carga["Botón: Revisando este teléfono…"]
     carga --> ok{"¿La revisión termina bien?"}
     ok -->|Sí| resumen
-    ok -->|No| error["Mensaje de error y Reintentar"]
+    ok -->|No| error["Tarjeta de error; se conserva el último resultado si existía"]
     error --> revisar
-    inicio --> otras["Cambia a Hallazgos, Apps y accesos o Ajustes"]
-    otras --> texto["Lee el aviso provisional"]
-    texto --> inicio
+    inicio --> campana["Campana → Avisos provisional"]
+    inicio --> urgente{"Tarjeta urgente"}
+    urgente -->|"un urgente"| det["Detalle provisional"]
+    urgente -->|"varios"| hall["Pestaña Hallazgos provisional"]
+    inicio --> apps["Métrica apps → pestaña Apps y accesos"]
+    inicio --> pr["Métrica por revisar → provisional"]
+    inicio --> rec["Métrica reconocidos → provisional"]
+    inicio --> otras["Pestañas Hallazgos, Apps y accesos o Ajustes"]
 ```
 
-No hay splash, bienvenida, sesión, detalle, guía, alerta ni organización. `personal` y `gestionada` recorren el mismo grafo. En `gestionada` debug, Inicio muestra además «Desarrollo».
+No hay splash, bienvenida, sesión, detalle real, guía, alerta ni organización. `personal` y `gestionada` recorren el mismo grafo. En `gestionada` debug, Inicio muestra además «Desarrollo».
 
 ## Relación con el flujo previsto
 
-El prompt describe este flujo. En el código, cada caja de P01–P13 está ausente o sustituida por una pestaña provisional.
+El prompt describe este flujo. En el código, P05 es la única caja de uso diario con diseño. P06, P09 y P10 no están implementadas.
 
 ```mermaid
 flowchart TD
@@ -73,38 +88,41 @@ flowchart TD
     O --> V["P13 Vincular"]
 ```
 
-Hoy el arranque equivale a entrar en la pestaña Inicio, sin P01 ni la decisión de primera vez. P05, P06, P07 y P08 están representadas por las cuatro rutas provisionales. P03, P04, P12 y P13, solo de `gestionada`, no tienen ruta.
+Hoy el arranque equivale a entrar en P05, sin P01 ni la decisión de primera vez. P06, P07 y P08 están representadas por pestañas provisionales. Los saltos de Inicio hacia detalle, por revisar, reconocidos y avisos caen en `PantallaProvisional`. P03, P04, P12 y P13, solo de `gestionada`, no tienen ruta.
 
 ## Destinos sin diseño
 
-Siguen sin ruta navegable. El detalle está en [pendientes.md](../diseno/pendientes.md).
+Tienen ruta provisional cuando Inicio los abre. El detalle está en [pendientes.md](../diseno/pendientes.md).
 
-| Destino | Debería alcanzarse desde |
+| Destino | Cómo se alcanza hoy |
 | --- | --- |
-| Centro de avisos | Campana de las pestañas |
-| Lista de apps de una categoría | Filas de Apps y accesos |
-| Avisos, Apps reconocidas, Privacidad, Acerca de | Filas de Ajustes |
-| Ayuda de inicio de sesión | P04 |
-| Ver más recomendaciones | P11 |
+| Centro de avisos | Campana de P05 → `provisional/Avisos` |
+| Detalle del hallazgo | Tarjeta urgente con un solo urgente → `provisional/Detalle del hallazgo` |
+| Hallazgos por revisar | Métrica de P05 → `provisional/Hallazgos por revisar` |
+| Reconocidos | Métrica de P05 → `provisional/Reconocidos` |
+| Lista de apps de una categoría | Sin ruta. P07 no existe. |
+| Avisos, Apps reconocidas, Privacidad, Acerca de | Sin ruta. P08 no tiene filas. |
+| Ayuda de inicio de sesión | Sin ruta. P04 no existe. |
+| Ver más recomendaciones | Sin ruta. P11 no existe. |
 
 ## Atrás y salida
 
-No hay `BackHandler` en `MainActivity`. El botón atrás del sistema usa la pila de Navigation Compose.
+No hay `BackHandler` en `MainActivity`. El botón atrás del sistema usa la pila de Navigation Compose. `PantallaProvisional` también llama a `popBackStack`.
 
 - En Inicio, si la pila solo tiene `inicio`, atrás cierra la actividad.
 - En otra pestaña, la pila depende de cómo se navegó desde Inicio con `popUpTo(inicio)`.
-- No hay pantallas hijas a las que volver.
+- En un destino provisional, atrás vuelve a la pantalla anterior, normalmente Inicio.
 
 ## Estado entre pestañas
 
 Inicio crea su `ViewModel` dentro del `composable` de la ruta `inicio`. Al salir de Inicio, Navigation puede destruir esa entrada según el `saveState` de la navegación por pestañas. Hallazgos, Apps y accesos y Ajustes no tienen `ViewModel`.
 
-La revisión en curso vive en `InicioViewModel`. Si la persona cambia de pestaña mientras revisa, el código no muestra el avance en las otras pestañas.
+La revisión en curso vive en `InicioViewModel`. Si la persona cambia de pestaña mientras revisa, el código no muestra el avance en las otras pestañas. El botón de Inicio permanece deshabilitado al volver si el `ViewModel` sigue vivo y `cargando` es verdadero.
 
 ## Variantes
 
 | Variante | Grafo | Diferencia visible |
 | --- | --- | --- |
-| `personalDebug` / `personalRelease` | Cuatro pestañas | Sin texto «Desarrollo». Sin `INTERNET`. |
-| `gestionadaDebug` | Cuatro pestañas | Texto «Desarrollo» en Inicio. Manifiesto con `INTERNET`. |
+| `personalDebug` / `personalRelease` | Cuatro pestañas y destinos provisionales de Inicio | Sin texto «Desarrollo». Sin `INTERNET`. |
+| `gestionadaDebug` | El mismo grafo | Texto «Desarrollo» en Inicio. Manifiesto con `INTERNET`. |
 | `gestionadaRelease` | No se ensambla | Variante deshabilitada en `android/app/build.gradle.kts`. |

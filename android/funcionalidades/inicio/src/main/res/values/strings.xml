@@ -8,8 +8,22 @@
     <string name="nunca_revisado">Aún no has revisado este teléfono</string>
     <string name="nunca_revisado_detalle">La revisión usa datos reales de este perfil.</string>
     <string name="sin_urgentes">Sin hallazgos urgentes</string>
-    <string name="urgentes">%1$d hallazgos urgentes</string>
-    <string name="resumen_alcance">Según lo que se pudo revisar. Esto no afirma que el teléfono sea seguro.</string>
-    <string name="conteos">Por revisar: %1$d · Reconocidos: %2$d</string>
-    <string name="provisional_inicio">Pantalla provisional de Inicio. El diseño P05 llega en la fase siguiente.</string>
+    <string name="sin_urgentes_detalle">Según lo que se pudo revisar.</string>
+    <string name="urgente_detalle">Requiere tu atención</string>
+    <string name="revision_incompleta">Revisión incompleta</string>
+    <string name="revision_incompleta_detalle">Hay datos que Android no dejó comprobar. Esto no es un cero ni un teléfono seguro.</string>
+    <string name="ultima_revision">Última revisión</string>
+    <string name="apps_accesos">Apps con accesos sensibles</string>
+    <string name="conteo_parcial">Conteo parcial</string>
+    <string name="por_revisar">Hallazgos por revisar</string>
+    <string name="reconocidos">Reconocidos</string>
+    <string name="no_comprobable">No comprobable</string>
+    <string name="avisos">Avisos</string>
+    <string name="error_revision">No se pudo completar la revisión.</string>
+    <string name="fecha_hoy">Hoy, %1$s</string>
+    <string name="fecha_ayer">Ayer, %1$s</string>
+    <plurals name="urgentes">
+        <item quantity="one">%1$d hallazgo urgente</item>
+        <item quantity="other">%1$d hallazgos urgentes</item>
+    </plurals>
 </resources>

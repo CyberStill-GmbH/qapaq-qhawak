@@ -59,6 +59,8 @@ private fun uniffi.qhawak.ResumenFfi.aPuente() = ResumenPuente(
     informativos = informativos,
     noComprobables = noComprobables,
     incompleta = incompleta,
+    appsConAccesosSensibles = appsConAccesosSensibles,
+    categoriasAccesosComprobadas = categoriasAccesosComprobadas,
 )
 
 private fun uniffi.qhawak.HallazgoFfi.aPuente() = HallazgoPuente(

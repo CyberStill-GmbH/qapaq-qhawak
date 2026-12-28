@@ -2,7 +2,12 @@ pluginManagement {
     repositories {
         google()
         mavenCentral()
-        gradlePluginPortal()
+        gradlePluginPortal {
+            content {
+                // Los marcadores de plugins de Kotlin en Plugin Portal no son el mismo POM que Maven Central.
+                excludeGroupByRegex("org\\.jetbrains\\.kotlin(\\..*)?")
+            }
+        }
     }
 }
 dependencyResolutionManagement {

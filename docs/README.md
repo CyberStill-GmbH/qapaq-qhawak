@@ -1,6 +1,6 @@
 # Documentación de Qapaq Qhawak
 
-Índice de la documentación del repositorio. La fase 2 dejó la base de la app Android: sistema de diseño, navegación provisional de cuatro pestañas, puente UniFFI y variantes `personal` y `gestionada`. Las pantallas P01 a P13 de `docs/diseno/PROMPT_MAESTRO.md` aún no están implementadas.
+Índice de la documentación del repositorio. La fase 2 dejó la base de la app Android: sistema de diseño, navegación, puente UniFFI y variantes `personal` y `gestionada`. P05 Inicio ya tiene pantalla y ficha. P06, P09 y P10 no están implementadas. El resto de P01–P13 de `docs/diseno/PROMPT_MAESTRO.md` sigue provisional o ausente.
 
 Esta carpeta describe el código actual. Cuando el código y la ficha de diseño no coinciden, la diferencia queda en [desviaciones](diseno/desviaciones.md).
 
@@ -10,12 +10,13 @@ Esta carpeta describe el código actual. Cuando el código y la ficha de diseño
 | --- | --- |
 | [Prompt maestro](diseno/PROMPT_MAESTRO.md) | Fichas P01–P13, tokens, arquitectura objetivo y orden de fases. No se edita desde la documentación de pantallas. |
 | [Referencias visuales](diseno/referencia/) | Tablero y una imagen por pantalla. Mandan en composición; las letras deformadas no se copian. |
+| [P05 Inicio](diseno/pantallas/P05-inicio.md) | Anatomía, estados, interacciones, datos, accesibilidad y archivos de la pestaña Inicio. |
 | [Sistema de diseño](diseno/sistema-de-diseno.md) | Tokens, tipografía, componentes y variantes tal como están en `android/core/diseno`. |
-| [Pendientes de diseño](diseno/pendientes.md) | Destinos sin diseño y pantallas P01–P13 aún no construidas. |
-| [Desviaciones](diseno/desviaciones.md) | Diferencias entre el código de la fase 2 y el prompt maestro. |
-| [Mapa de navegación](experiencia/mapa-de-navegacion.md) | Rutas reales, pestañas y destinos que el grafo todavía no declara. |
+| [Pendientes de diseño](diseno/pendientes.md) | Destinos sin diseño y pantallas aún no construidas. |
+| [Desviaciones](diseno/desviaciones.md) | Diferencias entre el código y el prompt maestro. |
+| [Mapa de navegación](experiencia/mapa-de-navegacion.md) | Rutas reales, pestañas y destinos provisionales que abre Inicio. |
 
-Todavía no hay fichas `docs/diseno/pantallas/PNN-nombre.md`, ni `accesibilidad.md`, `contenido-y-tono.md`, `flujos-de-usuario.md`, `interacciones.md` ni `revision-heuristica.md`. Esos documentos corresponden a pantallas aprobadas.
+Todavía no hay fichas de P01–P04 ni de P06–P13, ni `accesibilidad.md`, `contenido-y-tono.md`, `flujos-de-usuario.md`, `interacciones.md` ni `revision-heuristica.md`.
 
 ## Arquitectura
 
@@ -47,12 +48,13 @@ Todavía no hay fichas `docs/diseno/pantallas/PNN-nombre.md`, ni `accesibilidad.
 | [ADR 0002](adr/0002-motor.md) | Clasificador JNI anterior; el ADR 0010 lo sustituye en el puente. |
 | [Fuentes de Android](fuentes-android.md) | Qué puede observar la app por versión. |
 | [Motor](motor.md) | Compilación de `libqhawak.so`. |
-| [Pruebas](pruebas.md) | Plan de verificación de la fase 2 y equivalencia con `main`. |
+| [Pruebas](pruebas.md) | Comandos, controles de la fase 2, pruebas de P05 y matriz manual. |
+| [Prueba manual de TalkBack](calidad/prueba-manual-talkback.md) | Frases exactas que TalkBack debe leer en Inicio. No la ejecuta CI. |
 
-## Qué hay en el código de la fase 2
+## Qué hay en el código
 
-- Arranque en `android/app/src/main/java/pe/qapaq/qhawak/MainActivity.kt`: tema oscuro y cuatro pestañas.
-- Inicio provisional con revisión real: `android/funcionalidades/inicio/`.
+- Arranque en `android/app/src/main/java/pe/qapaq/qhawak/MainActivity.kt`: tema oscuro, cuatro pestañas y ruta `provisional/{titulo}`.
+- P05 Inicio: `android/funcionalidades/inicio/` (`InicioPantalla`, `InicioViewModel`, `InicioEstado`, `FechaRevision`).
 - Hallazgos, Apps y accesos y Ajustes provisionales, sin datos de la revisión.
-- Núcleo en `nucleo/crates/` con `EjecutarRevision`, `ObtenerResumen` y `ListarHallazgos`.
+- Núcleo en `nucleo/crates/` con `EjecutarRevision`, `ObtenerResumen` y `ListarHallazgos`. El resumen incluye `apps_con_accesos_sensibles` y `categorias_accesos_comprobadas`.
 - Variantes en `android/app/build.gradle.kts`. `personal` no declara `INTERNET`. `gestionadaRelease` está deshabilitada.

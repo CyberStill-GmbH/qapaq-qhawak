@@ -57,7 +57,13 @@ flowchart LR
 
 **Lectura**: `ACTIVADA`, `DESACTIVADA`, `NO_COMPROBABLE`, `NO_APLICA`.
 
-**Resumen**: instante, por revisar, urgentes, reconocidos, informativos, no comprobables, `incompleta`.
+**Resumen** (`ResumenRevision` / `ResumenFfi` / `ResumenPuente`): instante, por revisar, urgentes, reconocidos, informativos, no comprobables, `incompleta`, `apps_con_accesos_sensibles`, `categorias_accesos_comprobadas`.
+
+`construir_resumen` (`nucleo/crates/dominio/src/resumen.rs`) cuenta `apps_con_accesos_sensibles` como paquetes únicos de hallazgos `TipoHallazgo::Acceso` cuyo estado no es `Correcto`. Un mismo paquete con accesibilidad y administración suma 1. Un hallazgo `Correcto` o sin paquete no suma. El comentario del campo dice que no es la suma de categorías.
+
+Hoy el dominio solo emite hallazgos `acceso` para servicios de accesibilidad y administradores del dispositivo (`nucleo/crates/dominio/src/lib.rs`). FN-11 (notificaciones) y las demás categorías de P07 no forman parte de esa cuenta. `categorias_accesos_comprobadas` vale `["accesibilidad", "administracion"]`.
+
+`PuenteNucleo` copia esos campos a `ResumenPuente`. Inicio muestra el número en «Apps con accesos sensibles» y, mientras las categorías no cubran P07, «Conteo parcial».
 
 **Hallazgo**: id, tipo, estado, gravedad, título, detalle, paquete, nombre de app, `abreAlertaEspia`. Tipo, estado y gravedad viajan como texto (`app` / `configuracion` / `acceso`, `por_revisar` / `informativo` / `reconocido` / `correcto` / `no_comprobable`, `alta` / `media` / `informativa`).
 
@@ -85,7 +91,7 @@ sequenceDiagram
 
 El núcleo se llama fuera del hilo principal. `RecolectorObservacion.recolectar` es `suspend` y consulta Android en `Dispatchers.IO` (`android/adaptadores/sistema-android/src/main/java/pe/qapaq/qhawak/adaptadores/sistema/RecolectorObservacion.kt`).
 
-Una revisión a la vez: `enCurso` ignora un segundo toque mientras la corrutina sigue viva. El botón «Revisar ahora» sigue visible durante la carga.
+Una revisión a la vez: `enCurso` ignora un segundo toque mientras la corrutina sigue viva. El botón «Revisar ahora» cambia el texto a «Revisando este teléfono…» y queda deshabilitado (`InicioPantalla.kt`, `BotonPrincipal`).
 
 ## Errores
 
@@ -103,7 +109,7 @@ Mensajes de aplicación: los de dominio, «No se pudo guardar la revisión en es
 
 Si el `Mutex` del repositorio está envenenado, el puente devuelve «El núcleo no pudo bloquear el estado de la revisión.»
 
-En Inicio, cualquier `Exception` muestra `error.message`. Si el mensaje es nulo, usa el literal «No se pudo completar la revisión.» (`InicioViewModel.kt`). Ese literal no está en `strings.xml`.
+En Inicio, la tarjeta de error muestra `error_revision` de `strings.xml`. El `ViewModel` guarda `error.message` y, si es nulo, el mismo texto de respaldo.
 
 El perfil release de Cargo usa `panic = "unwind"` (`nucleo/Cargo.toml`). En código de producción del workspace, `unwrap` y `expect` aparecen solo en pruebas, salvo `unwrap_or` en el reloj del puente y en `sanitizar_etiqueta`.
 
@@ -126,7 +132,7 @@ Tras `ejecutar_revision`, Rust guarda instante y hallazgos en `RepoMemoria`. Kot
 
 Al reiniciar el proceso, DataStore puede devolver el resumen anterior e Inicio lo muestra. El repositorio Rust arranca vacío: `obtener_resumen_ffi` y `listar_hallazgos_ffi` fallan con «Aún no hay una revisión guardada.» hasta una revisión nueva. El arranque no rehidrata el núcleo desde DataStore.
 
-El serializador de DataStore es texto por líneas `R|...` y `H|...`. Un archivo en blanco o sin cabecera `R|` se trata como revisión vacía.
+El serializador de DataStore es texto por líneas `R|...` y `H|...`. La cabecera `R|` escribe instante, por revisar, urgentes, reconocidos, informativos, no comprobables, incompleta (`1`/`0`) y `appsConAccesosSensibles`. Un archivo antiguo con ocho campos `R|` reconstruye el conteo de apps a partir de los hallazgos guardados (`tipo == "acceso"` y `estado != "correcto"`). Un archivo en blanco, sin cabecera `R|` o con menos de ocho campos se trata como revisión vacía.
 
 ## Validación en la frontera
 

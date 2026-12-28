@@ -56,6 +56,8 @@ pub struct ResumenFfi {
     pub informativos: u32,
     pub no_comprobables: u32,
     pub incompleta: bool,
+    pub apps_con_accesos_sensibles: u32,
+    pub categorias_accesos_comprobadas: Vec<String>,
 }
 
 #[derive(Clone, Debug, uniffi::Record)]
@@ -132,6 +134,8 @@ impl ResumenFfi {
             informativos: resumen.informativos,
             no_comprobables: resumen.no_comprobables,
             incompleta: resumen.incompleta,
+            apps_con_accesos_sensibles: resumen.apps_con_accesos_sensibles,
+            categorias_accesos_comprobadas: resumen.categorias_accesos_comprobadas.clone(),
         }
     }
 }

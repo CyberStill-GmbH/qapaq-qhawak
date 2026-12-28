@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atras">Atrás</string>
+    <string name="provisional_destino">Esta pantalla todavía no tiene diseño. El título indica el destino.</string>
+    <string name="gravedad_urgente">Urgente</string>
+    <string name="gravedad_correcta">Correcto</string>
+    <string name="gravedad_neutra">Información</string>
+    <string name="accion_abrir">Abrir</string>
+    <string name="pestana_seleccionada">Seleccionada</string>
+</resources>

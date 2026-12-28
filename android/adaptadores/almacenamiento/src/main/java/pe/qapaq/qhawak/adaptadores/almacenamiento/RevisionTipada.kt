@@ -25,15 +25,6 @@ private object RevisionSerializer : Serializer<RevisionGuardada> {
         if (lineas.isEmpty() || !lineas[0].startsWith("R|")) return defaultValue
         val r = lineas[0].split("|")
         if (r.size < 8) return defaultValue
-        val resumen = ResumenPuente(
-            instanteEpochMs = r[1].toLong(),
-            hallazgosPorRevisar = r[2].toUInt(),
-            hallazgosUrgentes = r[3].toUInt(),
-            reconocidos = r[4].toUInt(),
-            informativos = r[5].toUInt(),
-            noComprobables = r[6].toUInt(),
-            incompleta = r[7] == "1",
-        )
         val hallazgos = lineas.drop(1).mapNotNull { linea ->
             val c = linea.split("|")
             if (c.size < 10 || c[0] != "H") null
@@ -44,6 +35,23 @@ private object RevisionSerializer : Serializer<RevisionGuardada> {
                 abreAlertaEspia = c[9] == "1",
             )
         }
+        val apps = if (r.size >= 9) r[8].toUInt() else contarAppsConAccesos(hallazgos)
+        val categorias = if (r.size >= 10 && r[9].isNotBlank()) {
+            r[9].split(",").filter { it.isNotBlank() }
+        } else {
+            listOf("accesibilidad", "administracion")
+        }
+        val resumen = ResumenPuente(
+            instanteEpochMs = r[1].toLong(),
+            hallazgosPorRevisar = r[2].toUInt(),
+            hallazgosUrgentes = r[3].toUInt(),
+            reconocidos = r[4].toUInt(),
+            informativos = r[5].toUInt(),
+            noComprobables = r[6].toUInt(),
+            incompleta = r[7] == "1",
+            appsConAccesosSensibles = apps,
+            categoriasAccesosComprobadas = categorias,
+        )
         return RevisionGuardada(resumen, hallazgos)
     }
 
@@ -53,7 +61,9 @@ private object RevisionSerializer : Serializer<RevisionGuardada> {
         if (resumen != null) {
             sb.append("R|${resumen.instanteEpochMs}|${resumen.hallazgosPorRevisar}|${resumen.hallazgosUrgentes}|")
             sb.append("${resumen.reconocidos}|${resumen.informativos}|${resumen.noComprobables}|")
-            sb.append(if (resumen.incompleta) "1" else "0").append('\n')
+            sb.append(if (resumen.incompleta) "1" else "0").append('|')
+            sb.append(resumen.appsConAccesosSensibles).append('|')
+            sb.append(resumen.categoriasAccesosComprobadas.joinToString(",")).append('\n')
         }
         for (h in t.hallazgos) {
             sb.append("H|${h.id}|${h.tipo}|${h.estado}|${h.gravedad}|")
@@ -64,6 +74,14 @@ private object RevisionSerializer : Serializer<RevisionGuardada> {
     }
 
     private fun san(valor: String) = valor.replace("|", "/").replace("\n", "\\n")
+
+    private fun contarAppsConAccesos(hallazgos: List<HallazgoPuente>): UInt =
+        hallazgos
+            .filter { it.tipo == "acceso" && it.estado != "correcto" }
+            .mapNotNull { it.paquete }
+            .toSet()
+            .size
+            .toUInt()
 }
 
 private val Context.revisionStore: DataStore<RevisionGuardada> by dataStore("revision_qhawak", RevisionSerializer)
@@ -74,4 +92,8 @@ class RepositorioRevisionLocal(private val contexto: Context) {
     }
 
     suspend fun leer(): RevisionGuardada = contexto.revisionStore.data.first()
+
+    suspend fun borrar() {
+        contexto.revisionStore.updateData { RevisionGuardada(null, emptyList()) }
+    }
 }

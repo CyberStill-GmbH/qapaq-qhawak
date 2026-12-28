@@ -10,6 +10,10 @@ import pe.qapaq.qhawak.core.diseno.ColorQhawak
 internal fun AvisoDesarrollo() {
     val paquete = LocalContext.current.packageName
     if (paquete.endsWith(".gestionada")) {
-        Text(stringResource(R.string.sesion_desarrollo), color = ColorQhawak.advertencia)
+        Text(
+            stringResource(R.string.sesion_desarrollo),
+            color = ColorQhawak.advertencia,
+            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+        )
     }
 }
