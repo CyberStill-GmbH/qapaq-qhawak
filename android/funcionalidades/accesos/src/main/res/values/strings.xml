@@ -1,5 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="titulo_accesos">Apps y accesos</string>
-    <string name="provisional_accesos">Pantalla provisional. El diseño P07 llega en una fase posterior.</string>
+    <string name="subtitulo_accesos">Apps con permisos sensibles en tu teléfono.</string>
+    <string name="avisos">Avisos</string>
+    <string name="nunca_revisado_accesos">Aún no has revisado este teléfono</string>
+    <string name="error_accesos">No se pudieron leer los accesos.</string>
+    <string name="reintentar">Reintentar</string>
+    <string name="sin_comprobar">Sin comprobar</string>
+    <string name="categoria_accesibilidad">Accesibilidad</string>
+    <string name="categoria_notificaciones">Notificaciones</string>
+    <string name="categoria_administracion">Administración del dispositivo</string>
+    <string name="categoria_superposicion">Superposición de pantalla</string>
+    <string name="categoria_camara">Cámara</string>
+    <string name="categoria_microfono">Micrófono</string>
+    <string name="categoria_ubicacion">Ubicación</string>
+    <plurals name="cantidad_apps">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+    <string name="lectura_categoria">%1$s, %2$s</string>
+    <string name="buscar_apps">Buscar apps</string>
+    <string name="acceso_activo">Acceso activo</string>
+    <string name="vacio_categoria">Ninguna app tiene este acceso activo</string>
+    <string name="vacio_busqueda">Ninguna app coincide con la búsqueda</string>
+    <string name="categoria_sin_comprobar">Esta categoría todavía no se comprueba en esta revisión.</string>
+    <string name="origen_oculto">El origen de instalación no queda en la revisión guardada, así que no se filtra por origen.</string>
 </resources>

@@ -7,8 +7,18 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+
+private val LocalMovimientoForzado = staticCompositionLocalOf<Boolean?> { null }
+
+/** P11 y las guías de emergencia cambian al instante, sin animación. */
+@Composable
+fun SinMovimiento(contenido: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalMovimientoForzado provides true, content = contenido)
+}
 
 /** Curvas de Material 3. Las pantallas no definen duraciones sueltas. */
 object CurvaQhawak {
@@ -22,6 +32,7 @@ fun animacionesDelSistemaActivas(escalaAnimador: Float): Boolean = escalaAnimado
 
 @Composable
 fun movimientoReducido(): Boolean {
+    LocalMovimientoForzado.current?.let { return it }
     val contexto = LocalContext.current
     return remember(contexto) {
         val escala = Settings.Global.getFloat(

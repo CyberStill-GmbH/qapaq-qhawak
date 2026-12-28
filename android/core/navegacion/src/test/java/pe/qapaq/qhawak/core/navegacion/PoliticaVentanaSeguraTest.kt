@@ -16,6 +16,8 @@ class PoliticaVentanaSeguraTest {
         assertFalse(PoliticaVentanaSegura.requiere(Rutas.ACCESOS))
         assertFalse(PoliticaVentanaSegura.requiere(Rutas.AJUSTES))
         assertFalse(PoliticaVentanaSegura.requiere(null))
+        assertTrue(PoliticaVentanaSegura.requiere(Rutas.ALERTA))
         assertFalse(PoliticaVentanaSegura.requiere("provisional/Avisos"))
+        assertFalse(PoliticaVentanaSegura.requiere(Rutas.AVISOS))
     }
 }

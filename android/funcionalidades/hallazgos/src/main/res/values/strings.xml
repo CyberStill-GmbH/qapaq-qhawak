@@ -50,4 +50,19 @@
     <string name="resuelto">Este hallazgo ya no aparece en la revisión.</string>
     <string name="volver_a_hallazgos">Volver a Hallazgos</string>
     <string name="avisos">Avisos</string>
+    <string name="alerta_titulo">Posible software espía detectado</string>
+    <string name="alerta_cuerpo">Se identificaron indicadores de software espía en tu dispositivo.</string>
+    <string name="alerta_importante">Importante</string>
+    <string name="alerta_desinstalar">Desinstalarlo podría alertar a quien lo instaló.</string>
+    <string name="alerta_ayuda_empresa">Te recomendamos pedir ayuda al equipo de Seguridad de la empresa antes de actuar.</string>
+    <string name="alerta_ayuda_confianza">Te recomendamos pedir ayuda a alguien de confianza antes de actuar.</string>
+    <string name="pedir_ayuda">Pedir ayuda ahora</string>
+    <string name="ver_recomendaciones">Ver más recomendaciones</string>
+    <string name="rec_espia_titulo">Espionaje</string>
+    <string name="rec_espia_cuerpo">No desinstales nada como primer paso. Pide ayuda desde otro teléfono de confianza. Este podría estar vigilado.</string>
+    <string name="rec_troyano_titulo">Troyano</string>
+    <string name="rec_troyano_cuerpo">Revisa si reconoces la app y quién la instaló. Abre su ficha en Ajustes antes de decidir.</string>
+    <string name="rec_config_titulo">Configuración</string>
+    <string name="rec_config_cuerpo">Comprueba accesibilidad, administración del dispositivo y depuración. Cambia solo lo que no reconozcas.</string>
 </resources>
+

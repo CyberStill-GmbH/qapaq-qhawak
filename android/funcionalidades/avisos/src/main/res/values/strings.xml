@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="titulo_avisos">Avisos</string>
+    <string name="filtro_todos">Todos</string>
+    <string name="filtro_no_leidos">No leídos</string>
+    <string name="filtro_leidos">Leídos</string>
+    <string name="vacio_avisos">No hay avisos</string>
+    <string name="vacio_no_leidos">No hay avisos sin leer</string>
+    <string name="vacio_leidos">No hay avisos leídos</string>
+</resources>

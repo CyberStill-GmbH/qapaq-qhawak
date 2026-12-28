@@ -66,6 +66,8 @@ dependencies {
     implementation(project(":android:funcionalidades:hallazgos"))
     implementation(project(":android:funcionalidades:accesos"))
     implementation(project(":android:funcionalidades:ajustes"))
+    implementation(project(":android:funcionalidades:avisos"))
+    implementation(libs.workRuntime)
     debugImplementation(project(":android:core:pruebas"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

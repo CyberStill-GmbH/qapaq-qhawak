@@ -35,7 +35,11 @@ import androidx.compose.ui.text.font.FontWeight
 @Composable
 fun FilaInterruptor(titulo: String, detalle: String, activo: Boolean, alCambiar: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(MedidaQhawak.relleno),
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = MedidaQhawak.tactil)
+            .clickable(role = Role.Switch) { alCambiar(!activo) }
+            .padding(MedidaQhawak.relleno),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -43,7 +47,7 @@ fun FilaInterruptor(titulo: String, detalle: String, activo: Boolean, alCambiar:
             Text(titulo, color = ColorQhawak.textoPrincipal)
             Text(detalle, color = ColorQhawak.textoSecundario)
         }
-        Switch(checked = activo, onCheckedChange = alCambiar)
+        Switch(checked = activo, onCheckedChange = null)
     }
 }
 

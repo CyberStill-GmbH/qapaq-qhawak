@@ -1,5 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="titulo_ajustes">Ajustes</string>
-    <string name="provisional_ajustes">Pantalla provisional. El diseño P08 llega en una fase posterior.</string>
+    <string name="avisos">Avisos</string>
+    <string name="vigilancia_titulo">Vigilancia continua</string>
+    <string name="vigilancia_detalle">Revisa cambios y nuevas apps en segundo plano. Android decide cuándo corre; no es una detección inmediata.</string>
+    <string name="vigilancia_bateria">El ahorro de batería puede retrasar la revisión en segundo plano.</string>
+    <string name="vigilancia_sin_avisos">La vigilancia sigue activa. Sin permiso de avisos no habrá notificaciones.</string>
+    <string name="vigilancia_explicacion">Al activarla, Qhawak programa una revisión periódica con restricción de batería. Android decide el momento.</string>
+    <string name="activar">Activar</string>
+    <string name="cancelar">Cancelar</string>
+    <string name="fila_avisos">Avisos</string>
+    <string name="fila_avisos_detalle">Cómo y cuándo te notificamos.</string>
+    <string name="fila_reconocidas">Apps reconocidas</string>
+    <string name="fila_reconocidas_detalle">Gestiona las apps que ya validaste.</string>
+    <string name="fila_privacidad">Privacidad</string>
+    <string name="fila_privacidad_detalle">Qué revisa la app y cómo se usan tus datos.</string>
+    <string name="fila_acerca">Acerca de</string>
+    <string name="fila_acerca_detalle">Versión, licencias y soporte.</string>
+    <string name="ajustes_avisos_cuerpo">Todavía no hay avisos del sistema. Cuando existan, aquí podrás elegir cómo y cuándo llegan. La notificación en la pantalla bloqueada será neutra.</string>
+    <string name="reconocidas_vacio">No hay apps reconocidas</string>
+    <string name="nunca_revisado_ajustes">Aún no has revisado este teléfono</string>
+    <string name="error_ajustes">No se pudieron leer las apps reconocidas.</string>
+    <string name="reintentar">Reintentar</string>
+    <string name="privacidad_cuerpo">Qhawak revisa en este teléfono la depuración, la accesibilidad, los administradores del dispositivo, el control remoto y el origen de las apps. El inventario completo no sale del teléfono. La variante personal no declara el permiso de Internet.</string>
+    <string name="acerca_version">Versión %1$s</string>
+    <string name="acerca_licencias">Licencias</string>
+    <string name="acerca_licencias_cuerpo">Kotlin y las bibliotecas de AndroidX se usan bajo la licencia Apache 2.0. JNA se usa bajo Apache 2.0 o LGPL 2.1. El núcleo en Rust usa las licencias de cada crate, entre ellas MIT y Apache 2.0.</string>
+    <string name="acerca_soporte">No hay un contacto de soporte configurado.</string>
+    <string name="volver_a_marcar">Volver a marcar para revisar</string>
 </resources>

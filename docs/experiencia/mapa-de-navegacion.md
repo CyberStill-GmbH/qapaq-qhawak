@@ -1,6 +1,6 @@
 # Mapa de navegación
 
-Arquitectura de información que el código ofrece hoy. El flujo completo de P01–P13 del prompt maestro no está en el `NavHost`. P05, P06, P09 y P10 ya son pantallas de diseño. P07 y P08 siguen provisionales.
+Arquitectura de información que el código ofrece hoy. El flujo completo de P01–P13 del prompt maestro no está en el `NavHost`. P05 a P11 ya son pantallas de diseño, salvo P01 a P04.
 
 Fuentes: `android/app/src/main/java/pe/qapaq/qhawak/MainActivity.kt`, `android/core/navegacion/src/main/java/pe/qapaq/qhawak/core/navegacion/Rutas.kt`, `android/funcionalidades/inicio/`, pantallas provisionales de hallazgos, accesos y ajustes.
 
