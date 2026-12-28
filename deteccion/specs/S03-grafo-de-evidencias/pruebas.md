@@ -1,11 +1,11 @@
 # S03 · Pruebas
 
-**En breve.** Observaciones sintéticas y líneas base escritas a mano. *Ninguna prueba existe todavía.*
+**En breve.** Observaciones sintéticas y líneas base escritas a mano. *La lista completa, generada, está en [trazabilidad](../../docs/trazabilidad.md).*
 
 | Requisito | Prueba | Entrada | Resultado esperado |
 | --- | --- | --- | --- |
-| R01 | `s03_r01_nodos_cerrados` | Observación con todo | Solo los seis tipos |
-| R02 | `s03_r02_sentido_de_cada_relacion` | Un caso por fila | Origen y destino de la tabla. Ninguna `se_parece_a` |
+| R01 | `s03_r01_nodos_y_sentido_de_cada_relacion` | Observación con todo | Solo los seis tipos |
+| R02 | La misma prueba y `s03_r02_contiene_lo_incrustado` | Un caso por fila | Origen y destino de la tabla. Ninguna `se_parece_a` |
 | R03 | `s03_r03_observada_o_deducida` | Dos apps con un certificado y un instalador recordado | `firmo` observada hoy, propuesta deducida de dos `firmo`, `instalo` con la fecha recordada |
 | R04 | `s03_r04_ilegible_no_une` | Iniciador `no_comprobable` y sin recuerdo | Sin `instalo`. Aparece en `sin_comprobar` |
 | R05 | `s03_r05_recuerda_dos_iniciadores` | A instala B; después C la actualiza | Primero A, último C, cada uno con su fecha |

@@ -1,6 +1,6 @@
 # Hoja de ruta
 
-**En breve.** Las fases A, B, C y E están hechas. Desde aquí se trabaja por entregas, con la especificación primero. La entrega 1 es solo diseño y espera aprobación.
+**En breve.** Las fases A, B, C y E están hechas. Desde aquí se trabaja por entregas, con la especificación primero. Las entregas 1 y 2 están hechas; nada está conectado con la app.
 
 ## Hecho
 
@@ -16,8 +16,8 @@
 
 | Entrega | Contenido | Estado |
 | --- | --- | --- |
-| 1 | [Especificaciones](../specs/README.md) de S01 a S04 y S10, [reutilización](reutilizacion.md) y [arquitectura](arquitectura.md#arquitectura-objetivo) | Escrita. **Pendiente de aprobación** |
-| 2 | S01, S02 y S03, y el control de trazabilidad en el CI | Sin empezar |
+| 1 | [Especificaciones](../specs/README.md) de S01 a S04 y S10, [reutilización](reutilizacion.md) y [arquitectura](arquitectura.md#arquitectura-objetivo) | Aprobada el 2026-12-28 |
+| 2 | S01, S02 y S03, y el control de [trazabilidad](trazabilidad.md) en el CI | Implementada en Rust y Kotlin, sin conectar. Faltan medidas en un teléfono |
 | 3 | S04, S07 y S09 | Sin empezar |
 | 4 | S10 y S11. Se detiene para revisar las guías con el SOC | Sin empezar |
 | 5 | S05, S06, S08 y S12 | Sin empezar. S05 necesita la lista de apps protegidas |

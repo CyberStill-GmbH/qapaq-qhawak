@@ -1295,19 +1295,22 @@ fn s02_r13_no_toca_las_reglas() {
     });
 }
 
+const NO_SE_SABE: &str = "No se sabe quién la instaló.";
+
+fn sin_origen() -> ObservacionApp {
+    let mut a = app("pe.ejemplo.app", &[]);
+    a.instalador = Lectura::Ausente;
+    a.iniciador = Lectura::NoComprobable(Motivo::RestringidoPorSistema);
+    a
+}
+
 fn frase(informe: &InformeApp) -> String {
     let anterior = informe.origen_anterior.as_ref().map(|o| o.fecha);
     informe.origen.frase(anterior)
 }
 
 #[test]
-fn s02_r14_instalador_retirado_y_r15_nunca_visto() {
-    let sin_origen = || {
-        let mut a = app("pe.ejemplo.app", &[]);
-        a.instalador = Lectura::Ausente;
-        a.iniciador = Lectura::NoComprobable(Motivo::RestringidoPorSistema);
-        a
-    };
+fn s02_r14_instalador_retirado() {
     let mut telefono = Telefono::default();
     telefono.revisar("2026-12-20", instalada_por(sin_origen(), ADB, ADB));
     assert_eq!(
@@ -1317,15 +1320,84 @@ fn s02_r14_instalador_retirado_y_r15_nunca_visto() {
     // s02_r14_cambio_de_certificado_olvida
     let mut otra = sin_origen();
     otra.certificados_sha256 = Lectura::Presente(BTreeSet::from([huella("77")]));
-    let nada = "No se sabe quién la instaló.";
-    assert_eq!(frase(&telefono.revisar("2026-12-26", otra)), nada);
-    // Sin registro anterior.
-    let r = Telefono::default().revisar("2026-12-26", sin_origen());
-    assert_eq!(frase(&r), nada);
+    assert_eq!(frase(&telefono.revisar("2026-12-26", otra)), NO_SE_SABE);
     // Uno favorable que se perdió no se menciona.
     let mut telefono = Telefono::default();
     telefono.revisar("2026-12-20", app("pe.ejemplo.app", &[]));
-    assert_eq!(frase(&telefono.revisar("2026-12-25", sin_origen())), nada);
+    assert_eq!(
+        frase(&telefono.revisar("2026-12-25", sin_origen())),
+        NO_SE_SABE
+    );
+}
+
+#[test]
+fn s02_r15_sin_registro_anterior() {
+    let r = Telefono::default().revisar("2026-12-26", sin_origen());
+    assert_eq!(frase(&r), NO_SE_SABE);
+}
+
+/// Las reglas miran si emula una tarjeta; el perfil dice además para qué.
+#[test]
+fn s02_r16_nfc_de_pagos() {
+    let ilegible = Lectura::NoComprobable(Motivo::ErrorLectura);
+    for (categorias, elegida) in [
+        (Lectura::Presente(BTreeSet::from([CategoriaNfc::Pago])), SI),
+        (Lectura::Presente(BTreeSet::from([CategoriaNfc::Otros])), NO),
+        (ilegible, Lectura::NoComprobable(Motivo::ErrorLectura)),
+    ] {
+        let mut a = app("pe.ejemplo.app", &["app.emula_tarjeta_nfc"]);
+        a.detalle.nfc.categorias = categorias.clone();
+        a.detalle.nfc.elegida_para_pagar = elegida;
+        let r = evaluar(a);
+        assert_eq!(r.perfil.nfc.detalle.categorias, categorias);
+        assert_eq!(r.perfil.nfc.detalle.elegida_para_pagar, elegida);
+        assert!(r.perfil.nfc.emular.la_tiene());
+    }
+}
+
+/// Un análisis parcial, ilegible o que falta deja el resultado y el respaldo como estaban o más altos.
+#[test]
+fn s01_r23_parcial_no_baja_nada() {
+    let mut parcial = AnalisisApk::default();
+    parcial
+        .cobertura
+        .motivos
+        .insert(MotivoParcial::Descomprimido);
+    let evaluar = |analisis: Option<LecturaAnalisis>| {
+        let app = instalada_por(peligrosa(), ADB, ADB);
+        let solicitud = SolicitudRevision {
+            analisis: analisis
+                .map(|a| (app.paquete.clone(), a))
+                .into_iter()
+                .collect(),
+            paquete: None,
+            apps: vec![app],
+            inventario: None,
+            dispositivo: None,
+            hoy: Fecha::desde_texto("2026-12-26").unwrap(),
+        };
+        let reglas = reglas(Canal::Laboratorio);
+        let mut informe = revisar(
+            &reglas,
+            &indicadores(),
+            &mut SinAlmacen,
+            &motor::GRAFO,
+            solicitud,
+        )
+        .unwrap();
+        informe.apps.remove(0)
+    };
+    let sin = evaluar(None);
+    assert!(!sin.resultado.hallazgos.is_empty());
+    for lectura in [
+        Lectura::Presente(parcial),
+        Lectura::NoComprobable(Motivo::Cancelado),
+        Lectura::NoComprobable(Motivo::CambioDuranteLaLectura),
+    ] {
+        let con = evaluar(Some(lectura));
+        assert_eq!(con.resultado, sin.resultado);
+        assert_eq!(con.respaldo, sin.respaldo);
+    }
 }
 
 /// Toda regla aprobada tiene una explicación, y las de un tipo de identidad, la suya.

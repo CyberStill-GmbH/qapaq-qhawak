@@ -237,7 +237,7 @@ fn propuestas(c: &Correlacion) -> Vec<(&str, MotivoPropuesta)> {
 }
 
 #[test]
-fn s03_r01_nodos_cerrados_y_r02_sentido_de_cada_relacion() {
+fn s03_r01_nodos_y_sentido_de_cada_relacion() {
     let mut t = Telefono::default();
     t.dia(1, vec![por(app("a.mala", "aa"), "a.trae", "bb")]);
     let mut mala = senalada(por(app("a.mala", "aa"), "a.trae", "bb"));

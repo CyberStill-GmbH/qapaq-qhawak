@@ -14,6 +14,10 @@ Lo que hace [`recolector-android`](../recolector-android). «Emulador» signific
 | SMS, ubicación, micrófono, cámara, llamadas y contactos, `concedido` | `PackageManager.checkPermission` | Dice si puede usarlo, no si lo usa | SMS y contactos, emulador |
 | `vpn.concedido` | Ninguna fuente para una app corriente | `no_comprobable` si la app declara una VPN | |
 | `activo` de los accesos sin lista propia | Ninguna fuente | `ausente` solo si no está concedido | Emulador |
+| Qué puede hacer cada servicio de accesibilidad, declarado | Metadatos del servicio, en el archivo de la app | La lista de servicios instalados no sirve: refleja también lo que la app cambia en marcha | Emulador |
+| Lo mismo, en marcha | `getEnabledAccessibilityServiceList` | Entre dos revisiones no se ve. En Android 8 a 13, nada si el servicio no declara su tipo de respuesta | Emulador |
+| Para qué emula tarjetas | Metadatos del servicio NFC | Los grupos que la app registra en marcha no se ven | AOSP |
+| App elegida para pagar | `nfc_payment_default_component` | Desde Android 15 manda el papel de billetera: `no_comprobable` | AOSP |
 
 **La lista pública de accesibilidad no basta.** En Android 8 a 13 omite los servicios que no declaran su tipo de respuesta: [Android 13](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android13-release/services/accessibility/java/com/android/server/accessibility/AccessibilityManagerService.java) los filtra y [Android 14](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android14-release/services/accessibility/java/com/android/server/accessibility/AccessibilityManagerService.java) ya no. Una app espía podría esconderse así de quien solo mire esa lista. Por eso se cruza con Ajustes.
 

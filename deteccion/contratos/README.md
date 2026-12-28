@@ -15,6 +15,7 @@ Todo documento empieza con `contrato` y `tipo`. El motor rechaza cualquier versi
 - **Permisos en tres niveles.** `sms.declarado`, `sms.concedido` y `sms.activo` son independientes. El motor no deduce uno de otro.
 - **Señales derivadas.** El motor calcula el origen (`app.instalador_fuera_de_play`, `app.origen_play`, `app.origen_sin_confirmar`, `app.tienda_verificada`), `app.cambio_*` e `identidad.*`. Si el recolector las envía, se rechazan.
 - **Origen.** `instalador` es lo que Android registra y puede falsearse. `iniciador` es quien pidió la instalación, desde Android 11. Google Play solo se confirma con él y con `app.iniciador_del_sistema`. Si faltan, el origen queda sin comprobar. Ver [0005](../docs/decisiones/0005-origen-y-tiendas.md).
+- **Detalle opcional.** `accesibilidad_servicios` y `nfc_detalle` dicen qué puede hacer cada servicio. Describen la app y ninguna regla los usa. Si faltan, el perfil lo dice.
 - **Etiqueta.** Es texto elegido por la app observada. El recolector la recorta a 200 caracteres y la interfaz la sanea antes de mostrarla.
 - **Un error no es un resultado limpio.** Si el motor rechaza una observación, la interfaz debe mostrar esa app como no comprobada.
 
@@ -37,6 +38,12 @@ Todo documento empieza con `contrato` y `tipo`. El motor rechaza cualquier versi
 `detecciones_sin_activar` nombra las reglas que la versión publicada todavía no aplica. Que no haya hallazgos de ese tipo no significa que se haya comprobado. En laboratorio está vacía.
 
 `cambios` enumera las diferencias con la línea base aunque ninguna regla las use, y `cambios_sin_comprobar`, las que quedan en duda.
+
+`perfil` dice qué puede hacer cada app, en tres niveles: declarado, concedido y activo. **Describe, no acusa:** una app legítima también lo tiene, y la interfaz no debe mostrarlo como un aviso.
+
+`respaldo` dice qué sostiene cada explicación de los hallazgos y a cuánto llegaría su confianza si se comprobara lo que falta. No cambia la gravedad ni la guía.
+
+`relaciones` solo aparece si hay algo unido a un hallazgo. `por_revisar` son apps que conviene mirar, **no hallazgos**. Las fechas son del día en que se vio, no del día en que se instaló. Si `recortado` es verdadero, la interfaz debe decir que no cupo todo.
 
 ## Cambios
 

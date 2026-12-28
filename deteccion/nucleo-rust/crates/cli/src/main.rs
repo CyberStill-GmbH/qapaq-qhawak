@@ -6,6 +6,7 @@ mod almacen;
 mod apk;
 mod medicion;
 mod paquetes;
+mod trazabilidad;
 
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -39,7 +40,9 @@ const USO: &str = "Uso:
   qhawak-lab evaluar <reglas.json> <indicadores.json> <AAAA-MM-DD> [--linea-base <archivo>] [--inventario-completo] <observacion.json>...
   qhawak-lab medir <reglas.json> <indicadores.json> <AAAA-MM-DD> <medicion.jsonl>
   qhawak-lab apk <paquete> <base.apk> [<division.apk>...]
-  qhawak-lab medir-apk <carpeta-con-apk>";
+  qhawak-lab medir-apk <carpeta-con-apk>
+  qhawak-lab trazabilidad <carpeta deteccion>
+  git log --format='%x01%h %s%n%b%x02' --name-only … | qhawak-lab revisar-commits <carpeta deteccion>";
 
 type Resultado<T> = Result<T, Box<dyn Error>>;
 
@@ -136,6 +139,8 @@ fn ejecutar(argumentos: &[String]) -> Resultado<()> {
             Ok(())
         }
         ["apk", paquete, base, divisiones @ ..] => apk::analizar(paquete, base, divisiones),
+        ["trazabilidad", raiz] => trazabilidad::trazabilidad(Path::new(raiz)),
+        ["revisar-commits", raiz] => trazabilidad::revisar_commits(Path::new(raiz)),
         ["medir-apk", carpeta] => apk::medir(Path::new(carpeta)),
         _ => Err(USO.into()),
     }

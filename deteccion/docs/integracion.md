@@ -21,7 +21,8 @@ Los crates **no se mueven**. Se quedan en `deteccion/nucleo-rust` con su propio 
 | --- | --- |
 | `motor` | Dependencia nueva de `puente-ffi`. Es la única entrada para abrir reglas |
 | `deteccion-aplicacion`, `deteccion-dominio` | Dependencias de `puente-ffi`, con el alias `deteccion` y `deteccion_dominio` para no confundirlos con los de `nucleo/` |
-| `reglas`, `firmas` | Llegan a través de `motor`, sin la función `compilador` |
+| `reglas`, `firmas`, `correlacion` | Llegan a través de `motor`, sin la función `compilador` |
+| `analisis-apk` | Todavía no. Cuando se conecte necesitará las rutas de `archivosDeApp` y lo que Android informa del manifiesto |
 | `cli`, `fuzz` | Se quedan. No llegan a la app |
 
 | Archivo | Cambio |

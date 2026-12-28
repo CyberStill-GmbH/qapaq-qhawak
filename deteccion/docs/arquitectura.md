@@ -1,6 +1,6 @@
 # Arquitectura del motor de detección
 
-**En breve.** Un recolector en Kotlin lee Android y un núcleo en Rust decide. Hoy existen los indicadores, trece reglas, los paquetes firmados y la respuesta guiada, sin conexión con la app. La primera parte describe lo que **existe**; «[Arquitectura objetivo](#arquitectura-objetivo)», lo **planeado** en la entrega 1, pendiente de aprobación.
+**En breve.** Un recolector en Kotlin lee Android y un núcleo en Rust decide. Hoy existen los indicadores, trece reglas, los paquetes firmados, la respuesta guiada, el perfil de cada app, el grafo y el análisis de APK, sin conexión con la app. La primera parte describe lo que **existe**; «[Arquitectura objetivo](#arquitectura-objetivo)» separa lo **planeado**.
 
 ## C4 · Contenedores
 
@@ -40,12 +40,20 @@ flowchart TB
     reglas["reglas<br/>validación, evaluación, paquete<br/>compilador YAML opcional"]
     firmas["firmas<br/>indicadores y tiendas<br/>importador YAML opcional"]
     aplicacion["aplicacion<br/>casos de uso, puertos, contrato JSON"]
-    dominio["dominio<br/>señales, hallazgos, línea base"]
+    dominio["dominio<br/>señales, hallazgos, línea base<br/>perfil, indicios y grafo"]
+    apk["analisis-apk<br/>lector de APK hostiles"]
+    correlacion["correlacion<br/>grafo de una revisión"]
     motor["motor<br/>entrada única de la app"]
     cli --> motor
     motor --> reglas
     motor --> firmas
     motor --> aplicacion
+    motor --> correlacion
+    correlacion --> aplicacion
+    correlacion --> dominio
+    cli --> apk
+    apk --> aplicacion
+    apk --> dominio
     cli --> reglas
     cli --> firmas
     cli --> aplicacion
@@ -62,9 +70,11 @@ Los paquetes de Cargo de los dos primeros se llaman `deteccion-dominio` y `detec
 | Crate | Responsabilidad | Dependencias externas |
 | --- | --- | --- |
 | `dominio` | Señales de tres estados, origen, hallazgos, veredicto, comparación con la línea base, máquina de respuesta | Ninguna |
-| `aplicacion` | `revisar`, `aceptar_cambios`, `borrar_datos`, `abrir_paquete`, `instalar_paquete` y los casos de respuesta, con `actualizar_casos`; puertos `EvaluadorReglas`, `CatalogoIndicadores`, `VerificadorPaquetes`, `LectorContenido`, `AlmacenLineaBase`, `AlmacenPaquetes` y `AlmacenCasos`; contrato | `serde`, `serde_json` |
+| `aplicacion` | `revisar`, `aceptar_cambios`, `borrar_datos`, `abrir_paquete`, `instalar_paquete` y los casos de respuesta, con `actualizar_casos`; puertos `EvaluadorReglas`, `CatalogoIndicadores`, `Correlador`, `AnalizadorApk`, `VerificadorPaquetes`, `LectorContenido`, `AlmacenLineaBase`, `AlmacenPaquetes` y `AlmacenCasos`; contrato | `serde`, `serde_json` |
 | `reglas` | Implementa `EvaluadorReglas`; lee y escribe el paquete compilado | Las anteriores. `serde-saphyr` solo con la función `compilador` |
 | `firmas` | Implementa `CatalogoIndicadores`: compara cada app con los indicadores y las tiendas. Implementa `VerificadorPaquetes`: comprueba la huella o la firma | Las mismas que `reglas`, más `sha2` y `ed25519-dalek` |
+| `correlacion` | Implementa `Correlador`: relaciona apps, instaladores, certificados, accesos y cambios | Ninguna |
+| `analisis-apk` | Implementa `AnalizadorApk`: lee ZIP, manifiesto y DEX sin ejecutarlos. Solo lo usa el laboratorio | `miniz_oxide`, `sha2` |
 | `motor` | Entrada de la app: abre e instala paquetes solo del canal publicado y de origen comprobado | Ninguna más |
 | `cli` | Laboratorio: compilar, importar, verificar, empaquetar, sellar, evaluar y generar el catálogo | Ninguna más |
 
@@ -79,20 +89,21 @@ Los paquetes de Cargo de los dos primeros se llaman `deteccion-dominio` y `detec
 
 `Recolector.recolectar` entrega cada app en cuanto la lee. Entre una app y la siguiente comprueba la cancelación y el límite de tiempo. Lo que falta queda en `pendientes` y se puede pedir en otra llamada. Una llamada a Android que ya empezó no se puede interrumpir. No depende de corrutinas: la app lo envuelve como prefiera.
 
-`analisis-apk` no se ha creado. Lo propone [S01](../specs/S01-analisis-apk/spec.md). En Android, los almacenes del paquete y de los casos **no existen todavía**: hoy solo hay el de la línea base.
+En Android, los almacenes del paquete y de los casos **no existen todavía**: hoy solo hay el de la línea base.
 
 ## Flujo de una revisión
 
 ```mermaid
 sequenceDiagram
     accTitle: Una revisión, paso a paso
-    accDescr: El contrato valida, revisar compara cada app con la línea base, pide coincidencias y evalúa reglas. Al final guarda y entrega el informe.
+    accDescr: El contrato valida, revisar compara cada app con la línea base, pide coincidencias y evalúa reglas. Con los resultados cerrados, relaciona lo encontrado, guarda y entrega el informe.
     participant R as Recolector
     participant C as contrato
     participant V as revisar
     participant A as AlmacenLineaBase
     participant I as CatalogoIndicadores
     participant E as EvaluadorReglas
+    participant G as Correlador
     R->>C: observaciones JSON
     C->>C: tamaño, versión, esquema estricto
     C->>V: observaciones válidas y fecha
@@ -104,7 +115,10 @@ sequenceDiagram
         I-->>V: coincidencias y tienda verificada
         V->>E: señales
         E-->>V: hallazgos, sin comprobar y excluidas
+        V->>V: perfil y respaldo de cada hallazgo
     end
+    V->>G: apps con sus resultados ya cerrados
+    G-->>V: lo relacionado con algún hallazgo
     V->>A: guardar, salvo si la lectura falló
     V-->>R: informe
 ```
@@ -113,7 +127,7 @@ La fecha es un dato de entrada: el núcleo no consulta el reloj, la red ni el si
 
 ## Arquitectura objetivo
 
-**Planeado.** Nada de esta sección existe todavía, salvo lo marcado. El detalle está en las [especificaciones](../specs/README.md).
+De esta sección existen S01, S02 y S03. **S04, S10 y S11 están planeadas.** El detalle está en las [especificaciones](../specs/README.md).
 
 ### Del teléfono al hallazgo
 
@@ -124,11 +138,11 @@ flowchart LR
     A["Recolector Kotlin<br/>existe"] --> C["Señales<br/>existe"]
     C --> G["Reglas<br/>existe"]
     C --> D{"¿Análisis profundo?"}
-    D -->|"Sí"| E["Análisis del APK<br/>S01"]
-    D -->|"No"| F["Grafo de evidencias<br/>S03"]
+    D -->|"Sí"| E["Análisis del APK<br/>S01, existe"]
+    D -->|"No"| F["Grafo de evidencias<br/>S03, existe"]
     E --> F
-    C --> P["Perfil<br/>S02"]
-    G --> H["Correlación<br/>S04"]
+    C --> P["Perfil<br/>S02, existe"]
+    G --> H["Correlación<br/>S04, planeada"]
     F --> H
     P --> F
     H --> I["Hallazgo explicado"]
@@ -158,8 +172,8 @@ flowchart LR
 flowchart TB
     accTitle: Dependencias entre crates con los nuevos
     accDescr: Los crates nuevos analisis-apk y correlacion dependen de aplicacion y dominio, y motor los une. No dependen entre sí.
-    motor --> correlacion["correlacion<br/>NUEVO"]
-    motor --> apk["analisis-apk<br/>NUEVO, por aprobar"]
+    motor --> correlacion["correlacion<br/>EXISTE"]
+    motor -.->|"planeado"| apk["analisis-apk<br/>EXISTE"]
     motor --> reglas
     motor --> firmas
     correlacion --> aplicacion
@@ -198,10 +212,10 @@ Cada evidencia tiene una raíz y una fuerza: determinante, fuerte, apoyo o conte
 - [0008 · Apps de la empresa](decisiones/0008-apps-de-la-empresa.md), propuesta
 - [0009 · Paquetes firmados](decisiones/0009-paquetes-firmados.md)
 - [0010 · Respuesta y desinstalación](decisiones/0010-respuesta-y-desinstalacion.md)
-- [0011 · Especificaciones y trazabilidad](decisiones/0011-especificaciones-y-trazabilidad.md), propuesta
-- [0012 · Fuerza y confianza](decisiones/0012-fuerza-y-confianza.md), propuesta
-- [0013 · Lector de APK propio](decisiones/0013-lector-de-apk-propio.md), propuesta
-- [0014 · Crates nuevos](decisiones/0014-crates-nuevos.md), propuesta
-- [0015 · Plan de remediación](decisiones/0015-plan-de-remediacion.md), propuesta
+- [0011 · Especificaciones y trazabilidad](decisiones/0011-especificaciones-y-trazabilidad.md)
+- [0012 · Fuerza y confianza](decisiones/0012-fuerza-y-confianza.md)
+- [0013 · Lector de APK propio](decisiones/0013-lector-de-apk-propio.md)
+- [0014 · Crates nuevos](decisiones/0014-crates-nuevos.md)
+- [0015 · Plan de remediación](decisiones/0015-plan-de-remediacion.md)
 
 Qué se reutiliza de otros proyectos: [reutilización](reutilizacion.md).

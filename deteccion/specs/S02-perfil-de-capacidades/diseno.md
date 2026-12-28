@@ -1,6 +1,6 @@
 # S02 · Diseño
 
-**En breve.** Una función pura en `dominio` que recibe lo observado y devuelve ocho capacidades con sus evidencias. El recolector añade el detalle de accesibilidad y NFC. *Todo es nuevo salvo lo que se indica.*
+**En breve.** Una función pura en `dominio` que recibe lo observado y devuelve ocho capacidades con sus evidencias. El recolector añade el detalle de accesibilidad y NFC. *Implementado en `dominio::perfil`, `dominio::detalle` y el recolector.*
 
 ## Dónde vive
 
@@ -9,38 +9,29 @@
 ## Tipos
 
 ```rust
-pub enum CapacidadReal {
-    LeerPantalla, TocarPorLaPersona, InterceptarCodigos, CubrirOtrasApps,
-    InstalarApps, ImpedirSuRetirada, Ocultarse, UsarNfc,
-}
-pub struct EstadoReal {
-    pub declarada: NivelReal,
-    pub concedida: NivelReal,
-    pub activa: NivelReal,
-}
+pub struct EstadoReal { pub declarada: NivelReal, pub concedida: NivelReal, pub activa: NivelReal, /* y las referencias del código */ }
 pub enum NivelReal {
-    Si { alcance: Alcance, raices: BTreeSet<Raiz> },        // alcance: Total o Parcial
+    Si { alcance: Alcance, raices: BTreeSet<Raiz> },        // alcance: Parcial, SinComprobar o Total
     No,
     NoComprobable(Motivo),
     NoAplica,                                               // nunca se muestra como «no»
 }
 pub struct Perfil {
     pub capacidades: BTreeMap<CapacidadReal, EstadoReal>,   // siempre ocho
-    pub control_amplio: Lectura<()>,                        // accesibilidad y administración activas
-    pub accesibilidad: Vec<ServicioAccesibilidad>,
-    pub nfc: DetalleNfc,                                    // emular y leer, cada uno con su EstadoReal, y grupos
-    pub origen: Origen,                                     // existe
-    pub origen_anterior: Option<OrigenVisto>,               // existe. Solo si era adverso, como hoy en el informe
+    pub control_amplio: Valor,                              // accesibilidad y administración activas
+    pub accesibilidad: Lectura<DetalleAccesibilidad>,       // servicios y cuántos no cupieron
+    pub nfc: PerfilNfc,                                     // emular y leer, cada uno con su estado, y grupos
 }
 pub struct ServicioAccesibilidad {
+    pub autorizado: Valor,
     pub manifiesto: Lectura<ConfiguracionServicio>,
-    pub enlazada: Lectura<ConfiguracionServicio>,
+    pub enlazada: Lectura<ConfiguracionServicio>,           // ausente: no está en marcha
 }
 pub struct ConfiguracionServicio {
     pub capacidades: BTreeSet<CapacidadServicio>,
-    pub eventos: BTreeSet<Evento>,
-    pub objetivo: Objetivo,                                 // Todas o Concretas
-    pub herramienta: Lectura<()>,                           // API 31
+    pub eventos: BTreeSet<EventoServicio>,                  // agrupados: texto, notificación, ventana, otros
+    pub objetivo: Lectura<Objetivo>,                        // todas, o concretas con su total
+    pub herramienta: Valor,                                 // API 31
 }
 ```
 
@@ -73,7 +64,13 @@ flowchart LR
 2. En accesibilidad se usa la configuración enlazada para `activa` y la del manifiesto para `declarada`. Si la app tiene varios servicios se unen, porque comparten identidad y datos aunque usen procesos distintos.
 3. **Autorizado y sin configuración enlazada:** capacidades del manifiesto, alcance `no_comprobable` (R08).
 4. **Sin detalle ninguno,** ni del manifiesto, `accesibilidad.activo` deja `impedir_su_retirada` activa, `tocar_por_la_persona` activa con alcance parcial y `leer_pantalla` y el alcance total de `tocar_por_la_persona` en `no_comprobable`, con la nota «tiene accesibilidad, no se pudo leer qué puede hacer». Las reglas siguen mirando `accesibilidad.activo` y no cambian.
-5. Se añade el origen sin mezclar el de hoy con el recordado.
+5. El origen se dice en una frase, sin mezclar el de hoy con el recordado. `Origen` y `OrigenVisto` ya existían.
+
+## De dónde sale lo declarado
+
+**Del archivo de la app, no de la lista de servicios instalados de Android.** En [AOSP](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/services/accessibility/java/com/android/server/accessibility/AbstractAccessibilityServiceConnection.java), `setServiceInfo` modifica el mismo objeto que devuelve esa lista. Quien la use verá lo que la app pidió en marcha como si lo hubiera declarado, y no notará el cambio. El recolector abre los metadatos del servicio y los interpreta igual que Android.
+
+Eso carga recursos de otra app, como la etiqueta. Se hace al final y se omite al repetir una revisión que cerró el proceso.
 
 ## Contrato v1
 
@@ -85,9 +82,11 @@ Las apps objetivo son nombres de paquete que elige la app observada: viajan vali
 
 | Parámetro | Valor |
 | --- | --- |
-| `max_servicios` por app | *Por medir* |
-| `max_objetivos` por servicio | *Por medir.* Al pasarlo se informa el total y se marca `recortada`. Una lista recortada nunca dice cuántas protegidas hay: `no_comprobable` |
-| `max_detalle_bytes` por app | *Por medir.* Se reserva dentro de los 64 KiB que ya existen. El recolector lo aplica antes de escribir (R19) |
+| Servicios por app | 32, propuesto |
+| Apps objetivo por servicio | 200, propuesto. Al pasarlo se informa el total y no cuáles. Una lista recortada nunca dice cuántas protegidas hay: `no_comprobable` |
+| Detalle de accesibilidad por app | 32 KiB, propuesto. Se reserva dentro de los 64 KiB que ya existen. El recolector lo aplica antes de escribir (R19) |
+
+Si no cabe se quitan, en este orden, las listas de apps y los servicios sin autorizar. Si los autorizados tampoco caben se unen en un resumen por cada combinación de lo leído y lo ilegible: así no se pierde nada de lo que pueden hacer, aunque deja de verse cuál lo hace y si alguno cambió.
 
 ## Errores
 

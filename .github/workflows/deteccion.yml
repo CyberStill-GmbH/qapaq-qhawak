@@ -28,6 +28,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Para revisar los commits del push.
+          fetch-depth: 0
       - name: Instalar la cadena fijada en rust-toolchain.toml
         run: rustup toolchain install
       - name: Formato
@@ -59,6 +61,16 @@ jobs:
         run: bash probar-firma.sh
       - name: El catálogo de reglas está al día
         run: cargo run --quiet --locked -p cli -- catalogo ../reglas | diff - ../docs/catalogo-de-reglas.md
+      - name: Cada requisito hecho tiene su prueba, y la lista está al día
+        run: cargo run --quiet --locked -p cli -- trazabilidad .. | diff - ../docs/trazabilidad.md
+      - name: El código cambia con su especificación
+        env:
+          ANTES: ${{ github.event.before }}
+        run: |
+          inicio=$(git log --diff-filter=A --format=%H -- ../specs/rutas.md | tail -n 1)
+          git cat-file -e "$ANTES^{commit}" 2> /dev/null || ANTES=$inicio
+          git log --no-merges --format='%x01%h %s%n%b%x02' --name-only "$ANTES..HEAD" "^$inicio" \
+            | cargo run --quiet --locked -p cli -- revisar-commits ..
       - name: Mediciones
         run: cargo bench --locked -p reglas
   dependencias:

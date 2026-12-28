@@ -24,6 +24,12 @@ rm -f fuzz/corpus/linea_base/semilla.json
 cargo run --quiet --locked -p cli -- evaluar fuzz/corpus/paquete_reglas/semilla.json \
   fuzz/corpus/indicadores/semilla.json 2026-12-26 \
   --linea-base fuzz/corpus/linea_base/semilla.json ../contratos/v1/ejemplos/validos/app-*.json > /dev/null
+# Esta recuerda quién instaló la app.
+rm -f fuzz/corpus/linea_base/iniciadores.json
+cargo run --quiet --locked -p cli -- evaluar fuzz/corpus/paquete_reglas/semilla.json \
+  fuzz/corpus/indicadores/semilla.json 2026-12-26 \
+  --linea-base fuzz/corpus/linea_base/iniciadores.json ../contratos/v1/ejemplos/recolector/app-completa.json > /dev/null
+grep -q iniciadores fuzz/corpus/linea_base/iniciadores.json
 # El 1 inicial pide firmarlo con la clave de la prueba.
 cargo run --quiet --locked -p cli -- empaquetar fuzz/corpus/paquete_reglas/semilla.json \
   fuzz/corpus/indicadores/semilla.json 2026-12-26 2027-03-26 fuzz/corpus/paquete > /dev/null

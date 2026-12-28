@@ -1,0 +1,18 @@
+# Rutas de cada capacidad
+
+**En breve.** Un commit que cambia uno de estos archivos cambia también la carpeta de su capacidad, o dice en el mensaje `Sin cambio de comportamiento: motivo`. Lo comprueba el CI con `qhawak-lab revisar-commits`, desde el commit que añadió esta tabla. Mira los commits de cada push: si uno falla, el siguiente push no lo repite, pero el fallo queda a la vista.
+
+| Ruta | Capacidad |
+| --- | --- |
+| `nucleo-rust/crates/analisis-apk/src/` | S01 |
+| `nucleo-rust/crates/dominio/src/analisis.rs` | S01 |
+| `nucleo-rust/crates/aplicacion/src/analisis.rs` | S01 |
+| `recolector-android/android/src/main/kotlin/pe/qapaq/qhawak/deteccion/recolector/android/ArchivosDeApp.kt` | S01 |
+| `nucleo-rust/crates/dominio/src/detalle.rs` | S02 |
+| `nucleo-rust/crates/dominio/src/perfil.rs` | S02 |
+| `nucleo-rust/crates/aplicacion/src/contrato/detalle.rs` | S02 |
+| `recolector-android/nucleo/src/main/kotlin/pe/qapaq/qhawak/deteccion/recolector/modelo/Detalle.kt` | S02 |
+| `recolector-android/android/src/main/kotlin/pe/qapaq/qhawak/deteccion/recolector/android/LectorDeDetalle.kt` | S02 |
+| `nucleo-rust/crates/correlacion/src/` | S03 |
+| `nucleo-rust/crates/dominio/src/grafo.rs` | S03 |
+| `nucleo-rust/crates/dominio/src/indicio.rs` | S03 |

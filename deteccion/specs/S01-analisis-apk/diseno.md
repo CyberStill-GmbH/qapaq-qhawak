@@ -4,7 +4,7 @@
 
 ## Dónde vive
 
-Un crate nuevo, `analisis-apk`, que depende de `dominio` y `aplicacion`. Es el único que lee formatos hostiles, así que conviene poder probarlo, limitarlo y desactivarlo por separado. El encargo solo prevé tres crates nuevos: este cuarto es una [decisión pendiente](../../docs/decisiones/0013-lector-de-apk-propio.md).
+Un crate nuevo, `analisis-apk`, que depende de `dominio` y `aplicacion`. Es el único que lee formatos hostiles, así que conviene poder probarlo, limitarlo y desactivarlo por separado. El encargo solo prevé tres crates nuevos: este cuarto es una [decisión aprobada](../../docs/decisiones/0013-lector-de-apk-propio.md).
 
 ## Tipos
 

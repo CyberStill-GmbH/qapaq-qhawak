@@ -14,13 +14,13 @@ Las reglas y las pruebas han crecido juntas, pero nada impide cambiar un comport
 
 ## Decisión
 
-La 3. Cada capacidad vive en [`specs/`](../../specs/README.md) con cuatro archivos. El control, **planeado para la entrega 2**, será una orden de `qhawak-lab` que:
+La 3. Cada capacidad vive en [`specs/`](../../specs/README.md) con cuatro archivos. El control son dos órdenes de `qhawak-lab`, `trazabilidad` y `revisar-commits`:
 
-- Lee los requisitos de `spec.md` por su identificador, `**S04-R03.**`.
-- Lee las pruebas de Rust y Kotlin cuyo nombre empieza por `s04_r03_`.
-- Falla si un requisito de una capacidad **hecha** no tiene prueba, si una prueba cita uno inexistente o retirado, o si hay identificadores repetidos.
-- Falla si un commit cambia el código de una capacidad y no su carpeta de `specs/`. Se puede eximir con una línea `Sin cambio de comportamiento: motivo` en el mensaje, que queda a la vista.
-- Genera `docs/trazabilidad.md`. No se escribe a mano.
+- Leen los requisitos de `spec.md` por su identificador, `**S04-R03.**`.
+- Leen las pruebas de Rust, de Kotlin y del emulador cuyo nombre empieza por `s04_r03`.
+- Fallan si un requisito de una capacidad **hecha** no tiene prueba, si una prueba cita uno inexistente o retirado, o si hay identificadores repetidos.
+- Fallan si un commit cambia el código de una capacidad y no su carpeta de `specs/`. Se puede eximir con una línea `Sin cambio de comportamiento: motivo` en el mensaje, que queda a la vista.
+- Generan `docs/trazabilidad.md`. No se escribe a mano.
 
 Los requisitos **[app]** y los de capacidades sin empezar se listan como pendientes y no hacen fallar el CI.
 
@@ -28,6 +28,6 @@ Los requisitos **[app]** y los de capacidades sin empezar se listan como pendien
 
 ## Consecuencias
 
-- Cada archivo de código pertenece a una capacidad: habrá una tabla de rutas que mantener.
+- Cada archivo de código pertenece a una capacidad: hay una [tabla de rutas](../../specs/rutas.md) que mantener.
 - Que exista una prueba con ese nombre no demuestra que pruebe lo correcto. Lo revisa un subagente, y más adelante las pruebas de mutación.
 - Lo hecho en las fases A a E no se reescribe como requisitos. Se hará al tocarlo.

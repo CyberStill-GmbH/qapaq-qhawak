@@ -37,6 +37,18 @@ Para este mismo equipo, con margen de unas tres veces sobre lo medido con 100 re
 
 Las máquinas del CI varían mucho: en otra ejecución, API 29 tardó hasta 12,7 s. En API 37 la interfaz del sistema está apagada. El PSS llega a 202 MB en API 37, porque cuenta también los recursos ajenos que se abren para leer las etiquetas.
 
+## Análisis de APK y grafo
+
+En el mismo equipo, el 2026-12-28, en versión optimizada. **No es un teléfono.**
+
+| Operación | Cifra |
+| --- | --- |
+| Analizar un APK, seis de laboratorio, hasta 1,75 MB | Mediana 11 ms, máximo 31 ms |
+| Revisar 2000 apps en el peor caso, con todas señaladas y todos los accesos | 0,12 s con 10 000 nodos; 0,20 s con 20 000 |
+| Informe de ese caso | 15,2 MB y 17,7 MB |
+
+El peor caso agota los dos topes y el informe lo dice. **Límites propuestos: 10 000 nodos y 20 000 relaciones.** La línea base pasa de 8 a 16 MiB como máximo, porque recuerda dos instaladores por app con hasta 16 certificados cada uno.
+
 ## Sin medir
 
 Tiempo y memoria del recolector y del núcleo en un teléfono arm64, y tamaño de la biblioteca. Los presupuestos se propondrán con esas cifras.
