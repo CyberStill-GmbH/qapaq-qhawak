@@ -4,6 +4,7 @@
 //! contenido recibido, que puede incluir nombres de apps.
 
 mod accesos;
+mod analisis;
 mod casos;
 mod entrada;
 mod linea_base;
@@ -16,6 +17,7 @@ use dominio::{DatoInvalido, Lectura, Motivo};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 
+pub use analisis::escribir_analisis;
 pub use casos::{escribir_casos, leer_casos};
 pub use entrada::{leer_observacion_app, leer_observacion_dispositivo};
 pub use linea_base::{escribir_linea_base, leer_linea_base};

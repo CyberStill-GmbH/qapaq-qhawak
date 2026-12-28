@@ -1,0 +1,19 @@
+[package]
+name = "analisis-apk"
+description = "Lee el APK de una app instalada sin ejecutarlo: estructura, manifiesto, código y contenido incrustado."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+aplicacion.workspace = true
+dominio.workspace = true
+miniz_oxide.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

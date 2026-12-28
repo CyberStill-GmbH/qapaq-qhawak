@@ -2,7 +2,7 @@
 # Crea las semillas a partir de los ejemplos del contrato y de las reglas sintéticas.
 set -euo pipefail
 cd "$(dirname "$0")"
-mkdir -p corpus/{observaciones,linea_base,paquete_reglas,reglas_yaml,indicadores,indicadores_yaml,paquete_firmado,casos}
+mkdir -p corpus/{observaciones,linea_base,paquete_reglas,reglas_yaml,indicadores,indicadores_yaml,paquete_firmado,casos,apk,apk_dentro}
 for ejemplo in ../../contratos/v1/ejemplos/*/*.json; do
   # Hay nombres repetidos entre carpetas.
   cp "$ejemplo" "corpus/observaciones/$(basename "$(dirname "$ejemplo")")-$(basename "$ejemplo")"
@@ -17,6 +17,7 @@ cp ../crates/firmas/tests/datos/stalkerware-indicators/ioc.yaml corpus/indicador
 printf %s "- {name: Uno, type: stalkerware, packages: [pe.ejemplo.uno], certificates: [C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1]}" \
   > corpus/indicadores_yaml/minima.yaml
 cd ..
+SEMILLAS="$PWD/fuzz/corpus" cargo test --quiet --locked -p analisis-apk --test semillas -- --ignored
 cargo run --quiet --locked -p cli -- compilar crates/reglas/tests/datos 1 laboratorio fuzz/corpus/paquete_reglas/semilla.json
 cargo run --quiet --locked -p cli -- indicadores crates/firmas/tests/datos 1 fuzz/corpus/indicadores/semilla.json
 rm -f fuzz/corpus/linea_base/semilla.json

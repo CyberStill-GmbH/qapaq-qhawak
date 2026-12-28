@@ -120,6 +120,12 @@ jobs:
           cp target/debug/qhawak-lab "$salida"
           "$salida/qhawak-lab" compilar ../reglas 1 laboratorio "$salida/reglas.json"
           "$salida/qhawak-lab" indicadores ../firmas 1 "$salida/indicadores.json"
+          # S01-R13: lo que hacen las herramientas de Android no es una anomalía.
+          for apk in "$salida"/*.apk; do
+            "$salida/qhawak-lab" apk pe.qapaq.prueba "$apk" \
+              | jq --exit-status '.analisis.detalle | .completo and .anomalias == [] and .incrustados == []' > /dev/null \
+              || { echo "Anomalía falsa en $(basename "$apk")"; exit 1; }
+          done
           rm -r "$salida/aar" "$salida/clases.txt" "$salida/permisos.txt"
           cd "$salida" && sha256sum *.apk qhawak-lab *.json | tee SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -200,7 +206,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        objetivo: [observaciones, linea_base, paquete_reglas, reglas_yaml, indicadores, indicadores_yaml, paquete_firmado, casos]
+        objetivo: [observaciones, linea_base, paquete_reglas, reglas_yaml, indicadores, indicadores_yaml, paquete_firmado, casos, apk, apk_dentro]
     env:
       NIGHTLY: nightly-2026-12-20
       # En cada push, fuzzing corto. El largo solo se pide a mano: con el botón o, mientras el workflow no esté en la rama

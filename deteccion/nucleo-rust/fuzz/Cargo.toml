@@ -8,6 +8,7 @@ publish = false
 cargo-fuzz = true
 
 [dependencies]
+analisis-apk = { path = "../crates/analisis-apk" }
 aplicacion = { package = "deteccion-aplicacion", path = "../crates/aplicacion" }
 dominio = { package = "deteccion-dominio", path = "../crates/dominio" }
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast"] }
@@ -67,6 +68,20 @@ bench = false
 [[bin]]
 name = "casos"
 path = "fuzz_targets/casos.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "apk"
+path = "fuzz_targets/apk.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "apk_dentro"
+path = "fuzz_targets/apk_dentro.rs"
 test = false
 doc = false
 bench = false

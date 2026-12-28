@@ -3,6 +3,7 @@
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
 mod almacen;
+mod apk;
 mod medicion;
 mod paquetes;
 
@@ -35,7 +36,9 @@ const USO: &str = "Uso:
   qhawak-lab abrir <paquete-incluido> <claves|ninguna> <carpeta> <AAAA-MM-DD>
   qhawak-lab catalogo <carpeta-yaml>
   qhawak-lab evaluar <reglas.json> <indicadores.json> <AAAA-MM-DD> [--linea-base <archivo>] [--inventario-completo] <observacion.json>...
-  qhawak-lab medir <reglas.json> <indicadores.json> <AAAA-MM-DD> <medicion.jsonl>";
+  qhawak-lab medir <reglas.json> <indicadores.json> <AAAA-MM-DD> <medicion.jsonl>
+  qhawak-lab apk <paquete> <base.apk> [<division.apk>...]
+  qhawak-lab medir-apk <carpeta-con-apk>";
 
 type Resultado<T> = Result<T, Box<dyn Error>>;
 
@@ -131,6 +134,8 @@ fn ejecutar(argumentos: &[String]) -> Resultado<()> {
             );
             Ok(())
         }
+        ["apk", paquete, base, divisiones @ ..] => apk::analizar(paquete, base, divisiones),
+        ["medir-apk", carpeta] => apk::medir(Path::new(carpeta)),
         _ => Err(USO.into()),
     }
 }

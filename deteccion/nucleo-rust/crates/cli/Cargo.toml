@@ -11,6 +11,7 @@ name = "qhawak-lab"
 path = "src/main.rs"
 
 [dependencies]
+analisis-apk.workspace = true
 aplicacion.workspace = true
 dominio.workspace = true
 motor.workspace = true

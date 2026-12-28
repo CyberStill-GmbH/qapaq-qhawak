@@ -16,6 +16,7 @@ enumeracion! {
         CertificadoSinPublicar => "certificado_sin_publicar", "El paquete es de una app conocida, pero la fuente no publica su certificado";
         PrimeraRevision => "primera_revision", "Es la primera revisión y aún no hay con qué comparar";
         RegistroAusente => "registro_ausente", "No hay un registro anterior de esta app";
+        CambioDuranteLaLectura => "cambio_durante_la_lectura", "La app se actualizó mientras se leía";
         RegistroDanado => "registro_danado", "El registro anterior está dañado o no se pudo leer";
     }
 }
@@ -31,6 +32,7 @@ impl Motivo {
                 | Self::PrimeraRevision
                 | Self::RegistroAusente
                 | Self::RegistroDanado
+                | Self::CambioDuranteLaLectura
         )
     }
 }

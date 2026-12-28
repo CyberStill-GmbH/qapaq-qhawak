@@ -54,6 +54,8 @@ Las señales de hoy salen de lo que Android cuenta de cada app. Un programa mali
 | `bytes_sin_dueno` | Bytes entre entradas o al final que nada explica |
 | `dex_malformado` | Una tabla del DEX se sale del archivo o usa índices fuera de rango |
 
+Un DEX anterior al 041 que mide más de lo que declara se anota como `tamano_falso`.
+
 **S01-R09.** El manifiesto y los recursos con un método distinto de 8 DEBEN leerse sin descomprimir, como hace Android, y anotar la anomalía. Un DEX con un método distinto de 0 y de 8 NO DEBE leerse: se anota y la pieza queda `ilegible`.
 
 **S01-R10.** Las anomalías de estructura DEBEN tener fuerza `apoyo` y contar una sola vez por app, sean cuantas sean. NO DEBEN bastar para un hallazgo.
@@ -117,7 +119,7 @@ Las señales de hoy salen de lo que Android cuenta de cada app. Un programa mali
 | La política de SELinux de Android 16 permite a toda app abrir y leer `apk_data_file` | [`app.te`](https://android.googlesource.com/platform/system/sepolicy/+/refs/heads/android16-release/private/app.te) | AOSP. **Falta en teléfono y en las demás versiones** |
 | Una app oculta por la visibilidad de paquetes no entrega su ruta | [Visibilidad de paquetes](https://developer.android.com/training/package-visibility) | Documentación |
 | El lector de ZIP de Android 16 rechaza un archivo con nombres repetidos. En una app instalada, una entrada duplicada es por tanto muy rara | [`zip_cd_entry_map.cc`](https://android.googlesource.com/platform/system/libziparchive/+/refs/heads/android16-release/zip_cd_entry_map.cc) | AOSP. Otras versiones, sin comprobar |
-| Al extraer un archivo, el lector de ZIP solo admite los métodos 0 y 8, y rechaza un CRC que no coincide. Qué camino usa ART para un DEX en cada versión no se ha comprobado | [`zip_archive.cc`](https://android.googlesource.com/platform/system/libziparchive/+/refs/heads/android16-release/zip_archive.cc) | AOSP |
+| Al extraer un archivo, el lector de ZIP solo admite los métodos 0 y 8. La comprobación del CRC viene desactivada (`kCrcChecksEnabled`), así que un CRC falso no impide la lectura y aquí no se anota. Qué camino usa ART para un DEX en cada versión no se ha comprobado | [`zip_archive.cc`](https://android.googlesource.com/platform/system/libziparchive/+/refs/heads/android16-release/zip_archive.cc) | AOSP |
 | Los recursos y el manifiesto con un método distinto de 8 se leen como si no estuvieran comprimidos | [`AssetsProvider.cpp`](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/libs/androidfw/AssetsProvider.cpp) | AOSP |
 | DEX 041 permite varios DEX lógicos en un archivo, y desde Android 16 es experimental | [Formato DEX](https://source.android.com/docs/core/runtime/dex-format) | Documentación |
 | La lista de métodos del DEX incluye todos los que el archivo menciona, los defina o no. No dice si se ejecutan | [Formato DEX](https://source.android.com/docs/core/runtime/dex-format) | Documentación |
