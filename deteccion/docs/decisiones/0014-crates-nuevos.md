@@ -1,6 +1,6 @@
 # 0014 · Crates nuevos
 
-**Estado** Propuesta en la entrega 1.
+**Estado** Aceptada el 2026-12-28.
 
 ## Contexto
 

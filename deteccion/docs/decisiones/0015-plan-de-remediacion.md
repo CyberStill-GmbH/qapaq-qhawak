@@ -1,6 +1,6 @@
 # 0015 · Plan de remediación
 
-**Estado** Propuesta en la entrega 1. Cambia cinco puntos del [0010](0010-respuesta-y-desinstalacion.md), que se conserva como está. Lo demás del 0010 sigue vigente.
+**Estado** Aceptada el 2026-12-28. Cambia cinco puntos del [0010](0010-respuesta-y-desinstalacion.md), que se conserva como está. Lo demás del 0010 sigue vigente.
 
 ## Contexto
 

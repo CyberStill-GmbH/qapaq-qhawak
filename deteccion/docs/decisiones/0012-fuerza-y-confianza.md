@@ -1,6 +1,6 @@
 # 0012 · Fuerza de las evidencias y confianza
 
-**Estado** Propuesta en la entrega 1.
+**Estado** Aceptada el 2026-12-28.
 
 ## Contexto
 

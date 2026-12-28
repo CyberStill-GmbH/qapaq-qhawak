@@ -1,6 +1,6 @@
 # 0013 · Lector de APK propio
 
-**Estado** Propuesta en la entrega 1. **Necesita una decisión:** añade un crate que el encargo no prevé.
+**Estado** Aceptada el 2026-12-28. Añade un crate que el encargo no preveía.
 
 ## Contexto
 
