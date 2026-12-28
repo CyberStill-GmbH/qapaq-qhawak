@@ -38,7 +38,7 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | Origen en Android 10 o anterior | No existe el iniciador, así que Play nunca se confirma y las reglas que dependen de él quedan sin comprobar | Sin solución conocida desde una app |
 | Troyano que no declara la superposición | TRO-02 lo cubre fuera de Play. ACC-01 sigue sin ver una app de Play así | Medir TRO-02 |
 
-Las pruebas de S01, S02 y S03, requisito a requisito, están en [trazabilidad](trazabilidad.md).
+Las pruebas de S01, S02 y S03, requisito a requisito, están en [trazabilidad](trazabilidad.md), y lo que encontraron dos revisores, en la [revisión de la entrega 2](revision-entrega-2.md).
 
 ## Garantías del motor
 
@@ -81,7 +81,8 @@ Las pruebas de S01, S02 y S03, requisito a requisito, están en [trazabilidad](t
 | No se firma por error una versión que bloquee las siguientes, y se puede salir de ella | `quien_firma_no_puede_saltarse_versiones`, `un_salto_exige_dos_personas_y_vale_solo_para_ese_paquete`, `se_sale_de_una_version_demasiado_alta` |
 | Lo nuevo no cambia ninguna regla: ni el perfil, ni el análisis, ni el grafo | `s02_r13_no_toca_las_reglas`, `s01_r23_parcial_no_baja_nada`, `s03_r20_no_toca_gravedad_ni_guia` |
 | Borrar el instalador no lo borra de la explicación, si se había visto | `s03_r06_instalador_retirado`, `s03_r26_actualizacion_no_borra_al_primero` |
-| Compartir autor o instalador no acusa a nadie | `s03_r12_certificado_no_culpa`, `legitimos_parecidos_sin_propuestas` |
+| Cambiar de clave no borra a quien la instaló | `s03_r09_rotar_la_clave_no_borra_al_instalador` |
+| Compartir firma o instalador no acusa a nadie | `s03_r12_certificado_no_culpa`, `legitimos_parecidos_sin_propuestas` |
 | La respuesta nunca empieza por desinstalar | Ver [respuesta](respuesta-a-incidentes.md) |
 
 ## Fuzzing

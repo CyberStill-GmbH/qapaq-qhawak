@@ -29,7 +29,7 @@ pub struct ServicioAccesibilidad {
 }
 pub struct ConfiguracionServicio {
     pub capacidades: BTreeSet<CapacidadServicio>,
-    pub eventos: BTreeSet<EventoServicio>,                  // agrupados: texto, notificación, ventana, otros
+    pub eventos: BTreeSet<EventoServicio>,                  // agrupados: texto, escritura, notificación, ventana, otros
     pub objetivo: Lectura<Objetivo>,                        // todas, o concretas con su total
     pub herramienta: Valor,                                 // API 31
 }
@@ -63,7 +63,7 @@ flowchart LR
 1. Por cada nivel de cada capacidad se unen las lecturas de sus fuentes: presente si alguna lo está; si no, `no_comprobable` si alguna lo es; si no, `ausente`. Es la misma regla de tres valores del [ADR 0002](../../docs/decisiones/0002-evaluacion-de-tres-valores.md).
 2. En accesibilidad se usa la configuración enlazada para `activa` y la del manifiesto para `declarada`. Si la app tiene varios servicios se unen, porque comparten identidad y datos aunque usen procesos distintos.
 3. **Autorizado y sin configuración enlazada:** capacidades del manifiesto, alcance `no_comprobable` (R08).
-4. **Sin detalle ninguno,** ni del manifiesto, `accesibilidad.activo` deja `impedir_su_retirada` activa, `tocar_por_la_persona` activa con alcance parcial y `leer_pantalla` y el alcance total de `tocar_por_la_persona` en `no_comprobable`, con la nota «tiene accesibilidad, no se pudo leer qué puede hacer». Las reglas siguen mirando `accesibilidad.activo` y no cambian.
+4. **Sin detalle ninguno,** ni del manifiesto, `accesibilidad.activo` deja `impedir_su_retirada` activa, `tocar_por_la_persona` activa con alcance parcial y `leer_pantalla` y el alcance total de `tocar_por_la_persona` en `no_comprobable`. La frase añade «no se sabe si». Las reglas siguen mirando `accesibilidad.activo` y no cambian.
 5. El origen se dice en una frase, sin mezclar el de hoy con el recordado. `Origen` y `OrigenVisto` ya existían.
 
 ## De dónde sale lo declarado
@@ -82,7 +82,8 @@ Las apps objetivo son nombres de paquete que elige la app observada: viajan vali
 
 | Parámetro | Valor |
 | --- | --- |
-| Servicios por app | 32, propuesto |
+| Servicios por app | 32, propuesto. Se leen además todos los autorizados |
+| Piezas de un archivo de NFC | 10 000, propuesto. Con más, `no_comprobable` |
 | Apps objetivo por servicio | 200, propuesto. Al pasarlo se informa el total y no cuáles. Una lista recortada nunca dice cuántas protegidas hay: `no_comprobable` |
 | Detalle de accesibilidad por app | 32 KiB, propuesto. Se reserva dentro de los 64 KiB que ya existen. El recolector lo aplica antes de escribir (R19) |
 

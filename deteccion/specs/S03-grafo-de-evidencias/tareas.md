@@ -13,4 +13,4 @@
 | 7 | Salida mínima en el informe y contrato | R25 | Hecha |
 | 8 | Fuzzing de la línea base ampliada | R05 | Hecha |
 | 9 | Emulador: una app sintética que instala otra y se desinstala | — | Pendiente. Con `adb`, Android nunca nombra a otra app como iniciadora: hace falta una app que instale de verdad, con la confirmación en pantalla. Mientras tanto se prueba en Rust |
-| 10 | Medir con 2000 apps sintéticas | R22 | Hecha, en PC. Ver [rendimiento](../../docs/rendimiento.md) |
+| 10 | Medir con 2000 apps sintéticas | R22 | Hecha. Solo en PC. Ver [rendimiento](../../docs/rendimiento.md) |

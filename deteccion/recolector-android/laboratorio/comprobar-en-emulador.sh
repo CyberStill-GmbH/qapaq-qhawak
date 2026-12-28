@@ -187,6 +187,7 @@ else
 fi
 espera bateria "$(senal $app app.exenta_de_bateria)" presente
 declarada='leer_ventana+gestos ventana concretas/2/1'
+espera 's03_r09 sin cambio de clave' "$(dato $app certificados_anteriores_sha256)" ausente
 espera 's02_r06 declarada' "$(configuracion manifiesto)" "$declarada"
 espera 's02_r06 en marcha' "$(configuracion enlazada)" "$declarada"
 if ((api >= 31)); then herramienta=ausente; else herramienta=no_comprobable; fi
@@ -218,8 +219,8 @@ evaluar() { # revisa solo la app sintética, con la línea base de las revisione
     jq -r '.apps[0] | [.gravedad, .origen_anterior.origen // "sin", .origen_anterior.fecha // "fecha"] | join(" ")' "$resultados/informe-$1.json"
 }
 espera 'con instalador: gravedad' "$(evaluar 2026-12-26)" 'critica sin fecha'
-espera 's02_r01 leer' "$(capacidad leer_pantalla activa 2026-12-26)" presente:parcial
-espera 's02_r01 tocar' "$(capacidad tocar_por_la_persona activa 2026-12-26)" presente:parcial
+espera 's02_r01 leer' "$(capacidad leer_pantalla activa 2026-12-26)" presente:total
+espera 's02_r01 tocar' "$(capacidad tocar_por_la_persona activa 2026-12-26)" presente:total
 adb uninstall pe.qapaq.compartida.a
 exportar
 espera 'sin instalador' "$(dato $app instalador)" ausente

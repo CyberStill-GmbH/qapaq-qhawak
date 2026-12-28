@@ -35,6 +35,7 @@ fn app(presentes: &[&str]) -> ObservacionApp {
         etiqueta: Lectura::Ausente,
         instalador: Lectura::Ausente,
         iniciador: Lectura::Ausente,
+        certificados_anteriores: Lectura::Ausente,
         iniciador_certificados_sha256: Lectura::Ausente,
         certificados_sha256: DUDA_HUELLAS,
         certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),
@@ -322,7 +323,7 @@ fn s02_r03_tabla_de_fuentes() {
         si(Total, &[Raiz::Apariencia])
     );
     let del_sistema = perfil(&app(&["app.sin_icono_visible", "app.app_del_sistema"]));
-    assert_eq!(del_sistema.capacidades[&Ocultarse].activa, NivelReal::No);
+    assert_eq!(del_sistema.capacidades[&Ocultarse].activa, NoAplica);
     let emula = perfil(&app(&["app.emula_tarjeta_nfc"]));
     assert_eq!(emula.nfc.emular.declarada, si(Total, &[Raiz::Nfc]));
     assert_eq!(emula.nfc.emular.concedida, NoAplica);
@@ -343,7 +344,11 @@ fn s02_r03_pulsar_sin_pedir_gestos() {
 fn s02_r03_servicio_sin_capacidades() {
     for (eventos, intercepta, lee) in [
         (&[EventoServicio::Texto][..], true, true),
-        (&[EventoServicio::Notificacion], true, false),
+        (&[EventoServicio::Escritura], true, true),
+        (&[EventoServicio::Notificacion], true, true),
+        // Abrir una ventana o pulsar una tecla también trae su texto.
+        (&[EventoServicio::Ventana], true, true),
+        (&[EventoServicio::Otros], true, true),
         (&[], false, false),
     ] {
         let p = perfil(&con_servicio(&[], eventos));
@@ -353,6 +358,22 @@ fn s02_r03_servicio_sin_capacidades() {
         assert_eq!(activa(TocarPorLaPersona), Some(Alcance::Parcial));
         assert_eq!(activa(ImpedirSuRetirada), Some(Alcance::Total));
     }
+}
+
+#[test]
+fn s02_r17_la_frase_no_afirma_mas_de_lo_que_abarca() {
+    let frase = |a: &ObservacionApp, c: CapacidadReal| c.frase(&perfil(a).capacidades[&c]);
+    let sin_nada = con_servicio(&[], &[]);
+    assert!(frase(&sin_nada, TocarPorLaPersona).starts_with("Puede pulsar Atrás o Inicio por ti."));
+    let de_texto = con_servicio(&[], &[EventoServicio::Texto]);
+    assert!(frase(&de_texto, LeerPantalla).starts_with("Puede ver parte"));
+    let completo = con_servicio(&[LeerVentana], &[]);
+    for c in [LeerPantalla, TocarPorLaPersona] {
+        assert_eq!(frase(&completo, c), c.descripcion());
+    }
+    let mut sin_detalle = app(&ACCESIBILIDAD);
+    sin_detalle.detalle = DetalleAccesos::default();
+    assert!(frase(&sin_detalle, TocarPorLaPersona).contains("No se sabe si también"));
 }
 
 #[test]

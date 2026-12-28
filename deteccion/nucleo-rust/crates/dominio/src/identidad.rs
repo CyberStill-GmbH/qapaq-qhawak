@@ -37,6 +37,12 @@ impl Paquete {
         }
     }
 
+    /// El instalador de Android, con el nombre que le dé cada fabricante, instala archivos descargados. No es una
+    /// tienda. El nombre solo vale si se comprobó que venía con el teléfono.
+    pub fn es_instalador_de_archivos(&self) -> bool {
+        self.0.to_ascii_lowercase().contains("packageinstaller")
+    }
+
     /// Para los nombres de un catálogo: exige la forma habitual, porque otra sería una errata. Segmentos separados
     /// por puntos que empiezan por letra, o `android`.
     pub fn de_catalogo(texto: &str) -> Result<Self, DatoInvalido> {

@@ -242,7 +242,7 @@
             "enum": ["leer_ventana", "gestos", "captura", "teclas", "exploracion_tactil", "ampliacion", "huella"]
           }
         },
-        "eventos": { "type": "array", "items": {"enum": ["texto", "notificacion", "ventana", "otros"]} },
+        "eventos": { "type": "array", "items": {"enum": ["texto", "escritura", "notificacion", "ventana", "otros"]} },
         "objetivo": {
           "description": "Nunca lleva los nombres de las apps.",
           "type": "object",
@@ -278,7 +278,7 @@
       "additionalProperties": false,
       "required": ["origen", "capacidades", "control_amplio", "accesibilidad", "nfc"],
       "properties": {
-        "origen": { "type": "string", "minLength": 1, "description": "Quién la instaló, en una frase." },
+        "origen": { "type": "string", "minLength": 1, "description": "Quién la instaló o actualizó, en una frase. Android no distingue las dos cosas." },
         "capacidades": {
           "type": "array",
           "items": {
@@ -489,7 +489,7 @@
             "required": ["paquete", "motivo", "descripcion", "por", "como", "de"],
             "properties": {
               "paquete": { "type": "string", "maxLength": 255 },
-              "motivo": { "enum": ["mismo_certificado", "la_instalo"] },
+              "motivo": { "enum": ["mismo_certificado", "la_instalo", "la_instalo_del_sistema"] },
               "descripcion": { "type": "string", "minLength": 1 },
               "por": { "type": "string", "maxLength": 255 },
               "como": { "const": "deducida" },

@@ -39,13 +39,58 @@ fn requisito(linea: &str) -> Option<(Id, &str)> {
 }
 
 /// `R01, R04, R07 a R10`
-fn lista(celda: &str) -> Vec<u32> {
+///
+/// `None` si algo no se entiende: ignorarlo daría por hecho un requisito pendiente.
+fn lista(celda: &str) -> Option<Vec<u32>> {
+    if celda == "—" {
+        return Some(Vec::new());
+    }
     let numero = |t: &str| t.trim().strip_prefix('R')?.parse::<u32>().ok();
-    let tramos = celda.split(',').filter_map(|tramo| {
+    let mut numeros = Vec::new();
+    for tramo in celda.split(',') {
         let (desde, hasta) = tramo.split_once(" a ").unwrap_or((tramo, tramo));
-        Some(numero(desde)?..=numero(hasta)?)
-    });
-    tramos.flatten().collect()
+        numeros.extend(numero(desde)?..=numero(hasta)?);
+    }
+    Some(numeros)
+}
+
+/// `Hecha`, o `Hecha.` y una nota. «Hecha en parte» no es ninguna de las dos. `None` si no se entiende.
+fn hecha(estado: &str) -> Option<bool> {
+    let (palabra, _) = estado.split_once(['.', ':']).unwrap_or((estado, ""));
+    match palabra {
+        "Hecha" => Some(true),
+        "Pendiente" | "Bloqueada" | "En curso" => Some(false),
+        _ => None,
+    }
+}
+
+/// Pruebas de un archivo que citan un requisito. No cuentan las comentadas, las que se ignoran ni las funciones que no
+/// son pruebas.
+fn pruebas(texto: &str) -> Vec<(Id, String)> {
+    let mut salida = Vec::new();
+    let mut comentario = false;
+    let (mut marcada, mut ignorada) = (false, false);
+    for linea in texto.lines().map(str::trim_start) {
+        if comentario || linea.starts_with("/*") {
+            comentario = !linea.contains("*/");
+            continue;
+        }
+        if linea.starts_with("#[") || linea.starts_with('@') {
+            marcada |= linea.starts_with("#[test]") || linea.starts_with("@Test");
+            ignorada |= linea.starts_with("#[ignore") || linea.contains("@Ignore");
+            continue;
+        }
+        if linea.is_empty() || linea.starts_with("//") {
+            continue;
+        }
+        if let Some(cita) = prueba(linea)
+            && (linea.starts_with("espera ") || marcada && !ignorada)
+        {
+            salida.push(cita);
+        }
+        (marcada, ignorada) = (false, false);
+    }
+    salida
 }
 
 /// Nombre de una prueba de Rust, de Kotlin o del emulador, si cita un requisito.
@@ -107,6 +152,9 @@ impl Especificaciones {
                     .or_insert_with(|| titulo.to_owned());
             }
             let Some((id, texto)) = requisito(linea) else {
+                if linea.contains(&format!("**{capacidad}-R")) {
+                    (self.fallos).push(format!("{capacidad}: requisito mal escrito: {linea}"));
+                }
                 continue;
             };
             if id.0 != capacidad {
@@ -131,8 +179,14 @@ impl Especificaciones {
             let [_, _, _, requisitos, estado, ..] = celdas.as_slice() else {
                 continue;
             };
-            for numero in lista(requisitos) {
-                let hecha = estado.starts_with("Hecha");
+            if *requisitos == "Requisitos" || requisitos.starts_with("---") {
+                continue;
+            }
+            let (Some(numeros), Some(hecha)) = (lista(requisitos), hecha(estado)) else {
+                (self.fallos).push(format!("{capacidad}: no se entiende la tarea {linea}"));
+                continue;
+            };
+            for numero in numeros {
                 let id = (capacidad.to_owned(), numero);
                 if !self.requisitos.contains_key(&id) {
                     self.fallos
@@ -156,7 +210,7 @@ impl Especificaciones {
                     self.recorrer(&ruta)?;
                 }
             } else if [".rs", ".kt", ".sh"].iter().any(|e| nombre.ends_with(e)) {
-                for (id, prueba) in std::fs::read_to_string(&ruta)?.lines().filter_map(prueba) {
+                for (id, prueba) in pruebas(&std::fs::read_to_string(&ruta)?) {
                     self.pruebas.entry(id).or_default().insert(prueba);
                 }
             }
@@ -312,7 +366,7 @@ mod pruebas {
         let mut e = Especificaciones::default();
         e.especificacion("S01", spec);
         e.tareas("S01", tareas);
-        for (id, prueba) in codigo.lines().filter_map(prueba) {
+        for (id, prueba) in pruebas(codigo) {
             e.pruebas.entry(id).or_default().insert(prueba);
         }
         e.comprobar();
@@ -324,8 +378,18 @@ mod pruebas {
     #[test]
     fn un_requisito_hecho_exige_prueba() {
         let spec = "**S01-R01.** DEBE algo.";
-        assert_eq!(con(spec, HECHA, "fn s01_r01_algo() {").len(), 0);
-        assert_eq!(con(spec, HECHA, "    fun `s01_r01 algo`() {").len(), 0);
+        assert_eq!(con(spec, HECHA, "#[test]\nfn s01_r01_algo() {").len(), 0);
+        for no_vale in [
+            "fn s01_r01_algo() {",
+            "#[test]\n#[ignore]\nfn s01_r01_algo() {",
+            "/*\n#[test]\nfn s01_r01_algo() {\n*/",
+        ] {
+            assert_eq!(con(spec, HECHA, no_vale).len(), 1, "{no_vale}");
+        }
+        assert_eq!(
+            con(spec, HECHA, "    @Test\n    fun `s01_r01 algo`() {").len(),
+            0
+        );
         assert_eq!(con(spec, HECHA, "espera 's01_r01 algo' \"$x\" 1").len(), 0);
         assert_eq!(con(spec, HECHA, "// s01_r01_algo").len(), 1);
         assert_eq!(con(spec, "| 1 | Algo | R01 | Pendiente |", "").len(), 0);
@@ -341,9 +405,14 @@ mod pruebas {
     #[test]
     fn citas_y_repetidos() {
         let spec = "**S01-R01.** DEBE algo.";
-        let prueba = "fn s01_r01_a() {";
+        let prueba = "#[test]\nfn s01_r01_a() {";
         assert_eq!(
-            con(spec, HECHA, &format!("{prueba}\nfn s01_r09_b() {{")).len(),
+            con(
+                spec,
+                HECHA,
+                &format!("{prueba}\n#[test]\nfn s01_r09_b() {{")
+            )
+            .len(),
             1
         );
         assert_eq!(
@@ -356,7 +425,24 @@ mod pruebas {
             1,
             "sin tarea no se sabe si está hecho"
         );
-        assert_eq!(lista("R01, R04, R07 a R09"), [1, 4, 7, 8, 9]);
+        assert_eq!(lista("R01, R04, R07 a R09"), Some(vec![1, 4, 7, 8, 9]));
+    }
+
+    #[test]
+    fn lo_que_no_se_entiende_falla() {
+        let spec = "**S01-R01.** DEBE algo.";
+        let prueba = "#[test]\nfn s01_r01_a() {";
+        for tarea in [
+            "| 2 | Algo | R01 y R02 | Pendiente |",
+            "| 2 | Algo | R01 | Hecha en parte. Falta Kotlin |",
+            "| 2 | Algo | R01 | Casi |",
+        ] {
+            assert_eq!(con(spec, &format!("{HECHA}\n{tarea}"), prueba).len(), 1);
+        }
+        assert_eq!(
+            con(&format!("{spec}\n- **S01-R02.** Otro."), HECHA, prueba).len(),
+            1
+        );
     }
 
     #[test]

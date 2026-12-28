@@ -4,9 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::catalogo::enumeracion;
 use crate::{
-    AnalisisApk, Aparicion, Capacidad, CapacidadReal, Clasificacion, Confianza, Hallazgo, IdSenal,
-    Identidad, Lectura, Motivo, Nivel, NivelReal, Perfil, Rasgo, Referencia, ResultadoReglas,
-    Senales,
+    AnalisisApk, Aparicion, Capacidad, CapacidadReal, Clasificacion, Confianza,
+    DetalleAccesibilidad, Hallazgo, IdSenal, Identidad, Lectura, Motivo, Nivel, NivelReal, Perfil,
+    Rasgo, Referencia, ResultadoReglas, Senales,
 };
 
 enumeracion! {
@@ -63,7 +63,7 @@ impl Raiz {
             Self::Apariencia => "Apariencia de la app".to_owned(),
             Self::Nfc => "Uso de NFC".to_owned(),
             Self::Certificado => "Certificado que la firma".to_owned(),
-            Self::ContenidoOculto => "Contenido escondido en su archivo".to_owned(),
+            Self::ContenidoOculto => "Partes poco corrientes de su archivo".to_owned(),
             Self::Origen => "Quién la instaló".to_owned(),
             Self::Senal(s) => s.descripcion(),
         }
@@ -73,12 +73,12 @@ impl Raiz {
 enumeracion! {
     /// Qué explicación apoya una evidencia.
     Hipotesis {
-        Espionaje => "espionaje", "Alguien vigila a la persona con esta app";
-        Supervision => "supervision", "Es una app de supervisión";
-        DobleUso => "doble_uso", "Es una app legítima que también puede usarse para vigilar";
-        Troyano => "troyano", "Busca entrar en las cuentas de la persona";
-        ReleNfc => "rele_nfc", "Puede reenviar los datos de una tarjeta";
-        ControlAmplio => "control_amplio", "Tiene mucho control sobre el teléfono";
+        Espionaje => "espionaje", "Podría usarse para vigilar a la persona. No está demostrado que alguien lo haga";
+        Supervision => "supervision", "Podría ser una app de supervisión, como las de control parental";
+        DobleUso => "doble_uso", "Podría ser una app con un uso normal que también permite vigilar, como las de ubicación o acceso remoto";
+        Troyano => "troyano", "Tiene lo que suelen usar las apps que roban cuentas bancarias. No demuestra que sea una";
+        ReleNfc => "rele_nfc", "Podría reenviar los datos de una tarjeta. Las apps de pagos usan el mismo acceso";
+        ControlAmplio => "control_amplio", "Tiene mucho control sobre el teléfono. También lo necesitan las apps de empresa y las ayudas de accesibilidad";
     }
 }
 
@@ -195,6 +195,8 @@ pub enum FuenteIndicio {
     Codigo(Referencia),
     /// La construcción del archivo de la app.
     Archivo,
+    /// Un servicio de accesibilidad pidió en marcha algo distinto de lo que declara.
+    CambioEnMarcha,
 }
 
 impl FuenteIndicio {
@@ -204,6 +206,7 @@ impl FuenteIndicio {
             Self::Senal(id) => id.nombre(),
             Self::Codigo(r) => format!("codigo.{}", r.nombre()),
             Self::Archivo => "archivo.contenido_oculto".to_owned(),
+            Self::CambioEnMarcha => "accesibilidad.cambio_en_marcha".to_owned(),
         }
     }
 
@@ -212,7 +215,8 @@ impl FuenteIndicio {
         match self {
             Self::Senal(id) => id.descripcion(),
             Self::Codigo(r) => r.descripcion().to_owned(),
-            Self::Archivo => "El archivo de la app esconde partes de su contenido. También lo hacen los protectores comerciales".to_owned(),
+            Self::Archivo => "El archivo de la app tiene partes que no se pudieron revisar o que no son corrientes. También ocurre en apps legítimas".to_owned(),
+            Self::CambioEnMarcha => "Su servicio de accesibilidad usa ahora una configuración distinta de la que declara. También lo hacen apps legítimas".to_owned(),
         }
     }
 }
@@ -269,6 +273,9 @@ impl Evidencias {
                         evidencias.en_duda.insert(indicio(Fuerza::Fuerte), motivo);
                     }
                 }
+                // Sin una revisión anterior no hay nada que comprobar: ese pasado no se sabrá nunca.
+                Lectura::NoComprobable(Motivo::PrimeraRevision | Motivo::RegistroAusente)
+                    if peso.raiz == Raiz::Certificado => {}
                 Lectura::NoComprobable(motivo) if peso.fuerza > Fuerza::Contexto => {
                     let fuerza = if de_accesibilidad {
                         Fuerza::Fuerte
@@ -279,6 +286,17 @@ impl Evidencias {
                 }
                 Lectura::Ausente | Lectura::NoComprobable(_) => {}
             }
+        }
+        let cambio = |d: &DetalleAccesibilidad| {
+            (d.servicios.iter()).any(|s| s.cambio_en_marcha() == Lectura::Presente(()))
+        };
+        if perfil.accesibilidad.dato().is_some_and(cambio) {
+            evidencias.comprobadas.insert(Indicio {
+                raiz: Raiz::Acceso(Capacidad::Accesibilidad),
+                fuerza: Fuerza::Contexto,
+                fuente: FuenteIndicio::CambioEnMarcha,
+                sostiene: Hipotesis::TODOS,
+            });
         }
         if let Some(analisis) = analisis {
             evidencias.anotar_archivo(senales, analisis);

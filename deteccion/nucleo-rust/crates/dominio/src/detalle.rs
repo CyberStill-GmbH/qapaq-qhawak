@@ -19,9 +19,10 @@ enumeracion! {
 }
 
 enumeracion! {
-    /// Avisos que recibe un servicio de accesibilidad. La app sí puede cambiarlos en marcha.
+    /// Avisos que recibe un servicio de accesibilidad y si actúa como teclado. La app sí puede cambiarlos en marcha.
     EventoServicio {
         Texto => "texto", "Lo que se escribe";
+        Escritura => "escritura", "Lee y escribe en el campo de texto, como un teclado";
         Notificacion => "notificacion", "Las notificaciones y los avisos breves";
         Ventana => "ventana", "Qué pantalla se abre o cambia";
         Otros => "otros", "Otros, como pulsaciones y desplazamientos";
@@ -31,8 +32,8 @@ enumeracion! {
 enumeracion! {
     /// Para qué sirve la tarjeta que emula una app.
     CategoriaNfc {
-        Pago => "pago", "Pagos";
-        Otros => "otros", "Otros usos, como transporte o acceso";
+        Pago => "pago", "La app declara que es para pagar";
+        Otros => "otros", "La app declara otros usos, como transporte o acceso. Lo dice ella: no se comprueba";
     }
 }
 

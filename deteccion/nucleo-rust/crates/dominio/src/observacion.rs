@@ -28,7 +28,9 @@ pub struct ObservacionApp {
     pub iniciador_certificados_sha256: Lectura<BTreeSet<HuellaSha256>>,
     /// Certificados de firma vigentes.
     pub certificados_sha256: Lectura<BTreeSet<HuellaSha256>>,
-    /// Los mismos certificados en SHA-1, solo para comparar con indicadores externos.
+    /// Certificados que tuvo antes y que autorizaron el cambio, según Android. No incluye los vigentes.
+    pub certificados_anteriores: Lectura<BTreeSet<HuellaSha256>>,
+    /// Los vigentes en SHA-1, solo para comparar con indicadores externos.
     pub certificados_sha1: Lectura<BTreeSet<HuellaSha1>>,
     /// Señales recolectadas.
     pub senales: Senales,
@@ -200,6 +202,7 @@ mod tests {
             etiqueta: Lectura::Ausente,
             instalador: paquete(instalador),
             iniciador: paquete(iniciador),
+            certificados_anteriores: Lectura::Ausente,
             iniciador_certificados_sha256: Lectura::NoComprobable(duda),
             certificados_sha256: Lectura::NoComprobable(duda),
             certificados_sha1: Lectura::NoComprobable(duda),

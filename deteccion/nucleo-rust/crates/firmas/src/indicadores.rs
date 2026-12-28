@@ -352,14 +352,6 @@ fn validar_familias(familias: &[Familia]) -> Result<(), ErrorIndicador> {
 /// Paquete que Android anota como iniciador de una instalación por ADB. Nunca es una tienda.
 const ADB: &str = "com.android.shell";
 
-/// El instalador de Android, con el nombre que le dé cada fabricante, instala archivos descargados. No es una tienda.
-fn es_instalador_de_archivos(paquete: &Paquete) -> bool {
-    paquete
-        .texto()
-        .to_ascii_lowercase()
-        .contains("packageinstaller")
-}
-
 fn validar_tiendas(tiendas: &[Tienda]) -> Result<(), ErrorIndicador> {
     if tiendas.len() > limites::TIENDAS {
         return Err(ErrorIndicador::Campo("tiendas"));
@@ -367,7 +359,7 @@ fn validar_tiendas(tiendas: &[Tienda]) -> Result<(), ErrorIndicador> {
     let repetida = |par: &[Tienda]| matches!(par, [a, b] if a.paquete == b.paquete);
     let invalida = |t: &Tienda| {
         [INSTALADOR_PLAY, ADB].contains(&t.paquete.texto())
-            || es_instalador_de_archivos(&t.paquete)
+            || t.paquete.es_instalador_de_archivos()
             || t.certificados.iter().any(es_publico_sha256)
             || t.certificados.len() > limites::POR_FAMILIA
             || (t.certificados.is_empty() && !t.admite_app_del_sistema)

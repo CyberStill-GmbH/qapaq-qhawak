@@ -35,6 +35,8 @@ struct AppJson {
     #[serde(default, deserialize_with = "sin_null")]
     iniciador_certificados_sha256: Option<LecturaJson<Vec<String>>>,
     certificados_sha256: LecturaJson<Vec<String>>,
+    #[serde(default, deserialize_with = "sin_null")]
+    certificados_anteriores_sha256: Option<LecturaJson<Vec<String>>>,
     certificados_sha1: LecturaJson<Vec<String>>,
     senales: Vec<SenalJson>,
     #[serde(default, deserialize_with = "sin_null")]
@@ -87,6 +89,10 @@ pub fn leer_observacion_app(bytes: &[u8]) -> Result<ObservacionApp, ErrorContrat
                 })?,
             "certificados_sha256",
         )?,
+        certificados_anteriores: opcional(json.certificados_anteriores_sha256, |l| {
+            const CAMPO: &str = "certificados_anteriores_sha256";
+            l.convertir(CAMPO, |t| huellas(&t, CAMPO))
+        })?,
         certificados_sha1: siempre_existe(
             json.certificados_sha1
                 .convertir("certificados_sha1", |t| huellas(&t, "certificados_sha1"))?,

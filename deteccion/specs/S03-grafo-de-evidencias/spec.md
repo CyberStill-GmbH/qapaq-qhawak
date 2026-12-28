@@ -49,13 +49,13 @@ Hoy cada app se evalúa sola. Si una app falsa instala un troyano y luego se bor
 
 **S03-R08.** CUANDO una app instalada hoy tenga el nombre del instalador recordado, el grafo DEBE tratarlos como la misma app solo si los certificados coinciden. Si no se pueden comparar, DEBE quedar `sin_confirmar`.
 
-**S03-R09.** CUANDO cambie el certificado de la app, la relación `instalo` recordada DEBE descartarse, igual que hoy el origen recordado. CUANDO no se pueda leer, DEBE conservarse.
+**S03-R09.** CUANDO cambie el certificado de la app, la relación `instalo` recordada DEBE descartarse, igual que hoy el origen recordado, salvo que Android haya verificado que la clave anterior autorizó la nueva. CUANDO no se pueda leer, DEBE conservarse.
 
 **S03-R10.** Un origen favorable recordado NO DEBE crear ninguna relación.
 
-**S03-R11.** CUANDO el iniciador sea la consola de Android o un paquete del instalador de Android, el grafo DEBE decir «instalada a mano o con el instalador de Android» y NO DEBE proponer revisarlo. CUANDO sea otra app del sistema, DEBE decir «la instaló una app que venía con el teléfono» y puede proponer revisarla.
+**S03-R11.** CUANDO el iniciador sea la consola de Android o un paquete del instalador de Android, el grafo DEBE decir «instalada a mano o con el instalador de Android» y NO DEBE proponer revisarlo. CUANDO sea otra app del sistema, DEBE decir «la instaló una app que venía con el teléfono» y puede proponer revisarla, con un texto que explique qué es y pida no quitarla. Google Play y una tienda verificada NO DEBEN proponerse nunca. El nombre del instalador lo pone cada fabricante: vale si contiene `packageinstaller` **y** venía con el teléfono.
 
-**S03-R26.** CUANDO la app conste actualizada, el iniciador de hoy DEBE describirse como «quien la instaló o actualizó», porque Android no los distingue. Una actualización hecha por la propia app o por el instalador de Android NO DEBE reemplazar al primer iniciador adverso. Una entregada por Google Play confirmado o un cambio de certificado DEBE olvidarlo.
+**S03-R26.** CUANDO la app conste actualizada, el iniciador de hoy DEBE describirse como «quien la instaló o actualizó», porque Android no los distingue. Una actualización hecha por la propia app o por el instalador de Android NO DEBE reemplazar al primer iniciador adverso. Una entregada por Google Play confirmado o un cambio de certificado que la clave anterior no autorizó DEBE olvidarlo.
 
 **S03-R27.** Una app NO DEBE figurar como instalada por sí misma: ese caso se anota como actualización propia.
 
@@ -63,7 +63,7 @@ Hoy cada app se evalúa sola. Si una app falsa instala un troyano y luego se bor
 
 ### Certificados compartidos
 
-**S03-R12.** CUANDO una app con un hallazgo comparta certificado con otra, el motor DEBE proponer la otra «para revisar». NO DEBE darle un hallazgo, gravedad ni guía, ni sumar evidencias de una a la otra.
+**S03-R12.** CUANDO una app con un hallazgo que no sea solo informativo comparta certificado con otra, el motor DEBE proponer la otra «para revisar». NO DEBE darle un hallazgo, gravedad ni guía, ni sumar evidencias de una a la otra. El texto NO DEBE afirmar que sean del mismo autor: una agencia firma apps de muchos clientes.
 
 **S03-R13.** NO DEBE proponerse por certificado cuando este sea público, la otra app sea del sistema o lo compartido no se pudo leer en alguna de las dos.
 
@@ -79,7 +79,7 @@ Hoy cada app se evalúa sola. Si una app falsa instala un troyano y luego se bor
 
 **S03-R18.** Una evidencia determinante DEBE contar solo para la hipótesis que sostiene. Identificar una app de doble uso no la hace troyano.
 
-**S03-R19.** Una señal `no_comprobable` NO DEBE sumar. La confianza DEBE calcularse con lo comprobado, y la cobertura DEBE indicar qué falta y a qué confianza llegaría si se comprobara.
+**S03-R19.** Una señal `no_comprobable` NO DEBE sumar. La confianza DEBE calcularse con lo comprobado, y la cobertura DEBE indicar qué falta y a qué confianza llegaría si se comprobara. No tener una revisión anterior NO DEBE contar como algo que falta.
 
 **S03-R20.** La confianza calculada NO DEBE cambiar la gravedad ni la guía, y NO DEBE rebajar la confianza declarada por una regla que se cumplió.
 
@@ -93,7 +93,7 @@ Hoy cada app se evalúa sola. Si una app falsa instala un troyano y luego se bor
 
 **S03-R24.** Un recorrido DEBE terminar aunque haya ciclos, por ejemplo dos apps que se instalaron entre sí.
 
-**S03-R25.** El grafo NO DEBE guardarse ni salir del teléfono completo. El informe DEBE incluir solo los nodos unidos a un hallazgo.
+**S03-R25.** El grafo NO DEBE guardarse ni salir del teléfono completo. El informe DEBE incluir solo los nodos unidos a un hallazgo. Compartir la tienda del teléfono no une a dos apps.
 
 ## Abusos posibles
 
@@ -101,6 +101,7 @@ Hoy cada app se evalúa sola. Si una app falsa instala un troyano y luego se bor
 | --- | --- |
 | Borrar el instalador tras instalar el troyano | Se recuerda si una revisión lo vio. Si nunca se vio, **no se puede reconstruir**: queda sin comprobar y avisa ACC-02. R05, R06 |
 | Actualizarse a sí misma, o con el instalador de Android, para borrar a quien la trajo | Se conserva el primero que se vio. R05, R26, R27 |
+| Cambiar la clave de firma para que se olvide a quien la trajo | Se conserva si la clave anterior autorizó el cambio. Si no, Android exige desinstalar. R09 |
 | Instalar una app inocente con el nombre del instalador borrado | Exige el mismo certificado. R08 |
 | Firmar muchas apps para llenar el grafo | Tope, con prioridad a las que tienen hallazgos. R22 |
 | Firmar con una clave pública para culpar a otras | No se propone nada por certificado público. R13 |

@@ -1,5 +1,6 @@
 package pe.qapaq.qhawak.deteccion.recolector
 
+import java.util.regex.Pattern
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,7 +48,9 @@ class DetalleTest {
         assertEquals(setOf(EventoServicio.TEXTO), EventoServicio.de(0x10))
         assertEquals(setOf(EventoServicio.VENTANA), EventoServicio.de(0x800))
         assertEquals(setOf(EventoServicio.OTROS), EventoServicio.de(1))
-        assertEquals(EventoServicio.entries.toSet(), EventoServicio.de(-1))
+        assertEquals(EventoServicio.entries.toSet(), EventoServicio.de(-1, 1 shl 15))
+        assertEquals(setOf(EventoServicio.ESCRITURA), EventoServicio.de(0, 1 shl 15))
+        assertEquals(emptySet<EventoServicio>(), EventoServicio.de(0, 2))
     }
 
     @Test
@@ -56,6 +59,27 @@ class DetalleTest {
         assertEquals(Objetivo.Todas, Objetivo.de(emptyList(), instaladas))
         // Un nombre vacío no coincide con ninguna app: no son todas.
         assertEquals(0, (Objetivo.de(listOf(""), instaladas) as Objetivo.Concretas).total)
+    }
+
+    @Test
+    fun `s02_r07 separa la lista como Android`() {
+        for (texto in listOf("a.b", "a.b,a.c", "a.b \t,\n a.c", " a.b , a.c ", "", ",", "a.b,,a.c", "a.b,,", " ", ",a.b")) {
+            assertEquals("«$texto»", Pattern.compile("(\\s)*,(\\s)*").split(texto).toList(), Objetivo.separar(texto))
+        }
+    }
+
+    @Test(timeout = 2000)
+    fun `s02_r19 una lista de espacios no agota el tiempo`() {
+        val espacios = " ".repeat(500_000)
+        assertEquals(listOf(espacios), Objetivo.separar(espacios))
+        assertEquals(2, Objetivo.separar("a.b$espacios,${espacios}a.c").size)
+    }
+
+    @Test
+    fun `s02_r19 unidos ya no se sabe si alguno cambio en marcha`() {
+        val unidos = DetalleAccesibilidad(List(40) { servicio(true, 1, null) }).recortado(todoCabe)
+        val declarado = (unidos.servicios.single().manifiesto as Lectura.Presente).valor
+        assertTrue(declarado.objetivo is Lectura.NoComprobable)
     }
 
     @Test

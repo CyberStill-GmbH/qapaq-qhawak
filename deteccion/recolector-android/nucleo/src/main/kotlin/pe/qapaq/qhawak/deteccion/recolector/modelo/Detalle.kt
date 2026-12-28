@@ -17,17 +17,26 @@ public enum class CapacidadServicio(public val codigo: String, internal val marc
     }
 }
 
-/** Avisos que recibe un servicio de accesibilidad, agrupados. Los números son los de `AccessibilityEvent`. */
+/** `FLAG_INPUT_METHOD_EDITOR`, desde Android 13. No exige ninguna capacidad. */
+private const val COMO_TECLADO = 1 shl 15
+
+/**
+ * Avisos que recibe un servicio de accesibilidad, agrupados, y si actúa como teclado. Los números son los de
+ * `AccessibilityEvent`.
+ */
 public enum class EventoServicio(public val codigo: String, private val marcas: Int) {
     TEXTO("texto", 0x10 or 0x2000),
+    ESCRITURA("escritura", 0),
     NOTIFICACION("notificacion", 0x40),
     VENTANA("ventana", 0x20 or 0x800 or 0x400000),
     OTROS("otros", (0x10 or 0x2000 or 0x40 or 0x20 or 0x800 or 0x400000).inv()),
     ;
 
     public companion object {
-        public fun de(marcas: Int): Set<EventoServicio> =
-            entries.filterTo(mutableSetOf()) { marcas and it.marcas != 0 }
+        /** [opciones] son las `flags` del servicio. */
+        public fun de(marcas: Int, opciones: Int = 0): Set<EventoServicio> = entries.filterTo(mutableSetOf()) {
+            marcas and it.marcas != 0 || it == ESCRITURA && opciones and COMO_TECLADO != 0
+        }
     }
 }
 
@@ -45,6 +54,23 @@ public sealed interface Objetivo {
     public companion object {
         /** El contrato admite 200. */
         private const val MAXIMO = 200
+
+        /**
+         * Separa la lista del manifiesto como Android: por comas, sin los espacios que las rodean. No usa su expresión
+         * regular, que con miles de espacios seguidos tarda minutos.
+         */
+        public fun separar(texto: String): List<String> {
+            val partes = texto.split(',')
+            if (partes.size == 1) return partes
+            return partes
+                .mapIndexed { i, parte ->
+                    val sinInicio = if (i == 0) parte else parte.trimStart(::esEspacio)
+                    if (i == partes.lastIndex) sinInicio else sinInicio.trimEnd(::esEspacio)
+                }
+                .dropLastWhile(String::isEmpty)
+        }
+
+        private fun esEspacio(letra: Char) = letra == ' ' || letra in '\t'..'\r'
 
         /**
          * Android trata una lista vacía igual que ninguna: el servicio recibe avisos de todas. Un nombre imposible no
@@ -87,6 +113,7 @@ public data class DetalleAccesibilidad(
     val omitidos: Int = 0,
 )
 
+/** Lo que la app declara de sus tarjetas. Android no comprueba que sea cierto. */
 public enum class CategoriaNfc(public val codigo: String) { PAGO("pago"), OTROS("otros") }
 
 public data class DetalleNfc(
@@ -111,8 +138,8 @@ public data class DetalleAccesos(
     }
 }
 
-/** El contrato admite 32. */
-private const val SERVICIOS = 32
+/** Servicios que se leen de una app, además de los autorizados. El contrato admite los mismos. */
+public const val SERVICIOS_MAXIMO: Int = 32
 
 /**
  * Hace sitio según [cabe]. Una app puede declarar miles de servicios y apps vigiladas para que se rechace su
@@ -122,12 +149,12 @@ private const val SERVICIOS = 32
  * unen: lo que pueden hacer nunca se pierde.
  */
 internal fun DetalleAccesibilidad.recortado(cabe: (DetalleAccesibilidad) -> Boolean): DetalleAccesibilidad {
-    fun vale(detalle: DetalleAccesibilidad) = detalle.servicios.size <= SERVICIOS && cabe(detalle)
+    fun vale(detalle: DetalleAccesibilidad) = detalle.servicios.size <= SERVICIOS_MAXIMO && cabe(detalle)
     if (vale(this)) return this
     val sinListas = servicios.map { it.copy(manifiesto = it.manifiesto.sinLista(), enlazada = it.enlazada.sinLista()) }
     val (otros, importan) = sinListas.partition { it.autorizado is Lectura.Ausente }
-    val fijos = if (vale(DetalleAccesibilidad(importan, otros.size))) importan else unidos(importan)
-    var quedan = minOf(otros.size, SERVICIOS)
+    val fijos = if (vale(DetalleAccesibilidad(importan, omitidos + otros.size))) importan else unidos(importan)
+    var quedan = minOf(otros.size, SERVICIOS_MAXIMO)
     while (true) {
         val detalle = DetalleAccesibilidad(fijos + otros.take(quedan), omitidos + otros.size - quedan)
         if (quedan == 0 || vale(detalle)) return detalle
@@ -147,7 +174,13 @@ private fun Lectura<ConfiguracionServicio>.sinLista() = transformar { configurac
 private fun unidos(servicios: List<ServicioAccesibilidad>): List<ServicioAccesibilidad> = servicios
     .groupBy { Triple(it.autorizado, it.manifiesto.transformar { }, it.enlazada.transformar { }) }
     .map { (clase, grupo) ->
-        ServicioAccesibilidad(clase.first, unir(grupo.map { it.manifiesto }), unir(grupo.map { it.enlazada }))
+        val declarado = unir(grupo.map { it.manifiesto })
+        ServicioAccesibilidad(
+            clase.first,
+            // Unidos ya no se sabe si alguno cambió en marcha. Con un objetivo sin comprobar, nadie dirá que no.
+            if (grupo.size == 1) declarado else declarado.transformar { it.copy(objetivo = SIN_LISTA) },
+            unir(grupo.map { it.enlazada }),
+        )
     }
 
 private fun unir(lecturas: List<Lectura<ConfiguracionServicio>>): Lectura<ConfiguracionServicio> {

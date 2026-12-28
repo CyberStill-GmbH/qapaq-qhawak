@@ -15,19 +15,22 @@ enumeracion! {
 }
 
 impl Origen {
-    /// Quién la instaló, en una frase. `anterior` es el último día en que constó que venía de fuera de Google Play: un
-    /// origen favorable que se perdió no se menciona.
-    pub fn frase(self, anterior: Option<Fecha>) -> String {
+    /// Quién la instaló o actualizó, en una frase: Android no distingue las dos cosas. `anterior` es el último día en que constó que venía de fuera de Google Play: un
+    /// origen favorable que se perdió no se menciona. De una app del sistema no hace falta que conste.
+    pub fn frase(self, del_sistema: bool, anterior: Option<Fecha>) -> String {
         let hoy = match self {
-            Self::Play => "La instaló Google Play.",
-            Self::TiendaFabricante => "La instaló la tienda del fabricante, verificada.",
-            Self::Otro => "No viene de Google Play.",
-            Self::Desconocido | Self::NoComprobable => "No se sabe quién la instaló.",
+            Self::Play => "La instaló o actualizó Google Play.",
+            Self::TiendaFabricante => {
+                "La instaló o actualizó la tienda del fabricante, verificada."
+            }
+            Self::Otro => "La última instalación o actualización no fue de Google Play.",
+            Self::Desconocido | Self::NoComprobable if del_sistema => "Venía con el teléfono.",
+            Self::Desconocido | Self::NoComprobable => "No se sabe quién la instaló o actualizó.",
         };
         match anterior {
             Some(fecha) => {
                 format!(
-                    "Hoy no se sabe quién la instaló. El {fecha} constaba fuera de Google Play."
+                    "Hoy no se sabe quién la instaló o actualizó. El {fecha} constaba fuera de Google Play."
                 )
             }
             None => hoy.to_owned(),

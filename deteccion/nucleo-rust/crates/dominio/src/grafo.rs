@@ -27,11 +27,14 @@ enumeracion! {
 }
 
 impl ClaseInstalador {
-    /// Instala tantas apps que compartirla no relaciona a dos.
+    /// Instala tantas apps que compartirla no relaciona a dos: ni la tienda que venía con el teléfono.
     pub const fn es_general(self) -> bool {
         matches!(
             self,
-            Self::InstaladorDeAndroid | Self::GooglePlay | Self::TiendaVerificada
+            Self::InstaladorDeAndroid
+                | Self::GooglePlay
+                | Self::TiendaVerificada
+                | Self::DelSistema
         )
     }
 }
@@ -99,8 +102,9 @@ pub struct Relacion {
 enumeracion! {
     /// Por qué conviene revisar una app que no tiene hallazgos.
     MotivoPropuesta {
-        MismoCertificado => "mismo_certificado", "La firma el mismo autor que una app señalada. No significa que sea mala";
-        LaInstalo => "la_instalo", "Instaló o actualizó una app señalada. No significa que sea mala";
+        MismoCertificado => "mismo_certificado", "Tiene la misma firma que otra app con un aviso. Puede ser de la misma empresa o agencia. No significa que sea mala";
+        LaInstalo => "la_instalo", "Instaló o actualizó una app con un aviso. No significa que sea mala";
+        LaInstaloDelSistema => "la_instalo_del_sistema", "Venía con el teléfono y suele instalar muchas apps. Una de ellas tiene un aviso. No la quites ni la desactives por esto";
     }
 }
 

@@ -39,6 +39,7 @@ class ContratoTest {
             versionCodigo = Lectura.Presente(Long.MAX_VALUE),
             etiqueta = Lectura.Presente("Comillas \" barra \\ salto \n ñ 😀 ‮"),
             certificados = Lectura.Presente(certificados),
+            certificadosAnteriores = Certificados.de(listOf("antes".toByteArray()))!!.let { Lectura.Presente(it) },
             origen = Origen(
                 Lectura.Presente("com.android.vending"), Lectura.Presente("com.android.shell"),
                 Lectura.Presente(certificados), valor(true),

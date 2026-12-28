@@ -67,6 +67,8 @@ pub struct InformeApp {
     pub paquete: Paquete,
     /// Quién la instaló, según lo que Android dice hoy.
     pub origen: Origen,
+    /// Venía con el teléfono, y se comprobó.
+    pub del_sistema: bool,
     /// Android ya no lo dice, pero una revisión anterior vio que venía de fuera de Google Play. Las reglas lo tienen en
     /// cuenta: que desaparezca quien la instaló no reduce el riesgo.
     pub origen_anterior: Option<OrigenVisto>,
@@ -220,6 +222,8 @@ pub fn revisar(
         informes.push(InformeApp {
             paquete,
             origen,
+            del_sistema: senales.valor(dominio::IdSenal::Rasgo(dominio::Rasgo::AppDelSistema))
+                == dominio::Lectura::Presente(()),
             origen_anterior,
             cambios,
             visto,

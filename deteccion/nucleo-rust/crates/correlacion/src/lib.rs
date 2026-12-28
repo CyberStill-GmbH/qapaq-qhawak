@@ -6,17 +6,13 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use aplicacion::{AppCorrelada, Correlador, EntradaCorrelacion};
 use dominio::{
-    Capacidad, ClaseInstalador, Correlacion, EstadoInstalador, FuenteRelacion, Hueco, HuellaSha256,
-    IdSenal, IniciadorVisto, Lectura, Motivo, MotivoPropuesta, Nivel, Nodo, Origen, Paquete,
-    Propuesta, Rasgo, Relacion, TipoRelacion,
+    Capacidad, ClaseInstalador, Correlacion, EstadoInstalador, FuenteRelacion, Gravedad, Hueco,
+    HuellaSha256, INSTALADOR_PLAY, IdSenal, IniciadorVisto, Lectura, Motivo, MotivoPropuesta,
+    Nivel, Nodo, Origen, Paquete, Propuesta, Rasgo, Relacion, TipoRelacion,
 };
 
-/// Instalaciones manuales: la consola de Android y su instalador. Solo cuentan si venían con el teléfono.
-const INSTALADORES_DE_ANDROID: [&str; 3] = [
-    "com.android.shell",
-    "com.android.packageinstaller",
-    "com.google.android.packageinstaller",
-];
+/// Consola de Android. Como su instalador, solo cuenta si venía con el teléfono.
+const ADB: &str = "com.android.shell";
 
 /// Topes del grafo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,6 +79,21 @@ impl Instalacion {
             paquete: self.paquete.clone(),
             estado: self.estado,
             clase: self.clase,
+        }
+    }
+
+    /// Por qué convendría revisarlo. Nunca el instalador de Android, Google Play ni una tienda verificada. Tampoco si
+    /// solo falta confirmar que es Google Play.
+    fn motivo(&self) -> Option<MotivoPropuesta> {
+        match self.clase {
+            ClaseInstalador::InstaladorDeAndroid
+            | ClaseInstalador::GooglePlay
+            | ClaseInstalador::TiendaVerificada => None,
+            ClaseInstalador::SinSaber if self.paquete.texto() == INSTALADOR_PLAY => None,
+            ClaseInstalador::DelSistema => Some(MotivoPropuesta::LaInstaloDelSistema),
+            ClaseInstalador::OtraApp | ClaseInstalador::SinSaber => {
+                Some(MotivoPropuesta::LaInstalo)
+            }
         }
     }
 
@@ -153,7 +164,7 @@ impl<'a> Revision<'a> {
                 estado: self.estado(datos, de_hoy.is_some()),
                 clase: clase(datos, de_hoy.map(|_| app.origen)),
                 certificados: datos.certificados.clone(),
-                fuente: if visto.visto == self.entrada.hoy {
+                fuente: if de_hoy.is_some() && visto.visto == self.entrada.hoy {
                     FuenteRelacion::Android
                 } else {
                     FuenteRelacion::LineaBase
@@ -266,19 +277,19 @@ impl<'a> Revision<'a> {
         let mut proponer = |p: Propuesta| {
             elegidas.entry((p.paquete.clone(), p.motivo)).or_insert(p);
         };
-        for (&por, app) in self.apps.iter().filter(|(_, a)| con_hallazgos(a)) {
+        for (&por, app) in self.apps.iter().filter(|(_, a)| con_aviso(a)) {
             for huella in self.propios(app) {
                 firmadas.entry(huella).or_insert(por);
             }
             for i in self.instalaciones.get(por).into_iter().flatten() {
                 let candidata = self.apps.get(&i.paquete);
                 if i.estado == EstadoInstalador::Presente
-                    && !i.clase.es_general()
+                    && let Some(motivo) = i.motivo()
                     && candidata.is_none_or(|a| !con_hallazgos(a))
                 {
                     proponer(Propuesta {
                         paquete: i.paquete.clone(),
-                        motivo: MotivoPropuesta::LaInstalo,
+                        motivo,
                         por: por.clone(),
                         de: vec![i.relacion(por)],
                     });
@@ -307,6 +318,12 @@ fn con_hallazgos(app: &AppCorrelada<'_>) -> bool {
     !app.resultado.hallazgos.is_empty()
 }
 
+/// Un hallazgo solo informativo no basta para pedir que se revise otra app.
+fn con_aviso(app: &AppCorrelada<'_>) -> bool {
+    let avisa = |h: &dominio::Hallazgo| h.gravedad > Gravedad::Informativa;
+    app.resultado.hallazgos.iter().any(avisa)
+}
+
 /// Lo que Android dice hoy. Una app que consta como instalada por sí misma solo se actualizó.
 fn iniciador_de_hoy(app: &AppCorrelada<'_>, hoy: dominio::Fecha) -> Option<IniciadorVisto> {
     let o = app.observacion;
@@ -324,9 +341,12 @@ fn clase(visto: &IniciadorVisto, origen: Option<Origen>) -> ClaseInstalador {
     match (origen, visto.del_sistema) {
         (Some(Origen::Play), _) => ClaseInstalador::GooglePlay,
         (Some(Origen::TiendaFabricante), _) => ClaseInstalador::TiendaVerificada,
-        (_, Some(true)) if INSTALADORES_DE_ANDROID.contains(&visto.paquete.texto()) => {
+        (_, Some(true))
+            if visto.paquete.texto() == ADB || visto.paquete.es_instalador_de_archivos() =>
+        {
             ClaseInstalador::InstaladorDeAndroid
         }
+        (_, Some(true)) if visto.paquete.texto() == INSTALADOR_PLAY => ClaseInstalador::GooglePlay,
         (_, Some(true)) => ClaseInstalador::DelSistema,
         (_, Some(false)) => ClaseInstalador::OtraApp,
         (_, None) => ClaseInstalador::SinSaber,
@@ -391,6 +411,10 @@ impl Constructor {
         }
         if o.iniciador.dato() == Some(paquete) {
             self.salida.actualizadas_solas.insert(paquete.clone());
+            if (revision.instalaciones.get(paquete)).is_none_or(Vec::is_empty) {
+                let motivo = Motivo::InstaladorNoRegistrado;
+                self.falta(paquete, TipoRelacion::Instalo, None, motivo);
+            }
         }
         match &o.iniciador {
             Lectura::NoComprobable(motivo) => {

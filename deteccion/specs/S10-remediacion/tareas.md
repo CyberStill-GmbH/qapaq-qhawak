@@ -4,7 +4,7 @@
 
 | Paso | Qué | Requisitos | Estado |
 | --- | --- | --- | --- |
-| 1 | Aprobar los cinco cambios del ADR 0015 | R02, R08, R16, R23, R32 | Pendiente de decisión |
+| 1 | Aprobar los cinco cambios del ADR 0015 | R02, R08, R16, R23, R32 | Hecha. Aprobados el 2026-12-28 |
 | 2 | `FichaPaso` y tabla por API | R01, R09, R10 | Pendiente |
 | 3 | Orden de accesos y evidencia opcional en la máquina | R02 a R08, R12, R13, R23, R32 a R34 | Pendiente |
 | 4 | Estado `Bloqueada` y casos difíciles | R14 a R18, R35 | Pendiente |

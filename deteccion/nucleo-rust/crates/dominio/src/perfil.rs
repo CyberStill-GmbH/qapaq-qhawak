@@ -32,6 +32,37 @@ enumeracion! {
     }
 }
 
+impl CapacidadReal {
+    /// La frase que corresponde a lo comprobado: no afirma más de lo que abarca. Solo vale si [`EstadoReal::la_tiene`].
+    pub fn frase(self, estado: &EstadoReal) -> &'static str {
+        let alcance = [&estado.declarada, &estado.concedida, &estado.activa]
+            .into_iter()
+            .filter_map(|n| match n {
+                NivelReal::Si { alcance, .. } => Some(*alcance),
+                _ => None,
+            })
+            .max();
+        match (self, alcance) {
+            (Self::LeerPantalla, Some(Alcance::Parcial)) => {
+                "Puede ver parte de lo que escribes o de lo que muestran otras apps. También lo hacen los teclados y las ayudas de accesibilidad."
+            }
+            (Self::LeerPantalla, Some(Alcance::SinComprobar)) => {
+                "Puede ver al menos parte de lo que muestran otras apps. No se sabe si lo ve todo. También lo necesitan los lectores de pantalla."
+            }
+            (Self::TocarPorLaPersona, Some(Alcance::Parcial)) => {
+                "Puede pulsar Atrás o Inicio por ti. Lo necesitan los botones flotantes y las ayudas de accesibilidad."
+            }
+            (Self::TocarPorLaPersona, Some(Alcance::SinComprobar)) => {
+                "Puede pulsar Atrás o Inicio por ti. No se sabe si también puede tocar la pantalla. Lo necesitan las ayudas de accesibilidad."
+            }
+            (Self::InterceptarCodigos, Some(Alcance::Parcial | Alcance::SinComprobar)) => {
+                "Puede ver parte de lo que muestran otras apps, y ahí podría aparecer un código del banco. Lo necesitan las ayudas de accesibilidad."
+            }
+            _ => self.descripcion(),
+        }
+    }
+}
+
 /// Un nivel de una capacidad.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NivelReal {
@@ -195,7 +226,7 @@ impl Visto<'_> {
     /// Lo que aporta a una capacidad. Un servicio sin ninguna también cuenta: recibe avisos y puede pulsar «Atrás».
     fn aporta(&self, capacidad: CapacidadReal) -> NivelReal {
         use CapacidadServicio::{Captura, Gestos, LeerVentana};
-        use EventoServicio::{Notificacion, Texto};
+        use EventoServicio::{Escritura, Notificacion, Otros, Texto, Ventana};
         const RAIZ: Raiz = Raiz::Acceso(Capacidad::Accesibilidad);
         let puede = |cuales: &[CapacidadServicio], alcance| match self.capacidades {
             Ok(c) if cuales.iter().any(|x| c.contains(x)) => NivelReal::si(alcance, RAIZ),
@@ -209,11 +240,16 @@ impl Visto<'_> {
         };
         match capacidad {
             CapacidadReal::LeerPantalla => puede(&[LeerVentana, Captura], Alcance::Total)
-                .unir(recibe(&[Texto], Alcance::Parcial)),
+                // Casi todos los avisos traen el texto de lo que se abre, se pulsa o se enfoca.
+                .unir(recibe(
+                    &[Texto, Escritura, Notificacion, Ventana, Otros],
+                    Alcance::Parcial,
+                )),
             CapacidadReal::TocarPorLaPersona => puede(&[LeerVentana, Gestos], Alcance::Total)
                 .unir(NivelReal::si(Alcance::Parcial, RAIZ)),
             CapacidadReal::InterceptarCodigos => puede(&[LeerVentana, Captura], Alcance::Total)
-                .unir(recibe(&[Texto, Notificacion], Alcance::Total)),
+                .unir(recibe(&[Texto, Escritura, Notificacion], Alcance::Total))
+                .unir(recibe(&[Ventana, Otros], Alcance::Parcial)),
             CapacidadReal::CubrirOtrasApps | CapacidadReal::ImpedirSuRetirada => {
                 NivelReal::si(Alcance::Total, RAIZ)
             }
@@ -381,11 +417,12 @@ fn estado(app: &ObservacionApp, capacidad: CapacidadReal, nfc: &PerfilNfc) -> Es
     )
 }
 
-/// Las apps del sistema sin icono son corrientes.
+/// Las apps del sistema sin icono son corrientes: no se dice que se oculten, ni que no.
 fn oculta(app: &ObservacionApp) -> NivelReal {
     let valor = |rasgo| app.senales.valor(IdSenal::Rasgo(rasgo));
     match (valor(Rasgo::SinIconoVisible), valor(Rasgo::AppDelSistema)) {
-        (Lectura::Ausente, _) | (_, Lectura::Presente(())) => NivelReal::No,
+        (Lectura::Ausente, _) => NivelReal::No,
+        (_, Lectura::Presente(())) => NivelReal::NoAplica,
         (Lectura::NoComprobable(m), _) | (_, Lectura::NoComprobable(m)) => {
             NivelReal::NoComprobable(m)
         }

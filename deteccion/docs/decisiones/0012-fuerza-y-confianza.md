@@ -20,7 +20,7 @@ La 3. Las tablas están en [S03](../../specs/S03-grafo-de-evidencias/diseno.md#f
 - El **contexto** nunca cambia el resultado. Venir de fuera de Play o ser reciente solo explica.
 - Lo **no comprobable** no suma. La cobertura dice qué falta y a qué confianza llegaría, para que ocultar un dato no parezca una mejora.
 - Lo que también hace un **protector comercial** (cargar código, incrustarlo, deformar el archivo) se muestra y no sube la confianza.
-- La confianza calculada **solo se usa al agrupar**. La de cada regla se conserva y la del grupo nunca es menor. No cambia la gravedad ni la guía.
+- La confianza calculada sale en `respaldo`, una por explicación, y se usará al agrupar. La de cada regla se conserva y la calculada nunca es menor. No cambia la gravedad ni la guía.
 
 ## Consecuencias
 

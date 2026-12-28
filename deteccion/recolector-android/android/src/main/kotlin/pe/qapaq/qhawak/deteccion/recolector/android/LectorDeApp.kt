@@ -68,10 +68,12 @@ internal class LectorDeApp(
         val receptores =
             permisosDeComponentes(paquete, PackageManager.GET_RECEIVERS) { it.receivers?.map { r -> r.permission } }
         val origen = origen(paquete)
+        val firma = firma(paquete)
         return ObservacionApp(
             paquete = paquete,
             versionCodigo = info.dato(::version),
-            certificados = certificados(paquete),
+            certificados = certificados(paquete, firma),
+            certificadosAnteriores = certificadosAnteriores(firma),
             origen = origen,
             capacidades = capacidades(paquete, uid, pedidos, servicios, receptores),
             rasgos = rasgos(paquete, app, pedidos, servicios, origen),
@@ -170,14 +172,34 @@ internal class LectorDeApp(
 
     // --- Firma y origen ---
 
+    /** Antes de Android 9 no existe. */
+    private fun firma(paquete: String): Lectura<SigningInfo> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return Lectura.NoComprobable(Motivo.VERSION_ANDROID)
+        val firma = leer { paquetes.getPackageInfo(paquete, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo }
+        return if (firma is Lectura.Ausente) Lectura.NoComprobable(Motivo.ERROR_LECTURA) else firma
+    }
+
+    /** Android solo deja cambiar de clave sin desinstalar si la anterior lo autorizó, y lo comprueba él. */
+    private fun certificadosAnteriores(firma: Lectura<SigningInfo>): Lectura<Certificados> {
+        // Antes de Android 9 no se podía cambiar.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return Lectura.Ausente
+        return firma.leerDe { datos ->
+            if (!datos.hasPastSigningCertificates()) return@leerDe Lectura.Ausente
+            val vigentes = datos.apkContentsSigners.orEmpty().toSet()
+            val anteriores = datos.signingCertificateHistory.orEmpty().filter { it !in vigentes }
+            if (anteriores.isEmpty()) return@leerDe Lectura.Ausente
+            Certificados.de(anteriores.map { it.toByteArray() })?.let { Lectura.Presente(it) }
+                ?: Lectura.NoComprobable(Motivo.ERROR_LECTURA)
+        }
+    }
+
     @SuppressLint("PackageManagerGetSignatures")
     @Suppress("DEPRECATION")
-    private fun certificados(paquete: String): Lectura<Certificados> {
-        val lectura = leer {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                paquetes.getPackageInfo(paquete, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo
-                    ?.let(::certificados)
-            } else {
+    private fun certificados(paquete: String, firma: Lectura<SigningInfo>): Lectura<Certificados> {
+        val lectura = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            firma.dato(::certificados)
+        } else {
+            leer {
                 paquetes.getPackageInfo(paquete, PackageManager.GET_SIGNATURES).signatures
                     ?.let { firmas -> Certificados.de(firmas.map { it.toByteArray() }) }
             }

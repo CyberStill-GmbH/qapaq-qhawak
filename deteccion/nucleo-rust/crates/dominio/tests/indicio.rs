@@ -59,6 +59,7 @@ fn evidencias(
         etiqueta: Lectura::Ausente,
         instalador: Lectura::Ausente,
         iniciador: Lectura::Ausente,
+        certificados_anteriores: Lectura::Ausente,
         iniciador_certificados_sha256: Lectura::Ausente,
         certificados_sha256: Lectura::NoComprobable(Motivo::ErrorLectura),
         certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),
@@ -155,6 +156,30 @@ fn s03_r15_codigo_con_acceso_solo_declarado() {
     };
     let e = evidencias(&senales(&["sms.declarado"]), Some(vec![]), Some(&analisis));
     assert!(e.comprobadas.iter().all(|i| i.fuerza == Fuerza::Contexto));
+}
+
+#[test]
+fn s03_r19_la_primera_revision_no_infla_la_confianza() {
+    for (motivo, cuenta) in [
+        (Motivo::PrimeraRevision, false),
+        (Motivo::RegistroAusente, false),
+        (Motivo::ErrorLectura, true),
+    ] {
+        let mut s = senales(&[]);
+        s.fijar(id("app.cambio_certificado"), Lectura::NoComprobable(motivo));
+        let e = evidencias(&s, None, None);
+        assert_eq!(!e.en_duda.is_empty(), cuenta, "{motivo:?}");
+    }
+}
+
+#[test]
+fn s02_r09_el_cambio_en_marcha_es_contexto() {
+    let mut cambiante = servicio(&[], true);
+    cambiante.manifiesto = servicio(&[CapacidadServicio::Gestos], true).manifiesto;
+    let e = evidencias(&senales(&[]), Some(vec![cambiante]), None);
+    let cambio = |i: &&Indicio| i.fuente == FuenteIndicio::CambioEnMarcha;
+    let i = e.comprobadas.iter().find(cambio).unwrap();
+    assert_eq!(i.fuerza, Fuerza::Contexto);
 }
 
 #[test]

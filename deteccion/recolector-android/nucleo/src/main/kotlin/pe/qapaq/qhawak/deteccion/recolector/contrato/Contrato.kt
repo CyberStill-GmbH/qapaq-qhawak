@@ -29,6 +29,7 @@ public fun escribirObservacionApp(app: ObservacionApp): String = documento("obse
     lectura("iniciador", app.origen.iniciador) { texto(it) }
     lectura("iniciador_certificados_sha256", app.origen.certificadosIniciador.transformar { it.sha256 }, ::huellas)
     lectura("certificados_sha256", app.certificados.transformar { it.sha256 }, ::huellas)
+    lectura("certificados_anteriores_sha256", app.certificadosAnteriores.transformar { it.sha256 }, ::huellas)
     lectura("certificados_sha1", app.certificados.transformar { it.sha1 }, ::huellas)
     campo("senales") {
         lista {

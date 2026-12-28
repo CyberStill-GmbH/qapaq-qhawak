@@ -39,10 +39,15 @@ impl OrigenVisto {
     }
 }
 
-/// ¿Puede ser la misma app? No poder leer el certificado no demuestra que haya cambiado.
+/// ¿Puede ser la misma app? Cambiar de clave con el permiso de la anterior no la hace otra: si no, bastaría para borrar
+/// el recuerdo de quien la instaló. No poder leer el certificado no demuestra que haya cambiado.
 fn misma_app(antes: Option<&BTreeSet<HuellaSha256>>, app: &ObservacionApp) -> bool {
     match (antes, &app.certificados_sha256) {
-        (Some(antes), Lectura::Presente(ahora)) => antes == ahora,
+        (Some(antes), Lectura::Presente(ahora)) => {
+            // Android solo deja cambiar de clave sin desinstalar si la anterior lo autoriza, y lo comprueba él.
+            let autorizada = |previos: &BTreeSet<_>| !antes.is_empty() && antes.is_subset(previos);
+            antes == ahora || app.certificados_anteriores.dato().is_some_and(autorizada)
+        }
         _ => true,
     }
 }
@@ -372,6 +377,7 @@ mod tests {
             etiqueta: Lectura::Ausente,
             instalador: Lectura::Ausente,
             iniciador: Lectura::NoComprobable(Motivo::NoInformada),
+            certificados_anteriores: Lectura::Ausente,
             iniciador_certificados_sha256: Lectura::NoComprobable(Motivo::NoInformada),
             certificados_sha256: Lectura::Presente(BTreeSet::from([huella])),
             certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),

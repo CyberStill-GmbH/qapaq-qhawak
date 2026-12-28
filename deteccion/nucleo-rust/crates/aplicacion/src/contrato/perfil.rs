@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use dominio::{
-    ConfiguracionServicio, Correlacion, EstadoReal, Indicio, Lectura, Motivo, NivelReal, Nodo,
-    Objetivo, OrigenVisto, Perfil, Relacion, Respaldo, TipoIncrustado,
+    ConfiguracionServicio, Correlacion, EstadoReal, EventoServicio, Indicio, Lectura, Motivo,
+    NivelReal, Nodo, Objetivo, OrigenVisto, Perfil, Relacion, Respaldo, TipoIncrustado,
 };
 use serde::Serialize;
 
@@ -105,24 +105,37 @@ struct ObjetivoSalida {
     total: Option<u32>,
 }
 
-fn objetivo(o: &Lectura<Objetivo>) -> ObjetivoSalida {
-    let (texto, total) = match o {
-        Lectura::Presente(Objetivo::Todas) => ("Recibe avisos de todas las apps".to_owned(), None),
+fn objetivo(c: &ConfiguracionServicio) -> ObjetivoSalida {
+    let recibe = |e: &EventoServicio| *e != EventoServicio::Escritura;
+    if !c.eventos.iter().any(recibe) {
+        let texto = "No pide avisos de otras apps".to_owned();
+        return ObjetivoSalida { texto, total: None };
+    }
+    let (texto, total) = match &c.objetivo {
+        Lectura::Presente(Objetivo::Todas) => ("Pide avisos de todas las apps".to_owned(), None),
         Lectura::Presente(Objetivo::Concretas {
             total, instaladas, ..
         }) => {
             let apps = if *total == 1 { "app" } else { "apps" };
             let cuantas = match instaladas {
-                Lectura::Presente(n) => format!("; {n} de ellas están instaladas"),
-                Lectura::Ausente => "; ninguna está instalada".to_owned(),
+                Lectura::Presente(0) | Lectura::Ausente if *total == 1 => {
+                    ", que no está instalada".to_owned()
+                }
+                Lectura::Presente(0) | Lectura::Ausente => "; ninguna está instalada".to_owned(),
+                Lectura::Presente(_) if *total == 1 => ", que está instalada".to_owned(),
+                Lectura::Presente(1) => "; una está instalada".to_owned(),
+                Lectura::Presente(n) => format!("; {n} están instaladas"),
+                Lectura::NoComprobable(_) if *total == 1 => {
+                    "; no se sabe si está instalada".to_owned()
+                }
                 Lectura::NoComprobable(_) => "; no se sabe cuántas están instaladas".to_owned(),
             };
             (
-                format!("Recibe avisos de {total} {apps}{cuantas}"),
+                format!("Pide avisos de {total} {apps}{cuantas}"),
                 Some(*total),
             )
         }
-        _ => ("No se pudo leer de qué apps recibe avisos".to_owned(), None),
+        _ => ("No se pudo leer de qué apps pide avisos".to_owned(), None),
     };
     ObjetivoSalida { texto, total }
 }
@@ -131,7 +144,7 @@ fn configuracion(c: &Lectura<ConfiguracionServicio>) -> Option<ConfiguracionSali
     c.dato().map(|c| ConfiguracionSalida {
         capacidades: c.capacidades.iter().map(|x| x.nombre()).collect(),
         eventos: c.eventos.iter().map(|x| x.nombre()).collect(),
-        objetivo: objetivo(&c.objetivo),
+        objetivo: objetivo(c),
         herramienta: valor(&c.herramienta),
     })
 }
@@ -178,12 +191,14 @@ pub(super) fn perfil(app: &InformeApp) -> PerfilSalida {
     } = &app.perfil;
     let detalle = accesibilidad.dato();
     PerfilSalida {
-        origen: app.origen.frase(app.origen_anterior.as_ref().map(fecha)),
+        origen: app
+            .origen
+            .frase(app.del_sistema, app.origen_anterior.as_ref().map(fecha)),
         capacidades: capacidades
             .iter()
             .map(|(c, e)| CapacidadSalida {
                 id: c.nombre(),
-                descripcion: c.descripcion(),
+                descripcion: c.frase(e),
                 estado: estado(e),
                 codigo: e
                     .codigo
@@ -260,7 +275,7 @@ fn falta(respaldo: &Respaldo, (i, motivo): &(Indicio, Motivo)) -> FaltaSalida {
         descripcion: if consta {
             format!("Qué permite exactamente: {}", i.raiz.descripcion())
         } else {
-            i.fuente.descripcion()
+            format!("Sin comprobar: {}", i.fuente.descripcion())
         },
         motivo: motivo.nombre(),
         explicacion: motivo.descripcion(),

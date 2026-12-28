@@ -46,6 +46,7 @@ fn app(nombre: &str, certificado: &str) -> ObservacionApp {
         etiqueta: Lectura::Ausente,
         instalador: Lectura::Ausente,
         iniciador: Lectura::NoComprobable(Motivo::RestringidoPorSistema),
+        certificados_anteriores: Lectura::Ausente,
         iniciador_certificados_sha256: Lectura::NoComprobable(Motivo::RestringidoPorSistema),
         certificados_sha256: certificados(certificado),
         certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),
@@ -67,7 +68,26 @@ fn del_sistema(mut app: ObservacionApp) -> ObservacionApp {
     app
 }
 
-/// Señala las apps que tienen administrador activo y deja en duda las que no se pudo leer.
+fn hallazgo(regla: ReferenciaRegla, gravedad: Gravedad, causa: IdSenal) -> Hallazgo {
+    Hallazgo {
+        regla,
+        clasificacion: Clasificacion::Revisar,
+        gravedad,
+        confianza: Confianza::Baja,
+        guia: Guia::ConfirmarSiLaReconoces,
+        tecnicas: vec![],
+        titulo: "t".into(),
+        explicacion: "e".into(),
+        falsos_positivos: vec![],
+        causas: vec![causa],
+        sin_comprobar: vec![],
+        sustituye: vec![],
+        experimental: false,
+        rebajado: false,
+    }
+}
+
+/// Señala las apps que tienen administrador activo, avisa de las que usan la cámara y deja en duda las que no se pudo leer.
 struct Reglas;
 impl EvaluadorReglas for Reglas {
     fn evaluar(&self, _: Ambito, senales: &Senales) -> ResultadoReglas {
@@ -81,23 +101,13 @@ impl EvaluadorReglas for Reglas {
             reglas_evaluadas: 1,
             ..ResultadoReglas::default()
         };
+        let leve = id("camara.activo");
+        if senales.valor(leve) == SI {
+            r.hallazgos
+                .push(hallazgo(regla(), Gravedad::Informativa, leve));
+        }
         match senales.valor(clave) {
-            Lectura::Presente(()) => r.hallazgos.push(Hallazgo {
-                regla: regla(),
-                clasificacion: Clasificacion::Revisar,
-                gravedad: Gravedad::Media,
-                confianza: Confianza::Baja,
-                guia: Guia::ConfirmarSiLaReconoces,
-                tecnicas: vec![],
-                titulo: "t".into(),
-                explicacion: "e".into(),
-                falsos_positivos: vec![],
-                causas: vec![clave],
-                sin_comprobar: vec![],
-                sustituye: vec![],
-                experimental: false,
-                rebajado: false,
-            }),
+            Lectura::Presente(()) => r.hallazgos.push(hallazgo(regla(), Gravedad::Media, clave)),
             Lectura::NoComprobable(motivo) => r.sin_comprobar.push(ReglaSinComprobar {
                 regla: regla(),
                 clasificacion: Clasificacion::Revisar,
@@ -466,6 +476,13 @@ fn s03_r11_instalador_del_sistema() {
             "instalador_de_android",
             false,
         ),
+        // Cada fabricante le da su nombre.
+        (
+            "pe.fabricante.packageinstaller",
+            true,
+            "instalador_de_android",
+            false,
+        ),
         ("a.tienda.sin.verificar", true, "del_sistema", true),
         // Una app cualquiera no puede hacerse pasar por el instalador de Android.
         ("com.android.packageinstaller", false, "otra_app", true),
@@ -479,11 +496,103 @@ fn s03_r11_instalador_del_sistema() {
             instalo(&c, "a.mala"),
             [format!("{quien} presente {clase} 2026-12-20")]
         );
-        let esperadas = [(quien, MotivoPropuesta::LaInstalo)];
+        let motivo = if sistema {
+            MotivoPropuesta::LaInstaloDelSistema
+        } else {
+            MotivoPropuesta::LaInstalo
+        };
+        let esperadas = [(quien, motivo)];
         assert_eq!(propuestas(&c), esperadas[..usize::from(propone)]);
     }
     let descripcion = ClaseInstalador::InstaladorDeAndroid.descripcion();
     assert!(descripcion.contains("a mano o con el instalador de Android"));
+}
+
+#[test]
+fn s03_r11_no_se_propone_google_play() {
+    // No se pudo leer si venía con el teléfono, o el instalador que consta es otro.
+    let mut sin_leer = por(app("a.mala", "aa"), INSTALADOR_PLAY, "99");
+    sin_leer.senales.fijar(
+        id("app.iniciador_del_sistema"),
+        Lectura::NoComprobable(Motivo::ErrorLectura),
+    );
+    let mut otro = de_play(app("a.mala", "aa"));
+    otro.instalador = Lectura::Presente(paquete("a.otro"));
+    for mala in [sin_leer, otro] {
+        let c = una_vez(vec![senalada(mala), app(INSTALADOR_PLAY, "99")]);
+        assert_eq!(propuestas(&c), []);
+    }
+    // Comprobado que no venía con el teléfono, no es Google Play.
+    let falso = por(app("a.mala", "aa"), INSTALADOR_PLAY, "99");
+    let c = una_vez(vec![senalada(falso), app(INSTALADOR_PLAY, "99")]);
+    assert_eq!(
+        propuestas(&c),
+        [(INSTALADOR_PLAY, MotivoPropuesta::LaInstalo)]
+    );
+}
+
+#[test]
+fn s03_r12_lo_informativo_no_propone() {
+    let mut leve = app("a.leve", "aa");
+    leve.senales.fijar(id("camara.activo"), SI);
+    let c = una_vez(vec![
+        por(leve, "a.tienda", "bb"),
+        app("a.otra", "aa"),
+        app("a.tienda", "bb"),
+    ]);
+    assert_eq!(c.cercania[&paquete("a.leve")], 0, "tiene un hallazgo");
+    assert_eq!(propuestas(&c), []);
+}
+
+#[test]
+fn s03_r25_la_tienda_del_telefono_no_lleva_las_demas_apps() {
+    let tienda = |nombre: &str, c: &str| del_sistema(por(app(nombre, c), "a.tienda", "bb"));
+    let mut apps = vec![senalada(tienda("a.mala", "aa")), app("a.tienda", "bb")];
+    apps.extend((0..30).map(|n| tienda(&format!("a.n{n}"), &format!("{:02x}", n + 1))));
+    let minima = una_vez(apps).minima();
+    let ajena = |n: &Nodo| matches!(n, Nodo::App(p) if p.texto().starts_with("a.n"));
+    assert!(!minima.nodos.iter().any(ajena));
+}
+
+#[test]
+fn s03_r09_rotar_la_clave_no_borra_al_instalador() {
+    let mut t = Telefono::default();
+    t.dia(
+        20,
+        vec![
+            por(app("a.b", "aa"), "b.dropper", "bb"),
+            app("b.dropper", "bb"),
+        ],
+    );
+    let mut rotada = por(app("a.b", "cc"), "a.b", "cc");
+    rotada.certificados_anteriores = certificados("aa");
+    for dia in [21, 22] {
+        let c = t.dia(dia, vec![rotada.clone()]);
+        assert_eq!(
+            instalo(&c, "a.b"),
+            ["b.dropper retirado otra_app 2026-12-20"]
+        );
+    }
+    // Sin el permiso de la clave anterior es otra app.
+    rotada.certificados_sha256 = certificados("dd");
+    let c = t.dia(23, vec![rotada]);
+    assert!(instalo(&c, "a.b").is_empty());
+}
+
+#[test]
+fn s03_r03_lo_que_android_ya_no_dice_no_es_de_hoy() {
+    let mut t = Telefono::default();
+    t.dia(
+        20,
+        vec![
+            por(app("a.b", "aa"), "b.dropper", "bb"),
+            app("b.dropper", "bb"),
+        ],
+    );
+    let c = t.dia(20, vec![app("a.b", "aa")]);
+    let de_quien = |r: &&Relacion| r.tipo == TipoRelacion::Instalo;
+    let r = c.relaciones.iter().find(de_quien).unwrap();
+    assert_eq!(r.fuente, FuenteRelacion::LineaBase);
 }
 
 #[test]

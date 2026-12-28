@@ -112,6 +112,7 @@ fn app(paquete: &str, presentes: &[&str]) -> ObservacionApp {
         etiqueta: Lectura::Ausente,
         instalador: play.clone(),
         iniciador: play,
+        certificados_anteriores: Lectura::Ausente,
         iniciador_certificados_sha256: Lectura::Presente(BTreeSet::from([huella("e1")])),
         certificados_sha256: Lectura::Presente(BTreeSet::from([huella("e2")])),
         certificados_sha1: Lectura::Presente(BTreeSet::from([huella("e3")])),
@@ -1045,6 +1046,7 @@ fn sin_instalador(app: &ObservacionApp) -> [ObservacionApp; 3] {
     .map(|(instalador, iniciador)| ObservacionApp {
         instalador,
         iniciador,
+        certificados_anteriores: Lectura::Ausente,
         iniciador_certificados_sha256: Lectura::NoComprobable(Motivo::InstaladorNoRegistrado),
         ..app.clone()
     })
@@ -1295,7 +1297,23 @@ fn s02_r13_no_toca_las_reglas() {
     });
 }
 
-const NO_SE_SABE: &str = "No se sabe quién la instaló.";
+/// Una firma compartida, un origen o una duda no convierten a nadie en culpable, ni en inocente.
+#[test]
+fn s02_r17_ninguna_explicacion_acusa_ni_tranquiliza() {
+    for h in Hipotesis::TODOS {
+        let texto = h.descripcion();
+        let prudente = ["Podría", "Tiene "].iter().any(|p| texto.starts_with(p));
+        assert!(prudente && !texto.contains("legítima"), "{texto}");
+    }
+    let mut del_telefono = sin_origen();
+    del_telefono
+        .senales
+        .fijar(IdSenal::Rasgo(Rasgo::AppDelSistema), Lectura::Presente(()));
+    let r = Telefono::default().revisar("2026-12-25", del_telefono);
+    assert_eq!(frase(&r), "Venía con el teléfono.");
+}
+
+const NO_SE_SABE: &str = "No se sabe quién la instaló o actualizó.";
 
 fn sin_origen() -> ObservacionApp {
     let mut a = app("pe.ejemplo.app", &[]);
@@ -1306,7 +1324,7 @@ fn sin_origen() -> ObservacionApp {
 
 fn frase(informe: &InformeApp) -> String {
     let anterior = informe.origen_anterior.as_ref().map(|o| o.fecha);
-    informe.origen.frase(anterior)
+    informe.origen.frase(informe.del_sistema, anterior)
 }
 
 #[test]
@@ -1315,7 +1333,7 @@ fn s02_r14_instalador_retirado() {
     telefono.revisar("2026-12-20", instalada_por(sin_origen(), ADB, ADB));
     assert_eq!(
         frase(&telefono.revisar("2026-12-25", sin_origen())),
-        "Hoy no se sabe quién la instaló. El 2026-12-20 constaba fuera de Google Play."
+        "Hoy no se sabe quién la instaló o actualizó. El 2026-12-20 constaba fuera de Google Play."
     );
     // s02_r14_cambio_de_certificado_olvida
     let mut otra = sin_origen();
@@ -1472,7 +1490,7 @@ fn s02_r17_legitimas_sin_acusar() {
         texto += &format!("{nombre}\n");
         for (c, e) in &r.perfil.capacidades {
             if e.la_tiene() {
-                texto += &format!("  {}\n", c.descripcion());
+                texto += &format!("  {}\n", c.frase(e));
             }
         }
     }

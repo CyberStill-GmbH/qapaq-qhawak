@@ -78,6 +78,7 @@ fn perfil() -> Perfil {
         etiqueta: Lectura::NoComprobable(DUDA),
         instalador: Lectura::NoComprobable(DUDA),
         iniciador: Lectura::NoComprobable(DUDA),
+        certificados_anteriores: Lectura::Ausente,
         iniciador_certificados_sha256: Lectura::NoComprobable(DUDA),
         certificados_sha256: Lectura::NoComprobable(DUDA),
         certificados_sha1: Lectura::NoComprobable(DUDA),
@@ -102,6 +103,7 @@ fn informe(apps: &[(&str, Option<Guia>)]) -> InformeRevision {
             .map(|(nombre, guia)| InformeApp {
                 paquete: paquete(nombre),
                 origen: Origen::Otro,
+                del_sistema: false,
                 origen_anterior: None,
                 cambios: CambiosApp::sin_referencia(Motivo::PrimeraRevision),
                 comparada: false,

@@ -112,6 +112,7 @@ fn app(nombre: &str, certificado: char) -> ObservacionApp {
         etiqueta: Lectura::Presente("Nombre privado".to_owned()),
         instalador: Lectura::Presente(paquete("com.android.vending")),
         iniciador: Lectura::NoComprobable(Motivo::NoInformada),
+        certificados_anteriores: Lectura::Ausente,
         iniciador_certificados_sha256: Lectura::NoComprobable(Motivo::NoInformada),
         certificados_sha256: Lectura::Presente(BTreeSet::from([huella])),
         certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),

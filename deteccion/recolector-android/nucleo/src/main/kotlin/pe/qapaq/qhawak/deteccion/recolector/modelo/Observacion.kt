@@ -48,6 +48,8 @@ public data class ObservacionApp(
     /** Nombre visible, ya recortado con [recortarEtiqueta]. Es texto de un desconocido. */
     val etiqueta: Lectura<String>,
     val certificados: Lectura<Certificados>,
+    /** Los que tuvo antes y autorizaron el cambio de clave. Ausente si no consta ninguno. */
+    val certificadosAnteriores: Lectura<Certificados>,
     val origen: Origen,
     val capacidades: Map<Capacidad, EstadoCapacidad>,
     val rasgos: Map<Rasgo, Valor>,
@@ -58,7 +60,7 @@ public data class ObservacionApp(
         public fun noComprobable(paquete: String, motivo: Motivo): ObservacionApp {
             val lectura = Lectura.NoComprobable(motivo)
             return ObservacionApp(
-                paquete, lectura, lectura, lectura, Origen.noComprobable(motivo),
+                paquete, lectura, lectura, lectura, lectura, Origen.noComprobable(motivo),
                 Capacidad.entries.associateWith { EstadoCapacidad(lectura, lectura, lectura) },
                 Rasgo.entries.associateWith { lectura },
                 DetalleAccesos.noComprobable(motivo),

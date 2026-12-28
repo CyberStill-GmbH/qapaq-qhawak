@@ -45,9 +45,9 @@
 | S02-R04 | Hecho | `s02_r04_una_raiz_por_acceso` |
 | S02-R05 | Hecho | `s02_r05_codigo_no_crea_capacidad` |
 | S02-R06 | Hecho | `s02_r06 cada marca de Android tiene su nombre`<br>`s02_r06 declarada`<br>`s02_r06 en marcha`<br>`s02_r06 herramienta` |
-| S02-R07 | Hecho | `s02_r07 sin lista o con una vacia son todas` |
+| S02-R07 | Hecho | `s02_r07 separa la lista como Android`<br>`s02_r07 sin lista o con una vacia son todas` |
 | S02-R08 | Hecho | `s02_r08 sin tipo: declarada`<br>`s02_r08 sin tipo: en marcha`<br>`s02_r08_autorizado_sin_enlazar`<br>`s02_r08_sin_ningun_detalle` |
-| S02-R09 | Hecho | `s02_r09 anota el cambio`<br>`s02_r09 declarada`<br>`s02_r09 en marcha`<br>`s02_r09 leer todas`<br>`s02_r09_cambio_en_marcha` |
+| S02-R09 | Hecho | `s02_r09 anota el cambio`<br>`s02_r09 declarada`<br>`s02_r09 en marcha`<br>`s02_r09 leer todas`<br>`s02_r09_cambio_en_marcha`<br>`s02_r09_el_cambio_en_marcha_es_contexto` |
 | S02-R10 | Hecho | `s02_r10 cuenta las apps y las instaladas`<br>`s02_r10_cuenta_objetivos` |
 | S02-R11 | Hecho | `s02_r11_herramienta_no_rebaja` |
 | S02-R12 | Hecho | `s02_r12_control_amplio`<br>`s02_r12_control_amplio_con_cualquier_origen`<br>`s02_r12_control_amplio_en_duda` |
@@ -55,9 +55,9 @@
 | S02-R14 | Hecho | `s02_r14_instalador_retirado` |
 | S02-R15 | Hecho | `s02_r15_sin_registro_anterior` |
 | S02-R16 | Hecho | `s02_r16_nfc_de_pagos` |
-| S02-R17 | Pendiente | `s02_r17_las_descripciones_no_acusan`<br>`s02_r17_legitimas_sin_acusar` |
+| S02-R17 | Pendiente | `s02_r17_la_frase_no_afirma_mas_de_lo_que_abarca`<br>`s02_r17_las_descripciones_no_acusan`<br>`s02_r17_legitimas_sin_acusar`<br>`s02_r17_ninguna_explicacion_acusa_ni_tranquiliza` |
 | S02-R18 | Hecho | `s02_r18_orden_indiferente` |
-| S02-R19 | Hecho | `s02_r19 lo que cabe no se toca`<br>`s02_r19 los senuelos no esconden el servicio autorizado`<br>`s02_r19 si no caben los autorizados se unen sin perder lo que pueden hacer`<br>`s02_r19 una lista larga dice cuantas son y no cuales`<br>`s02_r19_lo_omitido_no_es_ausente` |
+| S02-R19 | Hecho | `s02_r19 lo que cabe no se toca`<br>`s02_r19 los senuelos no esconden el servicio autorizado`<br>`s02_r19 si no caben los autorizados se unen sin perder lo que pueden hacer`<br>`s02_r19 una lista de espacios no agota el tiempo`<br>`s02_r19 una lista larga dice cuantas son y no cuales`<br>`s02_r19 unidos ya no se sabe si alguno cambio en marcha`<br>`s02_r19_lo_omitido_no_es_ausente` |
 
 ## S03 · Grafo de evidencias
 
@@ -67,29 +67,29 @@
 | --- | --- | --- |
 | S03-R01 | Hecho | `s03_r01_nodos_y_sentido_de_cada_relacion` |
 | S03-R02 | Hecho | `s03_r02_contiene_lo_incrustado` |
-| S03-R03 | Hecho | `s03_r03_observada_o_deducida` |
+| S03-R03 | Hecho | `s03_r03_lo_que_android_ya_no_dice_no_es_de_hoy`<br>`s03_r03_observada_o_deducida` |
 | S03-R04 | Hecho | `s03_r04_ilegible_no_une` |
 | S03-R05 | Hecho | `s03_r05_linea_base_anterior`<br>`s03_r05_recuerda_dos_iniciadores` |
 | S03-R06 | Hecho | `s03_r06_instalador_retirado`<br>`s03_r06_los_dos_retirados` |
 | S03-R07 | Hecho | `s03_r07_inventario_incompleto` |
 | S03-R08 | Hecho | `s03_r08_otro_con_el_mismo_nombre` |
-| S03-R09 | Hecho | `s03_r09_certificado_nuevo_descarta` |
+| S03-R09 | Hecho | `s03_r09 sin cambio de clave`<br>`s03_r09_certificado_nuevo_descarta`<br>`s03_r09_rotar_la_clave_no_borra_al_instalador` |
 | S03-R10 | Hecho | `s03_r10_favorable_no_une` |
-| S03-R11 | Hecho | `s03_r11_instalador_del_sistema` |
-| S03-R12 | Hecho | `s03_r12_certificado_no_culpa` |
+| S03-R11 | Hecho | `s03_r11_instalador_del_sistema`<br>`s03_r11_no_se_propone_google_play` |
+| S03-R12 | Hecho | `s03_r12_certificado_no_culpa`<br>`s03_r12_lo_informativo_no_propone` |
 | S03-R13 | Hecho | `s03_r13_certificado_publico` |
 | S03-R14 | Hecho | `s03_r14_cada_regla_tiene_su_hipotesis`<br>`s03_r14_toda_senal_clasificada` |
 | S03-R15 | Hecho | `s03_r15_codigo_con_acceso_solo_declarado`<br>`s03_r15_propiedad_repetir_no_suma`<br>`s03_r15_una_raiz_una_vez` |
 | S03-R16 | Hecho | `s03_r16_contenido_oculto_no_sube`<br>`s03_r16_tabla_de_combinaciones` |
 | S03-R17 | Hecho | `s03_r17_contexto_no_eleva` |
 | S03-R18 | Hecho | `s03_r18_doble_uso_no_es_troyano` |
-| S03-R19 | Hecho | `s03_r19_dice_a_cuanto_llegaria` |
+| S03-R19 | Hecho | `s03_r19_dice_a_cuanto_llegaria`<br>`s03_r19_la_primera_revision_no_infla_la_confianza` |
 | S03-R20 | Hecho | `s03_r20_no_toca_gravedad_ni_guia` |
 | S03-R21 | Hecho | `s03_r21_acc_03_dos_raices` |
 | S03-R22 | Hecho | `s03_r22_nunca_pasa_los_topes`<br>`s03_r22_recorta_por_prioridad` |
 | S03-R23 | Hecho | `s03_r23_orden_indiferente` |
 | S03-R24 | Hecho | `s03_r24_ciclos_terminan` |
-| S03-R25 | Hecho | `s03_r25_informe_minimo` |
+| S03-R25 | Hecho | `s03_r25_informe_minimo`<br>`s03_r25_la_tienda_del_telefono_no_lleva_las_demas_apps` |
 | S03-R26 | Hecho | `s03_r26_actualizacion_no_borra_al_primero` |
 | S03-R27 | Hecho | `s03_r27_no_se_instala_sola` |
 | S03-R28 | Hecho | `s03_r28_android_10_sin_instalador` |

@@ -15,7 +15,6 @@ import android.nfc.cardemulation.OffHostApduService
 import android.os.Build
 import android.util.AttributeSet
 import android.util.Xml
-import java.util.regex.Pattern
 import org.xmlpull.v1.XmlPullParser
 import pe.qapaq.qhawak.deteccion.recolector.modelo.CapacidadServicio
 import pe.qapaq.qhawak.deteccion.recolector.modelo.CategoriaNfc
@@ -27,6 +26,7 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.EventoServicio
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Motivo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Objetivo
+import pe.qapaq.qhawak.deteccion.recolector.modelo.SERVICIOS_MAXIMO
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ServicioAccesibilidad
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Valor
 import pe.qapaq.qhawak.deteccion.recolector.modelo.transformar
@@ -64,9 +64,10 @@ internal class LectorDeDetalle(private val paquetes: PackageManager, private val
         fun <T> Lectura<T>.suyos(nombres: (T) -> Collection<ComponentName>) =
             if (this is Lectura.Presente) nombres(this.valor).filter { it.packageName == paquete } else emptyList()
         val declarados = servicios.conPermiso(permission.BIND_ACCESSIBILITY_SERVICE).associateBy(::componente)
-        val conocidos = declarados.keys + estado.serviciosAutorizados.suyos { it } +
-            estado.serviciosEnMarcha.suyos { it.keys }
-        val leidos = conocidos.map { nombre ->
+        val enUso = estado.serviciosAutorizados.suyos { it } + estado.serviciosEnMarcha.suyos { it.keys }
+        // Una app puede declarar miles para agotar el tiempo de la revisión. Los que están en uso se leen todos.
+        val otros = declarados.keys - enUso.toSet()
+        val leidos = (enUso + otros.take(SERVICIOS_MAXIMO)).distinct().map { nombre ->
             val enMarcha = estado.serviciosEnMarcha.transformar { it[nombre] }
             val vista = (enMarcha as? Lectura.Presente)?.valor
             val autorizado = if (vista != null) valor(true) else estado.serviciosAutorizados.contiene(nombre)
@@ -94,7 +95,7 @@ internal class LectorDeDetalle(private val paquetes: PackageManager, private val
                 ),
             )
             leidos.isEmpty() -> Lectura.Ausente
-            else -> Lectura.Presente(DetalleAccesibilidad(leidos))
+            else -> Lectura.Presente(DetalleAccesibilidad(leidos, maxOf(0, otros.size - SERVICIOS_MAXIMO)))
         }
     }
 
@@ -106,10 +107,11 @@ internal class LectorDeDetalle(private val paquetes: PackageManager, private val
         servicio: ServiceInfo,
         instaladas: Lectura<Set<String>>,
         recursos: () -> Lectura<Resources>,
-    ): Lectura<ConfiguracionServicio> = leerXml(servicio, listOf(AccessibilityService.SERVICE_META_DATA), recursos) { xml, suyos ->
+    ): Lectura<ConfiguracionServicio> = leerXml(servicio, AccessibilityService.SERVICE_META_DATA, recursos) { xml, suyos ->
         // Sin metadatos vale lo que Android pone por defecto.
         var marcas = 0
         var eventos = 0
+        var opciones = 0
         var apps: String? = null
         var herramienta = false
         if (xml != null) {
@@ -118,9 +120,15 @@ internal class LectorDeDetalle(private val paquetes: PackageManager, private val
             }
             if (xml.name != "accessibility-service") return@leerXml SIN_LEER
             for ((atributo, marca) in ATRIBUTOS) {
-                if (xml.atributo(suyos, atributo) { getBoolean(0, false) }) marcas = marcas or marca
+                if (xml.atributo(suyos, atributo) { getBoolean(0, false) }) {
+                    marcas = marcas or marca
+                } else if (xml.esReferencia(atributo)) {
+                    // Su valor puede cambiar con el idioma o el modo oscuro: que aquí sea «no» no lo descarta.
+                    return@leerXml SIN_LEER
+                }
             }
             eventos = xml.atributo(suyos, android.R.attr.accessibilityEventTypes) { getInt(0, 0) }
+            opciones = xml.atributo(suyos, android.R.attr.accessibilityFlags) { getInt(0, 0) }
             apps = xml.atributo(suyos, android.R.attr.packageNames) { getString(0) }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 herramienta = xml.atributo(suyos, android.R.attr.isAccessibilityTool) { getBoolean(0, false) }
@@ -129,8 +137,8 @@ internal class LectorDeDetalle(private val paquetes: PackageManager, private val
         Lectura.Presente(
             ConfiguracionServicio(
                 CapacidadServicio.de(marcas),
-                EventoServicio.de(eventos),
-                Lectura.Presente(Objetivo.de(apps?.let { SEPARADOR.split(it).asList() }, instaladas)),
+                EventoServicio.de(eventos, opciones),
+                Lectura.Presente(Objetivo.de(apps?.let { Objetivo.separar(it) }, instaladas)),
                 herramienta { herramienta },
             ),
         )
@@ -138,7 +146,7 @@ internal class LectorDeDetalle(private val paquetes: PackageManager, private val
 
     private fun enUso(info: AccessibilityServiceInfo, instaladas: Lectura<Set<String>>) = ConfiguracionServicio(
         CapacidadServicio.de(info.capabilities),
-        EventoServicio.de(info.eventTypes),
+        EventoServicio.de(info.eventTypes, info.flags),
         Lectura.Presente(Objetivo.de(info.packageNames?.asList(), instaladas)),
         herramienta { info.esHerramienta() },
     )
@@ -158,10 +166,16 @@ internal class LectorDeDetalle(private val paquetes: PackageManager, private val
         if (servicios is Lectura.NoComprobable) return servicios
         val deTarjeta = servicios.conPermiso(permission.BIND_NFC_SERVICE)
         if (deTarjeta.isEmpty()) return Lectura.Ausente
-        val leidas = deTarjeta.map { servicio ->
-            leerXml(servicio, METADATOS_NFC, recursos) { xml, suyos ->
+        if (deTarjeta.size > SERVICIOS_MAXIMO) return SIN_LEER
+        // Todos los metadatos que tenga: uno de adorno no debe tapar el que Android usa.
+        val leidas = deTarjeta.flatMap { servicio -> METADATOS_NFC.map { servicio to it } }.map { (servicio, nombre) ->
+            leerXml(servicio, nombre, recursos) { xml, suyos ->
+                if (xml == null) return@leerXml Lectura.Ausente
                 val categorias = mutableSetOf<CategoriaNfc>()
-                while (xml != null && xml.next() != XmlPullParser.END_DOCUMENT) {
+                var piezas = 0
+                while (categorias.size < CategoriaNfc.entries.size) {
+                    if (xml.next() == XmlPullParser.END_DOCUMENT) break
+                    if (++piezas > PIEZAS_MAXIMO) return@leerXml SIN_LEER
                     if (xml.eventType != XmlPullParser.START_TAG || xml.name != "aid-group") continue
                     val pago = xml.atributo(suyos, android.R.attr.category) { getString(0) } == CardEmulation.CATEGORY_PAYMENT
                     categorias += if (pago) CategoriaNfc.PAGO else CategoriaNfc.OTROS
@@ -171,7 +185,10 @@ internal class LectorDeDetalle(private val paquetes: PackageManager, private val
         }
         // Con una sin leer, la lista estaría incompleta y podría faltar la de pagos.
         return leidas.firstOrNull { it is Lectura.NoComprobable }
-            ?: Lectura.Presente(leidas.flatMapTo(mutableSetOf()) { (it as? Lectura.Presente)?.valor.orEmpty() })
+            ?: Lectura.Presente(
+                leidas.flatMapTo(mutableSetOf()) { (it as? Lectura.Presente)?.valor.orEmpty() }
+                    .ifEmpty { setOf(CategoriaNfc.OTROS) },
+            )
     }
 
     private fun elegidaParaPagar(paquete: String, servicios: Lectura<List<ServiceInfo>>): Valor {
@@ -186,10 +203,10 @@ internal class LectorDeDetalle(private val paquetes: PackageManager, private val
 
     // --- Metadatos ---
 
-    /** Lee el primero de [nombres] que tenga. [leer] recibe `null` si no tiene ninguno. */
+    /** Lee el metadato [nombre]. [leer] recibe `null` si no lo tiene. */
     private inline fun <T> leerXml(
         servicio: ServiceInfo,
-        nombres: List<String>,
+        nombre: String,
         recursos: () -> Lectura<Resources>,
         leer: (XmlPullParser?, Resources) -> Lectura<T>,
     ): Lectura<T> = leerLectura {
@@ -200,8 +217,15 @@ internal class LectorDeDetalle(private val paquetes: PackageManager, private val
             Lectura.Ausente -> return@leerLectura SIN_LEER
             is Lectura.NoComprobable -> return@leerLectura lectura
         }
-        val nombre = nombres.firstOrNull { completo.metaData?.containsKey(it) == true }
-        if (nombre == null) leer(null, suyos) else suyos.getXml(completo.metaData.getInt(nombre)).use { leer(it, suyos) }
+        if (completo.metaData?.containsKey(nombre) != true) return@leerLectura leer(null, suyos)
+        suyos.getXml(completo.metaData.getInt(nombre)).use { leer(it, suyos) }
+    }
+
+    private fun XmlPullParser.esReferencia(atributo: Int): Boolean {
+        val atributos: AttributeSet = Xml.asAttributeSet(this)
+        return (0 until atributos.attributeCount).any {
+            atributos.getAttributeNameResource(it) == atributo && atributos.getAttributeResourceValue(it, 0) != 0
+        }
     }
 
     /** Resuelve las referencias a otros recursos de la app, como hace Android. */
@@ -229,8 +253,8 @@ internal class LectorDeDetalle(private val paquetes: PackageManager, private val
     private companion object {
         val SIN_LEER = Lectura.NoComprobable(Motivo.ERROR_LECTURA)
 
-        /** El mismo corte que hace Android. */
-        val SEPARADOR: Pattern = Pattern.compile("\\s*,\\s*")
+        /** Un archivo de categorías corriente no llega a cien piezas. Con más de estas se deja de leer. */
+        const val PIEZAS_MAXIMO = 10_000
 
         val METADATOS_NFC = listOf(
             HostApduService.SERVICE_META_DATA, OffHostApduService.SERVICE_META_DATA,

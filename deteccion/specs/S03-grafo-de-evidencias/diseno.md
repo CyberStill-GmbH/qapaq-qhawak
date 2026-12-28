@@ -78,6 +78,7 @@ Tabla cerrada en `dominio::indicio`, sin valor por defecto: una señal nueva no 
 | Instalar apps concedido | `instalar_apps` | Apoyo | Cualquiera |
 | Ubicación, micrófono, cámara, llamadas o contactos, concedidos | Una por acceso | Apoyo | Espionaje |
 | Sin icono visible | `apariencia` | Apoyo | Cualquiera |
+| El servicio de accesibilidad cambió en marcha | `accesibilidad` | Contexto | Cualquiera |
 | Emula una tarjeta NFC | `nfc` | Apoyo | Relé NFC |
 | Cambió el certificado | `certificado` | Apoyo | Cualquiera |
 | APK, DEX o ELF incrustado, carga dinámica, anomalías de estructura, manifiesto con otra versión o paquete | `contenido_oculto`, una para todas | Apoyo, **sin pasar de fila** | Cualquiera |
@@ -115,7 +116,7 @@ La tabla es conservadora a propósito: muchos permisos sueltos, como los de una 
 1. Ordenar apps por paquete y crear nodos de app, certificado y acceso.
 2. Añadir los instaladores: el primero y el último recordados de fuera de Google Play y el de hoy, sin repetir. Sin iniciador en esa versión de Android, ninguno.
 3. Añadir cambios y, si hay análisis, artefactos.
-4. Proponer revisar las apps firmadas por el mismo autor que una señalada y la que la instaló. Nunca por un certificado público, ni el instalador de Android, Google Play o una tienda verificada, que instalan casi todo.
+4. Proponer revisar las apps con el mismo certificado que una señalada y la que la instaló. Nunca por un certificado público, ni el instalador de Android, Google Play o una tienda verificada, que instalan casi todo.
 5. Si se supera un tope, conservar por la prioridad de R22 y marcar `recortado`.
 6. Calcular los indicios por app y su confianza por hipótesis.
 
