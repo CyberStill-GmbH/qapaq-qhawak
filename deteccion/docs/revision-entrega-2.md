@@ -39,3 +39,4 @@
 - **La categoría de NFC** la declara la app. Una de relé puede decir que es de transporte.
 - **El cambio de clave** está probado en Rust con datos sintéticos, no con un APK rotado en un teléfono.
 - El segundo revisor solo leyó por encima `analisis-apk`, que ya tuvo su propia revisión.
+- **Accesibilidad ausente tras reinstalar, en Android 16.** Pasó en una ejecución y no en la siguiente. Lo probable es que Android la retirara, pero **no está confirmado**. Desde entonces la prueba compara el recolector con el ajuste.

@@ -47,6 +47,14 @@ En el mismo equipo, el 2026-12-28, en versión optimizada. **No es un teléfono.
 | Revisar 2000 apps en el peor caso, con todas señaladas y todos los accesos | 0,12 s con 10 000 nodos; 0,20 s con 20 000 |
 | Informe de ese caso | 15,2 MB y 17,7 MB |
 
+En los [12 emuladores del CI](https://github.com/CyberStill-GmbH/qapaq-qhawak/actions/runs/52398385561), del 2026-12-28, con entre 15 y 30 APK ya instalados en cada uno. **Son x86_64, no teléfonos.**
+
+| Medida | Entre las 12 versiones |
+| --- | --- |
+| Analizar un APK, mediana | 0 a 1 ms |
+| Analizar un APK, percentil 95 | 33 a 282 ms |
+| Analizar un APK, máximo | 41 a 1126 ms. El peor, de 170 MB, en Android 13 |
+
 El peor caso agota los dos topes y el informe lo dice. **Límites propuestos: 10 000 nodos y 20 000 relaciones.** La línea base pasa de 8 a 16 MiB como máximo, porque recuerda dos instaladores por app con hasta 16 certificados cada uno.
 
 ## Sin medir
