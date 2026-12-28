@@ -122,7 +122,9 @@ internal class LectorDeDetalle(private val paquetes: PackageManager, private val
             }
             eventos = xml.atributo(suyos, android.R.attr.accessibilityEventTypes) { getInt(0, 0) }
             apps = xml.atributo(suyos, android.R.attr.packageNames) { getString(0) }
-            herramienta = xml.atributo(suyos, android.R.attr.isAccessibilityTool) { getBoolean(0, false) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                herramienta = xml.atributo(suyos, android.R.attr.isAccessibilityTool) { getBoolean(0, false) }
+            }
         }
         Lectura.Presente(
             ConfiguracionServicio(
