@@ -62,6 +62,16 @@ acceso() { # nombre y estados esperados de declarado, concedido y activo
     espera "$1.concedido" "$(senal $app "$1.concedido")" "$3"
     espera "$1.activo" "$(senal $app "$1.activo")" "$4"
 }
+autorizar() { # paquete y servicio
+    # Android borra del ajuste los servicios que aún no conoce.
+    for _ in $(seq 10); do
+        sleep 3
+        adb shell settings put secure enabled_accessibility_services "$1/$2"
+        sleep 2
+        [[ $(adb shell settings get secure enabled_accessibility_services) == "$1"* ]] && return
+    done
+    echo "nota   Android no mantiene autorizada a $1"
+}
 esperar_activo() { # Android enlaza los servicios al cabo de un rato
     for _ in $(seq 15); do
         exportar
@@ -211,6 +221,14 @@ echo '== Se desinstala la app que la instaló'
 adb install -t -r "$apks/compartida-a.apk"
 adb install -t -r -i pe.qapaq.compartida.a "$apks/app-sintetica-debug.apk"
 esperar_activo accesibilidad
+# Android puede retirar la accesibilidad mientras reemplaza la app. El recolector tiene que decir lo mismo que el ajuste.
+if [[ $(adb shell settings get secure enabled_accessibility_services) == "$app/"* ]]; then quedo=presente; else quedo=ausente; fi
+espera 'reinstalada: accesibilidad como en el ajuste' "$(senal $app accesibilidad.concedido)" $quedo
+if [[ $quedo == ausente ]]; then
+    echo 'nota   Android retiró la accesibilidad al reinstalar. Se vuelve a autorizar'
+    autorizar $app .Accesibilidad
+    esperar_activo accesibilidad
+fi
 espera 'con instalador' "$(dato $app instalador)" presente:pe.qapaq.compartida.a
 evaluar() { # revisa solo la app sintética, con la línea base de las revisiones anteriores
     jq -c --arg p "$app" 'select(.tipo == "observacion_app" and .paquete == $p)' "$medicion" > "$resultados/observacion.json"
@@ -270,16 +288,6 @@ espera opciones_desarrollador "$(senal dispositivo dispositivo.opciones_desarrol
 
 echo '== Apps que intentan ocultarse'
 apps=$(medida apps)
-autorizar() { # paquete y servicio
-    # Android borra del ajuste los servicios que aún no conoce.
-    for _ in $(seq 10); do
-        sleep 3
-        adb shell settings put secure enabled_accessibility_services "$1/$2"
-        sleep 2
-        [[ $(adb shell settings get secure enabled_accessibility_services) == "$1"* ]] && return
-    done
-    echo "nota   Android no mantiene autorizada a $1"
-}
 hostil() { # nombre, paquete y desde qué API la rechaza Android. Falso si la rechaza.
     echo "-- $1"
     if ! adb install -t -r "$apks/$1.apk" > "$resultados/$1.txt" 2>&1; then
