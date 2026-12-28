@@ -116,8 +116,8 @@ jobs:
         run: |
           rustup toolchain install
           salida=../recolector-android/salida
-          cargo build --quiet --locked -p cli
-          cp target/debug/qhawak-lab "$salida"
+          cargo build --quiet --locked --release -p cli
+          cp target/release/qhawak-lab "$salida"
           "$salida/qhawak-lab" compilar ../reglas 1 laboratorio "$salida/reglas.json"
           "$salida/qhawak-lab" indicadores ../firmas 1 "$salida/indicadores.json"
           # S01-R13: lo que hacen las herramientas de Android no es una anomalía.

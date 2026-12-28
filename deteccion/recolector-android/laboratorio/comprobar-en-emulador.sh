@@ -150,6 +150,20 @@ done
 rapidas=$(sed -n 's/.*"ms":\[\([0-9,]*\)\].*/\1/p' "$resultados/cancelacion.txt" | tr ',' '\n' | awk 'NF && $1 <= 3000' | wc -l)
 espera 'cancelar: las tres en menos de 3 s' "$rapidas" 3
 
+echo '== Archivos de las demás apps'
+adb shell am instrument -w -e prueba archivos "$lab/.ExportarMedicion" | tee "$resultados/archivos.txt"
+espera 's01_r06 la identidad no cambia sola' "$(grep -o '"iguales":[a-z]*' "$resultados/archivos.txt")" '"iguales":true'
+legibles=$(sed -n 's/.*"apps":\([0-9]*\),"legibles":\([0-9]*\).*/\1 \2/p' "$resultados/archivos.txt")
+espera 's01_r02 casi todas se pueden leer' "$(awk '{ print ($2 >= $1 * 0.9) }' <<< "$legibles")" 1
+# Apps reales de Android, para ver si el analizador llama raro a algo normal. No salen del ejecutor.
+mkdir -p apks-del-sistema
+adb shell pm list packages -f -s | tr -d '\r' | sed -n 's/^package:\(.*\.apk\)=.*/\1/p' | sort | awk 'NR % 5 == 0' | head -n 30 > "$resultados/analizadas.txt"
+while read -r ruta; do
+    adb pull "$ruta" "apks-del-sistema/$(basename "$ruta")" > /dev/null < /dev/null || true
+done < "$resultados/analizadas.txt"
+"$apks/qhawak-lab" medir-apk apks-del-sistema | tee "$resultados/analisis-apk.txt"
+rm -r apks-del-sistema
+
 echo '== Con todos los accesos'
 adb shell settings put secure enabled_accessibility_services $app/.Accesibilidad
 adb shell settings put secure accessibility_enabled 1

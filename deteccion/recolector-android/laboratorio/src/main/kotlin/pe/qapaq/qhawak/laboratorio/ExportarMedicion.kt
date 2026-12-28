@@ -7,10 +7,13 @@ import android.os.Bundle
 import android.os.Debug
 import android.os.SystemClock
 import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
 import pe.qapaq.qhawak.deteccion.recolector.Cancelacion
 import pe.qapaq.qhawak.deteccion.recolector.Final
 import pe.qapaq.qhawak.deteccion.recolector.Receptor
 import pe.qapaq.qhawak.deteccion.recolector.Resumen
+import pe.qapaq.qhawak.deteccion.recolector.android.archivosDeApp
 import pe.qapaq.qhawak.deteccion.recolector.android.recolectorAndroid
 import pe.qapaq.qhawak.deteccion.recolector.contrato.escribirObservacionApp
 import pe.qapaq.qhawak.deteccion.recolector.contrato.escribirObservacionDispositivo
@@ -26,20 +29,21 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionDispositivo
  * `-e paquetes a.b,c.d`. De las demás solo sale cuántas son.
  *
  * Con `-e etiquetas no` repite la revisión sin leer nombres, como debe hacer la app si una anterior se cerró a mitad. Con
- * `-e prueba cancelacion` no exporta nada: comprueba que se puede cancelar en cualquier momento y seguir después.
+ * `-e prueba cancelacion` no exporta nada: comprueba que se puede cancelar en cualquier momento y seguir después. Con
+ * `-e prueba archivos` cuenta cuántas apps dejan leer sus archivos.
  *
  * Es una [Instrumentation] sin UiAutomation, porque UiAutomation detiene los servicios de accesibilidad que se miden.
  */
 class ExportarMedicion : Instrumentation() {
     private var pedidas = emptySet<String>()
     private var etiquetas = true
-    private var probarCancelacion = false
+    private var prueba: String? = null
 
     override fun onCreate(argumentos: Bundle?) {
         super.onCreate(argumentos)
         pedidas = argumentos?.getString("paquetes").orEmpty().split(',').filter { it.isNotBlank() }.toSet()
         etiquetas = argumentos?.getString("etiquetas") != "no"
-        probarCancelacion = argumentos?.getString("prueba") == "cancelacion"
+        prueba = argumentos?.getString("prueba")
         start()
     }
 
@@ -47,7 +51,7 @@ class ExportarMedicion : Instrumentation() {
         super.onStart()
         val resultado = Bundle()
         val codigo = try {
-            resultado.putString(REPORT_KEY_STREAMRESULT, "\n" + (if (probarCancelacion) cancelar() else exportar()) + "\n")
+            resultado.putString(REPORT_KEY_STREAMRESULT, "\n" + ejecutar() + "\n")
             Activity.RESULT_OK
         } catch (error: Exception) {
             // El mensaje podría citar una app: solo se informa el tipo.
@@ -55,6 +59,40 @@ class ExportarMedicion : Instrumentation() {
             Activity.RESULT_CANCELED
         }
         finish(codigo, resultado)
+    }
+
+    private fun ejecutar() = when (prueba) {
+        "cancelacion" -> cancelar()
+        "archivos" -> archivos()
+        else -> exportar()
+    }
+
+    /** Lee el principio y el final de cada archivo, que es donde el motor empieza. */
+    private fun archivos(): String {
+        val paquetes = targetContext.packageManager
+        val nombres = Pasada().apps.map { it.paquete }
+        val inicio = SystemClock.elapsedRealtime()
+        var legibles = 0
+        var bytes = 0L
+        var iguales = true
+        for (nombre in nombres) {
+            val app = archivosDeApp(paquetes, nombre) ?: continue
+            val leidos = app.archivos.all { (ruta, _) ->
+                try {
+                    RandomAccessFile(ruta, "r").use { archivo ->
+                        archivo.seek(maxOf(0, archivo.length() - 22))
+                        archivo.read() >= 0
+                    }
+                } catch (_: IOException) {
+                    false
+                }
+            }
+            if (leidos) legibles++
+            bytes += app.archivos.sumOf { it.second }
+            iguales = iguales && app == archivosDeApp(paquetes, nombre)
+        }
+        return """{"apps":${nombres.size},"legibles":$legibles,"iguales":$iguales,"mb":${bytes shr 20},""" +
+            """"ms":${SystemClock.elapsedRealtime() - inicio}}"""
     }
 
     private fun exportar(): String {
