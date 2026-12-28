@@ -136,6 +136,102 @@
         { "$ref": "#/$defs/no_comprobable" }
       ]
     },
+    "accesibilidad_servicios": {
+      "description": "Opcional. Qué puede hacer cada servicio de accesibilidad. Describe: ninguna regla lo usa.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["servicios", "omitidos"],
+              "properties": {
+                "servicios": {
+                  "type": "array",
+                  "maxItems": 32,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["autorizado", "manifiesto", "enlazada"],
+                    "properties": {
+                      "autorizado": { "$ref": "#/$defs/valor" },
+                      "manifiesto": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["estado", "valor"],
+                            "properties": {
+                              "estado": { "const": "presente" },
+                              "valor": { "$ref": "#/$defs/configuracion_servicio" }
+                            }
+                          },
+                          { "$ref": "#/$defs/no_comprobable" }
+                        ]
+                      },
+                      "enlazada": {
+                        "description": "Lo que usa ahora. «ausente»: no está en marcha.",
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["estado", "valor"],
+                            "properties": {
+                              "estado": { "const": "presente" },
+                              "valor": { "$ref": "#/$defs/configuracion_servicio" }
+                            }
+                          },
+                          { "$ref": "#/$defs/ausente" },
+                          { "$ref": "#/$defs/no_comprobable" }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "omitidos": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4294967295,
+                  "description": "Servicios sin autorizar que no cupieron."
+                }
+              }
+            }
+          }
+        },
+        { "$ref": "#/$defs/ausente" },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "nfc_detalle": {
+      "description": "Opcional. Para qué usa NFC. Describe: ninguna regla lo usa.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["permiso", "categorias", "elegida_para_pagar"],
+      "properties": {
+        "permiso": { "$ref": "#/$defs/valor" },
+        "categorias": {
+          "description": "«ausente»: no emula tarjetas.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["estado", "valor"],
+              "properties": {
+                "estado": { "const": "presente" },
+                "valor": { "type": "array", "uniqueItems": true, "items": {"enum": ["pago", "otros"]} }
+              }
+            },
+            { "$ref": "#/$defs/ausente" },
+            { "$ref": "#/$defs/no_comprobable" }
+          ]
+        },
+        "elegida_para_pagar": { "$ref": "#/$defs/valor" }
+      }
+    },
     "senales": {
       "description": "Una señal que falta se interpreta como no comprobable, nunca como ausente.",
       "type": "array",
@@ -182,6 +278,107 @@
       "properties": {
         "estado": { "const": "no_comprobable" },
         "motivo": { "$ref": "#/$defs/motivo" }
+      }
+    },
+    "valor": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado"],
+          "properties": { "estado": {"const": "presente"} }
+        },
+        { "$ref": "#/$defs/ausente" },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "configuracion_servicio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capacidades", "eventos", "objetivo", "herramienta"],
+      "properties": {
+        "capacidades": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": ["leer_ventana", "gestos", "captura", "teclas", "exploracion_tactil", "ampliacion", "huella"]
+          }
+        },
+        "eventos": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["texto", "notificacion", "ventana", "otros"] }
+        },
+        "objetivo": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["estado", "valor"],
+              "properties": {
+                "estado": { "const": "presente" },
+                "valor": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["tipo"],
+                      "properties": { "tipo": {"const": "todas"} }
+                    },
+                    {
+                      "description": "«total»: cuántas nombra. «paquetes» es «no_comprobable» si no caben.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["tipo", "total", "instaladas", "paquetes"],
+                      "properties": {
+                        "tipo": { "const": "concretas" },
+                        "total": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+                        "instaladas": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": ["estado", "valor"],
+                              "properties": {
+                                "estado": { "const": "presente" },
+                                "valor": { "type": "integer", "minimum": 0, "maximum": 4294967295 }
+                              }
+                            },
+                            { "$ref": "#/$defs/no_comprobable" }
+                          ]
+                        },
+                        "paquetes": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": ["estado", "valor"],
+                              "properties": {
+                                "estado": { "const": "presente" },
+                                "valor": {
+                                  "type": "array",
+                                  "maxItems": 200,
+                                  "uniqueItems": true,
+                                  "items": { "$ref": "#/$defs/paquete" }
+                                }
+                              }
+                            },
+                            { "$ref": "#/$defs/no_comprobable" }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            { "$ref": "#/$defs/no_comprobable" }
+          ]
+        },
+        "herramienta": {
+          "description": "isAccessibilityTool. Lo dice la propia app: no baja ninguna gravedad.",
+          "$ref": "#/$defs/valor"
+        }
       }
     }
   }

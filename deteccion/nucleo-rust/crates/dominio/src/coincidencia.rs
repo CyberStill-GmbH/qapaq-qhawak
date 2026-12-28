@@ -1,7 +1,7 @@
 //! Qué dicen los indicadores conocidos sobre una app y de dónde vino.
 
 use crate::catalogo::enumeracion;
-use crate::{Lectura, Motivo, Valor};
+use crate::{Fecha, Lectura, Motivo, Valor};
 
 enumeracion! {
     /// Quién instaló la app.
@@ -11,6 +11,27 @@ enumeracion! {
         Otro => "otro", "Otro origen, o una tienda sin verificar";
         Desconocido => "desconocido", "Android no registra quién la instaló";
         NoComprobable => "no_comprobable", "No se pudo leer el origen";
+    }
+}
+
+impl Origen {
+    /// Quién la instaló, en una frase. `anterior` es el último día en que constó que venía de fuera de Google Play: un
+    /// origen favorable que se perdió no se menciona.
+    pub fn frase(self, anterior: Option<Fecha>) -> String {
+        let hoy = match self {
+            Self::Play => "La instaló Google Play.",
+            Self::TiendaFabricante => "La instaló la tienda del fabricante, verificada.",
+            Self::Otro => "No viene de Google Play.",
+            Self::Desconocido | Self::NoComprobable => "No se sabe quién la instaló.",
+        };
+        match anterior {
+            Some(fecha) => {
+                format!(
+                    "Hoy no se sabe quién la instaló. El {fecha} constaba fuera de Google Play."
+                )
+            }
+            None => hoy.to_owned(),
+        }
     }
 }
 

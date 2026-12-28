@@ -7,6 +7,7 @@ mod apk;
 mod medicion;
 mod paquetes;
 
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs::File;
 use std::io::{Read, Write};
@@ -249,6 +250,7 @@ fn evaluar(reglas: &str, indicadores: &str, fecha: &str, resto: &[&str]) -> Resu
         return Err(USO.into());
     }
     let solicitud = SolicitudRevision {
+        analisis: BTreeMap::new(),
         paquete: None,
         inventario: inventario_completo.then(|| apps.iter().map(|a| a.paquete.clone()).collect()),
         apps,
@@ -259,6 +261,7 @@ fn evaluar(reglas: &str, indicadores: &str, fecha: &str, resto: &[&str]) -> Resu
         &conjunto,
         &indicadores,
         &mut AlmacenEnArchivo::nuevo(linea_base),
+        &motor::GRAFO,
         solicitud,
     )?;
     std::io::stdout().write_all(&contrato::escribir_informe(&informe)?)?;

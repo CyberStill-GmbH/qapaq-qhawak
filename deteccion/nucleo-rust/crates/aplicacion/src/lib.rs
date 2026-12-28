@@ -22,7 +22,8 @@ pub use paquetes::{
     abrir_paquete, instalar_paquete,
 };
 pub use puertos::{
-    AlmacenLineaBase, CatalogoIndicadores, ErrorAlmacen, EstadoLineaBase, EvaluadorReglas,
+    AlmacenLineaBase, AppCorrelada, CatalogoIndicadores, Correlador, EntradaCorrelacion,
+    ErrorAlmacen, EstadoLineaBase, EvaluadorReglas,
 };
 pub use respuesta::{
     AlmacenCasos, Casos, ErrorCaso, EstadoCasos, MAXIMO_CASOS, abrir_caso, actualizar_casos,

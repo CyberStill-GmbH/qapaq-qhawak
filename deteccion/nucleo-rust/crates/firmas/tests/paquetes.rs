@@ -71,6 +71,9 @@ impl EvaluadorReglas for Vacio {
 }
 
 impl CatalogoIndicadores for Vacio {
+    fn es_certificado_publico(&self, _: &dominio::HuellaSha256) -> bool {
+        false
+    }
     fn version(&self) -> u64 {
         1
     }

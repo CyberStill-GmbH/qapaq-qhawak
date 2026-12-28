@@ -200,6 +200,7 @@ dependencies = [
  "deteccion-dominio",
  "firmas",
  "motor",
+ "proptest",
  "reglas",
 ]
 
@@ -208,6 +209,15 @@ name = "core_detect"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
+
+[[package]]
+name = "correlacion"
+version = "0.1.0"
+dependencies = [
+ "deteccion-aplicacion",
+ "deteccion-dominio",
+ "proptest",
+]
 
 [[package]]
 name = "cpufeatures"
@@ -600,6 +610,7 @@ dependencies = [
 name = "motor"
 version = "0.1.0"
 dependencies = [
+ "correlacion",
  "deteccion-aplicacion",
  "deteccion-dominio",
  "firmas",

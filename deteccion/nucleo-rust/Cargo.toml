@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/dominio", "crates/reglas", "crates/firmas", "crates/analisis-apk", "crates/aplicacion", "crates/motor", "crates/cli"]
+members = ["crates/dominio", "crates/reglas", "crates/firmas", "crates/analisis-apk", "crates/correlacion", "crates/aplicacion", "crates/motor", "crates/cli"]
 exclude = ["fuzz"]
 
 [workspace.package]
@@ -15,6 +15,7 @@ aplicacion = { package = "deteccion-aplicacion", path = "crates/aplicacion", ver
 reglas = { path = "crates/reglas", version = "0.1.0", default-features = false }
 motor = { path = "crates/motor", version = "0.1.0" }
 analisis-apk = { path = "crates/analisis-apk", version = "0.1.0" }
+correlacion = { path = "crates/correlacion", version = "0.1.0" }
 firmas = { path = "crates/firmas", version = "0.1.0", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"

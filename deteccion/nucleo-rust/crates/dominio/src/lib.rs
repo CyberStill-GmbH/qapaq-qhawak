@@ -8,6 +8,7 @@ mod analisis;
 mod catalogo;
 mod coincidencia;
 mod detalle;
+mod grafo;
 mod hallazgo;
 mod identidad;
 mod indicio;
@@ -28,15 +29,24 @@ pub use detalle::{
     CapacidadServicio, CategoriaNfc, ConfiguracionServicio, DetalleAccesibilidad, DetalleAccesos,
     DetalleNfc, EventoServicio, Objetivo, ServicioAccesibilidad,
 };
+pub use grafo::{
+    ClaseInstalador, Correlacion, EstadoInstalador, FuenteRelacion, Hueco, MotivoPropuesta, Nodo,
+    Propuesta, Relacion, TipoRelacion,
+};
 pub use hallazgo::{
     Clasificacion, Confianza, DeteccionSinActivar, Gravedad, Guia, Hallazgo, IdRegla,
     ReferenciaRegla, ReglaExcluida, ReglaSinComprobar, ResultadoReglas, SenalSinComprobar,
     Veredicto,
 };
 pub use identidad::{DatoInvalido, Fecha, Huella, HuellaSha1, HuellaSha256, Paquete};
-pub use indicio::{Fuerza, Raiz};
+pub use indicio::{
+    Evidencias, FuenteIndicio, Fuerza, Hipotesis, Indicio, Peso, Raiz, Respaldo, peso,
+};
 pub use lectura::{Lectura, Motivo, Valor};
-pub use linea_base::{CambiosApp, LineaBase, OrigenVisto, PermisoGuardado, Permisos, RegistroApp};
+pub use linea_base::{
+    CambiosApp, IniciadorVisto, Iniciadores, LineaBase, OrigenVisto, PermisoGuardado, Permisos,
+    RegistroApp,
+};
 pub use observacion::{INSTALADOR_PLAY, ObservacionApp, ObservacionDispositivo};
 pub use perfil::{Alcance, CapacidadReal, EstadoReal, NivelReal, Perfil, PerfilNfc};
 pub use respuesta::{

@@ -236,5 +236,84 @@
       "senal": "app.iniciador_del_sistema",
       "estado": "presente"
     }
-  ]
+  ],
+  "accesibilidad_servicios": {
+    "estado": "presente",
+    "valor": {
+      "servicios": [
+        {
+          "autorizado": {
+            "estado": "presente"
+          },
+          "manifiesto": {
+            "estado": "presente",
+            "valor": {
+              "capacidades": [
+                "leer_ventana",
+                "gestos"
+              ],
+              "eventos": [
+                "ventana"
+              ],
+              "objetivo": {
+                "estado": "presente",
+                "valor": {
+                  "tipo": "concretas",
+                  "total": 2,
+                  "instaladas": {
+                    "estado": "presente",
+                    "valor": 1
+                  },
+                  "paquetes": {
+                    "estado": "presente",
+                    "valor": [
+                      "pe.ejemplo.banco",
+                      "pe.ejemplo.otra"
+                    ]
+                  }
+                }
+              },
+              "herramienta": {
+                "estado": "ausente"
+              }
+            }
+          },
+          "enlazada": {
+            "estado": "presente",
+            "valor": {
+              "capacidades": [
+                "leer_ventana",
+                "gestos"
+              ],
+              "eventos": [
+                "ventana",
+                "notificacion"
+              ],
+              "objetivo": {
+                "estado": "presente",
+                "valor": {
+                  "tipo": "todas"
+                }
+              },
+              "herramienta": {
+                "estado": "ausente"
+              }
+            }
+          }
+        }
+      ],
+      "omitidos": 0
+    }
+  },
+  "nfc_detalle": {
+    "permiso": {
+      "estado": "ausente"
+    },
+    "categorias": {
+      "estado": "ausente"
+    },
+    "elegida_para_pagar": {
+      "estado": "ausente"
+    }
+  }
 }

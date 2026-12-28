@@ -34,13 +34,64 @@ pub struct OrigenVisto {
 }
 
 impl OrigenVisto {
-    /// ¿Puede ser la misma app? No poder leer el certificado no demuestra que haya cambiado.
     fn es_de(&self, app: &ObservacionApp) -> bool {
-        match (&self.certificados, &app.certificados_sha256) {
-            (Some(antes), Lectura::Presente(ahora)) => antes == ahora,
-            _ => true,
-        }
+        misma_app(self.certificados.as_ref(), app)
     }
+}
+
+/// ¿Puede ser la misma app? No poder leer el certificado no demuestra que haya cambiado.
+fn misma_app(antes: Option<&BTreeSet<HuellaSha256>>, app: &ObservacionApp) -> bool {
+    match (antes, &app.certificados_sha256) {
+        (Some(antes), Lectura::Presente(ahora)) => antes == ahora,
+        _ => true,
+    }
+}
+
+/// Quien instaló o actualizó una app desde fuera de Google Play, el día en que se vio.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IniciadorVisto {
+    /// Su nombre.
+    pub paquete: Paquete,
+    /// Sus certificados, si se pudieron leer.
+    pub certificados: Option<BTreeSet<HuellaSha256>>,
+    /// Si venía con el teléfono. `None` si no se pudo leer.
+    pub del_sistema: Option<bool>,
+    /// Día en que se vio.
+    pub visto: Fecha,
+}
+
+impl IniciadorVisto {
+    fn de(app: &ObservacionApp, hoy: Fecha) -> Option<Self> {
+        let paquete = app.iniciador.dato().filter(|p| **p != app.paquete)?;
+        let del_sistema = IdSenal::Rasgo(Rasgo::IniciadorDelSistema);
+        Some(Self {
+            paquete: paquete.clone(),
+            certificados: app.iniciador_certificados_sha256.dato().cloned(),
+            del_sistema: app.senales.valor(del_sistema).comprobado(),
+            visto: hoy,
+        })
+    }
+
+    /// ¿Son la misma? Con un certificado sin leer, el nombre basta para no repetirla.
+    pub fn puede_ser(&self, otro: &Self) -> bool {
+        self.paquete == otro.paquete
+            && match (&self.certificados, &otro.certificados) {
+                (Some(a), Some(b)) => a == b,
+                _ => true,
+            }
+    }
+}
+
+/// Los dos iniciadores de fuera de Google Play que se recuerdan de una app. El primero no se pierde cuando otra la
+/// actualiza.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Iniciadores {
+    /// Certificados que tenía la app, si se pudieron leer.
+    pub certificados: Option<BTreeSet<HuellaSha256>>,
+    /// El primero que se vio.
+    pub primero: IniciadorVisto,
+    /// El último, si fue otro.
+    pub ultimo: Option<IniciadorVisto>,
 }
 
 /// Registro de una app. No guarda etiqueta, contenido ni uso.
@@ -54,6 +105,8 @@ pub struct RegistroApp {
     pub instalador: Option<Paquete>,
     /// Último origen confirmado.
     pub origen: Option<OrigenVisto>,
+    /// Quién la instaló desde fuera de Google Play.
+    pub iniciadores: Option<Iniciadores>,
     /// Accesos sensibles de referencia.
     pub permisos: Permisos,
     /// Fecha de la última revisión.
@@ -118,6 +171,7 @@ impl RegistroApp {
             certificados: app.certificados_sha256.dato().cloned(),
             instalador: app.instalador.dato().cloned(),
             origen: None,
+            iniciadores: None,
             permisos: permisos.collect(),
             ultima_revision: hoy,
         }
@@ -151,6 +205,40 @@ impl RegistroApp {
         };
     }
 
+    /// Anota quién la instaló hoy. Un origen favorable no se recuerda. Google Play confirmado, o que la app cambie de
+    /// certificado, hacen olvidar lo anterior.
+    pub fn anotar_iniciador(
+        &mut self,
+        app: &ObservacionApp,
+        origen: Origen,
+        anterior: Option<&Iniciadores>,
+    ) {
+        if origen == Origen::Play {
+            self.iniciadores = None;
+            return;
+        }
+        let anterior = anterior.filter(|i| misma_app(i.certificados.as_ref(), app));
+        let hoy = IniciadorVisto::de(app, self.ultima_revision).filter(|_| origen == Origen::Otro);
+        let leidos = app.certificados_sha256.dato().cloned();
+        self.iniciadores = match (anterior.cloned(), hoy) {
+            (None, None) => None,
+            (None, Some(primero)) => Some(Iniciadores {
+                certificados: leidos,
+                primero,
+                ultimo: None,
+            }),
+            (Some(mut antes), hoy) => {
+                antes.certificados = leidos.or(antes.certificados);
+                if let Some(hoy) = hoy
+                    && !(antes.ultimo.is_none() && antes.primero.puede_ser(&hoy))
+                {
+                    antes.ultimo = Some(hoy);
+                }
+                Some(antes)
+            }
+        };
+    }
+
     /// Registro que reemplaza a uno dañado. Lo que podría ser un cambio perdido queda sin referencia, y por
     /// tanto no comprobable, hasta que la persona lo acepte.
     pub fn sin_confirmar(app: &ObservacionApp, hoy: Fecha) -> Self {
@@ -159,6 +247,7 @@ impl RegistroApp {
             certificados: None,
             instalador: None,
             origen: None,
+            iniciadores: None,
             permisos: BTreeMap::new(),
             ultima_revision: hoy,
         };
@@ -232,6 +321,7 @@ impl RegistroApp {
             certificados: self.certificados.clone(),
             instalador: nuevo.instalador.or_else(|| self.instalador.clone()),
             origen: self.origen.clone(),
+            iniciadores: self.iniciadores.clone(),
             permisos: permisos.collect(),
             ultima_revision: hoy,
         }

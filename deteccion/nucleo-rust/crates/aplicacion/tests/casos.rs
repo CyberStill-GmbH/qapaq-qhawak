@@ -2,13 +2,13 @@
 #![allow(missing_docs, clippy::unwrap_used, clippy::indexing_slicing)]
 
 use std::cell::RefCell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use aplicacion::contrato::{ErrorContrato, escribir_informe, escribir_linea_base, leer_linea_base};
 use aplicacion::{
-    AlmacenCasos, AlmacenLineaBase, Casos, CatalogoIndicadores, ErrorAceptar, ErrorAlmacen,
-    ErrorRevision, EstadoCasos, EstadoLineaBase, EvaluadorReglas, InformeApp, ReferenciaLineaBase,
-    SolicitudRevision, aceptar_cambios, borrar_datos, revisar,
+    AlmacenCasos, AlmacenLineaBase, Casos, CatalogoIndicadores, Correlador, EntradaCorrelacion,
+    ErrorAceptar, ErrorAlmacen, ErrorRevision, EstadoCasos, EstadoLineaBase, EvaluadorReglas,
+    InformeApp, ReferenciaLineaBase, SolicitudRevision, aceptar_cambios, borrar_datos, revisar,
 };
 use dominio::*;
 use proptest::prelude::*;
@@ -33,11 +33,22 @@ impl EvaluadorReglas for Espia {
 struct SinIndicadores;
 
 impl CatalogoIndicadores for SinIndicadores {
+    fn es_certificado_publico(&self, _: &HuellaSha256) -> bool {
+        false
+    }
     fn version(&self) -> u64 {
         1
     }
     fn comparar(&self, _: &ObservacionApp) -> Coincidencias {
         Coincidencias::no_comprobables(Motivo::NoInformada)
+    }
+}
+
+/// El grafo se prueba en su crate.
+struct SinGrafo;
+impl Correlador for SinGrafo {
+    fn correlacionar(&self, _: &EntradaCorrelacion<'_>) -> Correlacion {
+        Correlacion::default()
     }
 }
 
@@ -111,6 +122,7 @@ fn app(nombre: &str, certificado: char) -> ObservacionApp {
 
 fn solicitud(apps: Vec<ObservacionApp>) -> SolicitudRevision {
     SolicitudRevision {
+        analisis: BTreeMap::new(),
         paquete: None,
         apps,
         inventario: None,
@@ -122,7 +134,14 @@ fn solicitud(apps: Vec<ObservacionApp>) -> SolicitudRevision {
 /// Señales de cambio que recibió el evaluador para la única app revisada.
 fn cambios(almacen: &mut Memoria, app: ObservacionApp) -> (ReferenciaLineaBase, [Valor; 3]) {
     let espia = Espia::default();
-    let informe = revisar(&espia, &SinIndicadores, almacen, solicitud(vec![app])).unwrap();
+    let informe = revisar(
+        &espia,
+        &SinIndicadores,
+        almacen,
+        &SinGrafo,
+        solicitud(vec![app]),
+    )
+    .unwrap();
     let vistas = espia.0.borrow();
     let leer = |r| vistas[0].valor(IdSenal::Rasgo(r));
     let valores = [
@@ -173,6 +192,7 @@ fn un_fallo_de_lectura_no_sobrescribe_la_linea_base() {
         &Espia::default(),
         &SinIndicadores,
         &mut almacen,
+        &SinGrafo,
         solicitud(vec![app("pe.a", 'a')]),
     );
     let informe = informe.unwrap();
@@ -189,6 +209,7 @@ fn un_fallo_al_guardar_se_informa_y_no_impide_evaluar() {
         &Espia::default(),
         &SinIndicadores,
         &mut almacen,
+        &SinGrafo,
         solicitud(vec![app("pe.a", 'a')]),
     );
     let informe = informe.unwrap();
@@ -201,6 +222,7 @@ fn informe(almacen: &mut Memoria, app: ObservacionApp) -> InformeApp {
         &Espia::default(),
         &SinIndicadores,
         almacen,
+        &SinGrafo,
         solicitud(vec![app]),
     )
     .unwrap()
@@ -273,7 +295,14 @@ fn el_informe_escribe_los_cambios_en_duda() {
     almacen.estado = Ok(EstadoLineaBase::Danada);
     informe(&mut almacen, con_sms('b'));
     let segunda = solicitud(vec![con_sms('b')]);
-    let segunda = revisar(&Espia::default(), &SinIndicadores, &mut almacen, segunda).unwrap();
+    let segunda = revisar(
+        &Espia::default(),
+        &SinIndicadores,
+        &mut almacen,
+        &SinGrafo,
+        segunda,
+    )
+    .unwrap();
     assert_eq!(segunda.linea_base, ReferenciaLineaBase::Disponible);
     let json = escribir_informe(&segunda).unwrap();
     let json: serde_json::Value = serde_json::from_slice(&json).unwrap();
@@ -313,6 +342,7 @@ fn una_app_revisada_conserva_su_registro_aunque_falte_en_el_inventario() {
         &Espia::default(),
         &SinIndicadores,
         &mut almacen,
+        &SinGrafo,
         contradictoria,
     )
     .unwrap();
@@ -327,6 +357,7 @@ fn al_desinstalar_se_borra_el_registro_solo_con_inventario_completo() {
         &Espia::default(),
         &SinIndicadores,
         &mut almacen,
+        &SinGrafo,
         solicitud(dos),
     )
     .unwrap();
@@ -335,13 +366,21 @@ fn al_desinstalar_se_borra_el_registro_solo_con_inventario_completo() {
         &Espia::default(),
         &SinIndicadores,
         &mut almacen,
+        &SinGrafo,
         solicitud(vec![]),
     )
     .unwrap();
     assert_eq!(almacen.base().apps.len(), 2);
     let mut completa = solicitud(vec![]);
     completa.inventario = Some(BTreeSet::from([paquete("pe.a")]));
-    revisar(&Espia::default(), &SinIndicadores, &mut almacen, completa).unwrap();
+    revisar(
+        &Espia::default(),
+        &SinIndicadores,
+        &mut almacen,
+        &SinGrafo,
+        completa,
+    )
+    .unwrap();
     assert_eq!(
         almacen.base().apps.keys().collect::<Vec<_>>(),
         [&paquete("pe.a")]
@@ -357,7 +396,13 @@ fn rechaza_apps_repetidas_y_exceso_de_apps() {
     let mut almacen = Memoria::nueva();
     let repetidas = solicitud(vec![app("pe.a", 'a'), app("pe.a", 'b')]);
     assert_eq!(
-        revisar(&Espia::default(), &SinIndicadores, &mut almacen, repetidas),
+        revisar(
+            &Espia::default(),
+            &SinIndicadores,
+            &mut almacen,
+            &SinGrafo,
+            repetidas
+        ),
         Err(ErrorRevision::AppDuplicada)
     );
     let muchas = (0..=aplicacion::MAXIMO_APPS)
@@ -368,6 +413,7 @@ fn rechaza_apps_repetidas_y_exceso_de_apps() {
             &Espia::default(),
             &SinIndicadores,
             &mut almacen,
+            &SinGrafo,
             solicitud(muchas)
         ),
         Err(ErrorRevision::DemasiadasApps)
@@ -395,7 +441,18 @@ fn la_linea_base_maxima_cabe_en_su_limite() {
             declarado: Some(true),
             concedido: Some(false),
         };
+        let visto = IniciadorVisto {
+            paquete: largo.clone(),
+            certificados: Some(certificados.clone()),
+            del_sistema: Some(false),
+            visto: hoy(),
+        };
         let registro = RegistroApp {
+            iniciadores: Some(Iniciadores {
+                certificados: Some(certificados.clone()),
+                primero: visto.clone(),
+                ultimo: Some(visto),
+            }),
             version_codigo: Some(u64::MAX),
             certificados: Some(certificados.clone()),
             instalador: Some(largo.clone()),
@@ -450,6 +507,7 @@ proptest! {
                 .map(|(&c, (declarado, concedido))| (c, PermisoGuardado { declarado, concedido }))
                 .collect();
             base.apps.insert(paquete(&nombre), RegistroApp {
+                iniciadores: None,
                 version_codigo, certificados: None, instalador: None, permisos,
                 origen: [Origen::Play, Origen::TiendaFabricante, Origen::Otro].get(visto).map(|&origen| OrigenVisto {
                     origen, certificados: None, fecha: hoy(),

@@ -15,7 +15,11 @@ use dominio::{IdSenal, Motivo};
 use serde_json::Value;
 
 /// Casos que JSON Schema no puede expresar y solo rechaza el motor.
-const SOLO_MOTOR: [&str; 2] = ["senal-repetida.json", "dispositivo-fecha-inexistente.json"];
+const SOLO_MOTOR: [&str; 3] = [
+    "senal-repetida.json",
+    "dispositivo-fecha-inexistente.json",
+    "servicio-total-no-cuadra.json",
+];
 
 fn contratos() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../contratos/v1")
@@ -226,6 +230,7 @@ fn el_estado_del_paquete_cumple_el_esquema() {
             sin_activar: vec![],
             apps: vec![],
             dispositivo: None,
+            correlacion: dominio::Correlacion::default(),
         };
         let bytes = aplicacion::contrato::escribir_informe(&informe).unwrap();
         let salida: Value = serde_json::from_slice(&bytes).unwrap();

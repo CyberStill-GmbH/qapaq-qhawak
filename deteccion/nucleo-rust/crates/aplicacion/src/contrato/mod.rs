@@ -6,9 +6,11 @@
 mod accesos;
 mod analisis;
 mod casos;
+mod detalle;
 mod entrada;
 mod linea_base;
 mod marca;
+mod perfil;
 mod salida;
 
 use std::fmt;
@@ -35,10 +37,14 @@ pub mod limites {
     pub const ETIQUETA_CARACTERES: usize = 200;
     /// Certificados por app.
     pub const CERTIFICADOS: usize = 16;
+    /// Servicios de accesibilidad por app. El recolector recorta el resto y lo dice.
+    pub const SERVICIOS: usize = 32;
+    /// Apps que vigila un servicio de accesibilidad. Con más, el recolector envía solo cuántas son.
+    pub const OBJETIVOS: usize = 200;
     /// Señales por observación.
     pub const SENALES: usize = 128;
     /// Bytes de la línea base.
-    pub const LINEA_BASE_BYTES: usize = 8 * 1024 * 1024;
+    pub const LINEA_BASE_BYTES: usize = 16 * 1024 * 1024;
     /// Bytes de los casos de respuesta.
     pub const CASOS_BYTES: usize = 1024 * 1024;
     /// Reglas en la evidencia de un caso.

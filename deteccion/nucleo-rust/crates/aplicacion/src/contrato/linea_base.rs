@@ -1,6 +1,8 @@
 //! Formato en reposo de la línea base. Solo se acepta la forma canónica que escribe el motor.
 
-use dominio::{Fecha, LineaBase, Origen, OrigenVisto, Paquete, RegistroApp};
+use dominio::{
+    Fecha, IniciadorVisto, Iniciadores, LineaBase, Origen, OrigenVisto, Paquete, RegistroApp,
+};
 use serde::{Deserialize, Serialize};
 
 use super::accesos::{AccesosJson, certificados_a_json, certificados_de_json};
@@ -19,6 +21,25 @@ struct OrigenJson {
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct IniciadorJson {
+    paquete: String,
+    certificados_sha256: Option<Vec<String>>,
+    del_sistema: Option<bool>,
+    visto: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IniciadoresJson {
+    /// De la app, no de quien la instaló.
+    certificados_sha256: Option<Vec<String>>,
+    primero: IniciadorJson,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ultimo: Option<IniciadorJson>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct RegistroJson {
     paquete: String,
     version_codigo: Option<u64>,
@@ -27,6 +48,9 @@ struct RegistroJson {
     /// Ausente si nunca se confirmó, y en las líneas base anteriores a este campo.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     origen: Option<OrigenJson>,
+    /// Ausente si nunca se vio, y en las líneas base anteriores a este campo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    iniciadores: Option<IniciadoresJson>,
     declarados: AccesosJson,
     concedidos: AccesosJson,
     ultima_revision: String,
@@ -54,6 +78,11 @@ pub fn escribir_linea_base(base: &LineaBase) -> Result<Vec<u8>, ErrorContrato> {
             origen: o.origen.nombre().to_owned(),
             certificados_sha256: certificados_a_json(o.certificados.as_ref()),
             fecha: o.fecha.to_string(),
+        }),
+        iniciadores: r.iniciadores.as_ref().map(|i| IniciadoresJson {
+            certificados_sha256: certificados_a_json(i.certificados.as_ref()),
+            primero: iniciador_a_json(&i.primero),
+            ultimo: i.ultimo.as_ref().map(iniciador_a_json),
         }),
         declarados: AccesosJson::nuevo(&r.permisos, |p| p.declarado),
         concedidos: AccesosJson::nuevo(&r.permisos, |p| p.concedido),
@@ -88,6 +117,7 @@ pub fn leer_linea_base(bytes: &[u8]) -> Result<LineaBase, ErrorContrato> {
                 .map(|texto| Paquete::nuevo(&texto))
                 .transpose()?,
             origen: app.origen.map(origen_de_json).transpose()?,
+            iniciadores: app.iniciadores.map(iniciadores_de_json).transpose()?,
             permisos: AccesosJson::leer(&app.declarados, &app.concedidos)?,
             ultima_revision: Fecha::desde_texto(&app.ultima_revision)?,
         };
@@ -99,6 +129,31 @@ pub fn leer_linea_base(bytes: &[u8]) -> Result<LineaBase, ErrorContrato> {
         return Err(ErrorContrato::NoCanonico);
     }
     Ok(base)
+}
+
+fn iniciador_a_json(i: &IniciadorVisto) -> IniciadorJson {
+    IniciadorJson {
+        paquete: i.paquete.texto().to_owned(),
+        certificados_sha256: certificados_a_json(i.certificados.as_ref()),
+        del_sistema: i.del_sistema,
+        visto: i.visto.to_string(),
+    }
+}
+
+fn iniciadores_de_json(json: IniciadoresJson) -> Result<Iniciadores, ErrorContrato> {
+    let leer = |i: IniciadorJson| {
+        Ok::<_, ErrorContrato>(IniciadorVisto {
+            paquete: Paquete::nuevo(&i.paquete)?,
+            certificados: certificados_de_json(i.certificados_sha256)?,
+            del_sistema: i.del_sistema,
+            visto: Fecha::desde_texto(&i.visto)?,
+        })
+    };
+    Ok(Iniciadores {
+        certificados: certificados_de_json(json.certificados_sha256)?,
+        primero: leer(json.primero)?,
+        ultimo: json.ultimo.map(leer).transpose()?,
+    })
 }
 
 fn origen_de_json(json: OrigenJson) -> Result<OrigenVisto, ErrorContrato> {

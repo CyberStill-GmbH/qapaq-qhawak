@@ -245,6 +245,10 @@ impl CatalogoIndicadores for Indicadores {
         self.version
     }
 
+    fn es_certificado_publico(&self, huella: &HuellaSha256) -> bool {
+        crate::publicos::es_publico_sha256(huella)
+    }
+
     fn comparar(&self, app: &ObservacionApp) -> Coincidencias {
         const SI: Valor = Lectura::Presente(());
         let supervision = self.confirmar(app, Tipo::Supervision);

@@ -6,6 +6,8 @@ use dominio::{
 };
 use serde::Serialize;
 
+use super::analisis::{AnalisisSalida, analisis};
+use super::perfil::{PerfilSalida, RelacionesSalida, RespaldoSalida, perfil, relaciones, respaldo};
 use super::{ErrorContrato, VERSION, escribir_documento};
 use crate::{InformeApp, InformeRevision};
 
@@ -99,6 +101,12 @@ struct ResultadoSalida<'a> {
     hallazgos: Vec<HallazgoSalida<'a>>,
     reglas_sin_comprobar: Vec<ReglaSinComprobarSalida<'a>>,
     reglas_excluidas: Vec<ReglaExcluidaSalida<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    perfil: Option<PerfilSalida>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    analisis: Option<AnalisisSalida<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    respaldo: Option<Vec<RespaldoSalida>>,
 }
 
 #[derive(Serialize)]
@@ -133,6 +141,8 @@ struct InformeSalida<'a> {
     detecciones_sin_activar: Vec<SinActivarSalida<'a>>,
     apps: Vec<ResultadoSalida<'a>>,
     dispositivo: Option<ResultadoSalida<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    relaciones: Option<RelacionesSalida>,
 }
 
 /// Escribe el informe. El mismo informe produce siempre los mismos bytes.
@@ -165,6 +175,7 @@ pub fn escribir_informe(informe: &InformeRevision) -> Result<Vec<u8>, ErrorContr
             .collect(),
         apps: informe.apps.iter().map(informe_app).collect(),
         dispositivo: informe.dispositivo.as_ref().map(resultado),
+        relaciones: relaciones(&informe.correlacion),
     })
 }
 
@@ -200,6 +211,9 @@ fn informe_app(app: &InformeApp) -> ResultadoSalida<'_> {
             }),
         cambios: Some(cambios),
         cambios_sin_comprobar: Some(cambios_sin_comprobar),
+        perfil: Some(perfil(app)),
+        analisis: app.analisis.as_ref().map(analisis),
+        respaldo: Some(app.respaldo.iter().map(respaldo).collect()),
         ..resultado(&app.resultado)
     }
 }
@@ -211,6 +225,9 @@ fn resultado(r: &ResultadoReglas) -> ResultadoSalida<'_> {
         origen_anterior: None,
         cambios: None,
         cambios_sin_comprobar: None,
+        perfil: None,
+        analisis: None,
+        respaldo: None,
         version_reglas: r.version_reglas,
         reglas_evaluadas: r.reglas_evaluadas,
         veredicto: r.veredicto().nombre(),

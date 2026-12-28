@@ -4,14 +4,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use dominio::{
-    Ambito, CambiosApp, DeteccionSinActivar, Fecha, LineaBase, Motivo, ObservacionApp,
-    ObservacionDispositivo, Origen, OrigenVisto, Paquete, RegistroApp, ResultadoReglas,
+    Ambito, CambiosApp, Correlacion, DeteccionSinActivar, Evidencias, Fecha, LecturaAnalisis,
+    LineaBase, Motivo, ObservacionApp, ObservacionDispositivo, Origen, OrigenVisto, Paquete,
+    Perfil, RegistroApp, Respaldo, ResultadoReglas,
 };
 
 use crate::MAXIMO_APPS;
 use crate::paquetes::EstadoPaquete;
 use crate::puertos::{
-    AlmacenLineaBase, CatalogoIndicadores, ErrorAlmacen, EstadoLineaBase, EvaluadorReglas,
+    AlmacenLineaBase, AppCorrelada, CatalogoIndicadores, Correlador, EntradaCorrelacion,
+    ErrorAlmacen, EstadoLineaBase, EvaluadorReglas,
 };
 use crate::respuesta::AlmacenCasos;
 
@@ -27,6 +29,8 @@ pub struct SolicitudRevision {
     pub dispositivo: Option<ObservacionDispositivo>,
     /// Fecha de la revisión. Es una entrada para que el resultado no dependa del reloj.
     pub hoy: Fecha,
+    /// Análisis del archivo de las apps que lo tengan. Solo añade detalle: que falte no baja ni cambia nada.
+    pub analisis: BTreeMap<Paquete, LecturaAnalisis>,
     /// De qué paquete salieron las reglas y los indicadores, si se abrieron con [`crate::abrir_paquete`].
     pub paquete: Option<EstadoPaquete>,
 }
@@ -74,6 +78,12 @@ pub struct InformeApp {
     pub comparada: bool,
     /// Resultado de las reglas.
     pub resultado: ResultadoReglas,
+    /// Qué puede hacer. Describe: no cambia el resultado.
+    pub perfil: Perfil,
+    /// Análisis de su archivo, si se hizo.
+    pub analisis: Option<LecturaAnalisis>,
+    /// Qué sostiene cada explicación de sus hallazgos. Vacío si no tiene ninguno.
+    pub respaldo: Vec<Respaldo>,
 }
 
 /// Resultado de una revisión.
@@ -95,6 +105,8 @@ pub struct InformeRevision {
     pub apps: Vec<InformeApp>,
     /// Resultado del dispositivo, si se observó.
     pub dispositivo: Option<ResultadoReglas>,
+    /// Lo que se relaciona con algún hallazgo.
+    pub correlacion: Correlacion,
 }
 
 impl InformeRevision {
@@ -133,6 +145,7 @@ pub fn revisar(
     evaluador: &impl EvaluadorReglas,
     indicadores: &impl CatalogoIndicadores,
     almacen: &mut impl AlmacenLineaBase,
+    correlador: &impl Correlador,
     solicitud: SolicitudRevision,
 ) -> Result<InformeRevision, ErrorRevision> {
     let SolicitudRevision {
@@ -140,6 +153,7 @@ pub fn revisar(
         inventario,
         dispositivo,
         hoy,
+        mut analisis,
         paquete: estado_paquete,
     } = solicitud;
     if apps.len() > MAXIMO_APPS || inventario.as_ref().is_some_and(|i| i.len() > MAXIMO_APPS) {
@@ -169,6 +183,7 @@ pub fn revisar(
     }
 
     let mut informes = Vec::with_capacity(apps.len());
+    let mut observadas = Vec::with_capacity(apps.len());
     for (paquete, app) in apps {
         let anterior = base.apps.get(&paquete);
         let cambios = anterior.map_or_else(
@@ -191,9 +206,17 @@ pub fn revisar(
             None => visto.clone(),
         };
         siguiente.anotar_origen(&app, origen, anterior.and_then(|r| r.origen.as_ref()));
+        siguiente.anotar_iniciador(&app, origen, anterior.and_then(|r| r.iniciadores.as_ref()));
         let mut senales = app.senales_completas(&coincidencias, origen_anterior.is_some());
         cambios.anotar(&mut senales);
         base.apps.insert(paquete.clone(), siguiente);
+        let resultado = evaluador.evaluar(Ambito::App, &senales);
+        let analisis = analisis.remove(&paquete);
+        let leido = analisis.as_ref().and_then(|a| a.dato());
+        let perfil = Perfil::nuevo(&app, leido);
+        let evidencias = Evidencias::nuevas(&senales, &perfil, leido);
+        let respaldo = Respaldo::de_hallazgos(&resultado, &evidencias);
+        observadas.push(app);
         informes.push(InformeApp {
             paquete,
             origen,
@@ -201,9 +224,31 @@ pub fn revisar(
             cambios,
             visto,
             comparada: referencia != ReferenciaLineaBase::Ilegible,
-            resultado: evaluador.evaluar(Ambito::App, &senales),
+            resultado,
+            perfil,
+            analisis,
+            respaldo,
         });
     }
+
+    // Las reglas ya están cerradas: relacionar no puede cambiarlas.
+    let correladas: Vec<_> = (observadas.iter().zip(&informes))
+        .map(|(observacion, informe)| AppCorrelada {
+            observacion,
+            origen: informe.origen,
+            cambios: &informe.cambios,
+            resultado: &informe.resultado,
+            iniciadores: (base.apps.get(&informe.paquete)).and_then(|r| r.iniciadores.as_ref()),
+            analisis: informe.analisis.as_ref().and_then(|a| a.dato()),
+        })
+        .collect();
+    let correlacion = correlador.correlacionar(&EntradaCorrelacion {
+        apps: &correladas,
+        inventario: inventario.as_ref(),
+        linea_base: &base,
+        hoy,
+        es_certificado_publico: &|h| indicadores.es_certificado_publico(h),
+    });
 
     // Un fallo de lectura puede ser pasajero: guardar ahora borraría una línea base válida.
     let linea_base_guardada = referencia != ReferenciaLineaBase::Ilegible
@@ -218,6 +263,7 @@ pub fn revisar(
         paquete: estado_paquete,
         sin_activar: evaluador.sin_activar().to_vec(),
         apps: informes,
+        correlacion: correlacion.minima(),
         dispositivo: dispositivo.map(|d| evaluador.evaluar(Ambito::Dispositivo, &d.senales)),
     })
 }

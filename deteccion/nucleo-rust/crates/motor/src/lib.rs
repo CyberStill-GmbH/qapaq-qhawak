@@ -7,9 +7,17 @@ use aplicacion::{
     AlmacenPaquetes, CatalogoIndicadores, ErrorInstalar, ErrorPaquete, LectorContenido,
     PaqueteEnUso, PaqueteReglas, abrir_paquete, instalar_paquete,
 };
+use correlacion::{Grafo, LimitesGrafo};
 use dominio::{Fecha, HuellaSha256};
 use firmas::{CLAVES_DE_PRODUCCION, ClavesDeConfianza, Indicadores, Verificador, leer_indicadores};
 use reglas::{Canal, ConjuntoReglas, leer_paquete};
+
+/// Correlador de la app, con topes medidos con 2000 apps. Ver `docs/rendimiento.md`.
+pub const GRAFO: Grafo = Grafo(LimitesGrafo {
+    nodos: 10_000,
+    relaciones: 20_000,
+    saltos: 2,
+});
 
 /// Reglas e indicadores listos para `aplicacion::revisar`.
 pub type EnUso = PaqueteEnUso<ConjuntoReglas, Indicadores>;

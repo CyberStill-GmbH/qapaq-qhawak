@@ -1,9 +1,12 @@
 //! Puertos de salida. Los adaptadores viven en otros crates o en la plataforma.
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use dominio::{
-    Ambito, Coincidencias, DeteccionSinActivar, LineaBase, ObservacionApp, ResultadoReglas, Senales,
+    Ambito, AnalisisApk, CambiosApp, Coincidencias, Correlacion, DeteccionSinActivar, Fecha,
+    HuellaSha256, Iniciadores, LineaBase, ObservacionApp, Origen, Paquete, ResultadoReglas,
+    Senales,
 };
 
 /// Evalúa reglas. Debe ser determinista: las mismas señales producen el mismo resultado.
@@ -20,6 +23,46 @@ pub trait CatalogoIndicadores {
     fn version(&self) -> u64;
     /// Compara una app.
     fn comparar(&self, app: &ObservacionApp) -> Coincidencias;
+    /// Cualquiera puede firmar con ese certificado: compartirlo no relaciona a dos apps.
+    fn es_certificado_publico(&self, huella: &HuellaSha256) -> bool;
+}
+
+/// App revisada, con sus reglas ya evaluadas.
+#[derive(Debug, Clone, Copy)]
+pub struct AppCorrelada<'a> {
+    /// Lo observado.
+    pub observacion: &'a ObservacionApp,
+    /// Origen de hoy.
+    pub origen: Origen,
+    /// Diferencias con la línea base.
+    pub cambios: &'a CambiosApp,
+    /// Resultado de las reglas. No puede cambiar.
+    pub resultado: &'a ResultadoReglas,
+    /// Quién la instaló, lo de hoy incluido.
+    pub iniciadores: Option<&'a Iniciadores>,
+    /// Análisis de su archivo, si se hizo.
+    pub analisis: Option<&'a AnalisisApk>,
+}
+
+/// Lo que se relaciona.
+#[derive(Clone, Copy)]
+pub struct EntradaCorrelacion<'a> {
+    /// Apps revisadas. El orden no importa.
+    pub apps: &'a [AppCorrelada<'a>],
+    /// Apps instaladas, si la lista es completa.
+    pub inventario: Option<&'a BTreeSet<Paquete>>,
+    /// Lo que se sabía de las apps que no se revisan hoy.
+    pub linea_base: &'a LineaBase,
+    /// Fecha de la revisión.
+    pub hoy: Fecha,
+    /// Certificados con los que puede firmar cualquiera.
+    pub es_certificado_publico: &'a dyn Fn(&HuellaSha256) -> bool,
+}
+
+/// Relaciona lo encontrado. No falla: lo que no cabe queda recortado, y así lo dice.
+pub trait Correlador {
+    /// Construye el grafo de una revisión. Las mismas entradas, en cualquier orden, dan el mismo.
+    fn correlacionar(&self, entrada: &EntradaCorrelacion<'_>) -> Correlacion;
 }
 
 /// Lo que encontró el almacén.

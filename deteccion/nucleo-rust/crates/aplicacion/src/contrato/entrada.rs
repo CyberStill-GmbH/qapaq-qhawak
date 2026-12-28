@@ -4,11 +4,11 @@ use std::collections::BTreeSet;
 
 use dominio::{
     Ambito, Fecha, Huella, IdSenal, Lectura, Motivo, ObservacionApp, ObservacionDispositivo,
-    Paquete, Senales, Valor,
+    Paquete, Senales,
 };
 use serde::Deserialize;
 
-use super::{ErrorContrato, LecturaJson, leer_documento, limites, motivo_externo, sin_null};
+use super::{ErrorContrato, LecturaJson, detalle, leer_documento, limites, sin_null};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -37,6 +37,10 @@ struct AppJson {
     certificados_sha256: LecturaJson<Vec<String>>,
     certificados_sha1: LecturaJson<Vec<String>>,
     senales: Vec<SenalJson>,
+    #[serde(default, deserialize_with = "sin_null")]
+    accesibilidad_servicios: Option<LecturaJson<detalle::ServiciosJson>>,
+    #[serde(default, deserialize_with = "sin_null")]
+    nfc_detalle: Option<detalle::NfcJson>,
 }
 
 #[derive(Deserialize)]
@@ -89,6 +93,7 @@ pub fn leer_observacion_app(bytes: &[u8]) -> Result<ObservacionApp, ErrorContrat
             "certificados_sha1",
         )?,
         senales: senales(json.senales, Ambito::App)?,
+        detalle: detalle::leer(json.accesibilidad_servicios, json.nfc_detalle)?,
     })
 }
 
@@ -156,12 +161,7 @@ fn senales(lista: Vec<SenalJson>, ambito: Ambito) -> Result<Senales, ErrorContra
         if id.ambito() != ambito || id.es_derivada() {
             return Err(ErrorContrato::SenalNoAdmitida);
         }
-        let valor: Valor = match (json.estado.as_str(), json.motivo) {
-            ("presente", None) => Lectura::Presente(()),
-            ("ausente", None) => Lectura::Ausente,
-            ("no_comprobable", Some(motivo)) => motivo_externo(&motivo)?,
-            _ => return Err(ErrorContrato::CampoInvalido("senales")),
-        };
+        let valor = detalle::valor(&json.estado, json.motivo.as_deref(), "senales")?;
         if !senales.agregar(id, valor) {
             return Err(ErrorContrato::Repetido("senales"));
         }

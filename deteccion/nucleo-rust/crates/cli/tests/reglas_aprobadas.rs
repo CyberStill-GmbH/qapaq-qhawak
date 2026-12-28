@@ -1,7 +1,7 @@
 //! Las reglas de `deteccion/reglas` con los indicadores reales, de la observación al resultado.
 #![allow(missing_docs, clippy::unwrap_used, clippy::panic)]
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use aplicacion::{
@@ -137,6 +137,7 @@ fn fijar(app: &mut ObservacionApp, senal: &str, valor: Valor) {
 
 fn informe(app: ObservacionApp) -> InformeRevision {
     let solicitud = SolicitudRevision {
+        analisis: BTreeMap::new(),
         paquete: None,
         apps: vec![app],
         inventario: None,
@@ -147,6 +148,7 @@ fn informe(app: ObservacionApp) -> InformeRevision {
         &reglas(Canal::Laboratorio),
         &indicadores(),
         &mut SinAlmacen,
+        &motor::GRAFO,
         solicitud,
     )
     .unwrap()
@@ -200,13 +202,21 @@ fn cada_familia_de_espionaje_confirmada_abre_p11_venga_de_donde_venga() {
                 continue;
             }
             let solicitud = SolicitudRevision {
+                analisis: BTreeMap::new(),
                 paquete: None,
                 apps: vec![app],
                 inventario: None,
                 dispositivo: None,
                 hoy: Fecha::desde_texto("2026-12-26").unwrap(),
             };
-            let r = revisar(&reglas, &indicadores, &mut SinAlmacen, solicitud).unwrap();
+            let r = revisar(
+                &reglas,
+                &indicadores,
+                &mut SinAlmacen,
+                &motor::GRAFO,
+                solicitud,
+            )
+            .unwrap();
             // Ser del sistema o del MDM no la descarta.
             assert_eq!(ids(r.apps.first().unwrap()), ["ESP-01"]);
         }
@@ -533,13 +543,21 @@ fn en_publicacion_no_hay_reglas_experimentales() {
 fn publicacion_declara_las_detecciones_que_no_aplica() {
     let revisar_con = |canal| {
         let solicitud = SolicitudRevision {
+            analisis: BTreeMap::new(),
             paquete: None,
             apps: vec![instalada_por(peligrosa(), ADB, ADB)],
             inventario: None,
             dispositivo: None,
             hoy: Fecha::desde_texto("2026-12-26").unwrap(),
         };
-        revisar(&reglas(canal), &indicadores(), &mut SinAlmacen, solicitud).unwrap()
+        revisar(
+            &reglas(canal),
+            &indicadores(),
+            &mut SinAlmacen,
+            &motor::GRAFO,
+            solicitud,
+        )
+        .unwrap()
     };
     let r = revisar_con(Canal::Publicacion);
     let declaradas: Vec<_> = r.sin_activar.iter().map(|d| d.regla.id.texto()).collect();
@@ -930,6 +948,7 @@ fn esp_02_conserva_las_evidencias_y_la_proteccion_de_las_cuentas() {
 fn una_firma_desconocida_no_queda_en_silencio_en_publicacion() {
     let publicar = |app| {
         let solicitud = SolicitudRevision {
+            analisis: BTreeMap::new(),
             paquete: None,
             apps: vec![app],
             inventario: None,
@@ -937,7 +956,14 @@ fn una_firma_desconocida_no_queda_en_silencio_en_publicacion() {
             hoy: Fecha::desde_texto("2026-12-26").unwrap(),
         };
         let reglas = reglas(Canal::Publicacion);
-        let mut r = revisar(&reglas, &indicadores(), &mut SinAlmacen, solicitud).unwrap();
+        let mut r = revisar(
+            &reglas,
+            &indicadores(),
+            &mut SinAlmacen,
+            &motor::GRAFO,
+            solicitud,
+        )
+        .unwrap();
         r.apps.remove(0)
     };
     for paquete in [
@@ -991,6 +1017,7 @@ impl AlmacenLineaBase for Telefono {
 impl Telefono {
     fn revisar(&mut self, dia: &str, app: ObservacionApp) -> InformeApp {
         let solicitud = SolicitudRevision {
+            analisis: BTreeMap::new(),
             paquete: None,
             inventario: Some(BTreeSet::from([app.paquete.clone()])),
             apps: vec![app],
@@ -998,7 +1025,7 @@ impl Telefono {
             hoy: Fecha::desde_texto(dia).unwrap(),
         };
         let reglas = reglas(Canal::Laboratorio);
-        let mut informe = revisar(&reglas, &indicadores(), self, solicitud).unwrap();
+        let mut informe = revisar(&reglas, &indicadores(), self, &motor::GRAFO, solicitud).unwrap();
         informe.apps.remove(0)
     }
 }
@@ -1150,4 +1177,233 @@ fn en_android_10_google_play_sin_confirmar_no_es_un_instalador_perdido() {
     otra.instalador = Lectura::Ausente;
     let r = telefono.revisar("2026-12-03", otra);
     assert_eq!(r.resultado.gravedad(), Some(Gravedad::Critica));
+}
+
+// --- S02 y S03 con las reglas aprobadas ---
+
+/// Un servicio de accesibilidad autorizado y en marcha.
+fn con_detalle(
+    mut app: ObservacionApp,
+    capacidades: &[CapacidadServicio],
+    herramienta: Valor,
+) -> ObservacionApp {
+    let c = ConfiguracionServicio {
+        capacidades: capacidades.iter().copied().collect(),
+        eventos: BTreeSet::from([EventoServicio::Ventana]),
+        objetivo: Lectura::Presente(Objetivo::Todas),
+        herramienta,
+    };
+    app.detalle.accesibilidad = Lectura::Presente(DetalleAccesibilidad {
+        servicios: vec![ServicioAccesibilidad {
+            autorizado: SI,
+            manifiesto: Lectura::Presente(c.clone()),
+            enlazada: Lectura::Presente(c),
+        }],
+        omitidos: 0,
+    });
+    app
+}
+
+#[test]
+fn s02_r11_herramienta_no_rebaja() {
+    let de_fuera = || instalada_por(peligrosa(), ADB, ADB);
+    let sin = evaluar(con_detalle(
+        de_fuera(),
+        &[CapacidadServicio::LeerVentana],
+        NO,
+    ));
+    let con = evaluar(con_detalle(
+        de_fuera(),
+        &[CapacidadServicio::LeerVentana],
+        SI,
+    ));
+    assert!(ids(&sin).contains(&"TRO-01"));
+    assert_eq!(sin.resultado, con.resultado);
+    assert_eq!(sin.respaldo, con.respaldo);
+}
+
+#[test]
+fn s02_r12_control_amplio_con_cualquier_origen() {
+    let control = || {
+        app(
+            "pe.ejemplo.app",
+            &["accesibilidad.activo", "administrador.activo"],
+        )
+    };
+    let mut en_duda = control();
+    en_duda.instalador = Lectura::Ausente;
+    en_duda.iniciador = Lectura::Ausente;
+    for (app, acc_03) in [
+        (control(), false),
+        (instalada_por(control(), ADB, ADB), true),
+        (en_duda, false),
+    ] {
+        let r = evaluar(app);
+        assert_eq!(r.perfil.control_amplio, SI);
+        assert_eq!(ids(&r).contains(&"ACC-03"), acc_03);
+    }
+}
+
+/// Ni el detalle ni el análisis del archivo cambian una regla, sean cuales sean las señales.
+#[test]
+fn s02_r13_no_toca_las_reglas() {
+    use proptest::prelude::*;
+    let reglas = reglas(Canal::Laboratorio);
+    let indicadores = indicadores();
+    let observables: Vec<_> = IdSenal::todas()
+        .filter(|s| s.ambito() == Ambito::App && !s.es_derivada())
+        .collect();
+    let valor = prop_oneof![
+        Just(SI),
+        Just(NO),
+        Just(Lectura::NoComprobable(Motivo::ErrorLectura))
+    ];
+    let caso = (
+        prop::collection::vec(valor, observables.len()),
+        prop::sample::subsequence(CapacidadServicio::TODOS, 0..=7),
+        any::<bool>(),
+    );
+    proptest!(ProptestConfig { failure_persistence: None, ..ProptestConfig::default() }, |((valores, capacidades, fuera) in caso)| {
+        let mut sin = app("pe.ejemplo.app", &[]);
+        for (&id, valor) in observables.iter().zip(valores) {
+            sin.senales.fijar(id, valor);
+        }
+        if fuera {
+            sin = instalada_por(sin, ADB, ADB);
+        }
+        let con = con_detalle(sin.clone(), &capacidades, SI);
+        let oculta = AnalisisApk {
+            anomalias: Anomalia::TODOS.iter().copied().collect(),
+            ..AnalisisApk::default()
+        };
+        let evaluar = |app: ObservacionApp, analisis: Option<LecturaAnalisis>| {
+            let paquete = app.paquete.clone();
+            let solicitud = SolicitudRevision {
+                analisis: analisis.map(|a| (paquete, a)).into_iter().collect(),
+                paquete: None,
+                apps: vec![app],
+                inventario: None,
+                dispositivo: None,
+                hoy: Fecha::desde_texto("2026-12-26").unwrap(),
+            };
+            let grafo = &motor::GRAFO;
+            revisar(&reglas, &indicadores, &mut SinAlmacen, grafo, solicitud).unwrap().apps.remove(0).resultado
+        };
+        let antes = evaluar(sin.clone(), None);
+        prop_assert_eq!(&antes, &evaluar(con, Some(Lectura::Presente(oculta))));
+        prop_assert_eq!(&antes, &evaluar(sin, Some(Lectura::NoComprobable(Motivo::ErrorLectura))));
+    });
+}
+
+fn frase(informe: &InformeApp) -> String {
+    let anterior = informe.origen_anterior.as_ref().map(|o| o.fecha);
+    informe.origen.frase(anterior)
+}
+
+#[test]
+fn s02_r14_instalador_retirado_y_r15_nunca_visto() {
+    let sin_origen = || {
+        let mut a = app("pe.ejemplo.app", &[]);
+        a.instalador = Lectura::Ausente;
+        a.iniciador = Lectura::NoComprobable(Motivo::RestringidoPorSistema);
+        a
+    };
+    let mut telefono = Telefono::default();
+    telefono.revisar("2026-12-20", instalada_por(sin_origen(), ADB, ADB));
+    assert_eq!(
+        frase(&telefono.revisar("2026-12-25", sin_origen())),
+        "Hoy no se sabe quién la instaló. El 2026-12-20 constaba fuera de Google Play."
+    );
+    // s02_r14_cambio_de_certificado_olvida
+    let mut otra = sin_origen();
+    otra.certificados_sha256 = Lectura::Presente(BTreeSet::from([huella("77")]));
+    let nada = "No se sabe quién la instaló.";
+    assert_eq!(frase(&telefono.revisar("2026-12-26", otra)), nada);
+    // Sin registro anterior.
+    let r = Telefono::default().revisar("2026-12-26", sin_origen());
+    assert_eq!(frase(&r), nada);
+    // Uno favorable que se perdió no se menciona.
+    let mut telefono = Telefono::default();
+    telefono.revisar("2026-12-20", app("pe.ejemplo.app", &[]));
+    assert_eq!(frase(&telefono.revisar("2026-12-25", sin_origen())), nada);
+}
+
+/// Toda regla aprobada tiene una explicación, y las de un tipo de identidad, la suya.
+#[test]
+fn s03_r14_cada_regla_tiene_su_hipotesis() {
+    use Hipotesis::*;
+    let causa = |senal: &str| {
+        let mut h = evaluar(instalada_por(peligrosa(), ADB, ADB))
+            .resultado
+            .hallazgos
+            .remove(0);
+        h.clasificacion = Clasificacion::Revisar;
+        h.causas = vec![IdSenal::desde_nombre(senal).unwrap()];
+        Hipotesis::de_hallazgo(&h)
+    };
+    for (senal, esperadas) in [
+        ("identidad.solo_certificado", vec![Espionaje]),
+        ("identidad.solo_paquete", vec![Espionaje]),
+        (
+            "identidad.solo_paquete_no_espia",
+            vec![Supervision, DobleUso],
+        ),
+        (
+            "identidad.firma_distinta_no_espia",
+            vec![Supervision, DobleUso],
+        ),
+        ("identidad.solo_certificado_doble_uso", vec![DobleUso]),
+        ("accesibilidad.activo", vec![ControlAmplio]),
+        ("app.emula_tarjeta_nfc", vec![ReleNfc]),
+    ] {
+        assert_eq!(causa(senal), esperadas.into_iter().collect(), "{senal}");
+    }
+}
+
+#[test]
+fn s02_r17_legitimas_sin_acusar() {
+    use CapacidadServicio::{Captura, Gestos, LeerVentana};
+    let acc = "accesibilidad.activo";
+    let legitimas = [
+        (
+            "Lector de pantalla",
+            con_detalle(app("a.lector", &[acc]), &[LeerVentana, Gestos], SI),
+        ),
+        (
+            "Gestor de contraseñas",
+            con_detalle(
+                app("a.claves", &[acc, "superposicion.concedido"]),
+                &[LeerVentana],
+                NO,
+            ),
+        ),
+        (
+            "Asistencia remota",
+            con_detalle(app("a.remota", &[acc]), &[Captura, Gestos], NO),
+        ),
+        (
+            "Gestión de la empresa",
+            app("a.mdm", &["administrador.activo", "app.sin_icono_visible"]),
+        ),
+        (
+            "Bloqueador de llamadas",
+            app(
+                "a.bloqueador",
+                &["llamadas.concedido", "superposicion.concedido"],
+            ),
+        ),
+    ];
+    let mut texto = String::new();
+    for (nombre, observacion) in legitimas {
+        let r = evaluar(observacion);
+        assert!(r.resultado.hallazgos.is_empty(), "{nombre}: {:?}", ids(&r));
+        texto += &format!("{nombre}\n");
+        for (c, e) in &r.perfil.capacidades {
+            if e.la_tiene() {
+                texto += &format!("  {}\n", c.descripcion());
+            }
+        }
+    }
+    // Lo revisa una persona: cambiar una frase exige cambiar también este archivo.
+    assert_eq!(texto, include_str!("datos/perfiles.txt").replace('\r', ""));
 }

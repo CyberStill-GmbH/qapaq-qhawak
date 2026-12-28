@@ -70,6 +70,23 @@ fn hallazgo(guia: Guia) -> Hallazgo {
     }
 }
 
+fn perfil() -> Perfil {
+    const DUDA: Motivo = Motivo::NoInformada;
+    let app = ObservacionApp {
+        paquete: paquete("pe.ejemplo.app"),
+        version_codigo: Lectura::NoComprobable(DUDA),
+        etiqueta: Lectura::NoComprobable(DUDA),
+        instalador: Lectura::NoComprobable(DUDA),
+        iniciador: Lectura::NoComprobable(DUDA),
+        iniciador_certificados_sha256: Lectura::NoComprobable(DUDA),
+        certificados_sha256: Lectura::NoComprobable(DUDA),
+        certificados_sha1: Lectura::NoComprobable(DUDA),
+        senales: Senales::default(),
+        detalle: DetalleAccesos::default(),
+    };
+    Perfil::nuevo(&app, None)
+}
+
 fn informe(apps: &[(&str, Option<Guia>)]) -> InformeRevision {
     InformeRevision {
         fecha: hoy(),
@@ -79,6 +96,7 @@ fn informe(apps: &[(&str, Option<Guia>)]) -> InformeRevision {
         paquete: None,
         sin_activar: vec![],
         dispositivo: None,
+        correlacion: Correlacion::default(),
         apps: apps
             .iter()
             .map(|(nombre, guia)| InformeApp {
@@ -92,6 +110,7 @@ fn informe(apps: &[(&str, Option<Guia>)]) -> InformeRevision {
                     certificados: Some([Huella::desde_bytes([0xAB; 32])].into()),
                     instalador: Some(paquete("pe.ejemplo.tienda")),
                     origen: None,
+                    iniciadores: None,
                     permisos: Default::default(),
                     ultima_revision: hoy(),
                 },
@@ -99,6 +118,9 @@ fn informe(apps: &[(&str, Option<Guia>)]) -> InformeRevision {
                     hallazgos: guia.map(hallazgo).into_iter().collect(),
                     ..Default::default()
                 },
+                perfil: perfil(),
+                analisis: None,
+                respaldo: vec![],
             })
             .collect(),
     }

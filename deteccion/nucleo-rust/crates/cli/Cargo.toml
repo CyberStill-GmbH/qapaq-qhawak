@@ -18,5 +18,8 @@ motor.workspace = true
 firmas = { workspace = true, features = ["compilador"] }
 reglas = { workspace = true, features = ["compilador"] }
 
+[dev-dependencies]
+proptest.workspace = true
+
 [lints]
 workspace = true

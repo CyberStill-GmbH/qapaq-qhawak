@@ -39,6 +39,7 @@ pub(crate) fn medir(
         }
     }
     let solicitud = SolicitudRevision {
+        analisis: BTreeMap::new(),
         paquete: None,
         apps,
         inventario: None,
@@ -49,6 +50,7 @@ pub(crate) fn medir(
         reglas,
         indicadores,
         &mut AlmacenEnArchivo::nuevo(None),
+        &motor::GRAFO,
         solicitud,
     )?;
 
