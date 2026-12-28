@@ -105,6 +105,7 @@ fn app(nombre: &str, certificado: char) -> ObservacionApp {
         certificados_sha256: Lectura::Presente(BTreeSet::from([huella])),
         certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),
         senales,
+        detalle: dominio::DetalleAccesos::default(),
     }
 }
 

@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use crate::{
-    Coincidencias, Fecha, HuellaSha1, HuellaSha256, IdSenal, Identidad, Lectura, Motivo, Origen,
-    Paquete, Rasgo, Senales, Valor,
+    Coincidencias, DetalleAccesos, Fecha, HuellaSha1, HuellaSha256, IdSenal, Identidad, Lectura,
+    Motivo, Origen, Paquete, Rasgo, Senales, Valor,
 };
 
 /// Paquete de Google Play Store como instalador.
@@ -32,6 +32,8 @@ pub struct ObservacionApp {
     pub certificados_sha1: Lectura<BTreeSet<HuellaSha1>>,
     /// Señales recolectadas.
     pub senales: Senales,
+    /// Detalle de algunos accesos. Las reglas no lo usan.
+    pub detalle: DetalleAccesos,
 }
 
 impl ObservacionApp {
@@ -174,7 +176,10 @@ pub struct ObservacionDispositivo {
 #[cfg(test)]
 mod tests {
     use super::{INSTALADOR_PLAY, ObservacionApp};
-    use crate::{Coincidencias, IdSenal, Lectura, Motivo, Origen, Paquete, Rasgo, Senales, Valor};
+    use crate::{
+        Coincidencias, DetalleAccesos, IdSenal, Lectura, Motivo, Origen, Paquete, Rasgo, Senales,
+        Valor,
+    };
 
     const SI: Valor = Lectura::Presente(());
     const NO: Valor = Lectura::Ausente;
@@ -199,6 +204,7 @@ mod tests {
             certificados_sha256: Lectura::NoComprobable(duda),
             certificados_sha1: Lectura::NoComprobable(duda),
             senales,
+            detalle: DetalleAccesos::default(),
         }
     }
 

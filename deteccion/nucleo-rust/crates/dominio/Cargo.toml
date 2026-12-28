@@ -11,3 +11,6 @@ name = "dominio"
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

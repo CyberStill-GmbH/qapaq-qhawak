@@ -273,6 +273,9 @@ dependencies = [
 [[package]]
 name = "deteccion-dominio"
 version = "0.1.0"
+dependencies = [
+ "proptest",
+]
 
 [[package]]
 name = "digest"

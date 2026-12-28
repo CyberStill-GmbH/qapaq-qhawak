@@ -38,7 +38,7 @@ impl Motivo {
 }
 
 /// Un dato presente, ausente o no comprobable. `Ausente` afirma que se comprobó y no está.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Lectura<T> {
     /// Se comprobó y está.
     Presente(T),

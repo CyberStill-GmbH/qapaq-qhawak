@@ -286,6 +286,7 @@ mod tests {
             certificados_sha256: Lectura::Presente(BTreeSet::from([huella])),
             certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),
             senales,
+            detalle: DetalleAccesos::default(),
         }
     }
 

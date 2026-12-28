@@ -116,6 +116,7 @@ fn app(paquete: &str, presentes: &[&str]) -> ObservacionApp {
         certificados_sha256: Lectura::Presente(BTreeSet::from([huella("e2")])),
         certificados_sha1: Lectura::Presente(BTreeSet::from([huella("e3")])),
         senales,
+        detalle: dominio::DetalleAccesos::default(),
     }
 }
 
