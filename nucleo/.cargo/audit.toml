@@ -1,0 +1,6 @@
+# Excepción única. Revisar el 2027-03-26.
+# RUSTSEC-2026-0374: basic-toml 0.1.10 está sin mantenimiento.
+# cargo tree lo sitúa solo bajo askama_derive, dependencia del proc-macro
+# de uniffi_bindgen. No entra en el grafo normal de libqhawak.so.
+[advisories]
+ignore = ["RUSTSEC-2026-0374"]

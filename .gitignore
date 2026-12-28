@@ -3,9 +3,10 @@
 .kotlin/
 build/
 local.properties
-native/target/
+nucleo/target/
 *.iml
 *.apk
 *.jks
 *.keystore
 entregables/
+__pycache__/

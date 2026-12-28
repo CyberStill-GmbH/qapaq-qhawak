@@ -1,0 +1,11 @@
+[package]
+name = "dominio"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[[bench]]
+name = "inventario"
+harness = false

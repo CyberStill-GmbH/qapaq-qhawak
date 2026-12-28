@@ -1,0 +1,66 @@
+package pe.qapaq.qhawak.core.puente
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import uniffi.qhawak.AdminFfi
+import uniffi.qhawak.AppFfi
+import uniffi.qhawak.LecturaFfi
+import uniffi.qhawak.ObservacionFfi
+import uniffi.qhawak.ServicioFfi
+import uniffi.qhawak.clasificarPaquete
+import uniffi.qhawak.ejecutarRevisionFfi
+import uniffi.qhawak.listarHallazgosFfi
+import uniffi.qhawak.obtenerResumenFfi
+
+object PuenteNucleo {
+    suspend fun ejecutarRevision(observacion: ObservacionPuente): ResumenPuente = withContext(Dispatchers.Default) {
+        ejecutarRevisionFfi(observacion.aFfi()).aPuente()
+    }
+
+    suspend fun obtenerResumen(): ResumenPuente = withContext(Dispatchers.Default) {
+        obtenerResumenFfi().aPuente()
+    }
+
+    suspend fun listarHallazgos(): List<HallazgoPuente> = withContext(Dispatchers.Default) {
+        listarHallazgosFfi().map { it.aPuente() }
+    }
+
+    suspend fun clasificar(paquete: String): UByte = withContext(Dispatchers.Default) {
+        clasificarPaquete(paquete)
+    }
+}
+
+private fun ObservacionPuente.aFfi() = ObservacionFfi(
+    instanteEpochMs = instanteEpochMs,
+    paquetePropio = paquetePropio,
+    certificadoPropioSha256 = certificadoPropioSha256,
+    apps = apps.map {
+        AppFfi(it.paquete, it.etiqueta, it.sistema, it.instalador, it.certificadoSha256)
+    },
+    accesibilidad = accesibilidad.map { ServicioFfi(it.paquete, it.componente, it.etiqueta) },
+    administradores = administradores.map { AdminFfi(it.paquete, it.componente, it.etiqueta) },
+    depuracionUsb = depuracionUsb.aFfi(),
+    depuracionInalambrica = depuracionInalambrica.aFfi(),
+    api = api,
+)
+
+private fun LecturaPuente.aFfi() = when (this) {
+    LecturaPuente.ACTIVADA -> LecturaFfi.ACTIVADA
+    LecturaPuente.DESACTIVADA -> LecturaFfi.DESACTIVADA
+    LecturaPuente.NO_COMPROBABLE -> LecturaFfi.NO_COMPROBABLE
+    LecturaPuente.NO_APLICA -> LecturaFfi.NO_APLICA
+}
+
+private fun uniffi.qhawak.ResumenFfi.aPuente() = ResumenPuente(
+    instanteEpochMs = instanteEpochMs,
+    hallazgosPorRevisar = hallazgosPorRevisar,
+    hallazgosUrgentes = hallazgosUrgentes,
+    reconocidos = reconocidos,
+    informativos = informativos,
+    noComprobables = noComprobables,
+    incompleta = incompleta,
+)
+
+private fun uniffi.qhawak.HallazgoFfi.aPuente() = HallazgoPuente(
+    id, tipo, estado, gravedad, titulo, detalle, paquete, nombreApp, abreAlertaEspia,
+)

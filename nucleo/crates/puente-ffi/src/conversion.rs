@@ -1,0 +1,170 @@
+use dominio::{
+    AdminObservado, AppObservada, EstadoHallazgo, Gravedad, Hallazgo, LecturaAjuste,
+    ObservacionDispositivo, ResumenRevision, ServicioObservado, TipoHallazgo,
+};
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ObservacionFfi {
+    pub instante_epoch_ms: i64,
+    pub paquete_propio: String,
+    pub certificado_propio_sha256: String,
+    pub apps: Vec<AppFfi>,
+    pub accesibilidad: Vec<ServicioFfi>,
+    pub administradores: Vec<AdminFfi>,
+    pub depuracion_usb: LecturaFfi,
+    pub depuracion_inalambrica: LecturaFfi,
+    pub api: u32,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct AppFfi {
+    pub paquete: String,
+    pub etiqueta: String,
+    pub sistema: bool,
+    pub instalador: Option<String>,
+    pub certificado_sha256: Option<String>,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ServicioFfi {
+    pub paquete: String,
+    pub componente: String,
+    pub etiqueta: String,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct AdminFfi {
+    pub paquete: String,
+    pub componente: String,
+    pub etiqueta: String,
+}
+
+#[derive(Clone, Copy, Debug, uniffi::Enum)]
+pub enum LecturaFfi {
+    Activada,
+    Desactivada,
+    NoComprobable,
+    NoAplica,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ResumenFfi {
+    pub instante_epoch_ms: i64,
+    pub hallazgos_por_revisar: u32,
+    pub hallazgos_urgentes: u32,
+    pub reconocidos: u32,
+    pub informativos: u32,
+    pub no_comprobables: u32,
+    pub incompleta: bool,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct HallazgoFfi {
+    pub id: String,
+    pub tipo: String,
+    pub estado: String,
+    pub gravedad: String,
+    pub titulo: String,
+    pub detalle: String,
+    pub paquete: Option<String>,
+    pub nombre_app: Option<String>,
+    pub abre_alerta_espia: bool,
+}
+
+impl ObservacionFfi {
+    pub fn hacia_dominio(self) -> Result<ObservacionDispositivo, String> {
+        Ok(ObservacionDispositivo {
+            instante_epoch_ms: self.instante_epoch_ms,
+            paquete_propio: self.paquete_propio,
+            certificado_propio_sha256: self.certificado_propio_sha256,
+            apps: self
+                .apps
+                .into_iter()
+                .map(|app| AppObservada {
+                    paquete: app.paquete,
+                    etiqueta: app.etiqueta,
+                    sistema: app.sistema,
+                    instalador: app.instalador,
+                    certificado_sha256: app.certificado_sha256,
+                })
+                .collect(),
+            accesibilidad: self
+                .accesibilidad
+                .into_iter()
+                .map(|s| ServicioObservado {
+                    paquete: s.paquete,
+                    componente: s.componente,
+                    etiqueta: s.etiqueta,
+                })
+                .collect(),
+            administradores: self
+                .administradores
+                .into_iter()
+                .map(|a| AdminObservado {
+                    paquete: a.paquete,
+                    componente: a.componente,
+                    etiqueta: a.etiqueta,
+                })
+                .collect(),
+            depuracion_usb: lectura(self.depuracion_usb),
+            depuracion_inalambrica: lectura(self.depuracion_inalambrica),
+            api: self.api,
+        })
+    }
+}
+
+fn lectura(valor: LecturaFfi) -> LecturaAjuste {
+    match valor {
+        LecturaFfi::Activada => LecturaAjuste::Activada,
+        LecturaFfi::Desactivada => LecturaAjuste::Desactivada,
+        LecturaFfi::NoComprobable => LecturaAjuste::NoComprobable,
+        LecturaFfi::NoAplica => LecturaAjuste::NoAplica,
+    }
+}
+
+impl ResumenFfi {
+    pub fn desde(resumen: &ResumenRevision) -> Self {
+        Self {
+            instante_epoch_ms: resumen.instante_epoch_ms,
+            hallazgos_por_revisar: resumen.hallazgos_por_revisar,
+            hallazgos_urgentes: resumen.hallazgos_urgentes,
+            reconocidos: resumen.reconocidos,
+            informativos: resumen.informativos,
+            no_comprobables: resumen.no_comprobables,
+            incompleta: resumen.incompleta,
+        }
+    }
+}
+
+impl HallazgoFfi {
+    pub fn desde(hallazgo: &Hallazgo) -> Self {
+        Self {
+            id: hallazgo.id.clone(),
+            tipo: match hallazgo.tipo {
+                TipoHallazgo::App => "app",
+                TipoHallazgo::Configuracion => "configuracion",
+                TipoHallazgo::Acceso => "acceso",
+            }
+            .into(),
+            estado: match hallazgo.estado {
+                EstadoHallazgo::PorRevisar => "por_revisar",
+                EstadoHallazgo::Informativo => "informativo",
+                EstadoHallazgo::Reconocido => "reconocido",
+                EstadoHallazgo::Correcto => "correcto",
+                EstadoHallazgo::NoComprobable => "no_comprobable",
+            }
+            .into(),
+            gravedad: match hallazgo.gravedad {
+                Gravedad::Alta => "alta",
+                Gravedad::Media => "media",
+                Gravedad::Informativa => "informativa",
+            }
+            .into(),
+            titulo: hallazgo.titulo.clone(),
+            detalle: hallazgo.detalle.clone(),
+            paquete: hallazgo.paquete.clone(),
+            nombre_app: hallazgo.nombre_app.clone(),
+            abre_alerta_espia: hallazgo.abre_alerta_espia,
+        }
+    }
+}

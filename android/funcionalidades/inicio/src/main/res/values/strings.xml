@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="marca_qhawak">Qapaq Qhawak</string>
+    <string name="marca_subtitulo">Bank Plus · Financiera Qapaq</string>
+    <string name="revisar_ahora">Revisar ahora</string>
+    <string name="revisando">Revisando este teléfono…</string>
+    <string name="reintentar">Reintentar</string>
+    <string name="nunca_revisado">Aún no has revisado este teléfono</string>
+    <string name="nunca_revisado_detalle">La revisión usa datos reales de este perfil.</string>
+    <string name="sin_urgentes">Sin hallazgos urgentes</string>
+    <string name="urgentes">%1$d hallazgos urgentes</string>
+    <string name="resumen_alcance">Según lo que se pudo revisar. Esto no afirma que el teléfono sea seguro.</string>
+    <string name="conteos">Por revisar: %1$d · Reconocidos: %2$d</string>
+    <string name="provisional_inicio">Pantalla provisional de Inicio. El diseño P05 llega en la fase siguiente.</string>
+</resources>

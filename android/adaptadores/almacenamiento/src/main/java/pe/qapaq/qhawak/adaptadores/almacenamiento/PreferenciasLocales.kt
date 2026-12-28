@@ -1,0 +1,23 @@
+package pe.qapaq.qhawak.adaptadores.almacenamiento
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.preferencias by preferencesDataStore("preferencias_qhawak")
+
+class PreferenciasLocales(private val contexto: Context) {
+    suspend fun bienvenidaVista(): Boolean =
+        contexto.preferencias.data.map { it[BIENVENIDA] ?: false }.first()
+
+    suspend fun marcarBienvenidaVista() {
+        contexto.preferencias.edit { it[BIENVENIDA] = true }
+    }
+
+    companion object {
+        private val BIENVENIDA = booleanPreferencesKey("bienvenida_vista")
+    }
+}
