@@ -6,9 +6,9 @@ Lista de lo que el prompt maestro pide y el código todavía no tiene. P05 Inici
 
 | ID | Pantalla | Referencia | Estado en el código |
 | --- | --- | --- | --- |
-| P01 | Splash | `docs/diseno/referencia/pantallas/01-splash.png` | La app abre `MainActivity` en Inicio. No usa la API SplashScreen. |
-| P02 | Bienvenida | `docs/diseno/referencia/pantallas/02-bienvenida-1.png` | No hay ruta. `PreferenciasLocales.bienvenidaVista` existe y no se lee. |
-| P03 | Versión gestionada | `docs/diseno/referencia/pantallas/03-bienvenida-gestionada.png` | No hay ruta. Solo aplica a `gestionada`. |
+| P01 | Splash | `docs/diseno/referencia/pantallas/01-splash.png` | `SplashPantalla` y la API SplashScreen. Ficha: [P01-splash.md](pantallas/P01-splash.md). |
+| P02 | Bienvenida | `docs/diseno/referencia/pantallas/02-bienvenida-1.png` | `BienvenidaPantalla`. Ficha: [P02-bienvenida.md](pantallas/P02-bienvenida.md). |
+| P03 | Versión gestionada | `docs/diseno/referencia/pantallas/03-bienvenida-gestionada.png` | `GestionadaPantalla`, solo `gestionada`. Ficha: [P03-gestionada.md](pantallas/P03-gestionada.md). P04 sigue ausente. |
 | P04 | Inicio de sesión | `docs/diseno/referencia/pantallas/04-inicio-sesion.png` | No hay ruta ni adaptador de identidad. |
 | P05 | Inicio | `docs/diseno/referencia/pantallas/05-inicio.png` | Implementada en `InicioPantalla`. Ficha: [P05-inicio.md](pantallas/P05-inicio.md). Diferencias: [desviaciones.md](desviaciones.md). |
 | P06 | Hallazgos | `docs/diseno/referencia/pantallas/06-hallazgos.png` | Lista en `ListaHallazgosPantalla`. Ficha: [P06-hallazgos.md](pantallas/P06-hallazgos.md). |
@@ -66,8 +66,8 @@ El detalle de cada componente está en [sistema-de-diseno.md](sistema-de-diseno.
 
 ## Navegación y flujo de entrada
 
-- Decidir el destino inicial según primera vez, variante y sesión (sección 7 del prompt). Hoy el destino inicial es siempre Inicio.
-- Ocultar la barra inferior en splash, bienvenida, sesión, detalle, guía, alerta y organización. Hoy se oculta solo en `provisional/{titulo}`.
+- Decidir el destino inicial según sesión (sección 7 del prompt). Hoy, tras la bienvenida, el destino es Inicio. P04 sigue ausente.
+- Ocultar la barra inferior en sesión. Hoy se oculta en splash, bienvenida, detalle, guía, alerta y los destinos que no son pestaña.
 - Conservar filtro y desplazamiento de Hallazgos cuando exista P06.
 - Abrir el hallazgo desde un aviso del sistema. No hay notificaciones.
 - Campana en P06, P07 y P08.

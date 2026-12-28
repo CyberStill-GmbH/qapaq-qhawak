@@ -3,12 +3,16 @@ package pe.qapaq.qhawak
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.DisposableEffect
@@ -18,10 +22,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavType
@@ -58,6 +67,11 @@ import pe.qapaq.qhawak.funcionalidades.ajustes.AppsReconocidasPantalla
 import pe.qapaq.qhawak.funcionalidades.ajustes.PrivacidadPantalla
 import pe.qapaq.qhawak.funcionalidades.avisos.AvisosPantalla
 import pe.qapaq.qhawak.funcionalidades.avisos.FiltroAvisos
+import pe.qapaq.qhawak.funcionalidades.bienvenida.BienvenidaPantalla
+import pe.qapaq.qhawak.funcionalidades.bienvenida.CamposEnvioOrganizacion
+import pe.qapaq.qhawak.funcionalidades.bienvenida.GestionadaPantalla
+import pe.qapaq.qhawak.funcionalidades.bienvenida.SplashPantalla
+import pe.qapaq.qhawak.funcionalidades.bienvenida.destinoTrasSplash
 import pe.qapaq.qhawak.funcionalidades.hallazgos.AlertaEspiaPantalla
 import pe.qapaq.qhawak.funcionalidades.hallazgos.DetalleHallazgoPantalla
 import pe.qapaq.qhawak.funcionalidades.hallazgos.DetalleViewModel
@@ -85,16 +99,29 @@ class MainActivity : ComponentActivity() {
         val revision = RepositorioRevisionLocal(applicationContext)
         val iconos = CacheIconosApp(applicationContext)
         val preferencias = PreferenciasLocales(applicationContext)
+        var destinoInicial: String? = null
+        var errorInicial: String? = null
         kotlinx.coroutines.runBlocking {
             if (preferencias.vigilanciaActiva()) VigilanciaProgramada.programar(applicationContext)
+            try {
+                destinoInicial = destinoTrasSplash(preferencias.bienvenidaVista())
+            } catch (cancelada: CancellationException) {
+                throw cancelada
+            } catch (_: Exception) {
+                errorInicial = getString(R.string.splash_error)
+            }
         }
         setContent {
             TemaQhawak {
                 val reducido = movimientoReducido()
                 val confirmar = recordarConfirmacionHaptica()
+                val alcance = rememberCoroutineScope()
                 val nav = rememberNavController()
                 val entrada by nav.currentBackStackEntryAsState()
-                val ruta = entrada?.destination?.route ?: Rutas.INICIO
+                var destinoActual by remember { mutableStateOf(destinoInicial) }
+                var errorSplash by remember { mutableStateOf(errorInicial) }
+                var splashVisible by remember { mutableStateOf(true) }
+                val ruta = entrada?.destination?.route ?: destinoActual ?: Rutas.SPLASH
                 val hallazgosVm: HallazgosViewModel = viewModel(factory = HallazgosFactory(recolector, revision))
                 val accesosVm: AccesosViewModel = viewModel(factory = AccesosFactory(revision))
                 val ajustesVm: AjustesViewModel = viewModel(factory = AjustesFactory(applicationContext, preferencias))
@@ -119,8 +146,14 @@ class MainActivity : ComponentActivity() {
                     stringResource(R.string.pestana_ajustes),
                 )
                 val indice = Rutas.pestanas.indexOf(ruta).coerceAtLeast(0)
-                val enPestana = Rutas.pestanas.contains(ruta)
+                val enPestana = !splashVisible && Rutas.pestanas.contains(ruta)
                 val abrirAvisos = { nav.navigate(Rutas.AVISOS) }
+                LaunchedEffect(destinoActual) {
+                    if (destinoActual != null) splashVisible = false
+                }
+                Box(Modifier.fillMaxSize().background(ColorQhawak.fondo)) {
+                val destinoArranque = destinoActual
+                if (destinoArranque != null) {
                 Scaffold(
                     containerColor = ColorQhawak.fondo,
                     bottomBar = {
@@ -141,13 +174,73 @@ class MainActivity : ComponentActivity() {
                 ) { relleno ->
                     NavHost(
                         nav,
-                        startDestination = Rutas.INICIO,
+                        startDestination = destinoArranque,
                         Modifier.padding(relleno),
                         enterTransition = { TransicionesQhawak.entradaPestana(reducido) },
                         exitTransition = { TransicionesQhawak.salidaPestana(reducido) },
                         popEnterTransition = { TransicionesQhawak.entradaPestana(reducido) },
                         popExitTransition = { TransicionesQhawak.salidaPestana(reducido) },
                     ) {
+                        composable(Rutas.BIENVENIDA) {
+                            var errorBienvenida by remember { mutableStateOf<String?>(null) }
+                            val gestionada = BuildConfig.FLAVOR == "gestionada"
+                            BienvenidaPantalla(gestionada, errorBienvenida) {
+                                if (gestionada) {
+                                    nav.navigate(Rutas.GESTIONADA) {
+                                        launchSingleTop = true
+                                    }
+                                } else {
+                                    alcance.launch {
+                                        try {
+                                            preferencias.marcarBienvenidaVista()
+                                        } catch (cancelada: CancellationException) {
+                                            throw cancelada
+                                        } catch (error: Exception) {
+                                            Log.e("Qhawak", "No se pudo guardar la bienvenida", error)
+                                            errorBienvenida = getString(R.string.error_guardar_bienvenida)
+                                            return@launch
+                                        }
+                                        withContext(Dispatchers.Main.immediate) {
+                                            nav.abrirInicioTrasBienvenida()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (BuildConfig.FLAVOR == "gestionada") {
+                            composable(
+                                Rutas.GESTIONADA,
+                                enterTransition = { TransicionesQhawak.entradaDetalle(reducido) },
+                                exitTransition = { TransicionesQhawak.salidaDetalle(reducido) },
+                                popEnterTransition = { TransicionesQhawak.entradaAlVolver(reducido) },
+                                popExitTransition = { TransicionesQhawak.salidaAlVolver(reducido) },
+                            ) {
+                                var errorGestionada by remember { mutableStateOf<String?>(null) }
+                                GestionadaPantalla(
+                                    errorGestionada,
+                                    alContinuar = {
+                                        alcance.launch {
+                                            try {
+                                                preferencias.completarBienvenidaGestionada(
+                                                    CamposEnvioOrganizacion.VERSION_AVISO,
+                                                    System.currentTimeMillis(),
+                                                )
+                                            } catch (cancelada: CancellationException) {
+                                                throw cancelada
+                                            } catch (error: Exception) {
+                                                Log.e("Qhawak", "No se pudo guardar el aviso gestionado", error)
+                                                errorGestionada = getString(R.string.error_guardar_bienvenida)
+                                                return@launch
+                                            }
+                                            withContext(Dispatchers.Main.immediate) {
+                                                nav.abrirInicioTrasBienvenida()
+                                            }
+                                        }
+                                    },
+                                    alVolver = { nav.popBackStack() },
+                                )
+                            }
+                        }
                         composable(Rutas.INICIO) {
                             val vm: InicioViewModel = viewModel(
                                 factory = InicioFactory(recolector, revision),
@@ -456,8 +549,32 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                }
+                if (splashVisible) {
+                    SplashPantalla(errorSplash) {
+                        alcance.launch {
+                            try {
+                                destinoActual = destinoTrasSplash(preferencias.bienvenidaVista())
+                                errorSplash = null
+                            } catch (cancelada: CancellationException) {
+                                throw cancelada
+                            } catch (_: Exception) {
+                                errorSplash = getString(R.string.splash_error)
+                            }
+                        }
+                    }
+                }
+                }
             }
         }
+    }
+}
+
+/** Sale de la bienvenida sin dejarla debajo de Inicio. El atrás desde Inicio cierra la app. */
+private fun NavController.abrirInicioTrasBienvenida() {
+    navigate(Rutas.INICIO) {
+        popUpTo(graph.id) { inclusive = true }
+        launchSingleTop = true
     }
 }
 

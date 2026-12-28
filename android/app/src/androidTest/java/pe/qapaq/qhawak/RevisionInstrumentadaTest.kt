@@ -22,12 +22,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
+import pe.qapaq.qhawak.adaptadores.almacenamiento.PreferenciasLocales
 import pe.qapaq.qhawak.adaptadores.sistema.RecolectorObservacion
 import pe.qapaq.qhawak.adaptadores.sistema.resolverAjustes
 import pe.qapaq.qhawak.core.puente.PuenteNucleo
 
 @RunWith(AndroidJUnit4::class)
 class RevisionInstrumentadaTest {
+    @Test
+    fun guardaYLeeLaBienvenida() = runBlocking {
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+        val preferencias = PreferenciasLocales(contexto)
+        preferencias.marcarBienvenidaVista(false)
+        assertFalse(preferencias.bienvenidaVista())
+        preferencias.marcarBienvenidaVista(true)
+        assertTrue(preferencias.bienvenidaVista())
+    }
+
     @Test
     fun unaRevisionCanceladaLiberaElHiloDeConsulta() = runBlocking {
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
@@ -112,21 +123,30 @@ class RevisionInstrumentadaTest {
     @Test
     fun abreDesdeElLanzadorYPresentaLaMarca() {
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        runBlocking { PreferenciasLocales(contexto).marcarBienvenidaVista() }
         val inicio = requireNotNull(contexto.packageManager.getLaunchIntentForPackage(contexto.packageName))
         assertEquals(Intent.ACTION_MAIN, inicio.action)
         ActivityScenario.launch<MainActivity>(inicio).use {
             val automatizacion = InstrumentationRegistry.getInstrumentation().uiAutomation
-            val limite = System.nanoTime() + 5_000_000_000L
+            val limite = System.nanoTime() + 15_000_000_000L
             var visible = false
+            var ultimoArbol = "sin ventana activa"
             while (!visible && System.nanoTime() < limite) {
                 val raiz = automatizacion.rootInActiveWindow
-                visible = raiz != null && cabeceraVisible(raiz, "Qapaq Qhawak")
+                if (raiz != null) {
+                    ultimoArbol = describirArbol(raiz)
+                    visible = cabeceraVisible(raiz, "Qapaq Qhawak") && cabeceraDeInicio(raiz)
+                }
                 if (!visible) {
                     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
                     Thread.sleep(50)
                 }
             }
-            assertTrue("La cabecera debe ser visible al abrir la actividad", visible)
+            if (!visible) {
+                throw AssertionError(
+                    "La cabecera debe ser visible al abrir la actividad\n$ultimoArbol\n${logcatReciente()}",
+                )
+            }
         }
     }
 
@@ -175,5 +195,28 @@ class RevisionInstrumentadaTest {
             if (nodoVisibleConTexto(hijo, texto)) return true
         }
         return false
+    }
+
+    private fun cabeceraDeInicio(nodo: AccessibilityNodeInfo): Boolean {
+        if (nodo.contentDescription?.toString() == "Avisos" && nodo.isVisibleToUser) return true
+        for (indice in 0 until nodo.childCount) {
+            val hijo = nodo.getChild(indice) ?: continue
+            if (cabeceraDeInicio(hijo)) return true
+        }
+        return false
+    }
+
+    private fun describirArbol(nodo: AccessibilityNodeInfo, nivel: Int = 0): String {
+        val texto = nodo.text?.toString().orEmpty()
+        val descripcion = nodo.contentDescription?.toString().orEmpty()
+        val linea = "${"  ".repeat(nivel)}texto=$texto desc=$descripcion visible=${nodo.isVisibleToUser}"
+        val hijos = buildString {
+            for (indice in 0 until nodo.childCount) {
+                val hijo = nodo.getChild(indice) ?: continue
+                append('\n')
+                append(describirArbol(hijo, nivel + 1))
+            }
+        }
+        return linea + hijos
     }
 }

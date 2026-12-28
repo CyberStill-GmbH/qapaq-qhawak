@@ -16,6 +16,7 @@ Mapa de los módulos que el código declara hoy. La estructura objetivo del prom
 - `:android:funcionalidades:accesos`
 - `:android:funcionalidades:ajustes`
 - `:android:funcionalidades:avisos`
+- `:android:funcionalidades:bienvenida`
 
 El workspace de Cargo (`nucleo/Cargo.toml`) incluye `dominio`, `aplicacion` y `puente-ffi`.
 
@@ -94,7 +95,7 @@ Ninguna funcionalidad depende de otra funcionalidad ni de un adaptador. Solo `an
 
 Estas carpetas de la sección 4 no están en `settings.gradle.kts` ni en el árbol:
 
-- `funcionalidades/bienvenida`, `sesion`, `organizacion`
+- `funcionalidades/sesion`, `organizacion`
 - `adaptadores/identidad`, `organizacion-remota`, `vigilancia`
 
 ## Puertos y casos de uso
@@ -110,7 +111,7 @@ El prompt pide siete puertos y doce casos de uso. El código de la fase 2 cubre 
 | `MotorDeteccion` | Trait en `nucleo/crates/aplicacion/src/motor.rs`. `MotorDeteccionActual` delega en `dominio::evaluar`. `ejecutar_revision` usa esa implementación. Ver [ADR 0012](decisiones/0012-puerto-motor-deteccion.md). |
 | `InventarioApps` | No hay trait. `RecolectorObservacion` consulta `PackageManager` y entrega `AppPuente`. |
 | `EstadoPermisos` | No hay trait. El recolector lee accesibilidad, administradores y depuración. |
-| `RepositorioPreferencias` | No hay trait. `PreferenciasLocales` guarda `bienvenida_vista` y nadie la consulta. |
+| `RepositorioPreferencias` | No hay trait. `PreferenciasLocales` guarda `bienvenida_vista`, la vigilancia y, en gestionada, la versión y la fecha del aviso de P03. |
 | `ProveedorIdentidad` | No existe. |
 | `CanalOrganizacion` | No existe. |
 
