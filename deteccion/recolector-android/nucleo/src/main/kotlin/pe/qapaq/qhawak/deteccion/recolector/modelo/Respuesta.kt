@@ -33,7 +33,7 @@ public enum class Apertura {
 
 /** Lo que Android dice de una app retirada, aparte de la lista de apps. No se guarda. */
 public data class ObservacionRetirada(
-    /** Sin código y con sus datos. Ausente antes de Android 15, donde no existe. */
+    /** Sin código y con sus datos, desde Android 15. En duda si Android todavía la describe como instalada. */
     public val archivada: Valor,
     /** La accesibilidad, las notificaciones o la administración siguen a su nombre. */
     public val conAccesos: Valor,

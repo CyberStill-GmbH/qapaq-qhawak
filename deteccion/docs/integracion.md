@@ -172,10 +172,12 @@ Hasta entonces los dos están en el código, pero cada compilación muestra solo
 - Mostrar `detecciones_sin_activar` junto al resultado: «Esta versión todavía no busca…». No es un error ni un pendiente de la persona.
 - **Planes de respuesta.** Crear `PlanesActivos::con_canales` con los canales que verifique Seguridad. Sin ninguno, no ofrecer planes: solo `guia_pasos`. **No usar nunca `de_laboratorio` en la app publicada**, y comprobarlo en el CI.
 - Si `abrir_caso` responde `FaltaAviso`, mostrar el texto `se_guarda_aqui` y dar dos botones iguales: guardarlo, o seguir sin guardar con `caso_sin_guardar`. Si el aviso sale en un caso ya guardado, ofrecer también borrarlo.
-- Mostrar `Plan::tambien` a la vez que el paso, no en otra pantalla, y sus `avisos` antes del botón. Preguntar si teme con el teléfono en la mano de la persona, sin guardar la pregunta en un registro.
+- Mostrar `Plan::tambien` a la vez que el paso, no en otra pantalla, y sus `avisos` antes del botón. Las preguntas `preguntar_si_teme` y `preguntar_si_hay_alguien` van en la misma pantalla y no bloquean. Si contesta que teme, no se guarda: dejar de preguntar solo mientras la app siga abierta.
 - Abrir cada pantalla con `AjustesAndroid`, después de que la persona confirme. Si responde que no hay, probar `ficha.abrir(1)` y después las indicaciones. Volver de Ajustes no significa que el paso esté hecho: mirar otra vez.
-- **Comprobar después de desinstalar.** Anotar la hora al cerrarse el diálogo, hacer una revisión de todas las apps, llamar a `observarRetirada` y pasar todo a `comprobar_retirada`. Dar su `presencia()` a la máquina. Si no se puede saber, ofrecer «la desinstalé», que es `DiceQueNoEsta`. Mostrar `texto()`, lo que faltó y los avisos.
-- Con muchos restos, una sola pregunta con la lista: no una alarma por cada uno.
+- **Comprobar después de desinstalar.** Anotar la hora al cerrarse el diálogo, hacer una revisión de todas las apps, llamar a `observarRetirada` y pasar todo a `comprobar_retirada`. Dar su `presencia()` a la máquina. Si no se puede saber, ofrecer «la desinstalé», que es `DiceQueNoEsta`. Si `desactivada` es verdadero, dar `ConstaDesactivada`. Mostrar `texto()`, lo que faltó y los avisos.
+- Con muchos restos, una sola pregunta: «La app que quitaste instaló estas 10. ¿Hay alguna que no reconozcas?». No repetirla en cada revisión si no hay restos nuevos.
+- En un grupo, si `sin_caso` no está vacío, abrir esos casos antes de seguir. Si no reconoce a quien instaló, llamar a `avanzar_grupo` con `NecesitaAyuda`.
+- Ofrecer conservar la app solo si `puede_conservarla`. Lleva a la pregunta de quién se la pidió.
 - En los casos de respuesta, ofrecer siempre «necesito ayuda», usar `FLAG_SECURE` y no mostrar avisos visibles. Si están dañados, decirlo y ofrecer borrarlos.
 - Mostrar títulos y explicaciones como texto plano, nunca como HTML.
 - Si hay `origen_anterior`, decir «Android ya no indica quién la instaló. El día … constaba que venía de fuera de Google Play».

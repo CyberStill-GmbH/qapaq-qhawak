@@ -397,6 +397,8 @@ espera 's09_r06 pero sí la de actualización' "$(($(dato_crudo $app actualizada
 [[ $moderno == no ]] || espera iniciador "$(dato $app iniciador)" "$iniciador"
 
 echo '== Pantallas de cada paso'
+# La pantalla de una sola app existe desde Android 11, y pide que ya lea las notificaciones.
+if ((api >= 28)); then adb shell cmd notification allow_listener $app/$app.Notificaciones; sleep 2; fi
 adb shell am instrument -w -e prueba ajustes -e paquetes $app "$lab/.ExportarMedicion" | tr -d '\r' > "$resultados/pantallas.txt"
 cat "$resultados/pantallas.txt"
 pantalla() { awk -v a="$1" '$1 == a { print $2 }' "$resultados/pantallas.txt"; }
@@ -404,23 +406,41 @@ for accion in lista_de_accesibilidad administradores lista_de_notificaciones sup
     instalar_desde_la_app ficha_de_la_app dialogo_de_desinstalar modo_avion conexiones desarrollador vpn seguridad ajustes; do
     espera "s10_r09 hay pantalla: $accion" "$([[ $(pantalla $accion) == */* ]] && echo si)" si
 done
-# La de una sola app existe desde Android 11, y pide que ya lea las notificaciones.
-adb shell settings get secure enabled_notification_listeners
-if [[ $moderno == si ]]; then echo "nota   notificaciones de la app: $(pantalla notificaciones_de_la_app)"; else
+if [[ $moderno == si ]]; then
+    espera 's10_r09 notificaciones de la app' "$([[ $(pantalla notificaciones_de_la_app) == */* ]] && echo si)" si
+else
     espera 's10_r09 notificaciones de la app' "$(pantalla notificaciones_de_la_app)" ninguna
 fi
 espera 's10_r11 la falsa se ofrece' "$(adb shell cmd package query-activities --brief -a android.settings.ACCESSIBILITY_SETTINGS | grep -c "$app/")" 1
 espera 's10_r11 y no se elige' "$(grep -c "$app/" "$resultados/pantallas.txt" || true)" 0
-for accion in lista_de_accesibilidad administradores ficha_de_la_app dialogo_de_desinstalar; do
-    espera "s10_r09 abrir: $accion" "$(adb shell am instrument -w -e prueba abrir -e accion $accion -e paquetes $app "$lab/.ExportarMedicion" | grep -oE 'ABIERTA|SIN_PANTALLA|NO_ES_DEL_SISTEMA')" ABIERTA
-    encima=''
-    for _ in 1 2 3 4 5; do
+sistema() { adb shell pidof system_server 2> /dev/null | tr -d '\r' || true; }
+abrir_y_mirar() { # acción: qué respondió y si se ve
+    local paquete respuesta encima=''
+    paquete=$(pantalla "$1" | cut -d/ -f1)
+    respuesta=$(adb shell am instrument -w -e prueba abrir -e accion "$1" -e paquetes $app "$lab/.ExportarMedicion" 2>&1 | grep -oE 'ABIERTA|SIN_PANTALLA|NO_ES_DEL_SISTEMA' || true)
+    for _ in 1 2 3 4 5 6 7 8; do
         sleep 1
-        encima=$(adb shell dumpsys activity activities | tr -d '\r' | grep -E 'opResumedActivity|mResumedActivity' | head -n 1)
-        [[ $encima == *"$(pantalla $accion | cut -d/ -f1)/"* ]] && break
+        encima=$(adb shell dumpsys activity activities 2> /dev/null | tr -d '\r' | grep -E 'opResumedActivity|mResumedActivity' | head -n 1 || true)
+        [[ $encima == *" $paquete/"* ]] && break
     done
-    espera "s10_r09 a la vista: $accion" "$([[ $encima == *"$(pantalla $accion | cut -d/ -f1)/"* ]] && echo si || echo "$encima")" si
-    adb shell input keyevent KEYCODE_HOME
+    if [[ $encima == *" $paquete/"* ]]; then echo "$respuesta a la vista"; else echo "$respuesta «$encima»"; fi
+}
+for accion in lista_de_accesibilidad administradores ficha_de_la_app dialogo_de_desinstalar; do
+    # El emulador de Android 17 a veces reinicia su sistema al cambiar de pantalla. Solo entonces se repite.
+    for _ in 1 2 3; do
+        antes=$(sistema)
+        visto=$(abrir_y_mirar $accion)
+        adb shell input keyevent KEYCODE_HOME || true
+        sleep 2
+        [[ -n $antes && $(sistema) == "$antes" ]] && break
+        echo "nota   el sistema del emulador se reinició al abrir $accion. Se repite"
+        for _ in $(seq 60); do
+            adb shell pm path android 2> /dev/null | grep -q '^package:' && break
+            sleep 2
+        done
+        sleep 20
+    done
+    espera "s10_r09 abrir: $accion" "$visto" 'ABIERTA a la vista'
 done
 espera 's10_r01 abrir el diálogo no la desinstala' "$(adb shell pm path $app | grep -c '^package:')" 1
 

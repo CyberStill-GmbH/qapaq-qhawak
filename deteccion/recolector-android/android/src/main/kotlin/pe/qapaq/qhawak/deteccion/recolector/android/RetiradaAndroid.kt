@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.UserManager
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
+import pe.qapaq.qhawak.deteccion.recolector.modelo.Motivo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionRetirada
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Valor
 import pe.qapaq.qhawak.deteccion.recolector.modelo.valor
@@ -31,15 +32,22 @@ public fun observarRetirada(context: Context, paquete: String): ObservacionRetir
     )
 }
 
-/** No sale en la lista normal: hay que pedirla. Se pide solo esa, porque con la marca Android puede dar menos datos. */
-private fun Context.archivada(paquete: String): Valor {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return Lectura.Ausente
-    return leerLectura {
-        try {
+/**
+ * No sale en la lista normal: hay que pedirla. Se pide solo esa, porque con la marca Android puede dar menos datos.
+ *
+ * Si Android la describe y no está archivada, sigue instalada, diga lo que diga la lista: queda la duda.
+ */
+private fun Context.archivada(paquete: String): Valor = leerLectura {
+    try {
+        val archivada = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             val marcas = PackageManager.PackageInfoFlags.of(PackageManager.MATCH_ARCHIVED_PACKAGES)
-            valor(packageManager.getPackageInfo(paquete, marcas).applicationInfo?.isArchived == true)
-        } catch (_: PackageManager.NameNotFoundException) {
-            Lectura.Ausente
+            packageManager.getPackageInfo(paquete, marcas).applicationInfo?.isArchived == true
+        } else {
+            packageManager.getPackageInfo(paquete, 0)
+            false
         }
+        if (archivada) valor(true) else Lectura.NoComprobable(Motivo.ERROR_LECTURA)
+    } catch (_: PackageManager.NameNotFoundException) {
+        Lectura.Ausente
     }
 }

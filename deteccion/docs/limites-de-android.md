@@ -89,6 +89,7 @@ Fuentes en [S10](../specs/S10-remediacion/spec.md#límites-de-android) y [S11](.
 | Ninguna app corriente puede quitar accesos ni desinstalar otra sin que la persona lo confirme | Qhawak solo abre la pantalla |
 | No hay acción pública para la lista de administradores | Se abre la de AOSP por su nombre. Si el fabricante la quitó, se explica por escrito |
 | Desde Android 15 una app puede quedar archivada y no sale en la lista | Se pregunta por ella aparte |
+| Desde Android 10, una app puede pedir que al desinstalarla se ofrezca conservar sus datos | No se mira. *Sin comprobar* |
 | Si una app pide a Android que instale otra, consta Android | Se avisa de que pudo pasar. No se puede saber |
 
 ## Lo que no se ve

@@ -72,6 +72,10 @@ El rango va de apps sin nada dentro a apps con tres archivos incrustados. **Lo q
 
 **Límite propuesto: 8 MiB**, el triple de lo medido con 2000 apps. Con 2000 apps y 32 archivos dentro de cada una se supera: no se guarda nada y la siguiente revisión las abre todas otra vez.
 
+## Comprobación posterior
+
+El 2026-12-29, en el mismo equipo y versión optimizada, sin contar la revisión que la precede: 641,8µs con 300 apps y 3,1806ms con 2000, todas instaladas por la que se quitó. Una sola ejecución: `cargo test --release -p cli --test comprobacion -- --ignored --nocapture`.
+
 ## Sin medir
 
 Tiempo y memoria del recolector y del núcleo en un teléfono arm64, y tamaño de la biblioteca. Los presupuestos se propondrán con esas cifras.

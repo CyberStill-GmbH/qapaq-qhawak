@@ -13,7 +13,8 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.Apertura
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
 
 /**
- * Abre la pantalla del sistema que atiende cada acción, por su nombre completo: así otra app no puede ponerse en medio.
+ * Abre la pantalla del sistema que atiende cada acción, por su nombre completo, y en una tarea vacía: otra app no puede recibir
+ * la acción en su lugar.
  *
  * Cuando ya está abierta, una app con accesibilidad puede taparla o pulsar en ella. Eso no se puede impedir desde aquí.
  */
@@ -26,7 +27,7 @@ public class AjustesAndroid(context: Context) : AbridorDeAjustes {
         val delSistema = pantallas.firstOrNull { it.second }?.first
             ?: return if (pantallas.isEmpty()) Apertura.SIN_PANTALLA else Apertura.NO_ES_DEL_SISTEMA
         return try {
-            contexto.startActivity(intencion.setComponent(delSistema).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            contexto.startActivity(intencion.setComponent(delSistema).addFlags(MARCAS))
             Apertura.ABIERTA
         } catch (_: ActivityNotFoundException) {
             Apertura.SIN_PANTALLA
@@ -44,9 +45,11 @@ public class AjustesAndroid(context: Context) : AbridorDeAjustes {
     private fun pantallas(intencion: Intent): List<Pair<ComponentName, Boolean>> {
         val lista = leer { contexto.packageManager.queryIntentActivities(intencion, 0) }
         if (lista !is Lectura.Presente) return emptyList()
-        return lista.valor.mapNotNull { it.activityInfo }.filter { it.exported && it.enabled }.map {
+        val pantallas = lista.valor.mapNotNull { it.activityInfo }.filter { it.exported && it.enabled }.map {
             ComponentName(it.packageName, it.name) to (it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0)
         }
+        // Un fabricante puede traer otra app que también atienda la acción: antes, la de Android.
+        return pantallas.sortedByDescending { it.first.packageName == AJUSTES }
     }
 
     private fun intencion(accion: AccionSistema, paquete: String): Intent? {
@@ -84,6 +87,9 @@ public class AjustesAndroid(context: Context) : AbridorDeAjustes {
 
     private companion object {
         const val AJUSTES = "com.android.settings"
+
+        // Vacía la tarea de Ajustes: si no, podría volver al frente con la pantalla de otra app encima.
+        const val MARCAS = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
 
         // Públicas desde API 30. En versiones anteriores ninguna pantalla las atiende.
         const val DETALLE_NOTIFICACIONES = "android.settings.NOTIFICATION_LISTENER_DETAIL_SETTINGS"
