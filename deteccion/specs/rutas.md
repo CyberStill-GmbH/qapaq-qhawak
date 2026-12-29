@@ -21,3 +21,15 @@ Los archivos que reúnen varias capacidades, como `casos.rs`, `LectorDeApp.kt` o
 | `nucleo-rust/crates/aplicacion/src/contrato/linea_base.rs` | S03 |
 | `nucleo-rust/crates/dominio/src/grafo.rs` | S03 |
 | `nucleo-rust/crates/dominio/src/indicio.rs` | S03 |
+| `nucleo-rust/crates/correlacion/src/historias.rs` | S04 |
+| `nucleo-rust/crates/dominio/src/cadena.rs` | S04 |
+| `nucleo-rust/crates/dominio/src/tiempo.rs` | S04 |
+| `nucleo-rust/crates/reglas/src/cadena.rs` | S04 |
+| `nucleo-rust/crates/aplicacion/src/contrato/historias.rs` | S04 |
+| `reglas/cadenas/` | S04 |
+| `nucleo-rust/crates/dominio/src/propia.rs` | S07 |
+| `recolector-android/android/src/main/kotlin/pe/qapaq/qhawak/deteccion/recolector/android/QhawakAndroid.kt` | S07 |
+| `nucleo-rust/crates/aplicacion/src/cache.rs` | S09 |
+| `nucleo-rust/crates/aplicacion/src/profunda.rs` | S09 |
+| `nucleo-rust/crates/aplicacion/src/contrato/cache.rs` | S09 |
+| `nucleo-rust/crates/dominio/src/desfase.rs` | S09 |

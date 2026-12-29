@@ -39,6 +39,10 @@ pub enum ErrorRegla {
     SustitucionInsegura,
     /// Las sustituciones forman un ciclo y todas las reglas quedarían ocultas.
     SustitucionCiclica,
+    /// Una cadena no exige ninguna regla.
+    CadenaSinRegla,
+    /// Una cadena nombra una regla que no existe.
+    CadenaDesconocida,
     /// El conjunto supera el número de reglas o no tiene versión.
     Conjunto,
 }
@@ -65,6 +69,8 @@ impl fmt::Display for ErrorRegla {
             Self::SustituyeDesconocida => "sustituye a una regla inexistente o de otro ámbito",
             Self::SustitucionInsegura => "oculta una regla más grave, más prudente o de espionaje",
             Self::SustitucionCiclica => "las sustituciones forman un ciclo",
+            Self::CadenaSinRegla => "la cadena no exige ninguna regla",
+            Self::CadenaDesconocida => "la cadena nombra una regla que no existe",
             Self::Conjunto => "conjunto sin versión o con demasiadas reglas",
         };
         f.write_str(texto)

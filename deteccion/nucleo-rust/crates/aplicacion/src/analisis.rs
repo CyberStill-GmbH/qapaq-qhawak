@@ -98,6 +98,8 @@ impl std::error::Error for ErrorAnalisis {}
 
 /// Lee archivos hostiles sin ejecutarlos ni copiarlos.
 pub trait AnalizadorApk {
+    /// Cambia siempre que los mismos bytes puedan dar otro resultado. Invalida los análisis guardados.
+    fn version(&self) -> u32;
     /// Analiza una app.
     fn analizar(
         &self,
@@ -123,8 +125,11 @@ pub trait AppInstalada {
 }
 
 /// Analiza una app y descarta lo leído si se actualizó mientras tanto. Repite una sola vez.
+///
+/// Con `esperada`, solo sirve esa: si la app ya es otra, sus señales y su archivo serían de momentos distintos.
 pub fn analizar_app<A: AppInstalada>(
     app: &A,
+    esperada: Option<&A::Identidad>,
     analizador: &impl AnalizadorApk,
     limites: &LimitesAnalisis,
     control: &dyn Control,
@@ -139,6 +144,9 @@ pub fn analizar_app<A: AppInstalada>(
         let Ok(antes) = app.identidad() else {
             return FALLO;
         };
+        if esperada.is_some_and(|e| *e != antes) {
+            break;
+        }
         let resultado = app.abrir(&antes).ok().and_then(|fuentes| {
             let (base, divisiones) = fuentes.split_first()?;
             let solicitud = SolicitudAnalisis {

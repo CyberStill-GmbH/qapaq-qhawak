@@ -1,7 +1,10 @@
 //! Formato en reposo de la línea base. Solo se acepta la forma canónica que escribe el motor.
 
+use std::collections::BTreeMap;
+
 use dominio::{
-    Fecha, IniciadorVisto, Iniciadores, LineaBase, Origen, OrigenVisto, Paquete, RegistroApp,
+    AccesoVisto, Capacidad, Cronologia, Fecha, IniciadorVisto, Iniciadores, Instante, Intervalo,
+    LineaBase, Origen, OrigenVisto, Paquete, RegistroApp, SinAvisos,
 };
 use serde::{Deserialize, Serialize};
 
@@ -54,6 +57,52 @@ struct RegistroJson {
     declarados: AccesosJson,
     concedidos: AccesosJson,
     ultima_revision: String,
+    /// Ausente si no se anotó ninguna hora, y en las líneas base anteriores a este campo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cronologia: Option<CronologiaJson>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AccesoVistoJson {
+    acceso: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sin: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    con: Option<i64>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IntervaloJson {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    no_antes: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    no_despues: Option<i64>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SinAvisosJson {
+    revision: i64,
+    version_reglas: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cambiaron_las_reglas: Option<bool>,
+    accesos: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CronologiaJson {
+    accesos: Vec<AccesoVistoJson>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    version: Option<IntervaloJson>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sin_avisos: Option<SinAvisosJson>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    instalacion_falsa: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    con_icono: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -61,6 +110,10 @@ struct RegistroJson {
 struct LineaBaseJson {
     contrato: u64,
     tipo: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    revision: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    inventario: Option<i64>,
     apps: Vec<RegistroJson>,
 }
 
@@ -87,10 +140,13 @@ pub fn escribir_linea_base(base: &LineaBase) -> Result<Vec<u8>, ErrorContrato> {
         declarados: AccesosJson::nuevo(&r.permisos, |p| p.declarado),
         concedidos: AccesosJson::nuevo(&r.permisos, |p| p.concedido),
         ultima_revision: r.ultima_revision.to_string(),
+        cronologia: cronologia_a_json(&r.cronologia),
     });
     let bytes = escribir_documento(&LineaBaseJson {
         contrato: VERSION,
         tipo: TIPO.to_owned(),
+        revision: base.revision.map(Instante::segundos),
+        inventario: base.inventario.map(Instante::segundos),
         apps: apps.collect(),
     })?;
     if bytes.len() > limites::LINEA_BASE_BYTES {
@@ -106,7 +162,11 @@ pub fn leer_linea_base(bytes: &[u8]) -> Result<LineaBase, ErrorContrato> {
     if json.apps.len() > MAXIMO_APPS {
         return Err(ErrorContrato::FueraDeLimite("apps"));
     }
-    let mut base = LineaBase::default();
+    let mut base = LineaBase {
+        revision: instante(json.revision)?,
+        inventario: instante(json.inventario)?,
+        ..LineaBase::default()
+    };
     for app in json.apps {
         let paquete = Paquete::nuevo(&app.paquete)?;
         let registro = RegistroApp {
@@ -120,6 +180,7 @@ pub fn leer_linea_base(bytes: &[u8]) -> Result<LineaBase, ErrorContrato> {
             iniciadores: app.iniciadores.map(iniciadores_de_json).transpose()?,
             permisos: AccesosJson::leer(&app.declarados, &app.concedidos)?,
             ultima_revision: Fecha::desde_texto(&app.ultima_revision)?,
+            cronologia: (app.cronologia.map(cronologia_de_json).transpose()?).unwrap_or_default(),
         };
         if base.apps.insert(paquete, registro).is_some() {
             return Err(ErrorContrato::Repetido("apps"));
@@ -129,6 +190,74 @@ pub fn leer_linea_base(bytes: &[u8]) -> Result<LineaBase, ErrorContrato> {
         return Err(ErrorContrato::NoCanonico);
     }
     Ok(base)
+}
+
+fn instante(segundos: Option<i64>) -> Result<Option<Instante>, ErrorContrato> {
+    Ok(segundos.map(Instante::nuevo).transpose()?)
+}
+
+fn cronologia_a_json(c: &Cronologia) -> Option<CronologiaJson> {
+    let segundos = |i: Option<Instante>| i.map(Instante::segundos);
+    (*c != Cronologia::default()).then(|| CronologiaJson {
+        accesos: (c.accesos.iter())
+            .map(|(acceso, visto)| AccesoVistoJson {
+                acceso: acceso.nombre().to_owned(),
+                sin: segundos(visto.sin),
+                con: segundos(visto.con),
+            })
+            .collect(),
+        version: c.version.map(|v| IntervaloJson {
+            no_antes: segundos(v.no_antes),
+            no_despues: segundos(v.no_despues),
+        }),
+        sin_avisos: c.sin_avisos.as_ref().map(|s| SinAvisosJson {
+            revision: s.revision.segundos(),
+            version_reglas: s.version_reglas,
+            cambiaron_las_reglas: s.cambiaron_las_reglas,
+            accesos: s.accesos.iter().map(|a| a.nombre().to_owned()).collect(),
+        }),
+        instalacion_falsa: segundos(c.instalacion_falsa),
+        con_icono: c.con_icono.map(|f| f.to_string()),
+    })
+}
+
+/// El orden y las repeticiones los descarta después la forma canónica.
+fn cronologia_de_json(json: CronologiaJson) -> Result<Cronologia, ErrorContrato> {
+    let acceso =
+        |t: &str| Capacidad::desde_nombre(t).ok_or(ErrorContrato::CampoInvalido("cronologia"));
+    let mut accesos = BTreeMap::new();
+    for visto in json.accesos {
+        let datos = AccesoVisto {
+            sin: instante(visto.sin)?,
+            con: instante(visto.con)?,
+        };
+        accesos.insert(acceso(&visto.acceso)?, datos);
+    }
+    let version = |v: IntervaloJson| {
+        Ok::<_, ErrorContrato>(Intervalo {
+            no_antes: instante(v.no_antes)?,
+            no_despues: instante(v.no_despues)?,
+        })
+    };
+    let sin_avisos = |s: SinAvisosJson| {
+        Ok::<_, ErrorContrato>(SinAvisos {
+            revision: Instante::nuevo(s.revision)?,
+            version_reglas: s.version_reglas,
+            cambiaron_las_reglas: s.cambiaron_las_reglas,
+            accesos: s
+                .accesos
+                .iter()
+                .map(|a| acceso(a))
+                .collect::<Result<_, _>>()?,
+        })
+    };
+    Ok(Cronologia {
+        accesos,
+        version: json.version.map(version).transpose()?,
+        sin_avisos: json.sin_avisos.map(sin_avisos).transpose()?,
+        instalacion_falsa: instante(json.instalacion_falsa)?,
+        con_icono: json.con_icono.map(|f| Fecha::desde_texto(&f)).transpose()?,
+    })
 }
 
 fn iniciador_a_json(i: &IniciadorVisto) -> IniciadorJson {

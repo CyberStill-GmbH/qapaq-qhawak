@@ -1,0 +1,27 @@
+id: CAD-04
+version: 1
+estado: experimental
+etapas:
+  - etapa: entrada
+    exige: [[origen.fuera_de_play]]
+    citas:
+      - { pista: origen.fuera_de_play, tecnica: T1476 }
+  - etapa: engano
+  - etapa: control
+    obligatoria: true
+    exige: [[regla.NFC-01]]
+    citas:
+      - { pista: app.emula_tarjeta_nfc, tecnica: T1644 }
+  - etapa: robo_de_codigos
+    exige: [[puede.interceptar_codigos, sms.concedido]]
+    citas:
+      - { pista: sms.concedido, tecnica: T1636.004 }
+      - { pista: notificaciones.activo, tecnica: T1517 }
+      - { pista: accesibilidad.activo, tecnica: T1453 }
+documentacion:
+  nombre: Relé NFC
+  resumen: Una app de fuera de Google Play puede hacer de tarjeta y pagar con datos ajenos.
+  se_corta: apagar el NFC y llamar al banco que emitió la tarjeta.
+  no_ve:
+    - "Una app que lee la tarjeta de la víctima en vez de hacer de tarjeta."
+    - "Si hubo algún pago."

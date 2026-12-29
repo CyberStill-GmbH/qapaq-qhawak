@@ -61,3 +61,24 @@ escenarios:
   espia_y_troyano: no_aplica
   tienda_fabricante: no_aplica
   supervision_con_accesos: no_aplica
+evasiones:
+  - nombre: impide que la quiten con accesibilidad, sin ser administradora
+    resultado: no_detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+    comprobada: razonada
+    nota: >-
+      Límite conocido. Con accesibilidad se puede pulsar «Atrás» cuando alguien abre su ficha en Ajustes.
+  - nombre: Android no registra quién la instaló
+    resultado: incompleto
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: administrador.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: no_comprobable }
+      - { senal: app.origen_play, estado: no_comprobable }
+      - { senal: app.origen_sin_confirmar, estado: presente }
+    la_ve: [ACC-02]
+    comprobada: documentacion
+    nota: >-
+      Android no guarda quién la instaló, por ejemplo al instalarla por ADB. La regla queda sin comprobar y el informe lo dice.

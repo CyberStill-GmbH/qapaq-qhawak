@@ -71,7 +71,61 @@ impl Clasificacion {
     }
 }
 
+enumeracion! {
+    /// Paso que protege a la persona, en el orden en que se presenta.
+    PasoGuia {
+        AvisoDeVigilancia => "aviso_de_vigilancia", "Si alguien te vigila, podría notar los pasos siguientes. Hazlos cuando te sientas a salvo.";
+        PedirAyuda => "pedir_ayuda", "Pide ayuda a Seguridad desde otro teléfono.";
+        CortarConexion => "cortar_conexion", "Corta la conexión: activa el modo avión y apaga el wifi.";
+        LlamarAlBanco => "llamar_al_banco", "Llama a tu banco desde otro teléfono.";
+        NoUsarElBanco => "no_usar_el_banco", "No uses apps bancarias ni escribas claves en este teléfono.";
+        RevisarCuentas => "revisar_cuentas", "Desde otro teléfono, revisa tus cuentas y llama al banco si ves algo raro.";
+        NoDesinstalar => "no_desinstalar", "No desinstales la app todavía.";
+    }
+}
+
+impl Clasificacion {
+    /// Puede haber alguien cerca que la instaló y note lo que haga la persona.
+    pub const fn puede_haber_alguien(self) -> bool {
+        matches!(
+            self,
+            Self::SoftwareEspia
+                | Self::VigilanciaOControlRemoto
+                | Self::AppDeSupervision
+                | Self::DobleUso
+        )
+    }
+
+    /// Detrás de «Posible».
+    pub(crate) const fn en_titulo(self) -> &'static str {
+        match self {
+            Self::SoftwareEspia => "software espía",
+            Self::VigilanciaOControlRemoto => "app de vigilancia o control remoto",
+            Self::AppDeSupervision => "app de supervisión",
+            Self::DobleUso => "app de doble uso",
+            Self::TroyanoBancario => "troyano bancario",
+            Self::Suplantacion => "suplantación",
+            Self::Revisar => "app por revisar",
+            Self::ConfiguracionDeRiesgo => "configuración de riesgo",
+        }
+    }
+}
+
 impl Guia {
+    /// Pasos que protegen sea cual sea la respuesta de la persona. Reconocer o conservar la app no es uno: depende de cada
+    /// app, y va junto a ella.
+    pub const fn proteccion(self) -> &'static [PasoGuia] {
+        use PasoGuia::{
+            CortarConexion, LlamarAlBanco, NoDesinstalar, NoUsarElBanco, PedirAyuda, RevisarCuentas,
+        };
+        match self {
+            Self::RevisarEnAjustes | Self::ConfirmarSiLaReconoces => &[],
+            Self::PedirAyudaAntesDeDesinstalar => &[PedirAyuda, NoDesinstalar],
+            Self::CortarConexionYLlamarAlBanco => &[CortarConexion, LlamarAlBanco, NoUsarElBanco],
+            Self::Prudente => &[PedirAyuda, NoUsarElBanco, RevisarCuentas, NoDesinstalar],
+        }
+    }
+
     /// Guía que respeta a las dos. Ante un posible espionaje y un posible troyano a la vez, la prudente.
     #[must_use]
     pub fn combinar(self, otra: Self) -> Self {

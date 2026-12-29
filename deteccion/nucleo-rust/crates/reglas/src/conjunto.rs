@@ -5,10 +5,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use aplicacion::EvaluadorReglas;
 use dominio::{
-    Ambito, Clasificacion, DeteccionSinActivar, Guia, Hallazgo, IdRegla, IdSenal, Lectura, Rasgo,
-    ReferenciaRegla, ReglaExcluida, ReglaSinComprobar, ResultadoReglas, SenalSinComprobar, Senales,
+    Ambito, Cadena, Clasificacion, DeteccionSinActivar, Guia, Hallazgo, IdRegla, IdSenal, Lectura,
+    Rasgo, ReferenciaRegla, ReglaExcluida, ReglaSinComprobar, ResultadoReglas, SenalSinComprobar,
+    Senales,
 };
 
+use crate::cadena::reglas_de;
 use crate::error::ErrorRegla;
 use crate::evaluacion::{Evidencia, Ternario, evaluar_condicion, reunir};
 use crate::limites;
@@ -47,6 +49,7 @@ pub struct ConjuntoReglas {
     canal: Canal,
     reglas: Vec<Regla>,
     sin_activar: Vec<DeteccionSinActivar>,
+    cadenas: Vec<Cadena>,
 }
 
 impl ConjuntoReglas {
@@ -77,6 +80,7 @@ impl ConjuntoReglas {
             canal,
             reglas,
             sin_activar: Vec::new(),
+            cadenas: Vec::new(),
         })
     }
 
@@ -101,6 +105,32 @@ impl ConjuntoReglas {
             return Err(ErrorRegla::SinActivar);
         }
         self.sin_activar = sin_activar;
+        Ok(self)
+    }
+
+    /// Añade las cadenas. Cada regla que nombran debe estar en el conjunto o declarada sin activar.
+    pub fn con_cadenas(mut self, mut cadenas: Vec<Cadena>) -> Result<Self, ErrorRegla> {
+        cadenas.sort_by(|a, b| a.id.cmp(&b.id));
+        if cadenas.len() > limites::CADENAS {
+            return Err(ErrorRegla::Conjunto);
+        }
+        if cadenas
+            .windows(2)
+            .any(|par| matches!(par, [a, b] if a.id == b.id))
+        {
+            return Err(ErrorRegla::IdRepetido);
+        }
+        if self.canal == Canal::Publicacion && cadenas.iter().any(|c| c.experimental) {
+            return Err(ErrorRegla::ExperimentalEnPublicacion);
+        }
+        let existe = |id: &IdRegla| {
+            self.reglas.iter().any(|r| r.id == *id)
+                || self.sin_activar.iter().any(|d| d.regla.id == *id)
+        };
+        if !cadenas.iter().flat_map(reglas_de).all(existe) {
+            return Err(ErrorRegla::CadenaDesconocida);
+        }
+        self.cadenas = cadenas;
         Ok(self)
     }
 
@@ -171,6 +201,10 @@ fn comprobar_sustituciones(reglas: &[Regla]) -> Result<(), ErrorRegla> {
 impl EvaluadorReglas for ConjuntoReglas {
     fn sin_activar(&self) -> &[DeteccionSinActivar] {
         &self.sin_activar
+    }
+
+    fn cadenas(&self) -> &[Cadena] {
+        &self.cadenas
     }
 
     fn evaluar(&self, ambito: Ambito, senales: &Senales) -> ResultadoReglas {

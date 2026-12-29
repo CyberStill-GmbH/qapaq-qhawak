@@ -4,9 +4,9 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use dominio::{
-    Ambito, AnalisisApk, CambiosApp, Coincidencias, Correlacion, DeteccionSinActivar, Fecha,
-    HuellaSha256, Iniciadores, LineaBase, ObservacionApp, Origen, Paquete, ResultadoReglas,
-    Senales,
+    Ambito, AnalisisApk, Cadena, CambiosApp, Coincidencias, Correlacion, DeteccionSinActivar,
+    HuellaSha256, Iniciadores, LineaBase, Momento, ObservacionApp, Origen, Paquete, Perfil,
+    Respaldo, ResultadoReglas, Senales,
 };
 
 /// Evalúa reglas. Debe ser determinista: las mismas señales producen el mismo resultado.
@@ -15,6 +15,10 @@ pub trait EvaluadorReglas {
     fn evaluar(&self, ambito: Ambito, senales: &Senales) -> ResultadoReglas;
     /// Detecciones que este conjunto no aplica todavía.
     fn sin_activar(&self) -> &[DeteccionSinActivar];
+    /// Cadenas que cuentan varias reglas como una historia. Ninguna mientras no se activen.
+    fn cadenas(&self) -> &[Cadena] {
+        &[]
+    }
 }
 
 /// Compara una app con los indicadores conocidos y comprueba la tienda que la instaló.
@@ -42,6 +46,12 @@ pub struct AppCorrelada<'a> {
     pub iniciadores: Option<&'a Iniciadores>,
     /// Análisis de su archivo, si se hizo.
     pub analisis: Option<&'a AnalisisApk>,
+    /// Las señales con que se evaluaron las reglas.
+    pub senales: &'a Senales,
+    /// Qué puede hacer.
+    pub perfil: &'a Perfil,
+    /// Qué sostiene cada explicación.
+    pub respaldo: &'a [Respaldo],
 }
 
 /// Lo que se relaciona.
@@ -53,8 +63,10 @@ pub struct EntradaCorrelacion<'a> {
     pub inventario: Option<&'a BTreeSet<Paquete>>,
     /// Lo que se sabía de las apps que no se revisan hoy.
     pub linea_base: &'a LineaBase,
-    /// Fecha de la revisión.
-    pub hoy: Fecha,
+    /// Cuándo se hace la revisión.
+    pub momento: Momento,
+    /// Cadenas por reconocer.
+    pub cadenas: &'a [Cadena],
     /// Certificados con los que puede firmar cualquiera.
     pub es_certificado_publico: &'a dyn Fn(&HuellaSha256) -> bool,
 }

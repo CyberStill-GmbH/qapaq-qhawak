@@ -2,6 +2,8 @@
 //! resultado.
 #![forbid(unsafe_code)]
 
+mod historias;
+
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use aplicacion::{AppCorrelada, Correlador, EntradaCorrelacion};
@@ -37,6 +39,7 @@ impl Correlador for Grafo {
             limites: self.0,
             salida: Correlacion {
                 propuestas: revision.propuestas(),
+                historias: historias::historias(&revision),
                 ..Correlacion::default()
             },
         };
@@ -140,7 +143,7 @@ impl<'a> Revision<'a> {
 
     /// Los dos recordados y el de hoy, sin repetir.
     fn instalaciones_de(&self, app: &AppCorrelada<'_>) -> Vec<Instalacion> {
-        let hoy = iniciador_de_hoy(app, self.entrada.hoy);
+        let hoy = iniciador_de_hoy(app, self.entrada.momento.hoy);
         let recordados = app
             .iniciadores
             .into_iter()
@@ -164,7 +167,7 @@ impl<'a> Revision<'a> {
                 estado: self.estado(datos, de_hoy.is_some()),
                 clase: clase(datos, de_hoy.map(|_| app.origen)),
                 certificados: datos.certificados.clone(),
-                fuente: if de_hoy.is_some() && visto.visto == self.entrada.hoy {
+                fuente: if de_hoy.is_some() && visto.visto == self.entrada.momento.hoy {
                     FuenteRelacion::Android
                 } else {
                     FuenteRelacion::LineaBase
@@ -266,7 +269,7 @@ impl<'a> Revision<'a> {
             de: Nodo::Certificado(*huella),
             a: Nodo::App(app.clone()),
             fuente: FuenteRelacion::Android,
-            fecha: self.entrada.hoy,
+            fecha: self.entrada.momento.hoy,
         }
     }
 
@@ -386,7 +389,7 @@ impl Constructor {
     fn anotar(&mut self, revision: &Revision<'_>, app: &AppCorrelada<'_>) -> Option<()> {
         let o = app.observacion;
         let paquete = &o.paquete;
-        let hoy = revision.entrada.hoy;
+        let hoy = revision.entrada.momento.hoy;
         let yo = Nodo::App(paquete.clone());
         self.nodo(&yo)?;
         let tuyo = |tipo, a, fuente| Relacion {

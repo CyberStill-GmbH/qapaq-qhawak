@@ -70,3 +70,46 @@ escenarios:
   espia_y_troyano: detecta
   tienda_fabricante: rebajada
   supervision_con_accesos: detecta
+evasiones:
+  - nombre: no declara que se muestra sobre otras apps
+    resultado: no_detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+    la_ve: [TRO-02]
+    comprobada: documentacion
+    nota: >-
+      Un servicio de accesibilidad puede dibujar encima sin ese permiso. Pasa a ser una posible app de vigilancia o control remoto, con guía prudente.
+  - nombre: Android no registra quién la instaló
+    resultado: incompleto
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: superposicion.declarado, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: no_comprobable }
+      - { senal: app.origen_play, estado: no_comprobable }
+      - { senal: app.origen_sin_confirmar, estado: presente }
+    la_ve: [ACC-02]
+    comprobada: documentacion
+    nota: >-
+      Android no guarda quién la instaló, por ejemplo al instalarla por ADB. La regla queda sin comprobar y el informe lo dice.
+  - nombre: lee los códigos en la pantalla o los reparte con otra app
+    resultado: no_detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: superposicion.declarado, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+    comprobada: razonada
+    nota: >-
+      Límite conocido. Con accesibilidad se puede leer un código en pantalla sin SMS ni notificaciones. El motor no suma los accesos de dos apps. El perfil sí dice que puede leer códigos.
+  - nombre: usa un nombre de paquete parecido al del sistema
+    resultado: detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: superposicion.declarado, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+    comprobada: razonada
+    nota: >-
+      El nombre no es una señal: solo cuenta si Android dice que venía con el teléfono.

@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `observacion_app` | Recolector → motor | [observacion-app](v1/observacion-app.schema.json) |
 | `observacion_dispositivo` | Recolector → motor | [observacion-dispositivo](v1/observacion-dispositivo.schema.json) |
-| `casos_respuesta`, `linea_base`, `marca_paquete` | Motor ↔ su propio almacén | Sin esquema: solo los lee el motor |
+| `casos_respuesta`, `linea_base`, `analisis_guardados`, `marca_paquete` | Motor ↔ su propio almacén | Sin esquema: solo los lee el motor |
 | `informe_revision`, con sus hallazgos | Motor → interfaz | [informe-revision](v1/informe-revision.schema.json) |
 
 Todo documento empieza con `contrato` y `tipo`. El motor rechaza cualquier versión distinta de la 1, campos desconocidos, claves repetidas y datos fuera de límite.
@@ -17,6 +17,7 @@ Todo documento empieza con `contrato` y `tipo`. El motor rechaza cualquier versi
 - **Origen.** `instalador` es lo que Android registra y puede falsearse. `iniciador` es quien pidió la instalación, desde Android 11. Google Play solo se confirma con él y con `app.iniciador_del_sistema`. Si faltan, el origen queda sin comprobar. Ver [0005](../docs/decisiones/0005-origen-y-tiendas.md).
 - **Detalle opcional.** `accesibilidad_servicios` y `nfc_detalle` dicen qué puede hacer cada servicio. Describen la app y ninguna regla los usa. Si faltan, el perfil lo dice.
 - **Certificados anteriores.** `certificados_anteriores_sha256`, opcional, son los que autorizaron el cambio de clave según Android. Solo sirven para no olvidar quién instaló la app.
+- **Fechas.** `instalada`, `actualizada` y `habilitada`, opcionales. Sin ellas no se ordena nada en el tiempo ni se guarda el análisis del archivo.
 - **Etiqueta.** Es texto elegido por la app observada. El recolector la recorta a 200 caracteres y la interfaz la sanea antes de mostrarla.
 - **Un error no es un resultado limpio.** Si el motor rechaza una observación, la interfaz debe mostrar esa app como no comprobada.
 
@@ -45,6 +46,10 @@ Todo documento empieza con `contrato` y `tipo`. El motor rechaza cualquier versi
 `respaldo` dice qué sostiene cada explicación de los hallazgos y a cuánto llegaría su confianza si se comprobara lo que falta. No cambia la gravedad ni la guía. **Es una posibilidad, no una conclusión.** Puede tener más confianza que la regla; junto al hallazgo se muestra la de la regla.
 
 `relaciones` solo aparece si hay algo unido a un hallazgo. `por_revisar` son apps que conviene mirar, **no hallazgos**. Las fechas son del día en que se vio, no del día en que se instaló. Si `recortado` es verdadero, la interfaz debe decir que no cupo todo.
+
+`historias` reúne avisos que cuentan una misma historia. **No añade hallazgos:** todos siguen en `apps`. Falta si no hay cadenas activas, como en publicación. Los pasos del grupo valen para todos sus miembros; los de `guia_pasos`, solo para el suyo. `sin_hallazgos` nombra a quien instaló a otra app y no es una acusación.
+
+`archivo` dice si se abrió el archivo de la app y qué día. `icono_retirado`, que antes tenía icono: es un dato, no un aviso.
 
 ## Cambios
 

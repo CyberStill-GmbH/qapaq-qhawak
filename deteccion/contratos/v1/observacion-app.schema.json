@@ -158,6 +158,51 @@
         { "$ref": "#/$defs/no_comprobable" }
       ]
     },
+    "instalada": {
+      "description": "Opcional. Primera instalación (firstInstallTime), en segundos desde 1970. Usa el reloj del teléfono.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": { "type": "integer", "minimum": 0, "exclusiveMaximum": 32503680000 }
+          }
+        },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "actualizada": {
+      "description": "Opcional. Última instalación o actualización (lastUpdateTime), en segundos desde 1970.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": { "type": "integer", "minimum": 0, "exclusiveMaximum": 32503680000 }
+          }
+        },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "habilitada": {
+      "description": "Opcional. «false» si está desactivada en Ajustes.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": { "type": "boolean" }
+          }
+        },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
     "accesibilidad_servicios": {
       "description": "Opcional. Qué puede hacer cada servicio de accesibilidad. Describe: ninguna regla lo usa.",
       "oneOf": [

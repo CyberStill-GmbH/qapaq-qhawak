@@ -7,6 +7,7 @@ use dominio::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::cadena::CadenaTexto;
 use crate::conjunto::{Canal, ConjuntoReglas};
 use crate::error::{ErrorPaquete, ErrorRegla};
 use crate::limites;
@@ -60,6 +61,21 @@ pub(crate) struct EscenariosTexto {
     pub(crate) supervision_con_accesos: String,
 }
 
+/// Una manera de burlar la regla y qué pasa entonces. Solo existe en los YAML.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct EvasionTexto {
+    pub(crate) nombre: String,
+    pub(crate) senales: Vec<SenalPrueba>,
+    pub(crate) resultado: String,
+    /// Otras reglas que se cumplen con las mismas señales.
+    #[serde(default)]
+    pub(crate) la_ve: Vec<String>,
+    /// De dónde sale que Android daría esas señales.
+    pub(crate) comprobada: String,
+    pub(crate) nota: String,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RebajaTexto {
@@ -106,6 +122,8 @@ pub(crate) struct ReglaTexto {
     pub(crate) pruebas: Option<Vec<PruebaTexto>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) escenarios: Option<EscenariosTexto>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) evasiones: Option<Vec<EvasionTexto>>,
 }
 
 #[derive(Deserialize)]
@@ -130,6 +148,9 @@ struct PaqueteTexto {
     canal: String,
     sin_activar: Vec<SinActivarTexto>,
     reglas: Vec<ReglaTexto>,
+    /// Falta si no hay ninguna.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    cadenas: Vec<CadenaTexto>,
 }
 
 impl CondicionTexto {
@@ -263,6 +284,7 @@ impl From<&Regla> for ReglaTexto {
             }),
             pruebas: None,
             escenarios: None,
+            evasiones: None,
         }
     }
 }
@@ -283,6 +305,7 @@ pub fn escribir_paquete(conjunto: &ConjuntoReglas) -> Result<Vec<u8>, ErrorPaque
             })
             .collect(),
         reglas: conjunto.reglas().iter().map(ReglaTexto::from).collect(),
+        cadenas: conjunto.cadenas().iter().map(CadenaTexto::from).collect(),
     };
     let mut bytes = serde_json::to_vec(&paquete).map_err(|_| ErrorPaquete::Escritura)?;
     bytes.push(b'\n');
@@ -315,7 +338,8 @@ pub fn leer_paquete(bytes: &[u8], canal: Canal) -> Result<ConjuntoReglas, ErrorP
     if paquete
         .reglas
         .iter()
-        .any(|r| r.pruebas.is_some() || r.escenarios.is_some())
+        .any(|r| r.pruebas.is_some() || r.escenarios.is_some() || r.evasiones.is_some())
+        || paquete.cadenas.iter().any(|c| c.documentacion.is_some())
     {
         return Err(ErrorPaquete::ConPruebas);
     }
@@ -337,8 +361,15 @@ pub fn leer_paquete(bytes: &[u8], canal: Canal) -> Result<ConjuntoReglas, ErrorP
             })
         })
         .collect::<Result<Vec<_>, ErrorRegla>>()?;
-    let conjunto =
-        ConjuntoReglas::nuevo(paquete.version, canal, reglas)?.declarar_sin_activar(sin_activar)?;
+    if paquete.cadenas.len() > limites::CADENAS {
+        return Err(ErrorRegla::Conjunto.into());
+    }
+    let cadenas = (paquete.cadenas.into_iter())
+        .map(CadenaTexto::convertir)
+        .collect::<Result<Vec<_>, _>>()?;
+    let conjunto = ConjuntoReglas::nuevo(paquete.version, canal, reglas)?
+        .declarar_sin_activar(sin_activar)?
+        .con_cadenas(cadenas)?;
     if escribir_paquete(&conjunto)? != bytes {
         return Err(ErrorPaquete::NoCanonico);
     }

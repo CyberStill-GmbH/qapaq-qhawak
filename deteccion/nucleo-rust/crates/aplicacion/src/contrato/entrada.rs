@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use dominio::{
-    Ambito, Fecha, Huella, IdSenal, Lectura, Motivo, ObservacionApp, ObservacionDispositivo,
-    Paquete, Senales,
+    Ambito, Fecha, Huella, IdSenal, InstalacionApp, Instante, Lectura, Motivo, ObservacionApp,
+    ObservacionDispositivo, Paquete, Senales,
 };
 use serde::Deserialize;
 
@@ -39,6 +39,12 @@ struct AppJson {
     certificados_anteriores_sha256: Option<LecturaJson<Vec<String>>>,
     certificados_sha1: LecturaJson<Vec<String>>,
     senales: Vec<SenalJson>,
+    #[serde(default, deserialize_with = "sin_null")]
+    instalada: Option<LecturaJson<i64>>,
+    #[serde(default, deserialize_with = "sin_null")]
+    actualizada: Option<LecturaJson<i64>>,
+    #[serde(default, deserialize_with = "sin_null")]
+    habilitada: Option<LecturaJson<bool>>,
     #[serde(default, deserialize_with = "sin_null")]
     accesibilidad_servicios: Option<LecturaJson<detalle::ServiciosJson>>,
     #[serde(default, deserialize_with = "sin_null")]
@@ -100,6 +106,13 @@ pub fn leer_observacion_app(bytes: &[u8]) -> Result<ObservacionApp, ErrorContrat
         )?,
         senales: senales(json.senales, Ambito::App)?,
         detalle: detalle::leer(json.accesibilidad_servicios, json.nfc_detalle)?,
+        instalacion: InstalacionApp {
+            instalada: instante(json.instalada, "instalada")?,
+            actualizada: instante(json.actualizada, "actualizada")?,
+            habilitada: opcional(json.habilitada, |l| {
+                siempre_existe(l.convertir("habilitada", Ok)?, "habilitada")
+            })?,
+        },
     })
 }
 
@@ -118,6 +131,15 @@ pub fn leer_observacion_dispositivo(bytes: &[u8]) -> Result<ObservacionDispositi
             "parche_seguridad",
         )?,
         senales: senales(json.senales, Ambito::Dispositivo)?,
+    })
+}
+
+fn instante(
+    json: Option<LecturaJson<i64>>,
+    campo: &'static str,
+) -> Result<Lectura<Instante>, ErrorContrato> {
+    opcional(json, |l| {
+        siempre_existe(l.convertir(campo, |s| Ok(Instante::nuevo(s)?))?, campo)
     })
 }
 

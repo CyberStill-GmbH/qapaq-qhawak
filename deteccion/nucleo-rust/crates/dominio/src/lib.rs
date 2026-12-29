@@ -5,8 +5,10 @@
 #![forbid(unsafe_code)]
 
 mod analisis;
+mod cadena;
 mod catalogo;
 mod coincidencia;
+mod desfase;
 mod detalle;
 mod grafo;
 mod hallazgo;
@@ -16,15 +18,22 @@ mod lectura;
 mod linea_base;
 mod observacion;
 mod perfil;
+mod propia;
 mod respuesta;
 mod senal;
+mod tiempo;
 
 pub use analisis::{
     AnalisisApk, Anomalia, Aparicion, CausaOpaca, Cobertura, DiferenciaManifiesto, Incrustado,
     InformadoPorAndroid, LecturaAnalisis, MotivoParcial, Particularidad, Pieza, Referencia,
     TipoIncrustado,
 };
+pub use cadena::{
+    Acompanante, Cadena, CadenaReconocida, EstadoCadena, EstadoEtapa, Etapa, EtapaCadena, Grupo,
+    Hecho, Historias, IdCadena, Miembro, Nota, Pista, Portadora,
+};
 pub use coincidencia::{Coincidencias, Origen};
+pub use desfase::Desfase;
 pub use detalle::{
     CapacidadServicio, CategoriaNfc, ConfiguracionServicio, DetalleAccesibilidad, DetalleAccesos,
     DetalleNfc, EventoServicio, Objetivo, ServicioAccesibilidad,
@@ -34,7 +43,7 @@ pub use grafo::{
     Propuesta, Relacion, TipoRelacion,
 };
 pub use hallazgo::{
-    Clasificacion, Confianza, DeteccionSinActivar, Gravedad, Guia, Hallazgo, IdRegla,
+    Clasificacion, Confianza, DeteccionSinActivar, Gravedad, Guia, Hallazgo, IdRegla, PasoGuia,
     ReferenciaRegla, ReglaExcluida, ReglaSinComprobar, ResultadoReglas, SenalSinComprobar,
     Veredicto,
 };
@@ -44,13 +53,15 @@ pub use indicio::{
 };
 pub use lectura::{Lectura, Motivo, Valor};
 pub use linea_base::{
-    CambiosApp, IniciadorVisto, Iniciadores, LineaBase, OrigenVisto, PermisoGuardado, Permisos,
-    RegistroApp,
+    AccesoVisto, CambiosApp, Cronologia, IniciadorVisto, Iniciadores, LineaBase, Momento,
+    OrigenVisto, PermisoGuardado, Permisos, RegistroApp, SinAvisos,
 };
-pub use observacion::{INSTALADOR_PLAY, ObservacionApp, ObservacionDispositivo};
+pub use observacion::{INSTALADOR_PLAY, InstalacionApp, ObservacionApp, ObservacionDispositivo};
 pub use perfil::{Alcance, CapacidadReal, EstadoReal, NivelReal, Perfil, PerfilNfc};
+pub use propia::{AvisoPropio, ObservacionPropia};
 pub use respuesta::{
     Caducidad, Camino, Caso, Cierre, Evento, EventoFueraDeLugar, Evidencia, Observado, Paso,
     Progreso, Ruta,
 };
 pub use senal::{Ambito, Capacidad, IdSenal, Identidad, Nivel, Rasgo, SenalDispositivo, Senales};
+pub use tiempo::{Instante, Intervalo, Orden};

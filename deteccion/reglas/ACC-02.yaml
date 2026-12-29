@@ -57,3 +57,24 @@ escenarios:
   espia_y_troyano: no_aplica
   tienda_fabricante: no_aplica
   supervision_con_accesos: no_aplica
+evasiones:
+  - nombre: solo usa accesibilidad
+    resultado: no_detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: no_comprobable }
+      - { senal: app.origen_play, estado: no_comprobable }
+      - { senal: app.origen_sin_confirmar, estado: presente }
+    comprobada: razonada
+    nota: >-
+      Límite conocido. Un solo acceso no basta para avisar.
+  - nombre: la instala otra app que Android sí registra
+    resultado: no_detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+    la_ve: [TRO-02]
+    comprobada: documentacion
+    nota: >-
+      Entonces consta que vino de fuera de Google Play y se cumple otra regla más precisa.

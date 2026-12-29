@@ -10,6 +10,12 @@
     "tipo": { "const": "informe_revision" },
     "aviso": { "type": "string", "minLength": 1 },
     "fecha": { "type": "string", "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$" },
+    "instante": {
+      "description": "Cuándo se hizo, en segundos desde 1970. Los accesos pueden haber cambiado después.",
+      "type": "integer",
+      "minimum": 0,
+      "exclusiveMaximum": 32503680000
+    },
     "linea_base": { "enum": ["disponible", "no_creada", "danada", "ilegible"] },
     "linea_base_guardada": { "type": "boolean" },
     "version_indicadores": { "type": "integer", "minimum": 1 },
@@ -53,10 +59,11 @@
     "dispositivo": {
       "oneOf": [
         { "type": "null" },
-        { "$ref": "#/$defs/resultado", "properties": { "paquete": false, "origen": false, "origen_anterior": false, "cambios": false, "cambios_sin_comprobar": false, "perfil": false, "analisis": false, "respaldo": false } }
+        { "$ref": "#/$defs/resultado", "properties": { "paquete": false, "origen": false, "origen_anterior": false, "icono_retirado": false, "archivo": false, "cambios": false, "cambios_sin_comprobar": false, "perfil": false, "analisis": false, "respaldo": false } }
       ]
     },
-    "relaciones": { "$ref": "#/$defs/relaciones" }
+    "relaciones": { "$ref": "#/$defs/relaciones" },
+    "historias": { "$ref": "#/$defs/historias" }
   },
   "$defs": {
     "clasificacion": {
@@ -141,6 +148,27 @@
           "properties": {
             "origen": { "const": "otro" },
             "fecha": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+          }
+        },
+        "icono_retirado": {
+          "description": "Tuvo icono y ya no. «visto» es el último día en que se vio con él. No cambia la gravedad ni la guía.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["visto", "texto"],
+          "properties": {
+            "visto": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+            "texto": { "type": "string", "minLength": 1 }
+          }
+        },
+        "archivo": {
+          "description": "Si se abrió su archivo y qué día, que puede ser anterior al de la revisión. «sin_analizar» no dice nada bueno de la app.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "texto"],
+          "properties": {
+            "estado": { "enum": ["analizado", "sin_analizar", "no_comprobable"] },
+            "dia": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+            "texto": { "type": "string", "minLength": 1 }
           }
         },
         "cambios": {
@@ -434,6 +462,146 @@
               "descripcion": { "type": "string", "minLength": 1 },
               "motivo": { "type": "string", "pattern": "^[a-z0-9_]+$" },
               "explicacion": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "historias": {
+      "description": "Hallazgos que cuentan una misma historia. Falta si no hay cadenas activas, como en publicación. No añade hallazgos: cada uno sigue en su app.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grupos", "notas", "reloj_no_fiable"],
+      "properties": {
+        "grupos": { "type": "array", "items": { "$ref": "#/$defs/grupo" } },
+        "notas": {
+          "description": "Apps con hallazgos en las que faltó un dato para saber si hay una cadena.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["paquete", "frases"],
+            "properties": {
+              "paquete": { "type": "string", "maxLength": 255 },
+              "frases": { "$ref": "#/$defs/frases" }
+            }
+          }
+        },
+        "reloj_no_fiable": {
+          "description": "El reloj del teléfono cambió o contradice lo visto. No se afirma ningún orden.",
+          "type": "boolean"
+        }
+      }
+    },
+    "frases": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "grupo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["titulo", "gravedad", "guia", "confianza", "pasos", "miembros", "ocultos", "sin_hallazgos", "cadenas"],
+      "properties": {
+        "titulo": { "type": "string", "minLength": 1 },
+        "gravedad": { "$ref": "#/$defs/gravedad" },
+        "guia": { "$ref": "#/$defs/guia" },
+        "hipotesis": { "type": "string", "pattern": "^[a-z_]+$" },
+        "confianza": { "enum": ["baja", "media", "alta"] },
+        "pasos": {
+          "description": "Pasos de protección de todos sus miembros, sin repetir y en orden.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["paso", "texto"],
+            "properties": {
+              "paso": { "type": "string", "pattern": "^[a-z_]+$" },
+              "texto": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "miembros": {
+          "description": "Una entrada por hallazgo. «guia_pasos» son los de ese miembro: no valen para los demás. Con «visible» en falso, la interfaz puede plegarlo, pero no omitirlo.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["paquete", "regla", "version", "clasificacion", "gravedad", "guia", "guia_pasos", "sustituye", "visible"],
+            "properties": {
+              "paquete": { "type": "string", "maxLength": 255 },
+              "regla": { "$ref": "#/$defs/id_regla" },
+              "version": { "type": "integer", "minimum": 1 },
+              "clasificacion": { "$ref": "#/$defs/clasificacion" },
+              "gravedad": { "$ref": "#/$defs/gravedad" },
+              "guia": { "$ref": "#/$defs/guia" },
+              "guia_pasos": { "$ref": "#/$defs/frases" },
+              "sustituye": { "type": "array", "items": { "$ref": "#/$defs/id_regla" } },
+              "visible": { "type": "boolean" }
+            }
+          }
+        },
+        "ocultos": { "type": "integer", "minimum": 0 },
+        "sin_hallazgos": {
+          "description": "Apps que instalaron a un miembro. No son sospechosas por eso.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["paquete", "texto"],
+            "properties": {
+              "paquete": { "type": "string", "maxLength": 255 },
+              "texto": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "cadenas": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/cadena" } }
+      }
+    },
+    "cadena": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "experimental", "paquete", "estado", "etapas", "orden"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^CAD-[0-9]{2}$" },
+        "version": { "type": "integer", "minimum": 1 },
+        "experimental": { "$ref": "#/$defs/experimental" },
+        "paquete": { "type": "string", "maxLength": 255 },
+        "estado": { "enum": ["completa", "incompleta"] },
+        "instalador": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["paquete", "visto", "presente", "texto"],
+          "properties": {
+            "paquete": { "type": "string", "maxLength": 255 },
+            "visto": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+            "presente": { "type": ["boolean", "null"] },
+            "texto": { "type": "string", "minLength": 1 }
+          }
+        },
+        "etapas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["etapa", "estado", "frases"],
+            "properties": {
+              "etapa": { "enum": ["entrada", "engano", "instalacion_de_otra", "accesos", "control", "ocultamiento", "robo_de_codigos"] },
+              "estado": { "enum": ["observada", "no_vista", "no_comprobable", "no_observable"] },
+              "frases": { "$ref": "#/$defs/frases" },
+              "pistas": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+              "tecnicas_mitre": { "type": "array", "items": { "type": "string", "pattern": "^T[0-9]{4}(\\.[0-9]{3})?$" } }
+            }
+          }
+        },
+        "orden": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["antes", "despues", "orden", "texto"],
+            "properties": {
+              "antes": { "type": "string", "pattern": "^[a-z_]+$" },
+              "despues": { "type": "string", "pattern": "^[a-z_]+$" },
+              "orden": { "enum": ["seguro", "posible", "desconocido", "contrario"] },
+              "texto": { "type": "string", "minLength": 1 }
             }
           }
         }

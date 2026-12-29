@@ -258,7 +258,8 @@ fn app_de_prueba(versiones: Vec<u32>) -> AppDePrueba {
 #[test]
 fn s01_r06_actualizada_una_vez_repite() {
     let app = app_de_prueba(vec![1, 2, 2, 2]);
-    let Lectura::Presente(analisis) = analizar_app(&app, &Analizador, &LIMITES, &Siempre) else {
+    let Lectura::Presente(analisis) = analizar_app(&app, None, &Analizador, &LIMITES, &Siempre)
+    else {
         panic!("se esperaba un análisis");
     };
     assert_eq!(
@@ -269,16 +270,37 @@ fn s01_r06_actualizada_una_vez_repite() {
 }
 
 #[test]
+fn s07_r10_cambio_durante_la_lectura() {
+    const CAMBIO: dominio::LecturaAnalisis = Lectura::NoComprobable(Motivo::CambioDuranteLaLectura);
+    // Se actualizó entre leer sus señales y abrir su archivo.
+    let otra = app_de_prueba(vec![2, 2]);
+    let lectura = analizar_app(&otra, Some(&1), &Analizador, &LIMITES, &Siempre);
+    assert_eq!((lectura, otra.aperturas.get()), (CAMBIO, 0));
+    // Se actualiza mientras se abre: lo leído ya no es de las señales.
+    let app = app_de_prueba(vec![1, 2, 2, 2]);
+    let lectura = analizar_app(&app, Some(&1), &Analizador, &LIMITES, &Siempre);
+    assert_eq!(lectura, CAMBIO);
+    let igual = app_de_prueba(vec![1, 1]);
+    let lectura = analizar_app(&igual, Some(&1), &Analizador, &LIMITES, &Siempre);
+    assert!(lectura.dato().is_some());
+    let dos_veces = app_de_prueba(vec![1, 2, 3, 4]);
+    assert_eq!(
+        analizar_app(&dos_veces, None, &Analizador, &LIMITES, &Siempre),
+        CAMBIO
+    );
+}
+
+#[test]
 fn s01_r06_actualizada_dos_veces_no_comprobable() {
     let app = app_de_prueba(vec![1, 2, 3, 4]);
     assert_eq!(
-        analizar_app(&app, &Analizador, &LIMITES, &Siempre),
+        analizar_app(&app, None, &Analizador, &LIMITES, &Siempre),
         Lectura::NoComprobable(Motivo::CambioDuranteLaLectura)
     );
     assert_eq!(app.aperturas.get(), 2);
     let retirada = app_de_prueba(vec![1]);
     assert_eq!(
-        analizar_app(&retirada, &Analizador, &LIMITES, &Siempre),
+        analizar_app(&retirada, None, &Analizador, &LIMITES, &Siempre),
         Lectura::NoComprobable(Motivo::ErrorLectura)
     );
 }

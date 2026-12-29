@@ -68,6 +68,7 @@ fn leer(paquete: &str, rutas: Vec<PathBuf>) -> Resultado<LecturaAnalisis> {
     };
     Ok(analizar_app(
         &app,
+        None,
         &Analizador,
         &LIMITES,
         &SinLimiteDeTiempo,

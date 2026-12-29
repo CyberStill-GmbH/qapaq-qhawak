@@ -45,6 +45,7 @@ pub(crate) fn medir(
         inventario: None,
         dispositivo,
         hoy,
+        instante: None,
     };
     let informe = revisar(
         reglas,

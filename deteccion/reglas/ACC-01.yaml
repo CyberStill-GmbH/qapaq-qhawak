@@ -46,3 +46,22 @@ escenarios:
   espia_y_troyano: no_aplica
   tienda_fabricante: no_aplica
   supervision_con_accesos: no_aplica
+evasiones:
+  - nombre: no declara que se muestra sobre otras apps
+    resultado: no_detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.origen_play, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+    comprobada: documentacion
+    nota: >-
+      Límite conocido. Es una regla informativa para apps de Google Play. El perfil muestra los mismos accesos.
+  - nombre: lee los códigos en la pantalla, sin SMS ni notificaciones
+    resultado: no_detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: superposicion.declarado, estado: presente }
+      - { senal: app.origen_play, estado: presente }
+    comprobada: razonada
+    nota: >-
+      Límite conocido. El perfil sí dice que puede leer códigos.

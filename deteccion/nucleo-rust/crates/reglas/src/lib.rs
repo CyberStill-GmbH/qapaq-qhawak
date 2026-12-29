@@ -4,6 +4,7 @@
 //! deben estar comprobadas. De ahí se sigue que una señal no comprobable nunca reduce la gravedad.
 #![forbid(unsafe_code)]
 
+mod cadena;
 #[cfg(feature = "compilador")]
 pub mod compilador;
 mod conjunto;
@@ -23,6 +24,8 @@ pub mod limites {
     pub const PAQUETE_BYTES: usize = 512 * 1024;
     /// Reglas por conjunto.
     pub const REGLAS: usize = 500;
+    /// Cadenas por conjunto.
+    pub const CADENAS: usize = 32;
     /// Profundidad de una condición.
     pub const PROFUNDIDAD: usize = 6;
     /// Señales y operadores por condición.

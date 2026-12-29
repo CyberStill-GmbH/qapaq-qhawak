@@ -39,3 +39,17 @@ escenarios:
   espia_y_troyano: no_aplica
   tienda_fabricante: no_aplica
   supervision_con_accesos: no_aplica
+evasiones:
+  - nombre: cambia el nombre y la clave
+    resultado: no_detecta
+    senales: []
+    comprobada: documentacion
+    nota: >-
+      Límite conocido. Sin identidad conocida quedan las reglas de comportamiento.
+  - nombre: el certificado no se puede leer
+    resultado: incompleto
+    senales:
+      - { senal: identidad.solo_certificado_doble_uso, estado: no_comprobable }
+    comprobada: razonada
+    nota: >-
+      La regla queda sin comprobar y el informe lo dice.

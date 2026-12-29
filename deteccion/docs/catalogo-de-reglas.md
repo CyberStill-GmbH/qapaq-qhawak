@@ -23,6 +23,13 @@ Falsos positivos conocidos:
 
 - Gestores de contraseñas, lectores de pantalla, automatización, asistencia remota y controles parentales.
 
+Cómo se puede burlar. El compilador ejecuta cada caso:
+
+| Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
+| --- | --- | --- | --- | --- |
+| no declara que se muestra sobre otras apps | **No se detecta** | Ninguna | Documentación de Android | Límite conocido. Es una regla informativa para apps de Google Play. El perfil muestra los mismos accesos. |
+| lee los códigos en la pantalla, sin SMS ni notificaciones | **No se detecta** | Ninguna | Razonamiento, sin comprobar | Límite conocido. El perfil sí dice que puede leer códigos. |
+
 ## ACC-02 · App con accesos delicados y origen sin confirmar
 
 Android no confirma quién instaló esta app, y tiene accesos que permiten ver la pantalla y leer códigos o protegerse para que no la quiten. Ocurre, por ejemplo, cuando se instala desde un ordenador o cuando ya no está la app que la instaló. No demuestra que sea maliciosa. Confirma que la reconoces antes de seguir usando el teléfono para el banco.
@@ -45,6 +52,13 @@ Falsos positivos conocidos:
 - Una app instalada desde un ordenador por la propia persona o por soporte técnico.
 - Una app cuya tienda se desinstaló después.
 - Una app instalada antes de actualizar el teléfono a Android 11 y que no se ha actualizado desde entonces.
+
+Cómo se puede burlar. El compilador ejecuta cada caso:
+
+| Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
+| --- | --- | --- | --- | --- |
+| solo usa accesibilidad | **No se detecta** | Ninguna | Razonamiento, sin comprobar | Límite conocido. Un solo acceso no basta para avisar. |
+| la instala otra app que Android sí registra | **No se detecta** | TRO-02, solo en laboratorio | Documentación de Android | Entonces consta que vino de fuera de Google Play y se cumple otra regla más precisa. |
 
 ## ACC-03 · App con control amplio y difícil de retirar
 
@@ -70,6 +84,13 @@ Falsos positivos conocidos:
 - Un antivirus, un antirrobo o un control parental de otra tienda.
 - Una app que viene con el teléfono y se actualiza desde la tienda del fabricante.
 
+Cómo se puede burlar. El compilador ejecuta cada caso:
+
+| Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
+| --- | --- | --- | --- | --- |
+| impide que la quiten con accesibilidad, sin ser administradora | **No se detecta** | Ninguna | Razonamiento, sin comprobar | Límite conocido. Con accesibilidad se puede pulsar «Atrás» cuando alguien abre su ficha en Ajustes. |
+| Android no registra quién la instaló | Queda sin comprobar, y se dice | ACC-02, solo en laboratorio | Documentación de Android | Android no guarda quién la instaló, por ejemplo al instalarla por ADB. La regla queda sin comprobar y el informe lo dice. |
+
 ## DOB-01 · App que puede compartir tu ubicación o actividad
 
 Esta app puede compartir tu ubicación o actividad. ¿La reconoces? Si no la instalaste tú, pide ayuda a Seguridad desde otro teléfono antes de quitarla.
@@ -92,6 +113,13 @@ Falsos positivos conocidos:
 - Un localizador o un antirrobo que la persona instaló para sí misma.
 - Un reenvío o un seguimiento acordado con la familia o con el trabajo.
 
+Cómo se puede burlar. El compilador ejecuta cada caso:
+
+| Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
+| --- | --- | --- | --- | --- |
+| se firma con otra clave | **No se detecta** | ESP-06; ESP-08, solo en laboratorio | Documentación de Android | Una copia con otra firma no recibe el trato de la app conocida. |
+| cambia el nombre y conserva la clave | **No se detecta** | ESP-07 | Documentación de Android | El certificado sigue siendo el conocido. |
+
 ## ESP-01 · Posible software espía
 
 Esta app coincide con una app de espionaje conocida: tiene su mismo paquete y su mismo certificado. No la desinstales todavía, porque hacerlo puede avisar a quien la instaló. Pide ayuda a Seguridad desde otro teléfono.
@@ -113,6 +141,14 @@ Falsos positivos conocidos:
 
 - Un error en la lista pública de apps de espionaje.
 - Una app que la persona instaló a sabiendas.
+
+Cómo se puede burlar. El compilador ejecuta cada caso:
+
+| Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
+| --- | --- | --- | --- | --- |
+| se firma con otra clave | **No se detecta** | ESP-06 | Documentación de Android | El nombre de paquete sigue siendo el conocido. |
+| cambia el nombre de paquete | **No se detecta** | ESP-03 | Documentación de Android | El certificado sigue siendo el conocido. |
+| cambia el nombre y la clave | **No se detecta** | ESP-02, solo en laboratorio | Razonamiento, sin comprobar | Deja de ser una app conocida. Solo la ven las reglas de comportamiento. |
 
 ## ESP-02 · Posible app de vigilancia o control remoto
 
@@ -138,6 +174,15 @@ Falsos positivos conocidos:
 - Una herramienta de accesibilidad o de asistencia instalada desde fuera de Google Play.
 - Una app de empresa que se instaló a mano.
 
+Cómo se puede burlar. El compilador ejecuta cada caso:
+
+| Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
+| --- | --- | --- | --- | --- |
+| muestra un icono con otro nombre | **No se detecta** | TRO-02, solo en laboratorio | Razonamiento, sin comprobar | Deja de estar oculta, pero conserva los accesos y la guía prudente. |
+| no usa accesibilidad y se queda con ubicación y micrófono | **No se detecta** | Ninguna | Razonamiento, sin comprobar | Límite conocido. Muchas apps legítimas tienen esos permisos. El perfil y la lista de accesos sí los muestran. |
+| Android no registra quién la instaló | Queda sin comprobar, y se dice | ACC-02, solo en laboratorio | Documentación de Android | Android no guarda quién la instaló, por ejemplo al instalarla por ADB. La regla queda sin comprobar y el informe lo dice. |
+| viene instalada con el sistema del teléfono | **No se detecta** | Ninguna | Razonamiento, sin comprobar | Límite conocido. Exige modificar el sistema o que venga de fábrica. La regla figura como excluida, no como limpia. |
+
 ## ESP-03 · Su certificado coincide con el de una app de espionaje
 
 Esta app está firmada con el mismo certificado que una app de espionaje conocida, así que puede ser del mismo autor. No demuestra que espíe. Pide ayuda a Seguridad desde otro teléfono antes de quitarla.
@@ -160,6 +205,13 @@ Falsos positivos conocidos:
 - Otra app legítima del mismo desarrollador.
 - Un error en la lista pública de apps de espionaje.
 
+Cómo se puede burlar. El compilador ejecuta cada caso:
+
+| Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
+| --- | --- | --- | --- | --- |
+| se firma con otra clave y cambia el nombre | **No se detecta** | Ninguna | Documentación de Android | Límite conocido. Sin identidad conocida quedan las reglas de comportamiento. |
+| el certificado no se puede leer | Queda sin comprobar, y se dice | Ninguna | Razonamiento, sin comprobar | La regla queda sin comprobar y el informe lo dice. |
+
 ## ESP-04 · App de supervisión
 
 Esta app permite que otra persona supervise o controle el teléfono. Puede ser un control parental o un soporte acordado. Si no la reconoces, pide ayuda a Seguridad desde otro teléfono antes de quitarla.
@@ -180,6 +232,13 @@ Esta app permite que otra persona supervise o controle el teléfono. Puede ser u
 Falsos positivos conocidos:
 
 - Un control parental o un soporte remoto que la persona conoce y acepta.
+
+Cómo se puede burlar. El compilador ejecuta cada caso:
+
+| Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
+| --- | --- | --- | --- | --- |
+| se firma con otra clave | **No se detecta** | ESP-06; ESP-08, solo en laboratorio | Documentación de Android | Una copia con otra firma no recibe el trato de la app conocida. |
+| cambia el nombre y la clave | **No se detecta** | Ninguna | Documentación de Android | Límite conocido. Sin identidad conocida quedan las reglas de comportamiento. |
 
 ## ESP-06 · Su nombre de paquete coincide con el de una app de espionaje
 
@@ -205,6 +264,13 @@ Falsos positivos conocidos:
 - Otra app que eligió el mismo nombre de paquete.
 - Una versión legítima de una app de supervisión o de ubicación cuya firma no publica la fuente.
 
+Cómo se puede burlar. El compilador ejecuta cada caso:
+
+| Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
+| --- | --- | --- | --- | --- |
+| cambia el nombre y conserva la clave | **No se detecta** | ESP-03 | Documentación de Android | El certificado sigue siendo el conocido. |
+| cambia el nombre y la clave | **No se detecta** | Ninguna | Documentación de Android | Límite conocido. Sin identidad conocida quedan las reglas de comportamiento. |
+
 ## ESP-07 · Coincide en parte con una app de supervisión o de doble uso
 
 El nombre de paquete o la firma de esta app coincide con los de una app conocida que permite supervisar el teléfono o compartir la ubicación, pero no se pudo confirmar que sea ella. ¿La reconoces? Si no la instalaste tú, pide ayuda a Seguridad desde otro teléfono antes de quitarla.
@@ -228,6 +294,13 @@ Falsos positivos conocidos:
 - Otra app que eligió el mismo nombre de paquete.
 - Otra app legítima del mismo autor.
 
+Cómo se puede burlar. El compilador ejecuta cada caso:
+
+| Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
+| --- | --- | --- | --- | --- |
+| cambia el nombre y la clave | **No se detecta** | Ninguna | Documentación de Android | Límite conocido. Sin identidad conocida quedan las reglas de comportamiento. |
+| el certificado no se puede leer | Queda sin comprobar, y se dice | Ninguna | Razonamiento, sin comprobar | La regla queda sin comprobar y el informe lo dice. |
+
 ## ESP-08 · Nombre conocido con una firma que no tenemos registrada
 
 Esta app tiene el mismo nombre de paquete que una app conocida de supervisión o de ubicación, con una firma que no tenemos registrada. Puede ser otra versión legítima. ¿La reconoces? Si no la instalaste tú, pide ayuda a Seguridad desde otro teléfono antes de quitarla.
@@ -249,6 +322,43 @@ Falsos positivos conocidos:
 
 - Una versión legítima cuya firma no publica la fuente.
 - Una app de código abierto que la persona compiló.
+
+Cómo se puede burlar. El compilador ejecuta cada caso:
+
+| Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
+| --- | --- | --- | --- | --- |
+| usa otro nombre de paquete | **No se detecta** | Ninguna | Documentación de Android | Límite conocido. Deja de imitar a la app conocida, así que tampoco aprovecha su nombre. |
+| el certificado no se puede leer | Queda sin comprobar, y se dice | Ninguna | Razonamiento, sin comprobar | La regla queda sin comprobar y el informe lo dice. |
+
+## NFC-01 · App que puede hacer de tarjeta, de fuera de Google Play
+
+Esta app no consta como instalada desde Google Play y puede hacer de tarjeta por NFC, el sistema de los pagos sin contacto. Lo necesitan las carteras, el transporte y el control de acceso. También lo usan apps que copian el pago de una tarjeta. No demuestra que lo haga. ¿La reconoces y sabes para qué la usas?
+
+| Campo | Valor |
+| --- | --- |
+| Versión | 1 |
+| Estado | experimental |
+| Clasificación | App por revisar |
+| Gravedad | Media |
+| Confianza | Baja |
+| Primer paso | Confirmar si la reconoces. Si no la instalaste, pedir ayuda a Seguridad desde otro teléfono antes de desinstalar |
+| MITRE ATT&CK Mobile | T1644 |
+| Condición | (`app.emula_tarjeta_nfc` y `app.instalador_fuera_de_play`) |
+| Salvo | `app.app_del_sistema`, `app.gestionada_por_mdm` |
+| Sustituye a | ninguna |
+
+Falsos positivos conocidos:
+
+- Una cartera, una app de transporte o una llave de acceso instalada desde otra tienda o por la empresa.
+- Una herramienta de desarrollo o de lectura de tarjetas que la persona instaló.
+
+Cómo se puede burlar. El compilador ejecuta cada caso:
+
+| Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
+| --- | --- | --- | --- | --- |
+| lee la tarjeta de la víctima en vez de hacer de tarjeta | **No se detecta** | Ninguna | Documentación de Android | Límite conocido. Leer no exige declarar un servicio, así que Android no lo muestra igual. El análisis del archivo puede ver que usa el lector. |
+| se publica en Google Play | **No se detecta** | Ninguna | Razonamiento, sin comprobar | Límite conocido. Avisar de toda cartera de Google Play no ayudaría a nadie. |
+| Android no registra quién la instaló | Queda sin comprobar, y se dice | Ninguna | Documentación de Android | Android no guarda quién la instaló, por ejemplo al instalarla por ADB. La regla queda sin comprobar y el informe lo dice. |
 
 ## TRO-01 · Posible troyano bancario
 
@@ -274,6 +384,15 @@ Falsos positivos conocidos:
 - Una app de automatización, un gestor de contraseñas o un bloqueador de llamadas instalado desde fuera de Google Play.
 - Una herramienta de asistencia remota que la persona autorizó.
 
+Cómo se puede burlar. El compilador ejecuta cada caso:
+
+| Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
+| --- | --- | --- | --- | --- |
+| no declara que se muestra sobre otras apps | **No se detecta** | TRO-02, solo en laboratorio | Documentación de Android | Un servicio de accesibilidad puede dibujar encima sin ese permiso. Pasa a ser una posible app de vigilancia o control remoto, con guía prudente. |
+| Android no registra quién la instaló | Queda sin comprobar, y se dice | ACC-02, solo en laboratorio | Documentación de Android | Android no guarda quién la instaló, por ejemplo al instalarla por ADB. La regla queda sin comprobar y el informe lo dice. |
+| lee los códigos en la pantalla o los reparte con otra app | **No se detecta** | Ninguna | Razonamiento, sin comprobar | Límite conocido. Con accesibilidad se puede leer un código en pantalla sin SMS ni notificaciones. El motor no suma los accesos de dos apps. El perfil sí dice que puede leer códigos. |
+| usa un nombre de paquete parecido al del sistema | Se detecta igual | Ninguna | Razonamiento, sin comprobar | El nombre no es una señal: solo cuenta si Android dice que venía con el teléfono. |
+
 ## TRO-02 · Posible app de control remoto
 
 Esta app no consta como instalada desde Google Play, usa un servicio de accesibilidad y puede leer los códigos que llegan por SMS o notificación. Esa combinación permite manejar el teléfono a distancia. No demuestra que lo haga ni que sea maliciosa.
@@ -297,3 +416,10 @@ Falsos positivos conocidos:
 
 - Una herramienta de accesibilidad, de automatización o de asistencia instalada desde fuera de Google Play.
 - Un bloqueador de llamadas o de SMS de otra tienda.
+
+Cómo se puede burlar. El compilador ejecuta cada caso:
+
+| Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
+| --- | --- | --- | --- | --- |
+| lee los códigos en la pantalla, sin SMS ni notificaciones | **No se detecta** | Ninguna | Razonamiento, sin comprobar | Límite conocido. Se ven igual que muchas ayudas de accesibilidad. El perfil sí dice que puede leer códigos. |
+| Android no registra quién la instaló | Queda sin comprobar, y se dice | ACC-02, solo en laboratorio | Documentación de Android | Android no guarda quién la instaló, por ejemplo al instalarla por ADB. La regla queda sin comprobar y el informe lo dice. |

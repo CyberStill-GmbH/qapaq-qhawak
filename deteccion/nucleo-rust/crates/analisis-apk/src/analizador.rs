@@ -64,6 +64,10 @@ struct Abierta<'a> {
 }
 
 impl AnalizadorApk for Analizador {
+    fn version(&self) -> u32 {
+        1
+    }
+
     fn analizar(
         &self,
         solicitud: &SolicitudAnalisis<'_>,

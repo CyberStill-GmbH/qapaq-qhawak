@@ -6,9 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use aplicacion::contrato::{ErrorContrato, escribir_informe, escribir_linea_base, leer_linea_base};
 use aplicacion::{
-    AlmacenCasos, AlmacenLineaBase, Casos, CatalogoIndicadores, Correlador, EntradaCorrelacion,
-    ErrorAceptar, ErrorAlmacen, ErrorRevision, EstadoCasos, EstadoLineaBase, EvaluadorReglas,
-    InformeApp, ReferenciaLineaBase, SolicitudRevision, aceptar_cambios, borrar_datos, revisar,
+    AlmacenCache, AlmacenCasos, AlmacenLineaBase, CacheAnalisis, Casos, CatalogoIndicadores,
+    Correlador, EntradaCorrelacion, ErrorAceptar, ErrorAlmacen, ErrorRevision, EstadoCache,
+    EstadoCasos, EstadoLineaBase, EvaluadorReglas, InformeApp, ReferenciaLineaBase,
+    SolicitudRevision, aceptar_cambios, borrar_datos, revisar,
 };
 use dominio::*;
 use proptest::prelude::*;
@@ -49,6 +50,19 @@ struct SinGrafo;
 impl Correlador for SinGrafo {
     fn correlacionar(&self, _: &EntradaCorrelacion<'_>) -> Correlacion {
         Correlacion::default()
+    }
+}
+
+struct SinCache;
+impl AlmacenCache for SinCache {
+    fn leer(&self) -> Result<EstadoCache, ErrorAlmacen> {
+        Ok(EstadoCache::NoCreada)
+    }
+    fn guardar(&mut self, _: &CacheAnalisis) -> Result<(), ErrorAlmacen> {
+        Ok(())
+    }
+    fn borrar(&mut self) -> Result<(), ErrorAlmacen> {
+        Ok(())
     }
 }
 
@@ -118,6 +132,7 @@ fn app(nombre: &str, certificado: char) -> ObservacionApp {
         certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),
         senales,
         detalle: dominio::DetalleAccesos::default(),
+        instalacion: dominio::InstalacionApp::default(),
     }
 }
 
@@ -129,6 +144,7 @@ fn solicitud(apps: Vec<ObservacionApp>) -> SolicitudRevision {
         inventario: None,
         dispositivo: None,
         hoy: hoy(),
+        instante: None,
     }
 }
 
@@ -387,7 +403,7 @@ fn al_desinstalar_se_borra_el_registro_solo_con_inventario_completo() {
         [&paquete("pe.a")]
     );
     let mut casos = CasosDePrueba { borrados: false };
-    borrar_datos(&mut almacen, &mut casos).unwrap();
+    borrar_datos(&mut almacen, &mut casos, &mut SinCache).unwrap();
     assert!(casos.borrados);
     assert_eq!(almacen.leer(), Ok(EstadoLineaBase::NoCreada));
 }
@@ -464,6 +480,7 @@ fn la_linea_base_maxima_cabe_en_su_limite() {
             }),
             permisos: Capacidad::TODOS.iter().map(|&c| (c, permiso)).collect(),
             ultima_revision: hoy(),
+            cronologia: Cronologia::default(),
         };
         base.apps.insert(largo, registro);
     }
@@ -514,6 +531,7 @@ proptest! {
                     origen, certificados: None, fecha: hoy(),
                 }),
                 ultima_revision: hoy(),
+                cronologia: Cronologia::default(),
             });
         }
         prop_assert_eq!(leer_linea_base(&escribir_linea_base(&base).unwrap()).unwrap(), base);

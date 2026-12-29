@@ -37,6 +37,7 @@ const USO: &str = "Uso:
   qhawak-lab instalar <paquete-incluido> <claves|ninguna> <carpeta> <AAAA-MM-DD> <paquete-firmado>
   qhawak-lab abrir <paquete-incluido> <claves|ninguna> <carpeta> <AAAA-MM-DD>
   qhawak-lab catalogo <carpeta-yaml>
+  qhawak-lab cadenas <carpeta-yaml>
   qhawak-lab evaluar <reglas.json> <indicadores.json> <AAAA-MM-DD> [--linea-base <archivo>] [--inventario-completo] <observacion.json>...
   qhawak-lab medir <reglas.json> <indicadores.json> <AAAA-MM-DD> <medicion.jsonl>
   qhawak-lab apk <paquete> <base.apk> [<division.apk>...]
@@ -117,10 +118,11 @@ fn ejecutar(argumentos: &[String]) -> Resultado<()> {
             Telefono::nuevo(incluido, claves, carpeta, hoy)?.abrir()
         }
         ["catalogo", carpeta] => {
-            print!(
-                "{}",
-                compilador::catalogo(&compilar(Path::new(carpeta), 1, Canal::Laboratorio)?)
-            );
+            print!("{}", fuentes(Path::new(carpeta), 1)?.catalogo());
+            Ok(())
+        }
+        ["cadenas", carpeta] => {
+            print!("{}", fuentes(Path::new(carpeta), 1)?.cadenas());
             Ok(())
         }
         ["evaluar", reglas, indicadores, fecha, resto @ ..] => {
@@ -201,9 +203,22 @@ fn importar_carpeta(carpeta: &Path, version: u64) -> Resultado<Indicadores> {
 }
 
 fn compilar(carpeta: &Path, version: u64, canal: Canal) -> Resultado<ConjuntoReglas> {
+    Ok(fuentes(carpeta, version)?.para(canal)?)
+}
+
+/// Lee las reglas de `carpeta` y las cadenas de su carpeta `cadenas`.
+fn fuentes(carpeta: &Path, version: u64) -> Resultado<compilador::Fuentes> {
     let mut archivos = Vec::new();
-    for entrada in std::fs::read_dir(carpeta)? {
-        let ruta = entrada?.path();
+    let cadenas = carpeta.join("cadenas");
+    let mut entradas: Vec<_> = std::fs::read_dir(carpeta)?.collect::<Result<_, _>>()?;
+    if cadenas.is_dir() {
+        entradas.retain(|e| e.path() != cadenas);
+        for entrada in std::fs::read_dir(&cadenas)? {
+            entradas.push(entrada?);
+        }
+    }
+    for entrada in entradas {
+        let ruta = entrada.path();
         if ruta.extension().is_some_and(|e| e == "yaml") {
             let nombre = ruta
                 .file_name()
@@ -219,7 +234,7 @@ fn compilar(carpeta: &Path, version: u64, canal: Canal) -> Resultado<ConjuntoReg
     // Ordenar hace que, si hay varios errores, siempre se informe el mismo.
     archivos.sort();
     let archivos = archivos.iter().map(|(n, b)| (n.as_str(), b.as_slice()));
-    Ok(compilador::compilar(version, canal, archivos)?)
+    Ok(compilador::Fuentes::nuevas(version, archivos)?)
 }
 
 fn evaluar(reglas: &str, indicadores: &str, fecha: &str, resto: &[&str]) -> Resultado<()> {
@@ -261,6 +276,7 @@ fn evaluar(reglas: &str, indicadores: &str, fecha: &str, resto: &[&str]) -> Resu
         apps,
         dispositivo,
         hoy: Fecha::desde_texto(fecha)?,
+        instante: None,
     };
     let informe = revisar(
         &conjunto,

@@ -12,7 +12,7 @@ use dominio::{
     Ambito, Clasificacion, DeteccionSinActivar, Gravedad, Guia, IdRegla, IdSenal, Lectura,
     ReferenciaRegla, Senales, Veredicto,
 };
-use reglas::compilador::{ARCHIVO_BYTES, Causa, catalogo, compilar};
+use reglas::compilador::{ARCHIVO_BYTES, Causa, Fuentes, compilar};
 use reglas::{
     Canal, Condicion, ConjuntoReglas, ErrorPaquete, ErrorRegla, Estado, REGLA_DE_IDENTIDAD, Rebaja,
     Regla, Variante, escribir_paquete, leer_paquete, limites,
@@ -22,17 +22,17 @@ const PRU_01: &str = include_str!("datos/PRU-01.yaml");
 const PRU_02: &str = include_str!("datos/PRU-02.yaml");
 const PRU_03: &str = include_str!("datos/PRU-03.yaml");
 
+fn fuentes() -> Fuentes {
+    let archivos = [
+        ("PRU-03.yaml", PRU_03.as_bytes()),
+        ("PRU-01.yaml", PRU_01.as_bytes()),
+        ("PRU-02.yaml", PRU_02.as_bytes()),
+    ];
+    Fuentes::nuevas(5, archivos).unwrap()
+}
+
 fn conjunto() -> ConjuntoReglas {
-    compilar(
-        5,
-        Canal::Laboratorio,
-        [
-            ("PRU-03.yaml", PRU_03.as_bytes()),
-            ("PRU-01.yaml", PRU_01.as_bytes()),
-            ("PRU-02.yaml", PRU_02.as_bytes()),
-        ],
-    )
-    .unwrap()
+    fuentes().para(Canal::Laboratorio).unwrap()
 }
 
 /// Cambia un fragmento de PRU-02, que debe existir, y compila solo esa regla.
@@ -537,11 +537,79 @@ fn limita_la_cantidad_de_reglas() {
 
 #[test]
 fn el_catalogo_se_genera_de_las_reglas() {
-    let texto = catalogo(&conjunto());
+    let texto = fuentes().catalogo();
     assert!(texto.contains("## PRU-01 · Accesibilidad activa junto a SMS"));
     assert!(texto.contains("(`accesibilidad.activo` y `app.sin_icono_visible` y (`sms.concedido` o `notificaciones.activo`))"));
-    let vacio = catalogo(&compilar(1, Canal::Laboratorio, []).unwrap());
+    let vacio = Fuentes::nuevas(1, []).unwrap().catalogo();
     assert!(vacio.contains("Todavía no hay reglas"));
+}
+
+/// PRU-02 con estas evasiones, compilada con PRU-01 y PRU-03.
+fn con_evasiones(evasiones: &str) -> Result<Fuentes, Causa> {
+    let corte = PRU_02.find("evasiones:").unwrap();
+    let texto = format!("{}evasiones:\n{evasiones}", &PRU_02[..corte]);
+    let archivos = [
+        ("PRU-01.yaml", PRU_01.as_bytes()),
+        ("PRU-02.yaml", texto.as_bytes()),
+        ("PRU-03.yaml", PRU_03.as_bytes()),
+    ];
+    Fuentes::nuevas(1, archivos).map_err(|e| e.causa)
+}
+
+fn evasion(nombre: &str, senales: &str, resultado: &str, resto: &str) -> String {
+    format!("  - nombre: {nombre}\n    senales: [{senales}]\n    resultado: {resultado}\n{resto}")
+}
+
+const ACC: &str = "{ senal: accesibilidad.activo, estado: presente }";
+const EXPLICADA: &str = "    comprobada: razonada\n    nota: Sintética.\n";
+
+#[test]
+fn s07_r01_exige_dos_evasiones() {
+    let burla = evasion("uno", "", "no_detecta", EXPLICADA);
+    let vista = evasion("dos", ACC, "detecta", EXPLICADA);
+    let falta = Some(Causa::FaltaCaso("evasiones"));
+    assert_eq!(con_evasiones(&burla).err(), falta);
+    // Dos que se detectan no enseñan cómo se burla.
+    assert_eq!(con_evasiones(&format!("{vista}{vista}")).err(), falta);
+    assert!(con_evasiones(&format!("{burla}{vista}")).is_ok());
+    let falsa = evasion("tres", ACC, "no_detecta", EXPLICADA);
+    let error = con_evasiones(&format!("{burla}{falsa}")).err();
+    assert_eq!(
+        error,
+        Some(Causa::EvasionFallida("tres".to_owned(), "detecta"))
+    );
+}
+
+#[test]
+fn s07_r02_lo_que_no_se_ve_se_explica() {
+    let burla = evasion("uno", "", "no_detecta", EXPLICADA);
+    for resto in [
+        "    comprobada: razonada\n    nota: \"\"\n",
+        "    comprobada: segura\n    nota: x\n",
+    ] {
+        let sin_explicar = evasion("dos", "", "no_detecta", resto);
+        let error = con_evasiones(&format!("{burla}{sin_explicar}")).err();
+        assert_eq!(error, Some(Causa::PruebaInvalida("dos".to_owned())));
+    }
+    let sin_origen = evasion("dos", "", "no_detecta", "    nota: x\n");
+    assert!(matches!(
+        con_evasiones(&sin_origen).err(),
+        Some(Causa::Yaml(_))
+    ));
+    let texto = fuentes().catalogo();
+    assert!(texto.contains("| otra que tampoco se ve | **No se detecta** |"));
+}
+
+#[test]
+fn s07_r03_la_otra_regla_debe_cumplirse() {
+    let burla = evasion("uno", "", "no_detecta", EXPLICADA);
+    for otra in ["PRU-01", "PRU-99", "x"] {
+        let resto = format!("    la_ve: [{otra}]\n{EXPLICADA}");
+        let falsa = evasion("dos", "", "no_detecta", &resto);
+        let error = con_evasiones(&format!("{burla}{falsa}")).err();
+        let esperado = Causa::EvasionFallida("dos".to_owned(), "no_detecta");
+        assert_eq!(error, Some(esperado), "{otra}");
+    }
 }
 
 const IDENTIDAD: &str = "identidad.espionaje_confirmado";

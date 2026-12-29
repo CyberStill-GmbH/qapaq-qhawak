@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::catalogo::enumeracion;
-use crate::{Capacidad, Fecha, HuellaSha256, Motivo, Paquete, Rasgo, TipoIncrustado};
+use crate::{Capacidad, Fecha, Historias, HuellaSha256, Motivo, Paquete, Rasgo, TipoIncrustado};
 
 enumeracion! {
     /// Si quien instaló la app sigue en el teléfono.
@@ -151,6 +151,8 @@ pub struct Correlacion {
     pub cercania: BTreeMap<Paquete, u8>,
     /// No cupo todo.
     pub recortado: bool,
+    /// Hallazgos que cuentan lo mismo. `None` si no hay cadenas activas.
+    pub historias: Option<Historias>,
 }
 
 impl Correlacion {
@@ -204,6 +206,7 @@ impl Correlacion {
                 .collect(),
             cercania: self.cercania.clone(),
             recortado: self.recortado,
+            historias: self.historias.clone(),
         }
     }
 }

@@ -62,3 +62,16 @@ escenarios:
   espia_y_troyano: detecta
   tienda_fabricante: detecta
   supervision_con_accesos: detecta
+evasiones:
+  - nombre: una evasión que la burla
+    resultado: no_detecta
+    senales: []
+    comprobada: razonada
+    nota: >-
+      Sintética.
+  - nombre: otra que tampoco se ve
+    resultado: no_detecta
+    senales: []
+    comprobada: razonada
+    nota: >-
+      Sintética.

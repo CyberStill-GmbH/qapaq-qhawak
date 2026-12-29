@@ -84,6 +84,7 @@ fn perfil() -> Perfil {
         certificados_sha1: Lectura::NoComprobable(DUDA),
         senales: Senales::default(),
         detalle: DetalleAccesos::default(),
+        instalacion: InstalacionApp::default(),
     };
     Perfil::nuevo(&app, None)
 }
@@ -91,6 +92,7 @@ fn perfil() -> Perfil {
 fn informe(apps: &[(&str, Option<Guia>)]) -> InformeRevision {
     InformeRevision {
         fecha: hoy(),
+        instante: None,
         linea_base: ReferenciaLineaBase::Disponible,
         linea_base_guardada: true,
         version_indicadores: 1,
@@ -101,6 +103,7 @@ fn informe(apps: &[(&str, Option<Guia>)]) -> InformeRevision {
         apps: apps
             .iter()
             .map(|(nombre, guia)| InformeApp {
+                analizado: None,
                 paquete: paquete(nombre),
                 origen: Origen::Otro,
                 del_sistema: false,
@@ -115,6 +118,7 @@ fn informe(apps: &[(&str, Option<Guia>)]) -> InformeRevision {
                     iniciadores: None,
                     permisos: Default::default(),
                     ultima_revision: hoy(),
+                    cronologia: Cronologia::default(),
                 },
                 resultado: ResultadoReglas {
                     hallazgos: guia.map(hallazgo).into_iter().collect(),
@@ -123,6 +127,7 @@ fn informe(apps: &[(&str, Option<Guia>)]) -> InformeRevision {
                 perfil: perfil(),
                 analisis: None,
                 respaldo: vec![],
+                icono_retirado: None,
             })
             .collect(),
     }

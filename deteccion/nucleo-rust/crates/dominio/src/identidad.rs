@@ -161,6 +161,16 @@ impl Fecha {
         self.ordinal() - otra.ordinal()
     }
 
+    /// Días desde el 1 de enero de 1970.
+    pub(crate) fn dias_desde_1970(self) -> i64 {
+        const ENERO_DE_1970: Fecha = Fecha {
+            anio: 1970,
+            mes: 1,
+            dia: 1,
+        };
+        self.dias_desde(ENERO_DE_1970)
+    }
+
     /// Días del calendario gregoriano desde una fecha fija. El año empieza en marzo para que el día bisiesto sea el último.
     fn ordinal(self) -> i64 {
         let (mes, dia) = (i64::from(self.mes), i64::from(self.dia));

@@ -31,3 +31,18 @@ escenarios:
   espia_y_troyano: no_aplica
   tienda_fabricante: no_aplica
   supervision_con_accesos: detecta
+evasiones:
+  - nombre: se firma con otra clave
+    resultado: no_detecta
+    senales:
+      - { senal: identidad.firma_distinta_no_espia, estado: presente }
+    la_ve: [ESP-06, ESP-08]
+    comprobada: documentacion
+    nota: >-
+      Una copia con otra firma no recibe el trato de la app conocida.
+  - nombre: cambia el nombre y la clave
+    resultado: no_detecta
+    senales: []
+    comprobada: documentacion
+    nota: >-
+      Límite conocido. Sin identidad conocida quedan las reglas de comportamiento.

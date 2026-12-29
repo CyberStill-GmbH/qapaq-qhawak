@@ -1,6 +1,6 @@
 # S04 · Pruebas
 
-**En breve.** Cada cadena tiene un caso que la reconoce, un legítimo parecido, uno incompleto y dos evasiones. *Ninguna prueba existe todavía.*
+**En breve.** Cada cadena tiene un caso que la reconoce, un legítimo parecido, uno incompleto y dos evasiones. Están en `cli/tests/cadenas.rs`, con las reglas y las cadenas reales.
 
 | Requisito | Prueba | Entrada | Resultado esperado |
 | --- | --- | --- | --- |
@@ -42,6 +42,8 @@
 | R28 | `s04_r28_titulo_neutro` | Tienda que instala un antirrobo con ACC-03; app sin icono con ESP-03 | Título sin «troyano», «espía» ni «vigilante» |
 | R28 | `s04_r28_titulo_de_troyano` | B con TRO-01 instalada por A; y otro con ESP-01 y TRO-01 | «Posible troyano», sin nombrar a A; y las dos cosas |
 | R28 | `s04_r28_confianza_del_titulo` | CAD-01 solo con ACC-03; CAD-03 con ESP-04 | Confianza de `ControlAmplio` y de `Supervision`, nombradas así |
+| R25 | `s04_r25_todo_hallazgo_sigue_en_el_informe` | Propiedad: con y sin cadenas | El mismo informe, salvo las historias |
+| R05 | `s04_r05_el_informe_cumple_su_esquema` | Informes con cadenas, notas y reloj movido | Cumplen el esquema JSON |
 | R29 | `s04_r29_quien_instala_no_se_acusa` | Tienda sin hallazgo que instaló a B con TRO-01 | La tienda, sin gravedad ni clasificación. Lo dice |
 | R26 | `s04_r26_apagada_en_publicacion` | Paquete de publicación | Sin cadenas. Informe idéntico al actual, byte a byte |
 | R26 | `s04_r26_validador` | Cadena que declara gravedad; cadena sin regla obligatoria | Rechazadas |

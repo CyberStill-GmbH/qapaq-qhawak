@@ -3,12 +3,33 @@
 use std::collections::BTreeSet;
 
 use crate::{
-    Coincidencias, DetalleAccesos, Fecha, HuellaSha1, HuellaSha256, IdSenal, Identidad, Lectura,
-    Motivo, Origen, Paquete, Rasgo, Senales, Valor,
+    Coincidencias, DetalleAccesos, Fecha, HuellaSha1, HuellaSha256, IdSenal, Identidad, Instante,
+    Lectura, Motivo, Origen, Paquete, Rasgo, Senales, Valor,
 };
 
 /// Paquete de Google Play Store como instalador.
 pub const INSTALADOR_PLAY: &str = "com.android.vending";
+
+/// Cuándo se instaló y se actualizó una app, según el reloj del teléfono, y si puede abrirse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InstalacionApp {
+    /// Primera instalación.
+    pub instalada: Lectura<Instante>,
+    /// Última instalación o actualización.
+    pub actualizada: Lectura<Instante>,
+    /// `false` si está desactivada en Ajustes. Entonces tampoco muestra su icono.
+    pub habilitada: Lectura<bool>,
+}
+
+impl Default for InstalacionApp {
+    fn default() -> Self {
+        Self {
+            instalada: Lectura::NoComprobable(Motivo::NoInformada),
+            actualizada: Lectura::NoComprobable(Motivo::NoInformada),
+            habilitada: Lectura::NoComprobable(Motivo::NoInformada),
+        }
+    }
+}
 
 /// Observación de una app instalada.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,6 +57,8 @@ pub struct ObservacionApp {
     pub senales: Senales,
     /// Detalle de algunos accesos. Las reglas no lo usan.
     pub detalle: DetalleAccesos,
+    /// Cuándo se instaló y se actualizó, y si puede abrirse.
+    pub instalacion: InstalacionApp,
 }
 
 impl ObservacionApp {
@@ -208,6 +231,7 @@ mod tests {
             certificados_sha1: Lectura::NoComprobable(duda),
             senales,
             detalle: DetalleAccesos::default(),
+            instalacion: crate::InstalacionApp::default(),
         }
     }
 

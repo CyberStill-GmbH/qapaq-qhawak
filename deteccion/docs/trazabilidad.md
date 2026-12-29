@@ -96,39 +96,86 @@
 
 ## S04 · Cadenas de ataque
 
-0 de 29 requisitos con prueba.
+29 de 29 requisitos con prueba.
 
 | Requisito | Estado | Pruebas |
 | --- | --- | --- |
-| S04-R01 | Pendiente | — |
-| S04-R02 | Pendiente | — |
-| S04-R03 | Pendiente | — |
-| S04-R04 | Pendiente | — |
-| S04-R05 | Pendiente | — |
-| S04-R06 | Pendiente | — |
-| S04-R07 | Pendiente | — |
-| S04-R08 | Pendiente | — |
-| S04-R09 | Pendiente | — |
-| S04-R10 | Pendiente | — |
-| S04-R11 | Pendiente | — |
-| S04-R12 | Pendiente | — |
-| S04-R13 | Pendiente | — |
-| S04-R14 | Pendiente | — |
-| S04-R15 | Pendiente | — |
-| S04-R16 | Pendiente | — |
-| S04-R17 | Pendiente | — |
-| S04-R18 | Pendiente | — |
-| S04-R19 | Pendiente | — |
-| S04-R20 | Pendiente | — |
-| S04-R21 | Pendiente | — |
-| S04-R22 | Pendiente | — |
-| S04-R23 | Pendiente | — |
-| S04-R24 | Pendiente | — |
-| S04-R25 | Pendiente | — |
-| S04-R26 | Pendiente | — |
-| S04-R27 | Pendiente | — |
-| S04-R28 | Pendiente | — |
-| S04-R29 | Pendiente | — |
+| S04-R01 | Hecho | `s04_r01_etapas_cerradas` |
+| S04-R02 | Hecho | `s04_r02_engano_no_observable` |
+| S04-R03 | Hecho | `s04_r03_orden_posible_no_es_determinante` |
+| S04-R04 | Hecho | `s04_r04_las_cinco_compilan`<br>`s04_r04_tecnicas_vigentes` |
+| S04-R05 | Hecho | `s04_r05_dice_lo_que_falta`<br>`s04_r05_el_informe_cumple_su_esquema`<br>`s04_r05_no_contradice_al_perfil` |
+| S04-R06 | Hecho | `s04_r06_fecha_sin_zona`<br>`s04_r06_intervalos_abiertos` |
+| S04-R07 | Hecho | `s04_r07_acceso_entre_revisiones` |
+| S04-R08 | Hecho | `s04_r08_ilegible_no_es_sin_acceso` |
+| S04-R09 | Hecho | `s04_r09_contradice_el_inventario`<br>`s04_r09_hecho_en_el_futuro`<br>`s04_r09_reloj_atrasado`<br>`s04_r09_viajar_no_es_retroceder` |
+| S04-R10 | Hecho | `s04_r10_orden_contrario_no_oculta` |
+| S04-R11 | Hecho | `s04_r11_pulsar_atras_no_es_control`<br>`s04_r11_sin_regla_no_hay_cadena` |
+| S04-R12 | Hecho | `s04_r12_obligatoria_ilegible` |
+| S04-R13 | Hecho | `s04_r13_completa_o_incompleta` |
+| S04-R14 | Hecho | `s04_r14_quien_actualiza_no_es_origen`<br>`s04_r14_solo_une_instalo` |
+| S04-R15 | Hecho | `s04_r15_instalador_retirado` |
+| S04-R16 | Hecho | `s04_r16_instalador_nunca_visto` |
+| S04-R17 | Hecho | `s04_r17_acc_03_en_cadena` |
+| S04-R18 | Hecho | `s04_r18_doble_uso_sigue_igual` |
+| S04-R19 | Hecho | `s04_r19_un_hallazgo_con_miembros` |
+| S04-R20 | Hecho | `s04_r20_gravedad_no_supera` |
+| S04-R21 | Hecho | `s04_r21_agrupar_no_quita_pasos`<br>`s04_r21_conservar_no_se_mezcla`<br>`s04_r21_guia_mas_protectora` |
+| S04-R22 | Hecho | `s04_r22_no_abre_p11` |
+| S04-R23 | Hecho | `s04_r23_una_sola_vez` |
+| S04-R24 | Hecho | `s04_r24_recorte_deja_ver_lo_distinto` |
+| S04-R25 | Hecho | `s04_r25_fuera_de_cadena_intacto`<br>`s04_r25_todo_hallazgo_sigue_en_el_informe` |
+| S04-R26 | Pendiente | `s04_r26_apagada_en_publicacion`<br>`s04_r26_validador` |
+| S04-R27 | Hecho | `s04_r27_orden_indiferente` |
+| S04-R28 | Hecho | `s04_r28_confianza_del_titulo`<br>`s04_r28_titulo_de_troyano`<br>`s04_r28_titulo_neutro` |
+| S04-R29 | Hecho | `s04_r29_quien_instala_no_se_acusa` |
+
+## S07 · Resistencia a la evasión
+
+16 de 16 requisitos con prueba.
+
+| Requisito | Estado | Pruebas |
+| --- | --- | --- |
+| S07-R01 | Hecho | `s07_r01_exige_dos_evasiones`<br>`s07_r01_todas_las_reglas_del_repositorio` |
+| S07-R02 | Hecho | `s07_r02_lo_que_no_se_ve_se_explica` |
+| S07-R03 | Hecho | `s07_r03_la_otra_regla_debe_cumplirse` |
+| S07-R04 | Hecho | `s07_r04_no_poder_leer_no_rebaja` |
+| S07-R05 | Hecho | `s07_r05_repartir_no_suma` |
+| S07-R06 | Hecho | `s07_r06_nombre_del_sistema` |
+| S07-R07 | Hecho | `s07_r07_icono_que_no_se_sabe`<br>`s07_r07_icono_retirado` |
+| S07-R08 | Hecho | `s07_r08_datos_enormes` |
+| S07-R09 | Hecho | `s07_r09_reloj_movido` |
+| S07-R10 | Hecho | `s07_r10 de dos momentos solo queda lo que se vio`<br>`s07_r10_cambio_durante_la_lectura`<br>`s07_r10_senales_y_archivo_de_dos_momentos` |
+| S07-R11 | Hecho | `s07_r11_lo_ilegible_no_es_ausente` |
+| S07-R12 | Hecho | `s07_r12_sin_huella_no_se_sabe` |
+| S07-R13 | Hecho | `s07_r13_lector_de_pantalla` |
+| S07-R14 | Hecho | `s07_r14_no_cambia_la_revision` |
+| S07-R15 | Pendiente | `s07_r15 toque tapado` |
+| S07-R16 | Hecho | `s07_r16_no_se_guarda` |
+
+## S09 · Revisión inteligente
+
+17 de 17 requisitos con prueba.
+
+| Requisito | Estado | Pruebas |
+| --- | --- | --- |
+| S09-R01 | Hecho | `s09_r01_las_senales_no_salen_de_la_cache` |
+| S09-R02 | Hecho | `s09_r02_cancelar_no_la_saca_de_la_lista`<br>`s09_r02_que_apps_se_analizan` |
+| S09-R03 | Hecho | `s09_r03_sin_analizar_no_es_limpia` |
+| S09-R04 | Hecho | `s09_r04 primero lo pendiente y lo delicado`<br>`s09_r04_primero_lo_urgente` |
+| S09-R05 | Hecho | `s09_r05_la_profunda_no_rebaja` |
+| S09-R06 | Hecho | `s09_r06_cualquier_cambio_invalida` |
+| S09-R07 | Hecho | `s09_r07_identidad_incompleta` |
+| S09-R08 | Hecho | `s09_r08_que_se_guarda` |
+| S09-R09 | Hecho | `s09_r09_lleva_su_fecha` |
+| S09-R10 | Hecho | `s09_r10_sin_hallazgos_y_se_borra` |
+| S09-R11 | Hecho | `s09_r11_bytes_al_azar`<br>`s09_r11_danada_se_descarta`<br>`s09_r11_ida_y_vuelta`<br>`s09_r11_la_semilla_es_valida` |
+| S09-R12 | Hecho | `s09_r12_olvida_las_desinstaladas` |
+| S09-R13 | Hecho | `s09_r13_progreso_real` |
+| S09-R14 | Pendiente | `s09_r14_cancelar_dice_lo_que_falta`<br>`s09_r14_una_app_enorme_no_gasta_el_tiempo_de_todas` |
+| S09-R15 | Hecho | `s09_r15_sin_terminar_no_reemplaza` |
+| S09-R16 | Hecho | `s09_r16_nunca_dice_que_es_actual` |
+| S09-R17 | Hecho | `s09_r17_el_informe_lleva_fecha` |
 
 ## S10 · Remediación guiada
 

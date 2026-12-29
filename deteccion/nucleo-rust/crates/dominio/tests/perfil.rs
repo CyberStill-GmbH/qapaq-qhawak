@@ -40,6 +40,7 @@ fn app(presentes: &[&str]) -> ObservacionApp {
         certificados_sha256: DUDA_HUELLAS,
         certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),
         senales,
+        instalacion: dominio::InstalacionApp::default(),
         detalle: DetalleAccesos {
             accesibilidad: Lectura::Presente(DetalleAccesibilidad {
                 servicios: vec![],

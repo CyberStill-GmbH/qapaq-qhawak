@@ -1,0 +1,207 @@
+//! Grupos de hallazgos y cadenas en el informe.
+
+use dominio::{CadenaReconocida, EstadoEtapa, Grupo, Hecho, Historias, Nota, Orden, Pista};
+use serde::Serialize;
+
+/// Miembros de un grupo que se enseñan primero. Propuesta: la interfaz puede enseñar más.
+const MIEMBROS_VISIBLES: usize = 5;
+
+#[derive(Serialize)]
+pub(super) struct HistoriasSalida<'a> {
+    grupos: Vec<GrupoSalida<'a>>,
+    notas: Vec<NotaSalida<'a>>,
+    reloj_no_fiable: bool,
+}
+
+#[derive(Serialize)]
+struct GrupoSalida<'a> {
+    titulo: &'a str,
+    gravedad: &'static str,
+    guia: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hipotesis: Option<&'static str>,
+    confianza: &'static str,
+    pasos: Vec<PasoSalida>,
+    miembros: Vec<MiembroSalida<'a>>,
+    ocultos: usize,
+    sin_hallazgos: Vec<AcompananteSalida<'a>>,
+    cadenas: Vec<CadenaSalida<'a>>,
+}
+
+#[derive(Serialize)]
+struct PasoSalida {
+    paso: &'static str,
+    texto: &'static str,
+}
+
+#[derive(Serialize)]
+struct MiembroSalida<'a> {
+    paquete: &'a str,
+    regla: &'a str,
+    version: u32,
+    clasificacion: &'static str,
+    gravedad: &'static str,
+    guia: &'static str,
+    guia_pasos: &'static [&'static str],
+    sustituye: Vec<&'a str>,
+    visible: bool,
+}
+
+#[derive(Serialize)]
+struct AcompananteSalida<'a> {
+    paquete: &'a str,
+    texto: &'static str,
+}
+
+#[derive(Serialize)]
+struct CadenaSalida<'a> {
+    id: &'a str,
+    version: u32,
+    experimental: bool,
+    paquete: &'a str,
+    estado: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    instalador: Option<InstaladorSalida<'a>>,
+    etapas: Vec<EtapaSalida<'a>>,
+    orden: Vec<OrdenSalida>,
+}
+
+#[derive(Serialize)]
+struct InstaladorSalida<'a> {
+    paquete: &'a str,
+    visto: String,
+    presente: Option<bool>,
+    texto: String,
+}
+
+#[derive(Serialize)]
+struct EtapaSalida<'a> {
+    etapa: &'static str,
+    estado: &'static str,
+    frases: Vec<&'static str>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pistas: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    tecnicas_mitre: Vec<&'a str>,
+}
+
+#[derive(Serialize)]
+struct OrdenSalida {
+    antes: &'static str,
+    despues: &'static str,
+    orden: &'static str,
+    texto: String,
+}
+
+#[derive(Serialize)]
+struct NotaSalida<'a> {
+    paquete: &'a str,
+    frases: Vec<&'static str>,
+}
+
+pub(super) fn historias(h: &Historias) -> HistoriasSalida<'_> {
+    HistoriasSalida {
+        grupos: h.grupos.iter().map(grupo).collect(),
+        notas: h.notas.iter().map(nota).collect(),
+        reloj_no_fiable: h.reloj_no_fiable,
+    }
+}
+
+fn nota(n: &Nota) -> NotaSalida<'_> {
+    let mut frases: Vec<_> = n.faltan.iter().map(Pista::duda).collect();
+    frases.dedup();
+    NotaSalida {
+        paquete: n.paquete.texto(),
+        frases,
+    }
+}
+
+fn grupo(g: &Grupo) -> GrupoSalida<'_> {
+    let visibles = g.visibles(MIEMBROS_VISIBLES);
+    GrupoSalida {
+        titulo: &g.titulo,
+        gravedad: g.gravedad.nombre(),
+        guia: g.guia.nombre(),
+        hipotesis: g.hipotesis.map(|h| h.nombre()),
+        confianza: g.confianza.nombre(),
+        pasos: (g.pasos.iter())
+            .map(|p| PasoSalida {
+                paso: p.nombre(),
+                texto: p.descripcion(),
+            })
+            .collect(),
+        ocultos: visibles.iter().filter(|v| !**v).count(),
+        miembros: (g.miembros.iter().zip(visibles))
+            .map(|(m, visible)| MiembroSalida {
+                paquete: m.paquete.texto(),
+                regla: m.regla.id.texto(),
+                version: m.regla.version,
+                clasificacion: m.clasificacion.nombre(),
+                gravedad: m.gravedad.nombre(),
+                guia: m.guia.nombre(),
+                guia_pasos: m.guia.pasos(),
+                sustituye: m.sustituye.iter().map(|id| id.texto()).collect(),
+                visible,
+            })
+            .collect(),
+        sin_hallazgos: (g.acompanantes.iter())
+            .map(|a| AcompananteSalida {
+                paquete: a.paquete.texto(),
+                texto: a.frase(),
+            })
+            .collect(),
+        cadenas: g.cadenas.iter().map(cadena).collect(),
+    }
+}
+
+fn cadena(c: &CadenaReconocida) -> CadenaSalida<'_> {
+    CadenaSalida {
+        id: c.id.texto(),
+        version: c.version,
+        experimental: c.experimental,
+        paquete: c.paquete.texto(),
+        estado: c.estado.nombre(),
+        instalador: c.portadora.as_ref().map(|p| InstaladorSalida {
+            paquete: p.paquete.texto(),
+            visto: p.visto.to_string(),
+            presente: p.presente,
+            texto: p.frase(),
+        }),
+        etapas: (c.etapas.iter())
+            .map(|(etapa, estado)| {
+                let (pistas, tecnicas) = match estado {
+                    EstadoEtapa::Observada { pistas, tecnicas } => (
+                        pistas.iter().map(Pista::nombre).collect(),
+                        tecnicas.iter().map(String::as_str).collect(),
+                    ),
+                    _ => (Vec::new(), Vec::new()),
+                };
+                EtapaSalida {
+                    etapa: etapa.nombre(),
+                    estado: estado.nombre(),
+                    frases: estado.frases(),
+                    pistas,
+                    tecnicas_mitre: tecnicas,
+                }
+            })
+            .collect(),
+        orden: (c.orden.iter())
+            .map(|&(antes, despues, orden)| OrdenSalida {
+                antes: antes.nombre(),
+                despues: despues.nombre(),
+                orden: orden.nombre(),
+                texto: texto_orden(antes, despues, orden),
+            })
+            .collect(),
+    }
+}
+
+/// Solo un orden seguro se cuenta como un hecho.
+fn texto_orden(antes: Hecho, despues: Hecho, orden: Orden) -> String {
+    let (a, b) = (antes.descripcion(), despues.descripcion());
+    if orden == Orden::Seguro {
+        format!("Primero {a}; después {b}")
+    } else {
+        format!("Posiblemente primero {a} y después {b}: no se sabe con certeza")
+    }
+}

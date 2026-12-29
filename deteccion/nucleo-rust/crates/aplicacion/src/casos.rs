@@ -4,12 +4,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use dominio::{
-    Ambito, CambiosApp, Correlacion, DeteccionSinActivar, Evidencias, Fecha, LecturaAnalisis,
-    LineaBase, Motivo, ObservacionApp, ObservacionDispositivo, Origen, OrigenVisto, Paquete,
-    Perfil, RegistroApp, Respaldo, ResultadoReglas,
+    Ambito, AnalisisApk, CambiosApp, Correlacion, DeteccionSinActivar, Evidencias, Fecha, Instante,
+    LecturaAnalisis, LineaBase, Momento, Motivo, ObservacionApp, ObservacionDispositivo, Origen,
+    OrigenVisto, Paquete, Perfil, RegistroApp, Respaldo, ResultadoReglas, Senales,
 };
 
 use crate::MAXIMO_APPS;
+use crate::cache::AlmacenCache;
 use crate::paquetes::EstadoPaquete;
 use crate::puertos::{
     AlmacenLineaBase, AppCorrelada, CatalogoIndicadores, Correlador, EntradaCorrelacion,
@@ -29,6 +30,8 @@ pub struct SolicitudRevision {
     pub dispositivo: Option<ObservacionDispositivo>,
     /// Fecha de la revisión. Es una entrada para que el resultado no dependa del reloj.
     pub hoy: Fecha,
+    /// Instante de la revisión, según el reloj del teléfono. Sin él no se ordena nada en el tiempo.
+    pub instante: Option<Instante>,
     /// Análisis del archivo de las apps que lo tengan. Solo añade detalle: que falte no baja ni cambia nada.
     pub analisis: BTreeMap<Paquete, LecturaAnalisis>,
     /// De qué paquete salieron las reglas y los indicadores, si se abrieron con [`crate::abrir_paquete`].
@@ -84,8 +87,12 @@ pub struct InformeApp {
     pub perfil: Perfil,
     /// Análisis de su archivo, si se hizo.
     pub analisis: Option<LecturaAnalisis>,
+    /// Qué día se analizó el archivo. Puede ser anterior al de la revisión.
+    pub analizado: Option<Fecha>,
     /// Qué sostiene cada explicación de sus hallazgos. Vacío si no tiene ninguno.
     pub respaldo: Vec<Respaldo>,
+    /// Tenía icono y ya no. El último día en que se vio con él.
+    pub icono_retirado: Option<Fecha>,
 }
 
 /// Resultado de una revisión.
@@ -93,6 +100,8 @@ pub struct InformeApp {
 pub struct InformeRevision {
     /// Fecha recibida.
     pub fecha: Fecha,
+    /// Instante recibido. Lo que se vio puede haber cambiado desde entonces.
+    pub instante: Option<Instante>,
     /// Con qué se comparó.
     pub linea_base: ReferenciaLineaBase,
     /// La línea base quedó guardada para la próxima revisión.
@@ -142,6 +151,98 @@ impl fmt::Display for ErrorRevision {
 
 impl std::error::Error for ErrorRevision {}
 
+/// Las señales de todas las apps ya están revisadas. Falta, si se quiere, abrir archivos con [`crate::profundizar`].
+#[derive(Debug)]
+pub struct RevisionRapida {
+    informe: InformeRevision,
+    observadas: Vec<(ObservacionApp, Senales)>,
+    base: LineaBase,
+    inventario: Option<BTreeSet<Paquete>>,
+    momento: Momento,
+}
+
+impl RevisionRapida {
+    /// Primer resultado, que ya se puede enseñar.
+    pub const fn informe(&self) -> &InformeRevision {
+        &self.informe
+    }
+
+    /// Lo observado en cada app.
+    pub(crate) fn observadas(&self) -> impl Iterator<Item = &ObservacionApp> {
+        self.observadas.iter().map(|(app, _)| app)
+    }
+
+    pub(crate) const fn inventario(&self) -> Option<&BTreeSet<Paquete>> {
+        self.inventario.as_ref()
+    }
+
+    pub(crate) fn en_informe(self) -> InformeRevision {
+        self.informe
+    }
+
+    /// Añade el análisis de un archivo. Cambia lo que se describe, nunca lo que dijeron las reglas.
+    pub(crate) fn anotar_analisis(
+        &mut self,
+        paquete: &Paquete,
+        leido: LecturaAnalisis,
+        dia: Fecha,
+    ) {
+        let apps = self.informe.apps.iter_mut().zip(&self.observadas);
+        for (informe, (app, senales)) in apps {
+            if informe.paquete == *paquete {
+                (informe.perfil, informe.respaldo) =
+                    describir(app, senales, &informe.resultado, leido.dato());
+                informe.analizado = leido.dato().map(|_| dia);
+                informe.analisis = Some(leido);
+                return;
+            }
+        }
+    }
+
+    /// Relaciona lo encontrado. Las reglas ya están cerradas: relacionar no puede cambiarlas.
+    pub(crate) fn correlacionar(
+        &mut self,
+        evaluador: &impl EvaluadorReglas,
+        indicadores: &impl CatalogoIndicadores,
+        correlador: &impl Correlador,
+    ) {
+        let correladas: Vec<_> = (self.observadas.iter().zip(&self.informe.apps))
+            .map(|((observacion, senales), informe)| AppCorrelada {
+                observacion,
+                origen: informe.origen,
+                cambios: &informe.cambios,
+                resultado: &informe.resultado,
+                iniciadores: (self.base.apps.get(&informe.paquete))
+                    .and_then(|r| r.iniciadores.as_ref()),
+                analisis: informe.analisis.as_ref().and_then(|a| a.dato()),
+                senales,
+                perfil: &informe.perfil,
+                respaldo: &informe.respaldo,
+            })
+            .collect();
+        let correlacion = correlador.correlacionar(&EntradaCorrelacion {
+            apps: &correladas,
+            inventario: self.inventario.as_ref(),
+            linea_base: &self.base,
+            momento: self.momento,
+            cadenas: evaluador.cadenas(),
+            es_certificado_publico: &|h| indicadores.es_certificado_publico(h),
+        });
+        self.informe.correlacion = correlacion.minima();
+    }
+}
+
+fn describir(
+    app: &ObservacionApp,
+    senales: &Senales,
+    resultado: &ResultadoReglas,
+    leido: Option<&AnalisisApk>,
+) -> (Perfil, Vec<Respaldo>) {
+    let perfil = Perfil::nuevo(app, leido);
+    let respaldo = Respaldo::de_hallazgos(resultado, &Evidencias::nuevas(senales, &perfil, leido));
+    (perfil, respaldo)
+}
+
 /// Revisa apps y dispositivo, y actualiza la línea base. Un fallo del almacén no impide evaluar las reglas.
 pub fn revisar(
     evaluador: &impl EvaluadorReglas,
@@ -150,11 +251,24 @@ pub fn revisar(
     correlador: &impl Correlador,
     solicitud: SolicitudRevision,
 ) -> Result<InformeRevision, ErrorRevision> {
+    revisar_senales(evaluador, indicadores, almacen, correlador, solicitud)
+        .map(RevisionRapida::en_informe)
+}
+
+/// Igual que [`revisar`], y conserva lo necesario para seguir con los archivos.
+pub fn revisar_senales(
+    evaluador: &impl EvaluadorReglas,
+    indicadores: &impl CatalogoIndicadores,
+    almacen: &mut impl AlmacenLineaBase,
+    correlador: &impl Correlador,
+    solicitud: SolicitudRevision,
+) -> Result<RevisionRapida, ErrorRevision> {
     let SolicitudRevision {
         apps,
         inventario,
         dispositivo,
         hoy,
+        instante,
         mut analisis,
         paquete: estado_paquete,
     } = solicitud;
@@ -184,6 +298,12 @@ pub fn revisar(
             .retain(|paquete, _| instaladas.contains(paquete) || apps.contains_key(paquete));
     }
 
+    let momento = Momento {
+        hoy,
+        ahora: instante,
+        anterior: base.revision,
+        inventario: base.inventario,
+    };
     let mut informes = Vec::with_capacity(apps.len());
     let mut observadas = Vec::with_capacity(apps.len());
     for (paquete, app) in apps {
@@ -211,19 +331,21 @@ pub fn revisar(
         siguiente.anotar_iniciador(&app, origen, anterior.and_then(|r| r.iniciadores.as_ref()));
         let mut senales = app.senales_completas(&coincidencias, origen_anterior.is_some());
         cambios.anotar(&mut senales);
-        base.apps.insert(paquete.clone(), siguiente);
         let resultado = evaluador.evaluar(Ambito::App, &senales);
+        let icono_retirado = anterior.and_then(|r| r.icono_retirado(&app));
+        siguiente.anotar_cronologia(&app, momento, anterior, &resultado);
+        base.apps.insert(paquete.clone(), siguiente);
+        let del_sistema = senales.valor(dominio::IdSenal::Rasgo(dominio::Rasgo::AppDelSistema))
+            == dominio::Lectura::Presente(());
         let analisis = analisis.remove(&paquete);
         let leido = analisis.as_ref().and_then(|a| a.dato());
-        let perfil = Perfil::nuevo(&app, leido);
-        let evidencias = Evidencias::nuevas(&senales, &perfil, leido);
-        let respaldo = Respaldo::de_hallazgos(&resultado, &evidencias);
-        observadas.push(app);
+        let (perfil, respaldo) = describir(&app, &senales, &resultado, leido);
+        let analizado = leido.map(|_| hoy);
+        observadas.push((app, senales));
         informes.push(InformeApp {
             paquete,
             origen,
-            del_sistema: senales.valor(dominio::IdSenal::Rasgo(dominio::Rasgo::AppDelSistema))
-                == dominio::Lectura::Presente(()),
+            del_sistema,
             origen_anterior,
             cambios,
             visto,
@@ -231,45 +353,45 @@ pub fn revisar(
             resultado,
             perfil,
             analisis,
+            analizado,
             respaldo,
+            icono_retirado,
         });
     }
 
-    // Las reglas ya están cerradas: relacionar no puede cambiarlas.
-    let correladas: Vec<_> = (observadas.iter().zip(&informes))
-        .map(|(observacion, informe)| AppCorrelada {
-            observacion,
-            origen: informe.origen,
-            cambios: &informe.cambios,
-            resultado: &informe.resultado,
-            iniciadores: (base.apps.get(&informe.paquete)).and_then(|r| r.iniciadores.as_ref()),
-            analisis: informe.analisis.as_ref().and_then(|a| a.dato()),
-        })
-        .collect();
-    let correlacion = correlador.correlacionar(&EntradaCorrelacion {
-        apps: &correladas,
-        inventario: inventario.as_ref(),
-        linea_base: &base,
-        hoy,
-        es_certificado_publico: &|h| indicadores.es_certificado_publico(h),
-    });
+    base.revision = instante.or(base.revision);
+    // Solo sirve si de todas quedó un registro: si no, una app «nueva» podría llevar tiempo ahí.
+    let completo = |i: &BTreeSet<Paquete>| i.iter().all(|p| base.apps.contains_key(p));
+    if inventario.as_ref().is_some_and(completo) {
+        base.inventario = instante.or(base.inventario);
+    }
 
     // Un fallo de lectura puede ser pasajero: guardar ahora borraría una línea base válida.
     let linea_base_guardada = referencia != ReferenciaLineaBase::Ilegible
         && base.apps.len() <= MAXIMO_APPS
         && almacen.guardar(&base).is_ok();
 
-    Ok(InformeRevision {
+    let informe = InformeRevision {
         fecha: hoy,
+        instante,
         linea_base: referencia,
         linea_base_guardada,
         version_indicadores: indicadores.version(),
         paquete: estado_paquete,
         sin_activar: evaluador.sin_activar().to_vec(),
         apps: informes,
-        correlacion: correlacion.minima(),
+        correlacion: Correlacion::default(),
         dispositivo: dispositivo.map(|d| evaluador.evaluar(Ambito::Dispositivo, &d.senales)),
-    })
+    };
+    let mut rapida = RevisionRapida {
+        informe,
+        observadas,
+        base,
+        inventario,
+        momento,
+    };
+    rapida.correlacionar(evaluador, indicadores, correlador);
+    Ok(rapida)
 }
 
 /// No se pudieron aceptar los cambios.
@@ -313,15 +435,19 @@ pub fn aceptar_cambios(
         .get_mut(&informe.paquete)
         .ok_or(ErrorAceptar::SinRegistro)?;
     *registro = registro.aceptar(&informe.visto);
+    if informe.icono_retirado.is_some() {
+        registro.cronologia.con_icono = None;
+    }
     almacen.guardar(&base).map_err(ErrorAceptar::Almacen)
 }
 
-/// Borra todo lo que el motor guardó sobre la persona y sus apps: la línea base y los casos. Si uno falla, borra el otro
-/// igualmente. El paquete de reglas se queda, porque no dice nada de la persona.
+/// Borra todo lo que el motor guardó sobre la persona y sus apps: la línea base, los casos y los análisis de archivos. Si
+/// uno falla, borra los demás igualmente. El paquete de reglas se queda, porque no dice nada de la persona.
 pub fn borrar_datos(
     linea_base: &mut impl AlmacenLineaBase,
     casos: &mut impl AlmacenCasos,
+    cache: &mut impl AlmacenCache,
 ) -> Result<(), ErrorAlmacen> {
-    let resultado = linea_base.borrar();
-    casos.borrar().and(resultado)
+    let resultados = [linea_base.borrar(), casos.borrar(), cache.borrar()];
+    resultados.into_iter().collect()
 }

@@ -73,6 +73,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "cache"
+path = "fuzz_targets/cache.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "apk"
 path = "fuzz_targets/apk.rs"
 test = false

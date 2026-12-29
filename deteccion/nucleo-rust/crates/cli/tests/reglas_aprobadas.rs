@@ -118,6 +118,7 @@ fn app(paquete: &str, presentes: &[&str]) -> ObservacionApp {
         certificados_sha1: Lectura::Presente(BTreeSet::from([huella("e3")])),
         senales,
         detalle: dominio::DetalleAccesos::default(),
+        instalacion: dominio::InstalacionApp::default(),
     }
 }
 
@@ -144,6 +145,7 @@ fn informe(app: ObservacionApp) -> InformeRevision {
         inventario: None,
         dispositivo: None,
         hoy: Fecha::desde_texto("2026-12-26").unwrap(),
+        instante: None,
     };
     revisar(
         &reglas(Canal::Laboratorio),
@@ -209,6 +211,7 @@ fn cada_familia_de_espionaje_confirmada_abre_p11_venga_de_donde_venga() {
                 inventario: None,
                 dispositivo: None,
                 hoy: Fecha::desde_texto("2026-12-26").unwrap(),
+                instante: None,
             };
             let r = revisar(
                 &reglas,
@@ -530,7 +533,7 @@ fn en_publicacion_no_hay_reglas_experimentales() {
         de(Canal::Laboratorio),
         [
             "ACC-01", "ACC-02", "ACC-03", "DOB-01", "ESP-01", "ESP-02", "ESP-03", "ESP-04",
-            "ESP-06", "ESP-07", "ESP-08", "TRO-01", "TRO-02"
+            "ESP-06", "ESP-07", "ESP-08", "NFC-01", "TRO-01", "TRO-02"
         ]
     );
     assert_eq!(
@@ -550,6 +553,7 @@ fn publicacion_declara_las_detecciones_que_no_aplica() {
             inventario: None,
             dispositivo: None,
             hoy: Fecha::desde_texto("2026-12-26").unwrap(),
+            instante: None,
         };
         revisar(
             &reglas(canal),
@@ -565,7 +569,7 @@ fn publicacion_declara_las_detecciones_que_no_aplica() {
     assert_eq!(
         declaradas,
         [
-            "ACC-01", "ACC-02", "ACC-03", "ESP-02", "ESP-08", "TRO-01", "TRO-02"
+            "ACC-01", "ACC-02", "ACC-03", "ESP-02", "ESP-08", "NFC-01", "TRO-01", "TRO-02"
         ]
     );
     // Esta app daría TRO-01 y ESP-02 en laboratorio.
@@ -955,6 +959,7 @@ fn una_firma_desconocida_no_queda_en_silencio_en_publicacion() {
             inventario: None,
             dispositivo: None,
             hoy: Fecha::desde_texto("2026-12-26").unwrap(),
+            instante: None,
         };
         let reglas = reglas(Canal::Publicacion);
         let mut r = revisar(
@@ -1024,6 +1029,7 @@ impl Telefono {
             apps: vec![app],
             dispositivo: None,
             hoy: Fecha::desde_texto(dia).unwrap(),
+            instante: None,
         };
         let reglas = reglas(Canal::Laboratorio);
         let mut informe = revisar(&reglas, &indicadores(), self, &motor::GRAFO, solicitud).unwrap();
@@ -1287,6 +1293,7 @@ fn s02_r13_no_toca_las_reglas() {
                 inventario: None,
                 dispositivo: None,
                 hoy: Fecha::desde_texto("2026-12-26").unwrap(),
+                instante: None,
             };
             let grafo = &motor::GRAFO;
             revisar(&reglas, &indicadores, &mut SinAlmacen, grafo, solicitud).unwrap().apps.remove(0).resultado
@@ -1393,6 +1400,7 @@ fn s01_r23_parcial_no_baja_nada() {
             inventario: None,
             dispositivo: None,
             hoy: Fecha::desde_texto("2026-12-26").unwrap(),
+            instante: None,
         };
         let reglas = reglas(Canal::Laboratorio);
         let mut informe = revisar(

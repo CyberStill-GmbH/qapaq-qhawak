@@ -1,0 +1,36 @@
+id: CAD-05
+version: 1
+estado: experimental
+etapas:
+  - etapa: entrada
+    obligatoria: true
+    exige: [[historia.sin_avisos_antes]]
+  - etapa: accesos
+    obligatoria: true
+    exige:
+      - [historia.acceso_ganado_tras_actualizar]
+      - [regla.TRO-01, regla.TRO-02, regla.ESP-02, regla.ACC-02, regla.ACC-03]
+    citas:
+      - { pista: historia.acceso_ganado_tras_actualizar, tecnica: T1661 }
+      - { pista: accesibilidad.activo, tecnica: T1453 }
+  - etapa: control
+    exige: [[puede.tocar_por_la_persona, regla.ACC-03]]
+    citas:
+      - { pista: puede.tocar_por_la_persona, tecnica: T1516 }
+      - { pista: administrador.activo, tecnica: T1626.001 }
+  - etapa: robo_de_codigos
+    exige: [[puede.interceptar_codigos, sms.concedido]]
+    citas:
+      - { pista: sms.concedido, tecnica: T1636.004 }
+      - { pista: notificaciones.activo, tecnica: T1517 }
+      - { pista: accesibilidad.activo, tecnica: T1453 }
+orden:
+  - [actualizacion, accesos_ganados]
+documentacion:
+  nombre: Actualización que se vuelve peligrosa
+  resumen: Una app sin avisos cambia de versión y después consigue accesos peligrosos.
+  se_corta: quitar los accesos nuevos.
+  no_ve:
+    - "Una app que ya era peligrosa la primera vez que se revisó."
+    - "Un cambio de código que no cambia el número de versión."
+    - "Un aviso que aparece porque cambiaron las reglas: entonces no se sabe si cambió la app."

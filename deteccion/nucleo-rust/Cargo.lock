@@ -199,9 +199,11 @@ dependencies = [
  "deteccion-aplicacion",
  "deteccion-dominio",
  "firmas",
+ "jsonschema",
  "motor",
  "proptest",
  "reglas",
+ "serde_json",
 ]
 
 [[package]]
@@ -278,6 +280,7 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

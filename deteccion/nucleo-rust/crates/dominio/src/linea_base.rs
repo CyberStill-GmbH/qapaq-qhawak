@@ -6,8 +6,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{
-    Capacidad, Fecha, HuellaSha256, IdSenal, Lectura, Motivo, Nivel, ObservacionApp, Origen,
-    Paquete, Rasgo, Senales, Valor,
+    Capacidad, Fecha, HuellaSha256, IdSenal, Instante, Intervalo, Lectura, Motivo, Nivel,
+    ObservacionApp, Origen, Paquete, Rasgo, ResultadoReglas, Senales, Valor,
 };
 
 /// Lo que se sabía de un acceso sensible. `None` significa que no se pudo comprobar.
@@ -99,6 +99,63 @@ pub struct Iniciadores {
     pub ultimo: Option<IniciadorVisto>,
 }
 
+/// Entre qué dos revisiones consiguió un acceso.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AccesoVisto {
+    /// Última revisión en la que consta sin él.
+    pub sin: Option<Instante>,
+    /// Primera revisión, después de esa, en la que consta con él. `None` si hoy no lo tiene.
+    pub con: Option<Instante>,
+}
+
+/// Última revisión en la que la app no cumplía ninguna regla, ni quedó ninguna sin comprobar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SinAvisos {
+    /// Cuándo fue.
+    pub revision: Instante,
+    /// Reglas de esa revisión.
+    pub version_reglas: u64,
+    /// La revisión siguiente usó otras reglas: el aviso pudo salir por eso. `None` si sigue sin avisos.
+    pub cambiaron_las_reglas: Option<bool>,
+    /// Accesos que tenía entonces, o que no se pudieron leer.
+    pub accesos: BTreeSet<Capacidad>,
+}
+
+/// Cuándo le pasó cada cosa a una app, según las revisiones.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Cronologia {
+    /// Por acceso.
+    pub accesos: BTreeMap<Capacidad, AccesoVisto>,
+    /// Cambio de versión. Abierto si su hora no tiene sentido.
+    pub version: Option<Intervalo>,
+    /// Última vez sin avisos.
+    pub sin_avisos: Option<SinAvisos>,
+    /// Hora de instalación que contradice una revisión anterior en la que la app no estaba.
+    pub instalacion_falsa: Option<Instante>,
+    /// Último día en que se vio con icono.
+    pub con_icono: Option<Fecha>,
+}
+
+/// Cuándo se hacen esta revisión y las anteriores.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Momento {
+    /// Día.
+    pub hoy: Fecha,
+    /// Instante. Sin él no se anota ninguna hora.
+    pub ahora: Option<Instante>,
+    /// Instante de la revisión anterior.
+    pub anterior: Option<Instante>,
+    /// Instante de la última revisión de todas las apps instaladas.
+    pub inventario: Option<Instante>,
+}
+
+impl Momento {
+    /// El reloj marca antes que en la revisión anterior.
+    pub fn retrocede(self) -> bool {
+        self.ahora.is_some() && self.ahora < self.anterior
+    }
+}
+
 /// Registro de una app. No guarda etiqueta, contenido ni uso.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegistroApp {
@@ -116,6 +173,8 @@ pub struct RegistroApp {
     pub permisos: Permisos,
     /// Fecha de la última revisión.
     pub ultima_revision: Fecha,
+    /// Cuándo le pasó cada cosa.
+    pub cronologia: Cronologia,
 }
 
 /// Registros por paquete.
@@ -123,6 +182,10 @@ pub struct RegistroApp {
 pub struct LineaBase {
     /// Un registro por app instalada.
     pub apps: BTreeMap<Paquete, RegistroApp>,
+    /// Instante de la última revisión.
+    pub revision: Option<Instante>,
+    /// Instante de la última revisión de todas las apps instaladas.
+    pub inventario: Option<Instante>,
 }
 
 /// Señales de cambio calculadas al comparar.
@@ -160,6 +223,92 @@ impl CambiosApp {
     }
 }
 
+impl Cronologia {
+    fn anotar_accesos(&mut self, app: &ObservacionApp, ahora: Instante) {
+        for &capacidad in Capacidad::TODOS {
+            let id = IdSenal::Capacidad(capacidad, Nivel::Concedido);
+            match app.senales.valor(id) {
+                Lectura::Ausente => {
+                    let visto = AccesoVisto {
+                        sin: Some(ahora),
+                        con: None,
+                    };
+                    self.accesos.insert(capacidad, visto);
+                }
+                Lectura::Presente(()) => {
+                    let visto = self.accesos.entry(capacidad).or_default();
+                    // Con el reloj atrasado, la última vez sin él quedaría después: deja de servir.
+                    visto.sin = visto.sin.filter(|sin| *sin <= ahora);
+                    visto.con = visto.con.or(Some(ahora));
+                }
+                // No poder leerlo no es estar sin él.
+                Lectura::NoComprobable(_) => {}
+            }
+        }
+    }
+
+    fn anotar_version(
+        &mut self,
+        app: &ObservacionApp,
+        momento: Momento,
+        ahora: Instante,
+        anterior: Option<&RegistroApp>,
+    ) {
+        let (Some(antes), Some(&hoy)) = (
+            anterior.and_then(|r| r.version_codigo),
+            app.version_codigo.dato(),
+        ) else {
+            return;
+        };
+        // Después del primer aviso no se cambia por otro: si no, bastaría con volver a actualizar.
+        let sin_avisos = |s: &SinAvisos| s.cambiaron_las_reglas.is_none();
+        let sigue_limpia = self.sin_avisos.as_ref().is_some_and(sin_avisos);
+        if antes == hoy || self.version.is_some() && !sigue_limpia {
+            return;
+        }
+        let entre = Intervalo {
+            no_antes: momento.anterior,
+            no_despues: Some(ahora),
+        };
+        self.version = Some(match app.instalacion.actualizada.dato() {
+            _ if momento.retrocede() => Intervalo::ABIERTO,
+            // La hora de Android vale si cae entre las dos revisiones. Si no, el reloj cambió.
+            Some(&hora) if Some(hora) < momento.anterior || hora > ahora => Intervalo::ABIERTO,
+            Some(&hora) => Intervalo::en(hora),
+            None => entre,
+        });
+    }
+
+    fn anotar_instalacion(&mut self, app: &ObservacionApp, momento: Momento, nueva: bool) {
+        let hora = app.instalacion.instalada.dato().copied();
+        // Las que añade una actualización de Android traen una hora de fábrica.
+        let sistema = app.senales.valor(IdSenal::Rasgo(Rasgo::AppDelSistema));
+        if nueva && sistema == Lectura::Ausente {
+            self.instalacion_falsa = hora.filter(|h| Some(*h) < momento.inventario);
+        } else {
+            self.instalacion_falsa = self.instalacion_falsa.filter(|h| Some(*h) == hora);
+        }
+    }
+
+    fn anotar_avisos(&mut self, app: &ObservacionApp, ahora: Instante, r: &ResultadoReglas) {
+        if r.hallazgos.is_empty() && !r.incompleto() {
+            let sin_el =
+                |c| app.senales.valor(IdSenal::Capacidad(c, Nivel::Concedido)) == Lectura::Ausente;
+            self.sin_avisos = Some(SinAvisos {
+                revision: ahora,
+                version_reglas: r.version_reglas,
+                cambiaron_las_reglas: None,
+                accesos: (Capacidad::TODOS.iter().copied())
+                    .filter(|&c| !sin_el(c))
+                    .collect(),
+            });
+        } else if let Some(antes) = &mut self.sin_avisos {
+            let cambiaron = antes.version_reglas != r.version_reglas;
+            antes.cambiaron_las_reglas.get_or_insert(cambiaron);
+        }
+    }
+}
+
 impl RegistroApp {
     /// Registro inicial a partir de una observación.
     pub fn nuevo(app: &ObservacionApp, hoy: Fecha) -> Self {
@@ -179,6 +328,7 @@ impl RegistroApp {
             iniciadores: None,
             permisos: permisos.collect(),
             ultima_revision: hoy,
+            cronologia: Cronologia::default(),
         }
     }
 
@@ -244,6 +394,38 @@ impl RegistroApp {
         };
     }
 
+    /// Anota cuándo pasó cada cosa. `anterior` es el registro de la revisión pasada, si es de la misma app.
+    pub fn anotar_cronologia(
+        &mut self,
+        app: &ObservacionApp,
+        momento: Momento,
+        anterior: Option<&Self>,
+        resultado: &ResultadoReglas,
+    ) {
+        let anterior = anterior.filter(|r| misma_app(r.certificados.as_ref(), app));
+        let mut c = anterior.map_or_else(Cronologia::default, |r| r.cronologia.clone());
+        let valor = |rasgo| app.senales.valor(IdSenal::Rasgo(rasgo));
+        if valor(Rasgo::SinIconoVisible) == Lectura::Ausente {
+            c.con_icono = Some(momento.hoy);
+        }
+        if let Some(ahora) = momento.ahora {
+            c.anotar_accesos(app, ahora);
+            c.anotar_version(app, momento, ahora, anterior);
+            c.anotar_instalacion(app, momento, anterior.is_none());
+            c.anotar_avisos(app, ahora, resultado);
+        }
+        self.cronologia = c;
+    }
+
+    /// Último día en que mostró su icono, si hoy no lo muestra. No se dice de una app del sistema ni de una desactivada.
+    pub fn icono_retirado(&self, app: &ObservacionApp) -> Option<Fecha> {
+        let valor = |rasgo| app.senales.valor(IdSenal::Rasgo(rasgo));
+        let hoy_no = valor(Rasgo::SinIconoVisible) == Lectura::Presente(())
+            && valor(Rasgo::AppDelSistema) == Lectura::Ausente
+            && app.instalacion.habilitada == Lectura::Presente(true);
+        (self.cronologia.con_icono).filter(|_| hoy_no && misma_app(self.certificados.as_ref(), app))
+    }
+
     /// Registro que reemplaza a uno dañado. Lo que podría ser un cambio perdido queda sin referencia, y por
     /// tanto no comprobable, hasta que la persona lo acepte.
     pub fn sin_confirmar(app: &ObservacionApp, hoy: Fecha) -> Self {
@@ -255,6 +437,7 @@ impl RegistroApp {
             iniciadores: None,
             permisos: BTreeMap::new(),
             ultima_revision: hoy,
+            cronologia: Cronologia::default(),
         };
         vacio.actualizar(app, hoy)
     }
@@ -329,6 +512,7 @@ impl RegistroApp {
             iniciadores: self.iniciadores.clone(),
             permisos: permisos.collect(),
             ultima_revision: hoy,
+            cronologia: self.cronologia.clone(),
         }
     }
 
@@ -383,6 +567,7 @@ mod tests {
             certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),
             senales,
             detalle: DetalleAccesos::default(),
+            instalacion: InstalacionApp::default(),
         }
     }
 

@@ -7,6 +7,7 @@ use dominio::{
 use serde::Serialize;
 
 use super::analisis::{AnalisisSalida, analisis};
+use super::historias::{HistoriasSalida, historias};
 use super::perfil::{PerfilSalida, RelacionesSalida, RespaldoSalida, perfil, relaciones, respaldo};
 use super::{ErrorContrato, VERSION, escribir_documento};
 use crate::{InformeApp, InformeRevision};
@@ -78,6 +79,38 @@ struct OrigenAnteriorSalida {
     fecha: String,
 }
 
+/// Dejó de mostrar su icono. No es una regla: no cambia la gravedad ni la guía.
+#[derive(Serialize)]
+struct IconoRetiradoSalida {
+    visto: String,
+    texto: &'static str,
+}
+
+/// Si se abrió su archivo. Que falte no dice nada bueno de la app.
+#[derive(Serialize)]
+struct ArchivoSalida {
+    estado: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    dia: Option<String>,
+    texto: &'static str,
+}
+
+fn archivo(app: &InformeApp) -> ArchivoSalida {
+    let (estado, texto) = match &app.analisis {
+        None => ("sin_analizar", "Archivo sin analizar"),
+        Some(Lectura::Presente(_)) => ("analizado", "Archivo analizado"),
+        Some(_) => ("no_comprobable", "No se pudo analizar el archivo"),
+    };
+    ArchivoSalida {
+        estado,
+        dia: app.analizado.map(|d| d.to_string()),
+        texto,
+    }
+}
+
+const ICONO_RETIRADO: &str = "Antes mostraba un icono y ya no. Puede ser una decisión de su autor. Si no la \
+reconoces, no la quites todavía. Pide ayuda a Seguridad desde otro teléfono.";
+
 #[derive(Serialize)]
 struct ResultadoSalida<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -86,6 +119,8 @@ struct ResultadoSalida<'a> {
     origen: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     origen_anterior: Option<OrigenAnteriorSalida>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    icono_retirado: Option<IconoRetiradoSalida>,
     #[serde(skip_serializing_if = "Option::is_none")]
     cambios: Option<Vec<SenalSalida>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -103,6 +138,8 @@ struct ResultadoSalida<'a> {
     reglas_excluidas: Vec<ReglaExcluidaSalida<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     perfil: Option<PerfilSalida>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    archivo: Option<ArchivoSalida>,
     #[serde(skip_serializing_if = "Option::is_none")]
     analisis: Option<AnalisisSalida<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -132,6 +169,8 @@ struct InformeSalida<'a> {
     tipo: &'static str,
     aviso: &'static str,
     fecha: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    instante: Option<i64>,
     linea_base: &'static str,
     linea_base_guardada: bool,
     version_indicadores: u64,
@@ -143,6 +182,8 @@ struct InformeSalida<'a> {
     dispositivo: Option<ResultadoSalida<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     relaciones: Option<RelacionesSalida>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    historias: Option<HistoriasSalida<'a>>,
 }
 
 /// Escribe el informe. El mismo informe produce siempre los mismos bytes.
@@ -152,6 +193,7 @@ pub fn escribir_informe(informe: &InformeRevision) -> Result<Vec<u8>, ErrorContr
         tipo: "informe_revision",
         aviso: AVISO,
         fecha: informe.fecha.to_string(),
+        instante: informe.instante.map(|i| i.segundos()),
         linea_base: informe.linea_base.nombre(),
         linea_base_guardada: informe.linea_base_guardada,
         version_indicadores: informe.version_indicadores,
@@ -176,6 +218,7 @@ pub fn escribir_informe(informe: &InformeRevision) -> Result<Vec<u8>, ErrorContr
         apps: informe.apps.iter().map(informe_app).collect(),
         dispositivo: informe.dispositivo.as_ref().map(resultado),
         relaciones: relaciones(&informe.correlacion),
+        historias: informe.correlacion.historias.as_ref().map(historias),
     })
 }
 
@@ -209,9 +252,14 @@ fn informe_app(app: &InformeApp) -> ResultadoSalida<'_> {
                 origen: visto.origen.nombre(),
                 fecha: visto.fecha.to_string(),
             }),
+        icono_retirado: app.icono_retirado.map(|visto| IconoRetiradoSalida {
+            visto: visto.to_string(),
+            texto: ICONO_RETIRADO,
+        }),
         cambios: Some(cambios),
         cambios_sin_comprobar: Some(cambios_sin_comprobar),
         perfil: Some(perfil(app)),
+        archivo: Some(archivo(app)),
         analisis: app.analisis.as_ref().map(analisis),
         respaldo: Some(app.respaldo.iter().map(respaldo).collect()),
         ..resultado(&app.resultado)
@@ -223,9 +271,11 @@ fn resultado(r: &ResultadoReglas) -> ResultadoSalida<'_> {
         paquete: None,
         origen: None,
         origen_anterior: None,
+        icono_retirado: None,
         cambios: None,
         cambios_sin_comprobar: None,
         perfil: None,
+        archivo: None,
         analisis: None,
         respaldo: None,
         version_reglas: r.version_reglas,

@@ -215,6 +215,7 @@ fn el_estado_del_paquete_cumple_el_esquema() {
     ] {
         let informe = InformeRevision {
             fecha: fecha("2026-12-26"),
+            instante: None,
             linea_base: ReferenciaLineaBase::NoCreada,
             linea_base_guardada: true,
             version_indicadores: 3,

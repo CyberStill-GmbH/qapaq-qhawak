@@ -52,6 +52,7 @@ fn app(nombre: &str, certificado: &str) -> ObservacionApp {
         certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),
         senales,
         detalle: DetalleAccesos::default(),
+        instalacion: InstalacionApp::default(),
     }
 }
 
@@ -201,6 +202,7 @@ impl Telefono {
                 apps,
                 dispositivo: None,
                 hoy: Fecha::desde_texto(&format!("2026-12-{dia:02}")).unwrap(),
+                instante: None,
                 analisis: BTreeMap::new(),
                 paquete: None,
             },
@@ -296,6 +298,7 @@ fn s03_r02_contiene_lo_incrustado() {
             inventario: None,
             dispositivo: None,
             hoy: Fecha::desde_texto("2026-12-20").unwrap(),
+            instante: None,
             analisis: BTreeMap::from([(paquete("a.mala"), Lectura::Presente(analisis))]),
             paquete: None,
         },

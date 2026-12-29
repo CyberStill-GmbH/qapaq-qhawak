@@ -70,3 +70,48 @@ escenarios:
   espia_y_troyano: detecta
   tienda_fabricante: rebajada
   supervision_con_accesos: detecta
+evasiones:
+  - nombre: muestra un icono con otro nombre
+    resultado: no_detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: notificaciones.activo, estado: presente }
+    la_ve: [TRO-02]
+    comprobada: razonada
+    nota: >-
+      Deja de estar oculta, pero conserva los accesos y la guía prudente.
+  - nombre: no usa accesibilidad y se queda con ubicación y micrófono
+    resultado: no_detecta
+    senales:
+      - { senal: app.sin_icono_visible, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: ubicacion.concedido, estado: presente }
+      - { senal: microfono.concedido, estado: presente }
+    comprobada: razonada
+    nota: >-
+      Límite conocido. Muchas apps legítimas tienen esos permisos. El perfil y la lista de accesos sí los muestran.
+  - nombre: Android no registra quién la instaló
+    resultado: incompleto
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.sin_icono_visible, estado: presente }
+      - { senal: notificaciones.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: no_comprobable }
+      - { senal: app.origen_play, estado: no_comprobable }
+      - { senal: app.origen_sin_confirmar, estado: presente }
+    la_ve: [ACC-02]
+    comprobada: documentacion
+    nota: >-
+      Android no guarda quién la instaló, por ejemplo al instalarla por ADB. La regla queda sin comprobar y el informe lo dice.
+  - nombre: viene instalada con el sistema del teléfono
+    resultado: no_detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.sin_icono_visible, estado: presente }
+      - { senal: notificaciones.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: app.app_del_sistema, estado: presente }
+    comprobada: razonada
+    nota: >-
+      Límite conocido. Exige modificar el sistema o que venga de fábrica. La regla figura como excluida, no como limpia.

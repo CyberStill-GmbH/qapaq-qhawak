@@ -1,22 +1,24 @@
 # S04 · Diseño
 
-**En breve.** Las cadenas son datos, no código: se escriben en YAML y viajan en el paquete firmado de reglas. El crate `correlacion` las compara con el grafo, ordena los hechos y agrupa. *Todo es nuevo salvo lo que se indica.*
+**En breve.** Las cadenas son datos, no código: se escriben en YAML y viajan en el paquete firmado de reglas. El crate `correlacion` las compara con el grafo, ordena los hechos y agrupa.
 
 ## Tipos
 
 ```rust
-pub enum Etapa { Entrada, Engano, Accesos, Control, Ocultamiento, RoboDeCodigos, InstalacionDeOtra }
-pub enum EstadoEtapa { Observada(Vec<Indicio>), NoVista, NoComprobable(BTreeSet<Motivo>), NoObservable }
-pub struct CadenaReconocida { pub id: IdCadena, pub estado: EstadoCadena, pub etapas: BTreeMap<Etapa, EstadoEtapa>, pub orden: Vec<OrdenEntre> }
-pub enum EstadoCadena { Completa, Incompleta }
-pub struct Grupo {
-    pub titulo: TituloGrupo,
-    pub miembros: Vec<Miembro>,           // todos, con su regla, clasificación y guía
-    pub pasos: Vec<PasoGuia>,             // unión, sin repetir y en orden de protección
-    pub cadenas: Vec<CadenaReconocida>,
-    pub gravedad: Gravedad, pub confianza: (Hipotesis, Confianza), pub guia: Guia,   // los tres existen
+pub enum Etapa { Entrada, Engano, InstalacionDeOtra, Accesos, Control, Ocultamiento, RoboDeCodigos }
+pub enum Pista { Regla(IdRegla), Senal(IdSenal), Puede(CapacidadReal), FueraDePlay, SinIcono, TraidaPorOtraApp /* y otras seis */ }
+pub struct EtapaCadena { pub etapa: Etapa, pub obligatoria: bool, pub exige: Vec<Vec<Pista>>, pub citas: Vec<(Pista, String)> }
+pub enum EstadoEtapa {
+    Observada { pistas: BTreeSet<Pista>, tecnicas: BTreeSet<String> },
+    NoVista(Pista),
+    NoComprobable(BTreeSet<(Pista, Motivo)>),
+    NoObservable,                         // solo el engaño
 }
+pub struct Grupo { /* titulo, gravedad, guia, hipotesis, confianza, pasos, miembros, acompanantes, cadenas */ }
+pub struct Historias { pub grupos: Vec<Grupo>, pub notas: Vec<Nota>, pub reloj_no_fiable: bool }
 ```
+
+`exige` son grupos: hace falta una pista de cada uno. `Historias` va en la correlación y vale `None` si no hay cadenas activas, como en publicación.
 
 ## Tiempo
 
@@ -141,7 +143,6 @@ Tabla cerrada. Una pareja que no figure aquí no compila.
 | Origen fuera de Play | T1476 | Entrega de apps por fuera de una tienda autorizada |
 | Accesibilidad activa, también para leer códigos | T1453 | Abuso de las funciones de accesibilidad para obtener datos |
 | `tocar_por_la_persona` activa, con alcance total | T1516 | Imitar toques por medio de la accesibilidad |
-| `leer_pantalla` con captura | T1513 | Captura de lo que muestran otras apps |
 | Administrador activo | T1626.001, T1629.001 | Abuso de la administración, e impedir la desinstalación |
 | Notificaciones activas | T1517 | Lectura de avisos, incluidos los códigos |
 | SMS concedido | T1636.004 | Lectura de mensajes |
@@ -180,14 +181,14 @@ La de la [tabla de S03](../S03-grafo-de-evidencias/diseno.md#tabla-de-combinacio
 
 ## Formato
 
-Un YAML por cadena en `deteccion/cadenas/`, con el mismo tratamiento que las reglas: compilador, validación repetida en el teléfono, canal y estado. El validador rechaza una cadena sin regla obligatoria, con una señal o técnica desconocida, con el engaño como obligatorio, o que declare gravedad, clasificación o guía propias. Los diagramas de `cadenas-de-ataque.md` se generarán desde estos archivos.
+Un YAML por cadena en `deteccion/reglas/cadenas/`, junto a las reglas porque se compilan y firman con ellas, con el mismo tratamiento que las reglas: compilador, validación repetida en el teléfono, canal y estado. El validador rechaza una cadena sin regla obligatoria, con una señal o técnica desconocida, con el engaño como obligatorio, o que declare gravedad, clasificación o guía propias. Los diagramas de `cadenas-de-ataque.md` se generan desde estos archivos.
 
 ## Límites de recursos
 
 | Parámetro | Valor |
 | --- | --- |
 | Cadenas y etapas por paquete | 32 cadenas y 7 etapas. Propuesta, por medir |
-| Miembros visibles por grupo | *Por medir* con la interfaz |
+| Miembros visibles por grupo | 5. Propuesta, por revisar con la interfaz. El informe los lleva todos |
 
 ## Alternativas descartadas
 
@@ -198,3 +199,9 @@ Un YAML por cadena en `deteccion/cadenas/`, con el mismo tratamiento que las reg
 | Ventana máxima de tiempo entre etapas, como una hora | Basta esperar para evadirla, y entre revisiones no se conoce la hora |
 | Modelo estadístico | No hay datos que lo validen y no se podría explicar |
 | Cadenas escritas en Rust | Exigiría actualizar la app para corregir una |
+| Citar T1513 por la captura de pantalla | Ninguna cadena lo necesita: leer la pantalla ya cuenta como T1453 |
+
+## Qué no se sabe
+
+- **De dónde vino un instalador que ya no está.** Esa etapa no es obligatoria: queda sin comprobar.
+- **Si la trajo o solo la actualizó.** El texto dice «la instaló» únicamente si la app no se ha actualizado desde que se instaló.

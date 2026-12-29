@@ -5,9 +5,11 @@
 
 mod accesos;
 mod analisis;
+mod cache;
 mod casos;
 mod detalle;
 mod entrada;
+mod historias;
 mod linea_base;
 mod marca;
 mod perfil;
@@ -20,6 +22,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 
 pub use analisis::escribir_analisis;
+pub use cache::{escribir_cache, leer_cache};
 pub use casos::{escribir_casos, leer_casos};
 pub use entrada::{leer_observacion_app, leer_observacion_dispositivo};
 pub use linea_base::{escribir_linea_base, leer_linea_base};
@@ -45,6 +48,8 @@ pub mod limites {
     pub const SENALES: usize = 128;
     /// Bytes de la línea base.
     pub const LINEA_BASE_BYTES: usize = 16 * 1024 * 1024;
+    /// Bytes de los análisis guardados.
+    pub const CACHE_BYTES: usize = 8 * 1024 * 1024;
     /// Bytes de los casos de respuesta.
     pub const CASOS_BYTES: usize = 1024 * 1024;
     /// Reglas en la evidencia de un caso.

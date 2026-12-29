@@ -32,3 +32,31 @@ escenarios:
   espia_y_troyano: no_aplica
   tienda_fabricante: no_aplica
   supervision_con_accesos: no_aplica
+evasiones:
+  - nombre: se firma con otra clave
+    resultado: no_detecta
+    senales:
+      - { senal: identidad.solo_paquete, estado: presente }
+    la_ve: [ESP-06]
+    comprobada: documentacion
+    nota: >-
+      El nombre de paquete sigue siendo el conocido.
+  - nombre: cambia el nombre de paquete
+    resultado: no_detecta
+    senales:
+      - { senal: identidad.solo_certificado, estado: presente }
+    la_ve: [ESP-03]
+    comprobada: documentacion
+    nota: >-
+      El certificado sigue siendo el conocido.
+  - nombre: cambia el nombre y la clave
+    resultado: no_detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.sin_icono_visible, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: notificaciones.activo, estado: presente }
+    la_ve: [ESP-02]
+    comprobada: razonada
+    nota: >-
+      Deja de ser una app conocida. Solo la ven las reglas de comportamiento.

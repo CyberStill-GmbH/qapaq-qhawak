@@ -1,0 +1,39 @@
+id: CAD-03
+version: 1
+estado: experimental
+etapas:
+  - etapa: entrada
+    exige: [[origen.fuera_de_play]]
+    citas:
+      - { pista: origen.fuera_de_play, tecnica: T1476 }
+  - etapa: accesos
+    obligatoria: true
+    exige: [[regla.ESP-01, regla.ESP-02, regla.ESP-03, regla.ESP-04]]
+    citas:
+      - { pista: ubicacion.concedido, tecnica: T1430 }
+      - { pista: microfono.concedido, tecnica: T1429 }
+      - { pista: camara.concedido, tecnica: T1512 }
+  - etapa: control
+    exige: [[administrador.activo, regla.ACC-03]]
+    citas:
+      - { pista: administrador.activo, tecnica: T1626.001 }
+      - { pista: administrador.activo, tecnica: T1629.001 }
+  - etapa: ocultamiento
+    obligatoria: true
+    exige: [[apariencia.sin_icono]]
+    citas:
+      - { pista: apariencia.sin_icono, tecnica: T1628.001 }
+  - etapa: robo_de_codigos
+    exige: [[puede.interceptar_codigos, sms.concedido]]
+    citas:
+      - { pista: sms.concedido, tecnica: T1636.004 }
+      - { pista: notificaciones.activo, tecnica: T1517 }
+      - { pista: accesibilidad.activo, tecnica: T1453 }
+documentacion:
+  nombre: App vigilante oculta
+  resumen: Una app que puede vigilar a la persona no muestra ningún icono.
+  se_corta: pedir ayuda desde otro teléfono. Nunca se propone desinstalar primero, porque puede avisar a quien vigila.
+  no_ve:
+    - "Quién la instaló en el teléfono."
+    - "Una app que vigila con un icono y un nombre inocentes."
+    - "Si ya envió datos."

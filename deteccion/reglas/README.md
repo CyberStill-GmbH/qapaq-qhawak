@@ -18,7 +18,12 @@ Una regla por archivo, con el nombre de su identificador: `ESP-01.yaml`. Cada un
 | `sustituye` | Reglas más generales que dejan de mostrarse. Sus señales pasan a la que las sustituye. Sin ciclos. No puede ocultar una regla más grave ni con una guía más prudente. A `software_espia`, `app_de_supervision` y `doble_uso` solo las sustituye otra `app_de_supervision` con la misma gravedad o mayor y al menos dos accesos distintos. Una regla rebajada, o con una exclusión sin comprobar, solo sustituye a las `revisar`. |
 | `pruebas` | Al menos un caso `detecta`, uno `legitimo` y uno `incompleto`. Las señales de la regla que una prueba no menciona cuentan como ausentes. |
 | `escenarios` | Resultado esperado con tres apps de referencia: `espia_y_troyano`, `tienda_fabricante` y `supervision_con_accesos`. Valores: `detecta`, `rebajada` o `no_aplica`. Obligatorio en reglas de apps. |
+| `evasiones` | Al menos dos maneras de burlarla, y al menos una que lo consiga. Cada una lleva `nombre`, `senales`, `resultado` (`detecta`, `incompleto` o `no_detecta`), `la_ve` con otras reglas que sí se cumplen, `comprobada` (`emulador`, `documentacion` o `razonada`) y `nota`. El compilador las ejecuta. Obligatorio en reglas de apps. |
 
 `software_espia` exige al menos dos accesos sensibles distintos. La única excepción es ESP-01, con `identidad.espionaje_confirmado`: ninguna otra regla puede usar esa señal ni sustituirla. Ver [0004](../docs/decisiones/0004-identidad-confirmada.md). `doble_uso` exige `identidad.doble_uso_confirmado` como única condición. Ver [0007](../docs/decisiones/0007-doble-uso.md).
 
-Solo se admiten archivos `.yaml` y este README. Compilar ejecuta las pruebas y se detiene en el primer fallo.
+## Cadenas
+
+`cadenas/CAD-01.yaml` y las demás cuentan como una sola historia varios avisos. **No detectan nada:** cada una exige al menos una regla cumplida y no puede declarar gravedad, clasificación ni guía. Llevan `etapas`, cada una con `exige` (grupos de los que hace falta una pista de cada uno) y `citas` de MITRE ATT&CK, que salen de una tabla cerrada. Ver [cadenas de ataque](../docs/cadenas-de-ataque.md) y [S04](../specs/S04-cadenas-de-ataque/spec.md).
+
+Solo se admiten archivos `.yaml`, la carpeta `cadenas` y este README. Compilar ejecuta las pruebas y se detiene en el primer fallo.
