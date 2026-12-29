@@ -74,7 +74,7 @@ El rango va de apps sin nada dentro a apps con tres archivos incrustados. **Lo q
 
 ## Comprobación posterior
 
-El 2026-12-29, en el mismo equipo y versión optimizada, sin contar la revisión que la precede: 641,8µs con 300 apps y 3,1806ms con 2000, todas instaladas por la que se quitó. Una sola ejecución: `cargo test --release -p cli --test comprobacion -- --ignored --nocapture`.
+El 2026-12-29, en el mismo equipo y versión optimizada, sin contar la revisión que la precede: 0,6 ms con 300 apps y 3,2 ms con 2000, todas instaladas por la que se quitó. Una sola ejecución: `cargo test --release -p cli --test comprobacion -- --ignored --nocapture`.
 
 ## Sin medir
 
