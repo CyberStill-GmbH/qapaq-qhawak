@@ -4,6 +4,7 @@
 mod analisis;
 mod cache;
 mod casos;
+mod comprobacion;
 pub mod contrato;
 mod paquetes;
 mod profunda;
@@ -36,8 +37,10 @@ pub use puertos::{
     ErrorAlmacen, EstadoLineaBase, EvaluadorReglas,
 };
 pub use respuesta::{
-    AlmacenCasos, Casos, ErrorCaso, EstadoCasos, MAXIMO_CASOS, abrir_caso, actualizar_casos,
-    avanzar_caso, borrar_caso, clasificar, retomar_caso,
+    AjusteDeRiesgo, AlmacenCasos, CanalDeAyuda, Casos, ErrorCaso, EstadoCasos, Guardado,
+    MAXIMO_CASOS, PlanesActivos, abrir_caso, actualizar_casos, ajustes_de_riesgo, avanzar_caso,
+    avanzar_grupo, borrar_caso, caso_sin_guardar, clasificar, guardar_evidencia, plan_de_grupo,
+    retomar_caso,
 };
 
 /// Máximo de apps por revisión y de registros en la línea base.

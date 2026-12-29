@@ -7,6 +7,7 @@
 | `observacion_app` | Recolector → motor | [observacion-app](v1/observacion-app.schema.json) |
 | `observacion_dispositivo` | Recolector → motor | [observacion-dispositivo](v1/observacion-dispositivo.schema.json) |
 | `casos_respuesta`, `linea_base`, `analisis_guardados`, `marca_paquete` | Motor ↔ su propio almacén | Sin esquema: solo los lee el motor |
+| `solicitud_mdm`, `respuesta_mdm` | App ↔ MDM. **Definidos, sin implementar** | [solicitud](v1/solicitud-mdm.schema.json), [respuesta](v1/respuesta-mdm.schema.json) |
 | `informe_revision`, con sus hallazgos | Motor → interfaz | [informe-revision](v1/informe-revision.schema.json) |
 
 Todo documento empieza con `contrato` y `tipo`. El motor rechaza cualquier versión distinta de la 1, campos desconocidos, claves repetidas y datos fuera de límite.

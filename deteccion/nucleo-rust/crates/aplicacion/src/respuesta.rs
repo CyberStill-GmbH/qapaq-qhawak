@@ -1,15 +1,74 @@
 //! Casos de uso de la respuesta: abrir, seguir, retomar y borrar casos.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use dominio::{
-    Caducidad, Camino, Caso, Cierre, Clasificacion, Evento, Evidencia, Fecha, Observado, Paquete,
-    Paso, Ruta, Valor,
+    AccesosVistos, Caducidad, Camino, Caso, Cierre, Clasificacion, EstadoInstalador, Evento,
+    Evidencia, Fecha, IdSenal, Nodo, Observado, Paquete, Paso, PasoConcreto, PlanDeGrupo, Ruta,
+    SobreElInstalador, TipoRelacion, Valor,
 };
 
 use crate::casos::{InformeApp, InformeRevision};
 use crate::puertos::ErrorAlmacen;
+
+/// Dónde se puede pedir ayuda. Los datos salen de una fuente oficial que Seguridad comprobó: nunca de una app, de un aviso
+/// ni de una búsqueda.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CanalDeAyuda {
+    /// A quién se llama.
+    pub nombre: String,
+    /// Teléfono, solo con cifras y un posible `+` delante.
+    pub telefono: String,
+    /// Día en que Seguridad lo comprobó.
+    pub verificado: Fecha,
+}
+
+impl CanalDeAyuda {
+    /// `None` si le falta algo.
+    pub fn nuevo(nombre: &str, telefono: &str, verificado: Fecha) -> Option<Self> {
+        let cifras = telefono.strip_prefix('+').unwrap_or(telefono);
+        let valido = !nombre.trim().is_empty()
+            && (3..=15).contains(&cifras.len())
+            && cifras.bytes().all(|b| b.is_ascii_digit());
+        valido.then(|| Self {
+            nombre: nombre.trim().to_owned(),
+            telefono: telefono.to_owned(),
+            verificado,
+        })
+    }
+}
+
+/// Permiso para usar los planes de respuesta. En publicación hace falta un canal de ayuda: un plan que dice «pide ayuda» sin
+/// decir dónde deja sola a la persona. Sin él siguen valiendo las guías de cada hallazgo.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlanesActivos(Vec<CanalDeAyuda>);
+
+impl PlanesActivos {
+    /// Los de la app publicada. `None` sin ningún canal.
+    pub fn con_canales(canales: Vec<CanalDeAyuda>) -> Option<Self> {
+        (!canales.is_empty()).then_some(Self(canales))
+    }
+
+    /// Para probar sin canales. La app publicada no debe usarlo.
+    pub const fn de_laboratorio() -> Self {
+        Self(Vec::new())
+    }
+
+    /// Dónde pedir ayuda.
+    pub fn canales(&self) -> &[CanalDeAyuda] {
+        &self.0
+    }
+}
+
+/// Si la persona ya sabe que el caso queda en el teléfono.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Guardado {
+    /// Todavía no se le ha dicho.
+    SinPreguntar,
+    /// Lo sabe y lo acepta.
+    Aceptado,
+}
 
 /// Máximo de casos guardados.
 pub const MAXIMO_CASOS: usize = 50;
@@ -43,6 +102,9 @@ pub trait AlmacenCasos {
 pub enum ErrorCaso {
     /// La app no está en el informe, o ninguna regla la señala.
     SinHallazgos,
+    /// Puede haber alguien vigilando, y falta decir que el caso queda guardado. Si la persona no quiere, sirve
+    /// [`caso_sin_guardar`].
+    FaltaAviso,
     /// No hay un caso de esa app.
     SinCaso,
     /// El evento no corresponde al paso pendiente.
@@ -59,6 +121,7 @@ impl fmt::Display for ErrorCaso {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::SinHallazgos => f.write_str("ninguna regla señala esa app"),
+            Self::FaltaAviso => f.write_str("falta avisar de que el caso queda guardado"),
             Self::SinCaso => f.write_str("no hay un caso de esa app"),
             Self::FueraDeLugar => f.write_str("el evento no corresponde al paso pendiente"),
             Self::Lleno => f.write_str("hay demasiados casos abiertos"),
@@ -184,7 +247,13 @@ fn revisar_cerrados(casos: &mut Casos, informe: &InformeRevision, caducidad: Cad
             continue;
         }
         if app.resultado.hallazgos.is_empty() {
-            caso.anotar_perdidos(&app.visto.permisos);
+            if volvio(caso, app) {
+                // Hoy nada la señala, pero se quitó por algo: su caso sigue pidiendo lo mismo.
+                let nuevo = reabrir(caso, caso.progreso().camino, app, hoy);
+                *caso = nuevo;
+            } else {
+                caso.anotar_perdidos(&app.visto.permisos);
+            }
             continue;
         }
         let ahora = observado(app);
@@ -208,12 +277,38 @@ fn revisar_cerrados(casos: &mut Casos, informe: &InformeRevision, caducidad: Cad
     });
 }
 
-/// Un caso nuevo que pide al menos lo mismo que el cerrado y conserva las reglas que lo señalaron.
+/// Se había quitado y está otra vez. Con otra firma es otra app con el mismo nombre: puede ser la original.
+fn volvio(caso: &Caso, app: &InformeApp) -> bool {
+    let quitada = matches!(
+        caso.progreso().cierre,
+        Some(Cierre::Retirada | Cierre::SinComprobar)
+    );
+    let otra = matches!(
+        (&caso.visto().certificados, &app.visto.certificados),
+        (Some(antes), Some(ahora)) if antes != ahora
+    );
+    quitada && !otra
+}
+
+/// Un caso nuevo que pide al menos lo mismo que el cerrado y conserva las reglas que lo señalaron. Sin evidencia: si la hubo,
+/// era de otro momento, y se vuelve a preguntar.
 fn reabrir(cerrado: &Caso, camino: Camino, app: &InformeApp, hoy: Fecha) -> Caso {
-    let mut evidencia = evidencia(app, hoy);
-    evidencia.sumar_reglas(cerrado.evidencia().reglas.clone());
+    let mut visto = observado(app);
+    visto.sumar_reglas(cerrado.visto().reglas.clone());
+    visto.sumar_reglas(
+        cerrado
+            .evidencia()
+            .into_iter()
+            .flat_map(|e| e.reglas.clone()),
+    );
     let camino = camino.unir(cerrado.progreso().camino);
-    Caso::abrir(cerrado.paquete.clone(), camino, evidencia, hoy)
+    let nuevo =
+        Caso::abrir(cerrado.paquete.clone(), camino, visto, hoy).del_sistema(app.del_sistema);
+    if cerrado.progreso().acepta_guardar {
+        nuevo.guardado_aceptado()
+    } else {
+        nuevo
+    }
 }
 
 /// Pone al día los casos. Hay que llamarla una vez después de cada revisión y antes de seguir con cualquier caso: un
@@ -233,24 +328,47 @@ pub fn actualizar_casos(
     Ok(())
 }
 
+/// Caso de una app señalada, solo en memoria. Para quien no quiere que quede nada en el teléfono: sigue los mismos pasos, y se
+/// pierde al cerrar la app.
+pub fn caso_sin_guardar(
+    _: &PlanesActivos,
+    informe: &InformeRevision,
+    casos: &Casos,
+    paquete: &Paquete,
+) -> Option<Caso> {
+    let app = senalada(informe, paquete)?;
+    let camino = clasificar(informe, casos, paquete)?;
+    let caso = Caso::abrir(paquete.clone(), camino, observado(app), informe.fecha);
+    // No se guarda, así que no hay nada que avisar.
+    Some(caso.del_sistema(app.del_sistema).guardado_aceptado())
+}
+
 /// Abre el caso de una app señalada y pone al día los demás. Si ya hay uno sin cerrar, lo retoma y solo puede hacerse
 /// más prudente. Si estaba cerrado, el nuevo pide al menos lo mismo que aquel.
+///
+/// Si puede haber alguien vigilando, no guarda nada hasta que la persona lo sepa.
 pub fn abrir_caso(
     almacen: &mut impl AlmacenCasos,
+    _: &PlanesActivos,
     informe: &InformeRevision,
     paquete: &Paquete,
+    guardado: Guardado,
 ) -> Result<Caso, ErrorCaso> {
     let mut casos = leer_todos(almacen)?;
     let app = senalada(informe, paquete).ok_or(ErrorCaso::SinHallazgos)?;
     let camino = clasificar(informe, &casos, paquete).ok_or(ErrorCaso::SinHallazgos)?;
     let hoy = informe.fecha;
+    let abierto = casos
+        .get(paquete)
+        .is_some_and(|c| c.paso() != Paso::Cerrado);
+    if guardado == Guardado::SinPreguntar && !abierto && puede_haber_alguien(app, camino) {
+        return Err(ErrorCaso::FaltaAviso);
+    }
     let nuevo = match casos.get(paquete) {
-        None => Some(Caso::abrir(
-            paquete.clone(),
-            camino,
-            evidencia(app, hoy),
-            hoy,
-        )),
+        None => {
+            let caso = Caso::abrir(paquete.clone(), camino, observado(app), hoy);
+            Some(caso.del_sistema(app.del_sistema))
+        }
         Some(c) if c.paso() == Paso::Cerrado => Some(reabrir(c, camino, app, hoy)),
         Some(_) => None,
     };
@@ -268,10 +386,132 @@ pub fn abrir_caso(
         }
         casos.insert(paquete.clone(), nuevo);
     }
+    if guardado == Guardado::Aceptado
+        && let Some(caso) = casos.get_mut(paquete)
+    {
+        let _ = caso.aplicar(Evento::AceptaGuardar, hoy);
+    }
     poner_al_dia(&mut casos, informe);
     let caso = casos.get(paquete).ok_or(ErrorCaso::SinCaso)?.clone();
     almacen.guardar(&casos)?;
     Ok(caso)
+}
+
+/// Quien vigila puede ver el caso guardado. Cuentan también las reglas sin comprobar.
+fn puede_haber_alguien(app: &InformeApp, camino: Camino) -> bool {
+    let r = &app.resultado;
+    camino.ruta() == Ruta::PedirAyuda
+        || (r.hallazgos.iter().map(|h| h.clasificacion))
+            .chain(r.sin_comprobar.iter().map(|s| s.clasificacion))
+            .any(Clasificacion::puede_haber_alguien)
+}
+
+/// Guarda los datos de la app para Seguridad, si la persona quiere y está en ese paso. Después falta decir que se entregaron.
+pub fn guardar_evidencia(
+    almacen: &mut impl AlmacenCasos,
+    informe: &InformeRevision,
+    paquete: &Paquete,
+) -> Result<Caso, ErrorCaso> {
+    let app =
+        (informe.apps.iter().find(|a| a.paquete == *paquete)).ok_or(ErrorCaso::SinHallazgos)?;
+    let hoy = informe.fecha;
+    cambiar(almacen, paquete, |caso| {
+        let mut evidencia = evidencia(app, hoy);
+        // Si hoy ya nada la señala, cuentan las reglas que abrieron el caso.
+        evidencia.sumar_reglas(caso.visto().reglas.clone());
+        caso.guardar_evidencia(evidencia, hoy)
+            .map_err(|_| ErrorCaso::FueraDeLugar)
+    })
+}
+
+/// Aplica a todos los casos de un grupo algo que vale para todos, como haber llamado al banco. Los que no lo esperan no cambian.
+pub fn avanzar_grupo(
+    almacen: &mut impl AlmacenCasos,
+    paquetes: &BTreeSet<Paquete>,
+    evento: Evento,
+    hoy: Fecha,
+) -> Result<(), ErrorCaso> {
+    let comun = matches!(
+        evento,
+        Evento::AyudaRecibida
+            | Evento::NecesitaAyuda
+            | Evento::ConexionCortada
+            | Evento::BancoAvisado
+            | Evento::OtroTelefonoListo
+            | Evento::SinOtroTelefono
+            | Evento::Teme(_)
+    );
+    let mut casos = leer_todos(almacen)?;
+    let mut alguno = false;
+    for caso in (casos.iter_mut()).filter_map(|(p, c)| paquetes.contains(p).then_some(c)) {
+        alguno |= comun && caso.aplicar(evento, hoy).is_ok();
+    }
+    if !alguno {
+        return Err(ErrorCaso::FueraDeLugar);
+    }
+    almacen.guardar(&casos)?;
+    Ok(())
+}
+
+/// Orden de los pasos de varias apps relacionadas. Con una sola sirve también: dice quién la instaló, si se sabe.
+pub fn plan_de_grupo(
+    informe: &InformeRevision,
+    casos: &Casos,
+    paquetes: &BTreeSet<Paquete>,
+    respuestas: &BTreeMap<Paquete, SobreElInstalador>,
+) -> PlanDeGrupo {
+    let del_grupo: Vec<_> = (casos.iter())
+        .filter_map(|(p, c)| paquetes.contains(p).then_some(c))
+        .collect();
+    let mut instaladores: BTreeMap<Paquete, EstadoInstalador> = BTreeMap::new();
+    for relacion in &informe.correlacion.relaciones {
+        if let (
+            TipoRelacion::Instalo,
+            Nodo::App(a),
+            Nodo::Instalador {
+                paquete,
+                estado,
+                clase,
+            },
+        ) = (relacion.tipo, &relacion.a, &relacion.de)
+            && paquetes.contains(a)
+            && !clase.es_general()
+        {
+            // Puede constar hoy y en una revisión anterior: si en alguna sigue, sigue.
+            let visto = instaladores.entry(paquete.clone()).or_insert(*estado);
+            if *estado == EstadoInstalador::Presente {
+                *visto = *estado;
+            }
+        }
+    }
+    PlanDeGrupo::nuevo(&del_grupo, &instaladores, respuestas)
+}
+
+/// Ajuste de riesgo del teléfono. No señala a una app, así que no abre un caso: se explica, se abre y la revisión siguiente dice
+/// si cambió.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AjusteDeRiesgo {
+    /// Por qué importa.
+    pub explicacion: String,
+    /// Qué ajustes se abren.
+    pub pasos: Vec<PasoConcreto>,
+}
+
+/// Los ajustes de riesgo que encontró una revisión.
+pub fn ajustes_de_riesgo(informe: &InformeRevision) -> Vec<AjusteDeRiesgo> {
+    let hallazgos = informe.dispositivo.iter().flat_map(|r| &r.hallazgos);
+    hallazgos
+        .filter(|h| h.clasificacion == Clasificacion::ConfiguracionDeRiesgo)
+        .map(|h| AjusteDeRiesgo {
+            explicacion: h.explicacion.clone(),
+            pasos: (h.causas.iter())
+                .filter_map(|c| match c {
+                    IdSenal::Dispositivo(senal) => Some(PasoConcreto::Ajuste(*senal)),
+                    _ => None,
+                })
+                .collect(),
+        })
+        .collect()
 }
 
 fn observado(app: &InformeApp) -> Observado {
@@ -324,7 +564,7 @@ pub fn retomar_caso(
     almacen: &mut impl AlmacenCasos,
     paquete: &Paquete,
     presencia: Valor,
-    (accesibilidad, administrador): (Valor, Valor),
+    vistos: AccesosVistos,
     hoy: Fecha,
 ) -> Result<Caso, ErrorCaso> {
     cambiar(almacen, paquete, |caso| {
@@ -334,8 +574,7 @@ pub fn retomar_caso(
             let _ = caso.aplicar(Evento::PresenciaObservada(presencia), hoy);
         }
         let accesos = Evento::AccesosObservados {
-            accesibilidad,
-            administrador,
+            vistos,
             segun_la_persona: false,
         };
         // Si el paso no trata de los accesos, no hay nada que anotar.

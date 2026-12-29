@@ -4,6 +4,7 @@
 
 mod almacen;
 mod apk;
+mod guias;
 mod medicion;
 mod paquetes;
 mod trazabilidad;
@@ -38,6 +39,7 @@ const USO: &str = "Uso:
   qhawak-lab abrir <paquete-incluido> <claves|ninguna> <carpeta> <AAAA-MM-DD>
   qhawak-lab catalogo <carpeta-yaml>
   qhawak-lab cadenas <carpeta-yaml>
+  qhawak-lab guias
   qhawak-lab evaluar <reglas.json> <indicadores.json> <AAAA-MM-DD> [--linea-base <archivo>] [--inventario-completo] <observacion.json>...
   qhawak-lab medir <reglas.json> <indicadores.json> <AAAA-MM-DD> <medicion.jsonl>
   qhawak-lab apk <paquete> <base.apk> [<division.apk>...]
@@ -123,6 +125,10 @@ fn ejecutar(argumentos: &[String]) -> Resultado<()> {
         }
         ["cadenas", carpeta] => {
             print!("{}", fuentes(Path::new(carpeta), 1)?.cadenas());
+            Ok(())
+        }
+        ["guias"] => {
+            print!("{}", guias::documento());
             Ok(())
         }
         ["evaluar", reglas, indicadores, fecha, resto @ ..] => {

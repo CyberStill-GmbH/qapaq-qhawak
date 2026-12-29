@@ -8,9 +8,12 @@ mod analisis;
 mod cadena;
 mod catalogo;
 mod coincidencia;
+mod comprobacion;
 mod desfase;
 mod detalle;
+mod ficha;
 mod grafo;
+mod grupo;
 mod hallazgo;
 mod identidad;
 mod indicio;
@@ -33,15 +36,23 @@ pub use cadena::{
     Hecho, Historias, IdCadena, Miembro, Nota, Pista, Portadora,
 };
 pub use coincidencia::{Coincidencias, Origen};
+pub use comprobacion::{
+    AvisoComprobacion, Comprobacion, Falta, ObservacionRetirada, Resto, ResultadoRetirada,
+    TipoResto,
+};
 pub use desfase::Desfase;
 pub use detalle::{
     CapacidadServicio, CategoriaNfc, ConfiguracionServicio, DetalleAccesibilidad, DetalleAccesos,
     DetalleNfc, EventoServicio, Objetivo, ServicioAccesibilidad,
 };
+pub use ficha::{
+    AccesoRetirable, AccionSistema, ComoSeComprueba, FichaPaso, PasoConcreto, SiFalla,
+};
 pub use grafo::{
     ClaseInstalador, Correlacion, EstadoInstalador, FuenteRelacion, Hueco, MotivoPropuesta, Nodo,
     Propuesta, Relacion, TipoRelacion,
 };
+pub use grupo::{InstaladorDelGrupo, PasoDeApp, PlanDeGrupo, SobreElInstalador};
 pub use hallazgo::{
     Clasificacion, Confianza, DeteccionSinActivar, Gravedad, Guia, Hallazgo, IdRegla, PasoGuia,
     ReferenciaRegla, ReglaExcluida, ReglaSinComprobar, ResultadoReglas, SenalSinComprobar,
@@ -60,8 +71,9 @@ pub use observacion::{INSTALADOR_PLAY, InstalacionApp, ObservacionApp, Observaci
 pub use perfil::{Alcance, CapacidadReal, EstadoReal, NivelReal, Perfil, PerfilNfc};
 pub use propia::{AvisoPropio, ObservacionPropia};
 pub use respuesta::{
-    Caducidad, Camino, Caso, Cierre, Evento, EventoFueraDeLugar, Evidencia, Observado, Paso,
-    Progreso, Ruta,
+    AccesoPorQuitar, AccesosVistos, AvisoPlan, Caducidad, Camino, Caso, Cierre, Evento,
+    EventoFueraDeLugar, Evidencia, MotivoBloqueo, Observado, Paso, Plan, Progreso, Quien, Ruta,
+    UltimoRecurso,
 };
 pub use senal::{Ambito, Capacidad, IdSenal, Identidad, Nivel, Rasgo, SenalDispositivo, Senales};
 pub use tiempo::{Instante, Intervalo, Orden};

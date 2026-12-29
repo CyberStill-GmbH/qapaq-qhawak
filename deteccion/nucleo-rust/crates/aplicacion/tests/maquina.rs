@@ -12,8 +12,12 @@ const SIN_ACCESOS: Evento = accesos(NO, NO, false);
 
 const fn accesos(accesibilidad: Valor, administrador: Valor, segun_la_persona: bool) -> Evento {
     Evento::AccesosObservados {
-        accesibilidad,
-        administrador,
+        vistos: AccesosVistos {
+            accesibilidad,
+            administrador,
+            notificaciones: NO,
+            superposicion: NO,
+        },
         segun_la_persona,
     }
 }
@@ -23,25 +27,26 @@ fn hoy() -> Fecha {
 }
 
 fn caso(camino: impl Into<Camino>) -> Caso {
-    let evidencia = Evidencia {
-        fecha: hoy(),
+    let visto = Observado {
         version_codigo: Some(7),
         certificados: None,
-        instalador: None,
-        origen: Origen::Desconocido,
         permisos: Permisos::new(),
-        reglas: [ReferenciaRegla {
-            id: IdRegla::nuevo("TRO-01").unwrap(),
-            version: 1,
-        }]
-        .into(),
+        reglas: [regla("TRO-01", 1)].into(),
+        detras: Default::default(),
     };
     Caso::abrir(
         Paquete::nuevo("pe.ejemplo.app").unwrap(),
         camino.into(),
-        evidencia,
+        visto,
         hoy(),
     )
+}
+
+fn regla(id: &str, version: u32) -> ReferenciaRegla {
+    ReferenciaRegla {
+        id: IdRegla::nuevo(id).unwrap(),
+        version,
+    }
 }
 
 fn paso(caso: &Caso) -> Paso {
@@ -59,7 +64,7 @@ fn recorrer(caso: &mut Caso, eventos: &[Evento]) -> Vec<Paso> {
 }
 
 const FINAL: [Evento; 5] = [
-    Evento::EvidenciaEntregada,
+    Evento::EvidenciaOmitida,
     SIN_ACCESOS,
     Evento::DialogoCerrado,
     Evento::PresenciaObservada(NO),
@@ -115,7 +120,11 @@ fn camino_completo_con_ayuda_y_tras_no_reconocerla() {
 #[test]
 fn reconocerla_cierra_el_caso_sin_tocarla() {
     let mut caso = caso(Ruta::Reconocer);
-    recorrer(&mut caso, &[Evento::LaReconoce]);
+    let pasos = recorrer(
+        &mut caso,
+        &[Evento::LaReconoce, Evento::LaPidio(Quien::Nadie)],
+    );
+    assert_eq!(pasos, [Paso::Reconocer, Paso::QuienLaPidio, Paso::Cerrado]);
     assert_eq!(caso.progreso().cierre, Some(Cierre::Conservada));
     assert_eq!(
         caso.aplicar(Evento::NoLaReconoce, hoy()),
@@ -144,7 +153,7 @@ fn los_accesos_se_comprueban_y_la_palabra_de_la_persona_solo_cubre_la_duda() {
         &[
             Evento::ConexionCortada,
             Evento::BancoAvisado,
-            Evento::EvidenciaEntregada,
+            Evento::EvidenciaOmitida,
         ],
     );
     for evento in [
@@ -171,7 +180,7 @@ fn el_dialogo_no_basta_y_tres_fallos_piden_ayuda() {
         &[
             Evento::ConexionCortada,
             Evento::BancoAvisado,
-            Evento::EvidenciaEntregada,
+            Evento::EvidenciaOmitida,
         ],
     );
     for intento in 1..=3 {
@@ -206,7 +215,7 @@ fn si_desaparece_sola_no_se_saltan_la_ayuda_ni_el_banco() {
                 Evento::PresenciaObservada(NO),
                 Evento::ConexionCortada,
                 Evento::BancoAvisado,
-                Evento::EvidenciaEntregada,
+                Evento::EvidenciaOmitida,
             ]
         ),
         [
@@ -265,7 +274,7 @@ fn agravar_solo_aumenta_la_prudencia() {
         &[
             Evento::ConexionCortada,
             Evento::BancoAvisado,
-            Evento::EvidenciaEntregada,
+            Evento::EvidenciaOmitida,
             SIN_ACCESOS,
         ],
     );
@@ -281,7 +290,7 @@ fn agravar_solo_aumenta_la_prudencia() {
     dudoso.agravar(Ruta::Troyano.into(), hoy());
     assert_eq!(
         (dudoso.progreso().camino.ruta(), paso(&dudoso)),
-        (Ruta::PedirAyuda, Paso::CortarConexion)
+        (Ruta::PedirAyuda, Paso::LlamarAlBanco)
     );
 }
 
@@ -290,6 +299,7 @@ fn un_troyano_que_puede_ser_espionaje_pide_ayuda_y_avisa_al_banco() {
     let mut caso = caso(Camino::nuevo(Ruta::PedirAyuda, true));
     let eventos = [
         &[
+            Evento::Teme(false),
             Evento::AyudaRecibida,
             Evento::ConexionCortada,
             Evento::BancoAvisado,
@@ -302,6 +312,7 @@ fn un_troyano_que_puede_ser_espionaje_pide_ayuda_y_avisa_al_banco() {
     assert_eq!(
         recorrer(&mut caso, &eventos),
         [
+            PedirAyuda,
             PedirAyuda,
             CortarConexion,
             LlamarAlBanco,
@@ -324,7 +335,7 @@ fn si_la_app_no_se_deja_quitar_los_accesos_se_pide_ayuda() {
         &[
             Evento::ConexionCortada,
             Evento::BancoAvisado,
-            Evento::EvidenciaEntregada,
+            Evento::EvidenciaOmitida,
         ],
     );
     // Solo mirar no cuenta como intento.
@@ -370,25 +381,30 @@ fn se_puede_pedir_ayuda_en_cualquier_paso() {
 
 #[test]
 fn la_evidencia_se_completa_sin_reemplazar_nada() {
-    let mut caso = caso(Ruta::Reconocer);
+    let mut caso = caso(Ruta::Troyano);
+    recorrer(&mut caso, &[Evento::ConexionCortada, Evento::BancoAvisado]);
     let certificados: std::collections::BTreeSet<_> = [Huella::desde_bytes([1; 32])].into();
-    let regla = |id: &str, version| ReferenciaRegla {
-        id: IdRegla::nuevo(id).unwrap(),
-        version,
+    let primera = Evidencia {
+        fecha: hoy(),
+        version_codigo: Some(7),
+        certificados: None,
+        instalador: None,
+        origen: Origen::Desconocido,
+        permisos: Permisos::new(),
+        reglas: [regla("TRO-01", 1)].into(),
     };
+    caso.guardar_evidencia(primera.clone(), hoy()).unwrap();
     caso.completar_evidencia(
         Evidencia {
-            fecha: hoy(),
             version_codigo: Some(8),
             certificados: Some(certificados.clone()),
-            instalador: None,
             origen: Origen::Otro,
-            permisos: Permisos::new(),
             reglas: [regla("TRO-01", 2), regla("ESP-01", 1)].into(),
+            ..primera
         },
         hoy(),
     );
-    let e = caso.evidencia();
+    let e = caso.evidencia().unwrap();
     assert_eq!((e.version_codigo, e.origen), (Some(7), Origen::Otro));
     assert_eq!(e.certificados, Some(certificados));
     assert_eq!(e.reglas, [regla("TRO-01", 1), regla("ESP-01", 1)].into());
@@ -445,6 +461,13 @@ fn evento() -> impl Strategy<Value = Evento> {
         Just(BancoAvisado),
         Just(OtroTelefonoListo),
         Just(EvidenciaEntregada),
+        Just(EvidenciaOmitida),
+        Just(SinOtroTelefono),
+        Just(AceptaGuardar),
+        Just(DiceQueNoEsta),
+        any::<bool>().prop_map(Teme),
+        prop::sample::select(Quien::TODOS).prop_map(LaPidio),
+        prop::sample::select(MotivoBloqueo::TODOS).prop_map(NoSePuede),
         Just(DialogoCerrado),
         Just(CuentasRevisadas),
         Just(Conservar),
@@ -473,7 +496,8 @@ impl Hecho {
             Evento::NecesitaAyuda => self.ayuda = false,
             Evento::ConexionCortada => self.conexion = true,
             Evento::BancoAvisado => self.banco = true,
-            Evento::EvidenciaEntregada => self.evidencia = true,
+            Evento::EvidenciaEntregada | Evento::EvidenciaOmitida => self.evidencia = true,
+            Evento::NoSePuede(_) => self.ayuda = false,
             _ => {}
         }
     }
@@ -493,9 +517,9 @@ proptest! {
         eventos in prop::collection::vec((evento(), prop::option::weighted(0.1, camino())), 0..80),
     ) {
         let mut caso = caso(inicial);
-        let evidencia = caso.evidencia().clone();
         let mut hecho = Hecho::default();
         let mut vista = None;
+        let mut dicho = false;
         for (evento, agravado) in eventos {
             let antes = caso.clone();
             if caso.aplicar(evento, hoy()).is_err() {
@@ -504,6 +528,7 @@ proptest! {
                 hecho.anotar(evento);
                 match evento {
                     Evento::PresenciaObservada(v) if v != DUDA => vista = Some(v),
+                    Evento::DiceQueNoEsta => dicho = true,
                     _ => {}
                 }
                 if caso.progreso().intentos == 3 {
@@ -511,11 +536,12 @@ proptest! {
                 }
             }
             match caso.progreso().cierre {
-                Some(Cierre::Conservada) if antes.paso() == Paso::Reconocer =>
-                    prop_assert_eq!(evento, Evento::LaReconoce),
+                Some(Cierre::Conservada) if antes.paso() == Paso::QuienLaPidio =>
+                    prop_assert_eq!(evento, Evento::LaPidio(Quien::Nadie)),
                 Some(Cierre::Conservada) => prop_assert!(hecho.basta(caso.progreso().camino)),
                 Some(Cierre::Derivada) => prop_assert!(hecho.ayuda && hecho.basta(caso.progreso().camino)),
                 Some(Cierre::Retirada) => prop_assert_eq!(vista, Some(NO)),
+                Some(Cierre::SinComprobar) => prop_assert!(dicho),
                 None => {}
             }
             if caso.paso() == Paso::Cerrado {
@@ -532,19 +558,19 @@ proptest! {
             }
             if caso.paso() == Paso::Desinstalar && antes.paso() != Paso::Desinstalar {
                 prop_assert_eq!(antes.paso(), Paso::QuitarAccesos);
-                let sin_verlos = matches!(evento, Evento::AccesosObservados { accesibilidad, administrador, segun_la_persona }
-                    if accesibilidad != SI && administrador != SI
-                        && (segun_la_persona || accesibilidad == NO && administrador == NO));
+                let sin_verlos = matches!(evento, Evento::AccesosObservados { vistos: v, segun_la_persona }
+                    if v.accesibilidad != SI && v.administrador != SI
+                        && (segun_la_persona || v.accesibilidad == NO && v.administrador == NO));
                 prop_assert!(sin_verlos);
             }
             if caso.paso() == Paso::RecuperarCuentas {
-                prop_assert_eq!(vista, Some(NO));
+                prop_assert!(vista == Some(NO) || dicho);
             }
-            prop_assert_eq!(caso.evidencia(), &evidencia);
+            prop_assert_eq!(caso.evidencia(), None);
             let recuperado = Caso::restaurar(
                 caso.paquete.clone(),
                 (caso.abierto, caso.actualizado),
-                (caso.evidencia().clone(), caso.visto().clone()),
+                (caso.evidencia().cloned(), caso.visto().clone()),
                 caso.progreso().clone(),
             );
             prop_assert_eq!(recuperado.as_ref(), Some(&caso));
@@ -573,12 +599,12 @@ proptest! {
             agotado |= caso.progreso().intentos == 3;
             let evento = match caso.paso() {
                 Paso::Cerrado => break,
-                Paso::Reconocer => Evento::NoLaReconoce,
+                Paso::Reconocer | Paso::QuienLaPidio => Evento::NoLaReconoce,
                 Paso::PedirAyuda => Evento::AyudaRecibida,
                 Paso::CortarConexion => Evento::ConexionCortada,
                 Paso::LlamarAlBanco => Evento::BancoAvisado,
                 Paso::UsarOtroTelefono => Evento::OtroTelefonoListo,
-                Paso::GuardarEvidencia => Evento::EvidenciaEntregada,
+                Paso::GuardarEvidencia => Evento::EvidenciaOmitida,
                 // Con ayuda ya recibida, Seguridad decide cómo seguir.
                 Paso::QuitarAccesos if agotado => Evento::SeguridadSeEncarga,
                 Paso::QuitarAccesos if hostil => accesos(SI, DUDA, true),
@@ -591,6 +617,6 @@ proptest! {
         }
         prop_assert_eq!(caso.paso(), Paso::Cerrado);
         let esperado = if hostil { Cierre::Derivada } else { Cierre::Retirada };
-        prop_assert!(agotado || caso.progreso().cierre == Some(esperado));
+        prop_assert!(agotado || caso.progreso().cierre == Some(esperado) || caso.progreso().retirada_sin_comprobar);
     }
 }

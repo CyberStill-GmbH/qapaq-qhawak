@@ -47,11 +47,11 @@ Los marcados **[app]** solo se pueden probar con la interfaz y se verifican en S
 
 **S10-R07.** Pedir ayuda DEBE estar disponible en todos los pasos.
 
-**S10-R32.** Antes de aceptar «la reconozco», el plan DEBE preguntar si alguien pidió instalarla o está conectado ahora, y quién. CUANDO sea un desconocido, el banco, soporte o no esté segura, DEBE pasar a cortar la conexión, llamar al banco y pedir ayuda. CUANDO sea alguien que conoce, DEBE pasar primero a pedir ayuda, sin cortar la conexión. En ningún caso DEBE cerrarlo.
+**S10-R32.** Antes de aceptar «la reconozco», el plan DEBE preguntar si alguien pidió instalarla o está conectado ahora, y quién. CUANDO sea un desconocido, el banco, soporte o no esté segura, DEBE pasar a cortar la conexión, llamar al banco y pedir ayuda. CUANDO sea alguien que conoce, DEBE pasar primero a pedir ayuda, sin cortar la conexión. En esos casos NO DEBE cerrarlo. Solo se conserva si nadie se la pidió.
 
 **S10-R33.** CUANDO la persona diga que no tiene otro teléfono, el plan DEBE ofrecer otra vía: uno prestado, una agencia o alguien de confianza. NO DEBE sugerir usar el banco ni cambiar claves en este.
 
-**S10-R34.** CUANDO haya posible espionaje, vigilancia, supervisión, doble uso o se llegue por R32, el plan DEBE avisar, antes de cortar la conexión y antes de retirar accesos, de que otra persona podría notarlo, y preguntar si teme por su seguridad. CUANDO la persona tema o no responda, DEBE proponer primero pedir ayuda y, si hay posible troyano, llamar al banco, todo desde otro teléfono y sin tocar este.
+**S10-R34.** CUANDO haya posible espionaje, vigilancia, supervisión, doble uso o se llegue por R32, el plan DEBE avisar, antes de cortar la conexión y antes de retirar accesos, de que otra persona podría notarlo, y preguntar si teme por su seguridad. CUANDO la persona tema o no responda, DEBE proponer primero pedir ayuda y, si hay posible troyano, llamar al banco, todo desde otro teléfono y sin tocar este. Cortar la conexión DEBE seguir a la vista, en último lugar: puede haber alguien conectado ahora. Un posible troyano sin nada más no pregunta.
 
 ### Retirar y desinstalar
 
@@ -67,7 +67,7 @@ Los marcados **[app]** solo se pueden probar con la interfaz y se verifican en S
 
 **S10-R13.** CUANDO la app siga siendo administradora, el plan NO DEBE ofrecer desinstalarla: Android lo rechaza. DEBE volver al paso del administrador.
 
-**S10-R14.** Cerrar el diálogo de desinstalación NO DEBE contar como retirada. Solo cuenta que la app falte en un inventario completo. CUANDO el teléfono tenga dueño del dispositivo o del perfil, su ausencia DEBE valer `no_comprobable` salvo que la persona confirme que la desinstaló: la administración puede ocultar apps.
+**S10-R14.** Cerrar el diálogo de desinstalación NO DEBE contar como retirada. Solo cuenta que la app falte en un inventario completo. CUANDO no se pueda comprobar, la persona DEBE poder decir que la desinstaló y seguir hasta cambiar las claves; el caso termina como «sin comprobar», nunca como retirada. CUANDO el teléfono tenga dueño del dispositivo o del perfil, su ausencia DEBE valer `no_comprobable` salvo que la persona confirme que la desinstaló: la administración puede ocultar apps.
 
 ### Casos difíciles
 
@@ -77,9 +77,9 @@ Los marcados **[app]** solo se pueden probar con la interfaz y se verifican en S
 
 **S10-R17.** El modo seguro y el restablecimiento de fábrica DEBEN ofrecerse solo tras quedar `bloqueada` y con ayuda de Seguridad ya recibida. El segundo DEBE advertir que borra los datos y que restaurar una copia puede devolver la app.
 
-**S10-R18.** CUANDO una app retirada vuelva a aparecer, el caso DEBE reabrirse, y el plan DEBE incluir la app que la instaló, si el grafo la conoce.
+**S10-R18.** CUANDO una app retirada vuelva a aparecer, el caso DEBE reabrirse, aunque hoy ninguna regla la señale, salvo que su firma sea otra, y el plan DEBE incluir la app que la instaló, si el grafo la conoce.
 
-**S10-R35.** Mientras un caso esté `bloqueada`, DEBE seguir visible el consejo de no usar el banco en este teléfono y, si hay posible troyano, de mantenerlo sin conexión.
+**S10-R35.** Mientras un caso esté `bloqueada`, DEBE seguir visible el consejo de no usar el banco en este teléfono y, si hay posible troyano, de mantenerlo sin conexión, si ya la cortó. También DEBE verse el de cambiar las claves desde otro teléfono, igual que al cerrarse porque Seguridad se encarga: por esos caminos no se llega al paso que lo pide.
 
 **S10-R36.** La app NO DEBE publicarse con los planes de S10 sin al menos un canal de ayuda verificado por Seguridad. Esta condición NO DEBE bloquear la publicación de reglas ni indicadores. Mientras no haya canal, DEBEN seguir valiendo las guías de hoy.
 
@@ -95,7 +95,7 @@ Los marcados **[app]** solo se pueden probar con la interfaz y se verifican en S
 
 **S10-R22.** Cada cambio de paso DEBE guardarse antes de mostrarse, salvo que la persona haya elegido no guardar nada (R23). Al volver, el plan DEBE continuar y mirar otra vez el teléfono.
 
-**S10-R23.** Entregar evidencia a Seguridad DEBE ser opcional. Saltarla NO DEBE bloquear ningún paso, y un dato nuevo NO DEBE volver a pedirla ni repetir la retirada de accesos. Sin evidencia, el caso DEBE guardar solo lo imprescindible para continuar y reabrirse: paquete, certificados, paso, versión, accesos vistos e identificadores de las reglas. CUANDO haya posible espionaje, vigilancia o supervisión, DEBE avisar **antes de crear el caso** de lo que guarda y de que otra persona podría verlo en este teléfono, y permitir seguir los consejos sin guardar el caso.
+**S10-R23.** Entregar evidencia a Seguridad DEBE ser opcional. Saltarla NO DEBE bloquear ningún paso, y un dato nuevo NO DEBE volver a pedirla ni repetir la retirada de accesos. Sin evidencia, el caso DEBE guardar solo lo imprescindible para continuar y reabrirse: paquete, certificados, paso, versión, accesos vistos e identificadores de las reglas. CUANDO haya posible espionaje, vigilancia o supervisión, DEBE avisar **antes de crear el caso** de lo que guarda y de que otra persona podría verlo en este teléfono, y permitir seguir los consejos sin guardar el caso. CUANDO un caso ya guardado pase a pedir ayuda, DEBE avisarlo entonces y dejar borrarlo.
 
 **S10-R24.** La persona DEBE poder borrar el caso en cualquier momento.
 

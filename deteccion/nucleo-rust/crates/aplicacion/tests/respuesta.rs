@@ -36,6 +36,31 @@ impl AlmacenCasos for Memoria {
     }
 }
 
+const fn vistos(accesibilidad: Valor, administrador: Valor) -> AccesosVistos {
+    AccesosVistos {
+        accesibilidad,
+        administrador,
+        notificaciones: NO,
+        superposicion: NO,
+    }
+}
+
+/// Con el aviso ya aceptado. Lo que pasa sin él se prueba en `remediacion.rs`.
+fn abrir_caso(
+    almacen: &mut Memoria,
+    informe: &InformeRevision,
+    paquete: &Paquete,
+) -> Result<Caso, ErrorCaso> {
+    let planes = PlanesActivos::de_laboratorio();
+    aplicacion::abrir_caso(almacen, &planes, informe, paquete, Guardado::Aceptado)
+}
+
+/// La reconoce, y nadie se la pidió.
+fn reconocer(almacen: &mut Memoria, app: &Paquete, dia: Fecha) -> Caso {
+    avanzar_caso(almacen, app, Evento::LaReconoce, dia).unwrap();
+    avanzar_caso(almacen, app, Evento::LaPidio(Quien::Nadie), dia).unwrap()
+}
+
 fn paquete(texto: &str) -> Paquete {
     Paquete::nuevo(texto).unwrap()
 }
@@ -153,35 +178,19 @@ fn la_ruta_mira_todo_el_telefono() {
 }
 
 #[test]
-fn guarda_la_evidencia_minima_al_abrir() {
-    let mut almacen = Memoria::default();
-    let app = paquete("a.troyano");
-    let caso = abrir_caso(&mut almacen, &informe(&[("a.troyano", TROYANO)]), &app).unwrap();
-    assert_eq!(caso.evidencia().version_codigo, Some(7));
-    assert_eq!(caso.evidencia().reglas.len(), 1);
-    let texto = String::from_utf8(almacen.bytes.clone().unwrap()).unwrap();
-    let esperado = format!(
-        r#"{{"contrato":1,"tipo":"casos_respuesta","casos":[{{"paquete":"a.troyano","abierto":"2026-12-26","actualizado":"2026-12-26","ruta":"troyano","troyano":true,"hechos":[],"cierre":null,"retirada":false,"accesos_sin_comprobar":false,"intentos":0,"evidencia":{{"fecha":"2026-12-26","version_codigo":7,"certificados_sha256":["{0}"],"instalador":"pe.ejemplo.tienda","origen":"otro","declarados":{{"si":[],"no":[]}},"concedidos":{{"si":[],"no":[]}},"reglas":[{{"id":"TRO-01","version":2}}]}},"visto":{{"version_codigo":7,"certificados_sha256":["{0}"],"declarados":{{"si":[],"no":[]}},"concedidos":{{"si":[],"no":[]}},"reglas":[{{"id":"TRO-01","version":2}}],"detras":[]}}}}]}}"#,
-        "ab".repeat(32)
-    );
-    assert_eq!(texto.trim_end(), esperado);
-}
-
-#[test]
 fn abandonar_y_retomar_vuelve_a_mirar_el_telefono() {
     let mut almacen = Memoria::default();
     let app = paquete("a.troyano");
     let informe = informe(&[("a.troyano", TROYANO)]);
     abrir_caso(&mut almacen, &informe, &app).unwrap();
     let sin_accesos = Evento::AccesosObservados {
-        accesibilidad: NO,
-        administrador: NO,
+        vistos: vistos(NO, NO),
         segun_la_persona: false,
     };
     for evento in [
         Evento::ConexionCortada,
         Evento::BancoAvisado,
-        Evento::EvidenciaEntregada,
+        Evento::EvidenciaOmitida,
         sin_accesos,
     ] {
         avanzar_caso(&mut almacen, &app, evento, hoy()).unwrap();
@@ -190,10 +199,10 @@ fn abandonar_y_retomar_vuelve_a_mirar_el_telefono() {
     let caso = abrir_caso(&mut almacen, &informe, &app).unwrap();
     assert_eq!(caso.paso(), Paso::Desinstalar);
     // Mientras tanto recuperó la accesibilidad.
-    let caso = retomar_caso(&mut almacen, &app, SI, (SI, NO), hoy()).unwrap();
+    let caso = retomar_caso(&mut almacen, &app, SI, vistos(SI, NO), hoy()).unwrap();
     assert_eq!(caso.paso(), Paso::QuitarAccesos);
     // O la quitó por su cuenta: queda recuperar las cuentas.
-    let caso = retomar_caso(&mut almacen, &app, NO, (NO, NO), hoy()).unwrap();
+    let caso = retomar_caso(&mut almacen, &app, NO, vistos(NO, NO), hoy()).unwrap();
     assert_eq!(caso.paso(), Paso::RecuperarCuentas);
 }
 
@@ -203,21 +212,20 @@ fn retomar_no_gasta_intentos_ni_reabre_lo_cerrado() {
     let app = paquete("a.troyano");
     abrir_caso(&mut almacen, &informe(&[("a.troyano", TROYANO)]), &app).unwrap();
     let sin_accesos = Evento::AccesosObservados {
-        accesibilidad: NO,
-        administrador: NO,
+        vistos: vistos(NO, NO),
         segun_la_persona: false,
     };
     for evento in [
         Evento::ConexionCortada,
         Evento::BancoAvisado,
-        Evento::EvidenciaEntregada,
+        Evento::EvidenciaOmitida,
         sin_accesos,
         Evento::DialogoCerrado,
     ] {
         avanzar_caso(&mut almacen, &app, evento, hoy()).unwrap();
     }
     for _ in 0..5 {
-        let caso = retomar_caso(&mut almacen, &app, SI, (NO, NO), hoy()).unwrap();
+        let caso = retomar_caso(&mut almacen, &app, SI, vistos(NO, NO), hoy()).unwrap();
         assert_eq!(
             (caso.paso(), caso.progreso().intentos),
             (Paso::Comprobar, 0)
@@ -226,7 +234,7 @@ fn retomar_no_gasta_intentos_ni_reabre_lo_cerrado() {
     for evento in [Evento::PresenciaObservada(NO), Evento::CuentasRevisadas] {
         avanzar_caso(&mut almacen, &app, evento, hoy()).unwrap();
     }
-    let cerrado = retomar_caso(&mut almacen, &app, SI, (SI, SI), hoy()).unwrap();
+    let cerrado = retomar_caso(&mut almacen, &app, SI, vistos(SI, SI), hoy()).unwrap();
     assert_eq!(cerrado.progreso().cierre, Some(Cierre::Retirada));
     // Si una revisión la vuelve a señalar, empieza otro caso.
     let otro = abrir_caso(&mut almacen, &informe(&[("a.troyano", TROYANO)]), &app).unwrap();
@@ -383,7 +391,7 @@ fn los_casos_abiertos_cuentan_aunque_la_revision_no_traiga_su_app() {
         for evento in [
             Evento::ConexionCortada,
             Evento::BancoAvisado,
-            Evento::EvidenciaEntregada,
+            Evento::EvidenciaOmitida,
         ] {
             avanzar_caso(&mut almacen, &troyano, evento, hoy()).unwrap();
         }
@@ -408,12 +416,7 @@ fn un_caso_que_empeora_guarda_tambien_la_regla_nueva() {
     actualizar_casos(&mut almacen, &peor, Caducidad::PROPUESTA).unwrap();
     let caso = abrir_caso(&mut almacen, &peor, &app).unwrap();
     assert_eq!(caso.paso(), Paso::PedirAyuda);
-    let reglas: Vec<_> = caso
-        .evidencia()
-        .reglas
-        .iter()
-        .map(|r| r.id.texto())
-        .collect();
+    let reglas: Vec<_> = caso.visto().reglas.iter().map(|r| r.id.texto()).collect();
     assert_eq!(reglas, ["ESP-01", "TRO-01"]);
 
     // Cerrado y vuelto a abrir por una duda: recuerda que pedía ayuda.
@@ -475,10 +478,11 @@ fn lo_descubierto_despues_llega_a_seguridad() {
         Evento::NoLaReconoce,
         Evento::AyudaRecibida,
         Evento::OtroTelefonoListo,
-        Evento::EvidenciaEntregada,
     ] {
         avanzar_caso(&mut almacen, &app, evento, hoy()).unwrap();
     }
+    guardar_evidencia(&mut almacen, &dudosa, &app).unwrap();
+    avanzar_caso(&mut almacen, &app, Evento::EvidenciaEntregada, hoy()).unwrap();
     let mut peor = informe(&[("a.app", ESPIA)]);
     peor.apps[0].resultado.hallazgos[0].regla.id = IdRegla::nuevo("ESP-01").unwrap();
     let caso = abrir_caso(&mut almacen, &peor, &app).unwrap();
@@ -488,7 +492,7 @@ fn lo_descubierto_despues_llega_a_seguridad() {
     // El siguiente caso recuerda por qué se abrió este.
     avanzar_caso(&mut almacen, &app, Evento::Conservar, hoy()).unwrap();
     let otro = abrir_caso(&mut almacen, &dudosa, &app).unwrap();
-    assert_eq!(otro.evidencia().reglas.len(), 2);
+    assert_eq!(otro.visto().reglas.len(), 2);
 }
 
 fn dia(texto: &str) -> Fecha {
@@ -524,7 +528,7 @@ fn conservada() -> (Memoria, Paquete) {
     let mut almacen = Memoria::default();
     let app = paquete("a.dudosa");
     abrir_caso(&mut almacen, &con_accesos(DUDA), &app).unwrap();
-    let caso = avanzar_caso(&mut almacen, &app, Evento::LaReconoce, hoy()).unwrap();
+    let caso = reconocer(&mut almacen, &app, hoy());
     assert_eq!(caso.progreso().cierre, Some(Cierre::Conservada));
     (almacen, app)
 }
@@ -623,7 +627,7 @@ fn un_caso_cerrado_se_reabre_si_algo_cambia() {
             assert_eq!(caso.paso(), Paso::Reconocer, "{nombre}");
             assert_eq!(caso.abierto, dia("2027-03-26"));
             // Cerrado otra vez con lo mismo delante, no vuelve a abrirse.
-            avanzar_caso(&mut almacen, &app, Evento::LaReconoce, informe.fecha).unwrap();
+            reconocer(&mut almacen, &app, informe.fecha);
             actualizar_casos(&mut almacen, &informe, Caducidad::PROPUESTA).unwrap();
             assert_eq!(
                 guardado(&almacen, &app).unwrap().paso(),
@@ -644,7 +648,7 @@ fn una_app_retirada_que_vuelve_reabre_su_caso() {
         Evento::PresenciaObservada(NO),
         Evento::ConexionCortada,
         Evento::BancoAvisado,
-        Evento::EvidenciaEntregada,
+        Evento::EvidenciaOmitida,
         Evento::CuentasRevisadas,
     ] {
         avanzar_caso(&mut almacen, &app, evento, hoy()).unwrap();
@@ -720,28 +724,19 @@ fn seguir_los_pasos_no_reabre_el_caso() {
         antes.apps[0].visto.version_codigo = Some(8);
         revisar(&mut almacen, &antes, &app);
         let sin_accesos = Evento::AccesosObservados {
-            accesibilidad: NO,
-            administrador: NO,
+            vistos: vistos(NO, NO),
             segun_la_persona: false,
         };
         for evento in [
             Evento::AyudaRecibida,
             Evento::OtroTelefonoListo,
-            Evento::EvidenciaEntregada,
+            Evento::EvidenciaOmitida,
             sin_accesos,
             cierre,
         ] {
             avanzar_caso(&mut almacen, &app, evento, hoy()).unwrap();
         }
         let cerrado = almacen.bytes.clone();
-        // La evidencia sigue siendo la del primer día.
-        let evidencia = guardado(&almacen, &app).unwrap().evidencia().clone();
-        assert_eq!(evidencia.version_codigo, Some(7));
-        assert_eq!(
-            evidencia.permisos[&Capacidad::Accesibilidad].concedido,
-            Some(true)
-        );
-
         let mut ahora = antes.clone();
         conceder(&mut ahora, Capacidad::Accesibilidad, Some(false));
         conceder(&mut ahora, Capacidad::Administrador, Some(false));
@@ -765,7 +760,7 @@ fn recuperar_un_acceso_cuenta_aunque_entretanto_nada_la_senalara() {
     let mut con = con_accesos(DUDA);
     conceder(&mut con, Capacidad::Accesibilidad, Some(true));
     abrir_caso(&mut almacen, &con, &app).unwrap();
-    avanzar_caso(&mut almacen, &app, Evento::LaReconoce, hoy()).unwrap();
+    reconocer(&mut almacen, &app, hoy());
     assert_eq!(
         revisar(&mut almacen, &con_accesos(None), &app).paso(),
         Paso::Cerrado
@@ -781,7 +776,7 @@ fn una_regla_que_estaba_detras_de_otra_no_es_nueva() {
     let mut informe = con_accesos(DUDA);
     informe.apps[0].resultado.hallazgos[0].sustituye = vec![regla("TRO-02")];
     abrir_caso(&mut almacen, &informe, &app).unwrap();
-    avanzar_caso(&mut almacen, &app, Evento::LaReconoce, hoy()).unwrap();
+    reconocer(&mut almacen, &app, hoy());
     // Una lectura fallida deja de ocultarla.
     let mut otra = hallazgo(Guia::ConfirmarSiLaReconoces);
     otra.regla.id = regla("TRO-02");
@@ -795,7 +790,7 @@ fn un_reloj_adelantado_al_cerrar_no_alarga_el_plazo() {
     let mut almacen = Memoria::default();
     let app = paquete("a.dudosa");
     abrir_caso(&mut almacen, &con_accesos(DUDA), &app).unwrap();
-    avanzar_caso(&mut almacen, &app, Evento::LaReconoce, dia("2090-01-01")).unwrap();
+    reconocer(&mut almacen, &app, dia("2090-01-01"));
     let revision = |fecha| InformeRevision {
         fecha: dia(fecha),
         ..con_accesos(DUDA)
@@ -827,14 +822,13 @@ fn si_dijo_haber_quitado_los_accesos_y_siguen_se_reabre() {
     conceder(&mut informe, Capacidad::Accesibilidad, Some(true));
     abrir_caso(&mut almacen, &informe, &app).unwrap();
     let segun_la_persona = Evento::AccesosObservados {
-        accesibilidad: NO_SE,
-        administrador: NO_SE,
+        vistos: vistos(NO_SE, NO_SE),
         segun_la_persona: true,
     };
     for evento in [
         Evento::AyudaRecibida,
         Evento::OtroTelefonoListo,
-        Evento::EvidenciaEntregada,
+        Evento::EvidenciaOmitida,
         segun_la_persona,
         Evento::SeguridadSeEncarga,
     ] {
@@ -861,6 +855,6 @@ fn un_acceso_perdido_con_el_caso_abierto_y_recuperado_despues_lo_reabre() {
         revisar(&mut almacen, &con_accesos(None), &app).paso(),
         Paso::Reconocer
     );
-    avanzar_caso(&mut almacen, &app, Evento::LaReconoce, hoy()).unwrap();
+    reconocer(&mut almacen, &app, hoy());
     assert_eq!(revisar(&mut almacen, &con, &app).paso(), Paso::Reconocer);
 }

@@ -27,6 +27,15 @@ Los archivos que reúnen varias capacidades, como `casos.rs`, `LectorDeApp.kt` o
 | `nucleo-rust/crates/reglas/src/cadena.rs` | S04 |
 | `nucleo-rust/crates/aplicacion/src/contrato/historias.rs` | S04 |
 | `reglas/cadenas/` | S04 |
+| `nucleo-rust/crates/dominio/src/respuesta.rs` | S10 |
+| `nucleo-rust/crates/dominio/src/ficha.rs` | S10 |
+| `nucleo-rust/crates/dominio/src/grupo.rs` | S10 |
+| `nucleo-rust/crates/aplicacion/src/respuesta.rs` | S10 |
+| `nucleo-rust/crates/aplicacion/src/contrato/casos.rs` | S10 |
+| `recolector-android/android/src/main/kotlin/pe/qapaq/qhawak/deteccion/recolector/android/AjustesAndroid.kt` | S10 |
+| `nucleo-rust/crates/dominio/src/comprobacion.rs` | S11 |
+| `nucleo-rust/crates/aplicacion/src/comprobacion.rs` | S11 |
+| `recolector-android/android/src/main/kotlin/pe/qapaq/qhawak/deteccion/recolector/android/RetiradaAndroid.kt` | S11 |
 | `nucleo-rust/crates/dominio/src/propia.rs` | S07 |
 | `recolector-android/android/src/main/kotlin/pe/qapaq/qhawak/deteccion/recolector/android/QhawakAndroid.kt` | S07 |
 | `nucleo-rust/crates/aplicacion/src/cache.rs` | S09 |

@@ -1,6 +1,6 @@
 # S10 · Diseño
 
-**En breve.** Se amplía la máquina de respuesta que ya existe en `dominio`; no se crea otra. Se añade un catálogo de pasos que dice qué pantalla abrir, qué mirar y qué hacer si falla. Kotlin abre la pantalla y observa; Rust decide. *Es nuevo salvo lo que se indica.*
+**En breve.** Se amplía la máquina de respuesta que ya existe en `dominio`; no se crea otra. Se añade un catálogo de pasos que dice qué pantalla abrir, qué mirar y qué hacer si falla. Kotlin abre la pantalla y observa; Rust decide. *Implementado en la entrega 4, sin conectar con la app.*
 
 ## Estados
 
@@ -29,13 +29,14 @@ stateDiagram-v2
 
 | Estado del encargo | En el código que existe | Cambio |
 | --- | --- | --- |
-| Clasificar | `clasificar`, `Ruta` | Camino nuevo `Configuracion`, solo por la clasificación `configuracion_de_riesgo`. ACC-01 sigue en `Reconocer`, aunque su guía sea revisar en Ajustes |
+| Clasificar | `clasificar`, `Ruta` | Ninguno. ACC-01 sigue en `Reconocer`, aunque su guía sea revisar en Ajustes |
+| Ajustar | — | `ajustes_de_riesgo`, sin caso: no hay una app a la que seguir. La revisión siguiente dice si cambió. Hoy ninguna regla lo usa |
 | PedirAyuda | `Paso::PedirAyuda` | Ninguno |
 | Proteger | `CortarConexion`, `LlamarAlBanco`, `UsarOtroTelefono` | Ninguno |
-| Confirmar y Reconocida | `Reconocer`, `Cierre::Conservada` | Segunda pregunta antes de conservar (R32) |
+| Confirmar y Reconocida | `Reconocer`, `Cierre::Conservada` | Segunda pregunta, `quien_la_pidio`, antes de conservar (R32) |
 | — | `GuardarEvidencia` | Opcional, con el evento nuevo `EvidenciaOmitida`. `completar_evidencia` deja de reabrir el paso si se omitió |
 | RetirarAccesos | `QuitarAccesos` | Añade notificaciones y superposición, y un orden |
-| Desinstalar, Comprobar, Recuperar | Iguales | Ninguno |
+| Desinstalar, Comprobar, Recuperar | Iguales | Si no se puede comprobar, `DiceQueNoEsta` deja seguir y cierra como `sin_comprobar` |
 | Bloqueada | Tres intentos y `PedirAyuda` | Estado visible, con su motivo |
 
 **Sin comprobar o con los accesos recuperados,** se vuelve a `RetirarAccesos`, como hoy. `Bloqueada` llega al tercer intento, no al primero: el diagrama lo resume.
@@ -47,21 +48,31 @@ stateDiagram-v2
 ## Tipos
 
 ```rust
-pub struct FichaPaso {                    // tabla fija en `dominio`
-    pub paso: PasoConcreto,
+pub struct FichaPaso {                    // `dominio/src/ficha.rs`
     pub accion: AccionSistema,
     pub alternativa: AccionSistema,       // el último recurso es `Indicaciones`
-    pub comprobacion: Comprobacion,
+    pub comprobacion: ComoSeComprueba,
     pub si_falla: SiFalla,
 }
-pub enum PasoConcreto { Acceso(AccesoRetirable), Desinstalar, CortarConexion, /* … */ }
+pub enum PasoConcreto { Quitar(AccesoRetirable), QuitarInstalacion, Desactivar, Desinstalar, CortarConexion, Ajuste(SenalDispositivo) }
 pub enum AccesoRetirable { Accesibilidad, Administrador, Notificaciones, Superposicion }  // en este orden
-pub enum Comprobacion { Observada(IdSenal), Inventario, PalabraDeLaPersona }
 pub enum MotivoBloqueo { Intentos, DuenaDelDispositivo, DelSistema, OtroPerfil }
-pub struct PlanDeGrupo { pub comunes: Vec<Paso>, pub por_app: Vec<(Paquete, PasoConcreto)> }
+pub struct Plan { pub paso, pub tambien, pub avisos, pub preguntar_si_teme, pub bloqueo, pub ultimo_recurso }  // Caso::plan()
+pub struct PlanDeGrupo { pub por_responder, pub comunes: Vec<Paso>, pub por_app: Vec<PasoDeApp>, pub instaladores }
 ```
 
-Cada `FichaPaso` se elige por paso y nivel de API. Es una función total: el compilador obliga a cubrir todas las combinaciones.
+`PasoConcreto::ficha(nivel_api)` es una función total: el compilador obliga a cubrir todas las combinaciones. Los pasos que no abren una pantalla, como llamar al banco, no tienen ficha.
+
+## Orden de la protección
+
+| Situación | Orden |
+| --- | --- |
+| Solo posible troyano | Conexión, banco |
+| Teme, o no contestó | Ayuda, banco, conexión |
+| No teme, y la guio un desconocido | Conexión, banco, ayuda |
+| No teme, los demás | Ayuda, conexión, banco |
+
+El temor cambia el orden, nunca lo que se ofrece: los que falten están en `Plan::tambien` y se aceptan en cualquier orden. **Ocultar «cortar la conexión» hasta tener ayuda dejaría a la víctima de una llamada en curso con el atacante dentro.**
 
 ```kotlin
 // módulo `nucleo`, implementado en `android`
@@ -72,15 +83,17 @@ interface AbridorDeAjustes { fun abrir(accion: AccionSistema): Apertura }   // A
 
 | Paso | Acción | Alternativa | Comprobación | Si falla |
 | --- | --- | --- | --- | --- |
-| Accesibilidad | `ACTION_ACCESSIBILITY_SETTINGS`, API 5. Solo la lista | `ACTION_SETTINGS` e indicaciones | `accesibilidad.activo` | Contar intento. Ofrecer ayuda |
-| Administrador | Componente `com.android.settings/.DeviceAdminSettings`. No es API pública | `ACTION_SECURITY_SETTINGS` e indicaciones | `administrador.activo` | Contar intento. No ofrecer desinstalar |
-| Notificaciones | API 30 o más: `ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS` con el componente | `ACTION_NOTIFICATION_LISTENER_SETTINGS`, API 22 | `notificaciones.activo` | Contar intento |
+| Accesibilidad | `ACTION_ACCESSIBILITY_SETTINGS`, API 5. Solo la lista | `ACTION_SETTINGS` e indicaciones | `accesibilidad.concedido` | Contar intento. Ofrecer ayuda |
+| Administrador | Componente `com.android.settings/.DeviceAdminSettings`. No es API pública | `ACTION_SECURITY_SETTINGS` e indicaciones | `administrador.concedido` | Contar intento. No ofrecer desinstalar |
+| Notificaciones | API 30 o más: `ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS` con el componente | `ACTION_NOTIFICATION_LISTENER_SETTINGS`, API 22 | `notificaciones.concedido` | Contar intento |
 | Superposición | `ACTION_MANAGE_OVERLAY_PERMISSION`. Con el paquete hasta API 29 | `ACTION_APPLICATION_DETAILS_SETTINGS` | `superposicion.concedido`. Hasta Android 10, la palabra de la persona | Contar intento |
 | Desinstalar | `ACTION_DELETE` con el paquete | `ACTION_APPLICATION_DETAILS_SETTINGS` | Inventario completo sin la app | Volver a accesos |
 | Cortar conexión | `ACTION_AIRPLANE_MODE_SETTINGS` | `ACTION_WIRELESS_SETTINGS` | La palabra de la persona: el wifi puede seguir encendido en modo avión | Indicaciones por escrito |
 | Quitar el permiso de instalar apps (R20) | `ACTION_MANAGE_UNKNOWN_APP_SOURCES`, API 26, con el paquete | `ACTION_SECURITY_SETTINGS` | `instalar_apps.concedido`. Hasta Android 10, la palabra de la persona | Indicaciones |
 
-La superposición no figura entre los requisitos para desinstalar: si Android 10 no deja comprobarla, el plan no se detiene.
+Se mira `concedido` y no `activo`: incluye el servicio autorizado que Android aún no ha puesto en marcha.
+
+La superposición no figura entre los requisitos para desinstalar. Si Android 10 no deja comprobarla, el plan no se detiene. Si consta que la tiene, se pide quitarla y la persona puede seguir sin eso.
 
 `ACTION_UNINSTALL_PACKAGE` está obsoleta desde API 29 y no se usa. El permiso `REQUEST_DELETE_PACKAGES` debe declararlo la app: está anotado en [integración](../../docs/integracion.md).
 
@@ -116,17 +129,30 @@ flowchart TB
 
 *Qué mirar: la que instala sale antes, para que no vuelva a poner la otra.*
 
+## Lo que se decidió al implementar
+
+| Punto | Decisión |
+| --- | --- |
+| Evidencia | Se crea en su paso, con la revisión de ese momento y antes de quitar nada. Saltarla la borra. Un caso reabierto es nuevo: no la hereda y pregunta una vez |
+| Caso sin guardar | `caso_sin_guardar` da el mismo plan en memoria. Se pierde al cerrar la app |
+| Canal de ayuda | `abrir_caso` y `caso_sin_guardar` exigen `PlanesActivos`. En publicación solo se obtiene con `con_canales`, que rechaza una lista vacía |
+| Bloqueo | Se guarda con su motivo y no se borra al recibir ayuda. Desaparece si la app se retira |
+| App que venía con el teléfono | Que falte en la lista no la da por retirada. Termina como `sin_comprobar` o `derivada` |
+| Grupo | `avanzar_grupo` aplica a todos los casos lo que vale para todos, como haber llamado al banco. La respuesta sobre un instalador sin aviso no se guarda: al volver se pregunta otra vez |
+| Casos ya guardados | Se abren igual. Los campos nuevos faltan si valen lo de antes. Probado con archivos de la entrega 3 en nueve puntos del camino |
+
 ## Contrato del MDM
 
-*Solo definido. No se implementa ni se ofrece.*
+*Solo definido, en [solicitud](../../contratos/v1/solicitud-mdm.schema.json) y [respuesta](../../contratos/v1/respuesta-mdm.schema.json). No se implementa ni se ofrece.*
 
 ```json
 {
-  "version": 1,
+  "contrato": 1,
+  "tipo": "solicitud_mdm",
   "accion": "suspender",
   "paquete": "com.ejemplo.app",
   "certificados_sha256": ["…"],
-  "caso": "identificador al azar, sin datos de la persona",
+  "caso": "128 bits al azar, en hexadecimal",
   "motivo": "posible_troyano",
   "decision_de_seguridad": null,
   "caduca": "2026-12-31"

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Respuesta del MDM. Definida, sin implementar",
+  "description": "No completa ningún paso: después hay que mirar el teléfono.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contrato", "tipo", "caso", "resultado", "motivo"],
+  "properties": {
+    "contrato": { "const": 1 },
+    "tipo": { "const": "respuesta_mdm" },
+    "caso": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "resultado": { "enum": ["aceptada", "rechazada", "no_disponible"] },
+    "motivo": {
+      "enum": [null, "es_administradora", "app_distinta", "sin_decision_de_seguridad", "caducada", "no_permitido_por_android", "sin_conexion"]
+    }
+  },
+  "if": { "properties": { "resultado": { "const": "aceptada" } } },
+  "then": { "properties": { "motivo": { "const": null } } },
+  "else": { "properties": { "motivo": { "type": "string" } } }
+}

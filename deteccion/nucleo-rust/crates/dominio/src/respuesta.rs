@@ -1,7 +1,7 @@
 //! Qué hacer con una app señalada, paso a paso, sin poner en peligro a la persona ni perder pruebas.
 //!
-//! Ningún camino empieza por desinstalar. Se llega a ese paso solo después de pedir ayuda o de avisar al banco, de
-//! guardar la evidencia y de quitar los accesos.
+//! Ningún camino empieza por desinstalar. Se llega a ese paso solo después de pedir ayuda o de avisar al banco, de decidir
+//! sobre la evidencia y de quitar los accesos.
 //!
 //! El paso pendiente no se guarda: es el primero sin hacer de los que pide el caso. Así, si se agrava, se piden los que
 //! falten sin perder lo hecho.
@@ -11,8 +11,8 @@ use std::fmt;
 
 use crate::catalogo::enumeracion;
 use crate::{
-    Capacidad, Fecha, Guia, HuellaSha256, IdRegla, Lectura, Origen, Paquete, Permisos,
-    ReferenciaRegla, Valor,
+    AccesoRetirable, Capacidad, Fecha, Guia, HuellaSha256, IdRegla, Lectura, Origen, Paquete,
+    Permisos, ReferenciaRegla, Valor,
 };
 
 enumeracion! {
@@ -28,12 +28,13 @@ enumeracion! {
     /// Paso pendiente de un caso.
     Paso {
         Reconocer => "reconocer", "Decir si reconoces la app y si la necesitas";
+        QuienLaPidio => "quien_la_pidio", "Decir si alguien te pidió instalarla, o está conectado ahora, y quién";
         PedirAyuda => "pedir_ayuda", "Pedir ayuda a Seguridad desde otro teléfono. No desinstales la app todavía";
         CortarConexion => "cortar_conexion", "Activar el modo avión y apagar el wifi";
         LlamarAlBanco => "llamar_al_banco", "Llamar a tu banco desde otro teléfono";
         UsarOtroTelefono => "usar_otro_telefono", "Usar otro teléfono para el banco, las claves y hablar de esto";
-        GuardarEvidencia => "guardar_evidencia", "Entregar a Seguridad los datos de la app, desde otro teléfono";
-        QuitarAccesos => "quitar_accesos", "Quitarle la accesibilidad y la administración del dispositivo";
+        GuardarEvidencia => "guardar_evidencia", "Decidir si guardas los datos de la app para entregárselos a Seguridad. Puedes saltarlo";
+        QuitarAccesos => "quitar_accesos", "Quitarle los accesos, uno por uno y en orden";
         Desinstalar => "desinstalar", "Desinstalarla con el diálogo de Android";
         Comprobar => "comprobar", "Comprobar que ya no está instalada";
         RecuperarCuentas => "recuperar_cuentas", "Cambiar las claves desde otro teléfono, revisar tus cuentas y volver a conectar este";
@@ -46,8 +47,108 @@ enumeracion! {
     Cierre {
         Conservada => "conservada", "La persona decidió conservar la app";
         Retirada => "retirada", "La app ya no está instalada";
+        SinComprobar => "sin_comprobar", "Dices que la desinstalaste, y no se pudo comprobar";
         Derivada => "derivada", "Seguridad sigue el caso con la persona. La app puede seguir instalada";
     }
+}
+
+enumeracion! {
+    /// Quién pidió instalar una app que la persona reconoce. A la víctima de una llamada falsa le hicieron instalarla: la
+    /// reconoce.
+    Quien {
+        Nadie => "nadie", "Nadie. La instalé yo, por mi cuenta, y nadie está conectado";
+        AlguienConocido => "alguien_conocido", "Alguien que conozco";
+        Desconocido => "desconocido", "Alguien que no conozco, o que dijo ser del banco o de soporte";
+        NoEstaSegura => "no_esta_segura", "No estoy segura o seguro";
+    }
+}
+
+enumeracion! {
+    /// Por qué no se puede seguir en el teléfono.
+    MotivoBloqueo {
+        Intentos => "intentos", "Se intentó tres veces y no se pudo quitar";
+        DuenaDelDispositivo => "duena_del_dispositivo", "Administra todo el teléfono, y Android no deja quitarla";
+        DelSistema => "del_sistema", "Venía con el teléfono y no se puede desinstalar";
+        OtroPerfil => "otro_perfil", "Está en otro perfil, que Qhawak no puede ver";
+    }
+}
+
+enumeracion! {
+    /// Lo que hay que tener delante mientras se da un paso.
+    AvisoPlan {
+        PodrianNotarlo => "podrian_notarlo", "Si alguien te vigila, puede notar este paso. Si temes por tu seguridad, primero pide ayuda desde otro teléfono";
+        OtraVia => "otra_via", "Si no tienes otro teléfono, pide prestado uno, ve a una agencia o busca a alguien de confianza";
+        NoUsarElBanco => "no_usar_el_banco", "No uses apps bancarias ni escribas claves en este teléfono";
+        SeguirSinConexion => "seguir_sin_conexion", "Mantén este teléfono sin conexión";
+        CambiarClaves => "cambiar_claves", "Cambia tus claves desde otro teléfono, aunque la app siga aquí";
+        EvidenciaSePierde => "evidencia_se_pierde", "Si lo saltas y desinstalas, Seguridad no podrá ver esos datos";
+        SeGuardaAqui => "se_guarda_aqui", "Para continuar después, Qhawak guarda en este teléfono el nombre de la app, su firma, su versión, sus accesos, los avisos y por dónde vas. Quien use este teléfono podría verlo. Puedes seguir sin guardarlo o borrarlo cuando quieras";
+        NoPuedesDesinstalarla => "no_puedes_desinstalarla", "Venía con el teléfono: intenta desactivarla en su ficha";
+    }
+}
+
+enumeracion! {
+    /// Lo último que queda si la app no se deja quitar. Siempre con Seguridad acompañando.
+    UltimoRecurso {
+        ModoSeguro => "modo_seguro", "Arrancar en modo seguro. Cambia en cada fabricante: Seguridad te dirá cómo";
+        Restablecer => "restablecer", "Restablecer el teléfono. Borra todo lo que tiene: fotos, mensajes y apps. Restaurar después una copia puede traer la app de vuelta";
+    }
+}
+
+/// Qué enseñar ahora. Se calcula: no se guarda.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Plan {
+    /// Paso pendiente.
+    pub paso: Paso,
+    /// Los que se pueden dar también ahora, sin esperar al pendiente.
+    pub tambien: Vec<Paso>,
+    /// Lo que hay que decir junto al paso, y antes de él.
+    pub avisos: BTreeSet<AvisoPlan>,
+    /// Falta preguntar si teme por su seguridad. No impide seguir: sin respuesta se actúa como si temiera.
+    pub preguntar_si_teme: bool,
+    /// No se puede seguir en el teléfono, y por qué.
+    pub bloqueo: Option<MotivoBloqueo>,
+    /// Solo con el caso bloqueado y la ayuda ya recibida.
+    pub ultimo_recurso: &'static [UltimoRecurso],
+}
+
+/// Cómo está cada acceso que se retira, según lo último que se miró.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AccesosVistos {
+    /// Servicio de accesibilidad autorizado.
+    pub accesibilidad: Valor,
+    /// Administradora del teléfono.
+    pub administrador: Valor,
+    /// Lee las notificaciones.
+    pub notificaciones: Valor,
+    /// Se muestra sobre otras apps.
+    pub superposicion: Valor,
+}
+
+impl AccesosVistos {
+    /// Cómo está uno.
+    pub const fn valor(&self, acceso: AccesoRetirable) -> Valor {
+        match acceso {
+            AccesoRetirable::Accesibilidad => self.accesibilidad,
+            AccesoRetirable::Administrador => self.administrador,
+            AccesoRetirable::Notificaciones => self.notificaciones,
+            AccesoRetirable::Superposicion => self.superposicion,
+        }
+    }
+
+    fn obligatorios(&self) -> impl Iterator<Item = Valor> + '_ {
+        let hacen_falta = AccesoRetirable::TODOS.iter().filter(|a| a.obligatorio());
+        hacen_falta.map(|&a| self.valor(a))
+    }
+}
+
+/// Acceso que hay que retirar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AccesoPorQuitar {
+    /// Cuál.
+    pub acceso: AccesoRetirable,
+    /// `false`: no se pudo leer. Hay que decir «compruébalo tú».
+    pub comprobado: bool,
 }
 
 impl Ruta {
@@ -103,7 +204,7 @@ impl From<Ruta> for Camino {
     }
 }
 
-/// Lo mínimo para que Seguridad identifique la app aunque ya no esté. Sin nombre visible, contenido, uso ni otras apps.
+/// Datos que la persona acepta guardar para Seguridad. Lo mínimo para que identifique la app aunque ya no esté. Sin nombre visible, contenido, uso ni otras apps.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Evidencia {
     /// Día en que se observó.
@@ -133,8 +234,8 @@ impl Evidencia {
     }
 }
 
-/// Lo último que se vio de la app, para saber si cambió después de cerrar el caso. La evidencia no sirve para eso: guarda
-/// cómo estaba al abrirlo, antes de quitarle nada.
+/// Lo imprescindible para continuar y para saber si cambió después de cerrar el caso. La evidencia no sirve para eso:
+/// guarda cómo estaba antes de quitarle nada, y puede no haberla.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Observado {
     /// Versión, si se pudo leer alguna vez.
@@ -149,19 +250,16 @@ pub struct Observado {
     pub detras: BTreeSet<IdRegla>,
 }
 
-impl From<&Evidencia> for Observado {
-    fn from(evidencia: &Evidencia) -> Self {
-        Self {
-            version_codigo: evidencia.version_codigo,
-            certificados: evidencia.certificados.clone(),
-            permisos: evidencia.permisos.clone(),
-            reglas: evidencia.reglas.clone(),
-            detras: BTreeSet::new(),
+impl Observado {
+    /// Añade reglas que la señalaron antes. De cada una se conserva la versión que ya estaba.
+    pub fn sumar_reglas(&mut self, otras: impl IntoIterator<Item = ReferenciaRegla>) {
+        for regla in otras {
+            if !self.reglas.iter().any(|r| r.id == regla.id) {
+                self.reglas.insert(regla);
+            }
         }
     }
-}
 
-impl Observado {
     /// ¿Hay algo nuevo? Cuentan otra versión, otro certificado, un acceso ganado y otra regla. No poder leer ahora un dato
     /// no cuenta. Sí cuenta un acceso que consta y nunca se había podido leer. Perder un acceso tampoco: es lo que se busca al responder.
     fn difiere(&self, ahora: &Self) -> bool {
@@ -222,8 +320,10 @@ impl Caducidad {
 /// Algo que ocurrió. Lo que dice la persona y lo que se observa son eventos distintos.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Evento {
-    /// La persona la reconoce y la necesita.
+    /// La persona la reconoce y la necesita. Todavía no cierra nada.
     LaReconoce,
+    /// Dijo quién le pidió instalarla.
+    LaPidio(Quien),
     /// No la reconoce, o no está segura.
     NoLaReconoce,
     /// Seguridad ya acompaña a la persona y acordaron seguir.
@@ -234,14 +334,20 @@ pub enum Evento {
     BancoAvisado,
     /// Tiene otro teléfono a mano.
     OtroTelefonoListo,
-    /// Seguridad tiene los datos de la app.
+    /// No tiene otro teléfono.
+    SinOtroTelefono,
+    /// Si teme por su seguridad. Se puede contestar en cualquier paso, y cambiar.
+    Teme(bool),
+    /// Sabe que el caso queda guardado en el teléfono y lo acepta.
+    AceptaGuardar,
+    /// Seguridad tiene los datos de la app. Antes hay que guardarlos.
     EvidenciaEntregada,
+    /// No quiere guardar ni entregar los datos. Los que hubiera se borran.
+    EvidenciaOmitida,
     /// Se leyó si la app conserva sus accesos.
     AccesosObservados {
-        /// Servicio de accesibilidad concedido.
-        accesibilidad: Valor,
-        /// Administración concedida.
-        administrador: Valor,
+        /// Los cuatro.
+        vistos: AccesosVistos,
         /// La persona dice haberlos quitado. Solo cuenta para lo que Android no dejó comprobar.
         segun_la_persona: bool,
     },
@@ -249,6 +355,10 @@ pub enum Evento {
     DialogoCerrado,
     /// Se comprobó si sigue instalada: `Presente` significa que sí.
     PresenciaObservada(Valor),
+    /// No se puede comprobar si sigue, y la persona dice que la desinstaló. Permite seguir, no darla por retirada.
+    DiceQueNoEsta,
+    /// Se sabe que no se podrá quitar desde aquí.
+    NoSePuede(MotivoBloqueo),
     /// Revisó sus cuentas y cambió las claves.
     CuentasRevisadas,
     /// Decidió conservarla, ya con ayuda o con el banco avisado.
@@ -280,7 +390,7 @@ pub struct Caso {
     pub abierto: Fecha,
     /// Último día con un cambio.
     pub actualizado: Fecha,
-    evidencia: Evidencia,
+    evidencia: Option<Evidencia>,
     visto: Observado,
     progreso: Progreso,
 }
@@ -300,26 +410,127 @@ pub struct Progreso {
     pub accesos_sin_comprobar: bool,
     /// Veces que no se pudo quitar, desde la última ayuda.
     pub intentos: u8,
+    /// Dijo que la reconoce, y falta saber quién se la pidió.
+    pub reconocida: bool,
+    /// Un desconocido la guio: cortar la conexión va antes que la ayuda.
+    pub cortar_primero: bool,
+    /// Si teme por su seguridad. `None` si no contestó.
+    pub teme: Option<bool>,
+    /// No tiene otro teléfono.
+    pub sin_otro_telefono: bool,
+    /// Por qué no se puede seguir en el teléfono. No se olvida al recibir ayuda.
+    pub bloqueo: Option<MotivoBloqueo>,
+    /// La persona dice que la desinstaló, y no se pudo comprobar.
+    pub retirada_sin_comprobar: bool,
+    /// Venía con el teléfono. Que falte en la lista no significa que ya no esté.
+    pub del_sistema: bool,
+    /// Sabe que el caso queda guardado.
+    pub acepta_guardar: bool,
 }
 
 /// Intentos fallidos antes de volver a pedir ayuda.
 const INTENTOS: u8 = 3;
 
 impl Progreso {
+    /// Sin nada hecho.
+    pub const fn nuevo(camino: Camino) -> Self {
+        Self {
+            camino,
+            hechos: BTreeSet::new(),
+            cierre: None,
+            retirada: false,
+            accesos_sin_comprobar: false,
+            intentos: 0,
+            reconocida: false,
+            cortar_primero: false,
+            teme: None,
+            sin_otro_telefono: false,
+            bloqueo: None,
+            retirada_sin_comprobar: false,
+            del_sistema: false,
+            acepta_guardar: false,
+        }
+    }
+
+    /// Puede haber alguien que note lo que haga: todo menos un troyano sin más.
+    fn pueden_notarlo(&self) -> bool {
+        self.camino.ruta != Ruta::Troyano
+    }
+
+    /// Ayuda, banco y conexión que faltan, en el orden en que conviene darlos. El temor solo cambia el orden: los tres se
+    /// pueden dar siempre, sin esperar a los otros.
+    fn proteccion(&self) -> Vec<Paso> {
+        use Paso::{CortarConexion, LlamarAlBanco, PedirAyuda};
+        let orden = if !self.pueden_notarlo() {
+            [CortarConexion, LlamarAlBanco, PedirAyuda]
+        } else if self.teme != Some(false) {
+            // Cortar la conexión es lo que más se nota.
+            [PedirAyuda, LlamarAlBanco, CortarConexion]
+        } else if self.cortar_primero {
+            [CortarConexion, LlamarAlBanco, PedirAyuda]
+        } else {
+            [PedirAyuda, CortarConexion, LlamarAlBanco]
+        };
+        let hace_falta = |p: &Paso| match p {
+            PedirAyuda => self.pueden_notarlo(),
+            _ => self.camino.troyano,
+        };
+        (orden.into_iter())
+            .filter(|p| hace_falta(p) && !self.hecho(*p))
+            .collect()
+    }
+
+    /// Lo que falta para proteger a la persona si hay varias apps. Cortar la conexión y llamar al banco vale para todas; la
+    /// ayuda, solo si se recibió en cada caso.
+    pub(crate) fn proteccion_de_varias<'a>(todos: impl Iterator<Item = &'a Self>) -> Vec<Paso> {
+        let mut junto: Option<Self> = None;
+        for p in todos {
+            let Some(j) = &mut junto else {
+                junto = Some(p.clone());
+                continue;
+            };
+            let ayuda = (!j.pueden_notarlo() || j.hecho(Paso::PedirAyuda))
+                && (!p.pueden_notarlo() || p.hecho(Paso::PedirAyuda));
+            j.camino = j.camino.unir(p.camino);
+            j.hechos.extend(&p.hechos);
+            if !ayuda {
+                j.hechos.remove(&Paso::PedirAyuda);
+            }
+            // Basta con que en uno tema, o no haya contestado.
+            j.teme = if j.teme == Some(false) && p.teme == Some(false) {
+                Some(false)
+            } else {
+                Some(true)
+            };
+            j.cortar_primero |= p.cortar_primero;
+        }
+        junto.map_or_else(Vec::new, |j| j.proteccion())
+    }
+
+    fn motivo_de_bloqueo(&self) -> Option<MotivoBloqueo> {
+        // Los casos guardados antes de que existiera el motivo solo cuentan los intentos.
+        (self.bloqueo).or((self.intentos >= INTENTOS).then_some(MotivoBloqueo::Intentos))
+    }
+
     fn hecho(&self, paso: Paso) -> bool {
         self.hechos.contains(&paso)
     }
 
-    /// Primer paso que falta. El orden es el de la prudencia: ayuda, banco, evidencia y solo entonces tocar la app.
+    /// Primer paso que falta. El orden es el de la prudencia: ayuda y banco, evidencia y solo entonces tocar la app.
     fn pendiente(&self) -> Paso {
-        let (ruta, troyano) = (self.camino.ruta, self.camino.troyano);
+        if self.camino.ruta == Ruta::Reconocer && !self.hecho(Paso::Reconocer) {
+            return if self.reconocida {
+                Paso::QuienLaPidio
+            } else {
+                Paso::Reconocer
+            };
+        }
+        if let Some(paso) = self.proteccion().first() {
+            return *paso;
+        }
         let quitar = !self.retirada;
         [
-            (Paso::Reconocer, ruta == Ruta::Reconocer),
-            (Paso::PedirAyuda, ruta != Ruta::Troyano),
-            (Paso::CortarConexion, troyano),
-            (Paso::LlamarAlBanco, troyano),
-            (Paso::UsarOtroTelefono, ruta != Ruta::Troyano),
+            (Paso::UsarOtroTelefono, self.pueden_notarlo()),
             (Paso::GuardarEvidencia, true),
             (Paso::QuitarAccesos, quitar),
             (Paso::Desinstalar, quitar),
@@ -332,10 +543,12 @@ impl Progreso {
 
     fn coherente(&self) -> bool {
         let pendiente = self.pendiente();
-        let admitidos = self
-            .hechos
-            .iter()
-            .all(|p| !matches!(p, Paso::Comprobar | Paso::RecuperarCuentas | Paso::Cerrado));
+        let admitidos = self.hechos.iter().all(|p| {
+            !matches!(
+                p,
+                Paso::QuienLaPidio | Paso::Comprobar | Paso::RecuperarCuentas | Paso::Cerrado
+            )
+        });
         admitidos
             // Solo se toca la app con todo lo anterior hecho, y si ya no está no queda nada que tocar.
             && (!self.hecho(Paso::QuitarAccesos)
@@ -346,9 +559,14 @@ impl Progreso {
                 || self.intentos == INTENTOS
                     && pendiente == Paso::PedirAyuda
                     && self.cierre.is_none())
+            && (!self.reconocida || self.camino.ruta == Ruta::Reconocer && !self.hecho(Paso::Reconocer))
+            && (self.bloqueo.is_none() || self.camino.ruta == Ruta::PedirAyuda)
+            && (!self.retirada_sin_comprobar || self.retirada)
+            && (!self.del_sistema || !self.retirada || self.retirada_sin_comprobar)
             && match self.cierre {
                 None => true,
-                Some(Cierre::Retirada) => self.retirada,
+                Some(Cierre::Retirada) => self.retirada && !self.retirada_sin_comprobar,
+                Some(Cierre::SinComprobar) => self.retirada_sin_comprobar,
                 Some(Cierre::Conservada) => !self.retirada,
                 Some(Cierre::Derivada) => self.hecho(Paso::PedirAyuda),
             }
@@ -360,7 +578,18 @@ impl Progreso {
         self.hechos.remove(&Paso::Desinstalar);
     }
 
+    /// Cómo termina una app que ya no se ve.
+    const fn cierre_sin_ella(&self) -> Cierre {
+        if self.retirada_sin_comprobar {
+            Cierre::SinComprobar
+        } else {
+            Cierre::Retirada
+        }
+    }
+
     fn pedir_ayuda(&mut self) {
+        self.reconocida = false;
+        self.cortar_primero = false;
         self.camino = self.camino.unir(Ruta::PedirAyuda.into());
         self.hechos.remove(&Paso::PedirAyuda);
         self.repetir_retirada();
@@ -371,34 +600,44 @@ impl Progreso {
         self.repetir_retirada();
         self.intentos += 1;
         if self.intentos >= INTENTOS {
+            self.bloqueo.get_or_insert(MotivoBloqueo::Intentos);
             self.pedir_ayuda();
         }
     }
 
-    fn accesos(&mut self, paso: Paso, vistos: [Valor; 2], segun_la_persona: bool) {
-        let comprobados = vistos.iter().all(|v| *v == Lectura::Ausente);
-        if vistos.contains(&Lectura::Presente(())) {
+    fn accesos(&mut self, paso: Paso, vistos: &AccesosVistos, segun_la_persona: bool) {
+        let comprobados = vistos.obligatorios().all(|v| v == Lectura::Ausente);
+        if vistos.obligatorios().any(|v| v == Lectura::Presente(())) {
             self.accesos_sin_comprobar = false;
             // Los recuperó, o la persona no consigue quitárselos. Solo mirar no cuenta.
             if paso == Paso::Desinstalar || segun_la_persona {
                 self.fallo();
             }
-        } else if paso == Paso::QuitarAccesos && (comprobados || segun_la_persona) {
-            self.accesos_sin_comprobar = !comprobados;
-            self.hechos.insert(paso);
+        } else if paso == Paso::QuitarAccesos {
+            // Mostrarse sobre otras apps no impide desinstalarla: se pide quitarlo, y la persona puede seguir sin eso.
+            let encima = vistos.superposicion == Lectura::Presente(());
+            if segun_la_persona || comprobados && !encima {
+                self.accesos_sin_comprobar = !comprobados;
+                self.hechos.insert(paso);
+            }
         }
     }
 
     fn presencia(&mut self, paso: Paso, presencia: Valor) {
         match presencia {
+            // Una app que venía con el teléfono puede faltar en la lista y seguir ahí.
+            Lectura::Ausente if self.del_sistema => {}
             // Sigue pendiente: no saberlo no equivale a que ya no esté.
             Lectura::NoComprobable(_) => {}
             Lectura::Ausente => {
                 self.retirada = true;
+                self.retirada_sin_comprobar = false;
+                self.bloqueo = None;
                 self.repetir_retirada();
             }
             Lectura::Presente(()) => {
                 self.retirada = false;
+                self.retirada_sin_comprobar = false;
                 // Sigue ahí después de desinstalarla, o ha vuelto.
                 if matches!(paso, Paso::Comprobar | Paso::RecuperarCuentas) {
                     self.fallo();
@@ -409,30 +648,37 @@ impl Progreso {
 }
 
 impl Caso {
-    /// Abre un caso en el primer paso de su camino.
-    pub fn abrir(paquete: Paquete, camino: Camino, evidencia: Evidencia, hoy: Fecha) -> Self {
+    /// Abre un caso en el primer paso de su camino. Sin evidencia: solo se crea si la persona la acepta.
+    pub fn abrir(paquete: Paquete, camino: Camino, visto: Observado, hoy: Fecha) -> Self {
         Self {
             paquete,
             abierto: hoy,
             actualizado: hoy,
-            visto: Observado::from(&evidencia),
-            evidencia,
-            progreso: Progreso {
-                camino,
-                hechos: BTreeSet::new(),
-                cierre: None,
-                retirada: false,
-                accesos_sin_comprobar: false,
-                intentos: 0,
-            },
+            evidencia: None,
+            visto,
+            progreso: Progreso::nuevo(camino),
         }
+    }
+
+    /// La app venía con el teléfono.
+    #[must_use]
+    pub const fn del_sistema(mut self, si: bool) -> Self {
+        self.progreso.del_sistema = si;
+        self
+    }
+
+    /// La persona ya sabe que el caso queda guardado.
+    #[must_use]
+    pub const fn guardado_aceptado(mut self) -> Self {
+        self.progreso.acepta_guardar = true;
+        self
     }
 
     /// Recupera un caso guardado. `None` si sus partes no son coherentes entre sí.
     pub fn restaurar(
         paquete: Paquete,
         (abierto, actualizado): (Fecha, Fecha),
-        (evidencia, visto): (Evidencia, Observado),
+        (evidencia, visto): (Option<Evidencia>, Observado),
         progreso: Progreso,
     ) -> Option<Self> {
         progreso.coherente().then_some(Self {
@@ -459,9 +705,103 @@ impl Caso {
         &self.progreso
     }
 
-    /// Datos de la app. Se toman al abrir el caso, antes de tocar nada.
-    pub const fn evidencia(&self) -> &Evidencia {
-        &self.evidencia
+    /// Datos guardados para Seguridad. `None` si todavía no se decidió, o si la persona prefirió no guardarlos.
+    pub const fn evidencia(&self) -> Option<&Evidencia> {
+        self.evidencia.as_ref()
+    }
+
+    /// Guarda los datos para Seguridad. Solo en su paso, que va antes de quitarle nada, y solo si la persona quiere.
+    pub fn guardar_evidencia(
+        &mut self,
+        evidencia: Evidencia,
+        hoy: Fecha,
+    ) -> Result<(), EventoFueraDeLugar> {
+        if self.paso() != Paso::GuardarEvidencia {
+            return Err(EventoFueraDeLugar);
+        }
+        self.evidencia.get_or_insert(evidencia);
+        self.actualizado = hoy;
+        Ok(())
+    }
+
+    /// Accesos por quitar, en orden. Los que consta que no tiene se omiten.
+    pub fn accesos_por_quitar(&self) -> Vec<AccesoPorQuitar> {
+        (AccesoRetirable::TODOS.iter())
+            .filter_map(|&acceso| {
+                let p = self.visto.permisos.get(&acceso.capacidad());
+                let p = p.copied().unwrap_or_default();
+                let comprobado = match (p.concedido, p.declarado) {
+                    (Some(concedido), _) => concedido.then_some(true)?,
+                    (None, Some(false)) => return None,
+                    (None, _) => false,
+                };
+                Some(AccesoPorQuitar { acceso, comprobado })
+            })
+            .collect()
+    }
+
+    /// Qué enseñar ahora.
+    pub fn plan(&self) -> Plan {
+        let (p, paso) = (&self.progreso, self.paso());
+        let abierto = paso != Paso::Cerrado;
+        let proteccion = p.proteccion();
+        let tambien = if proteccion.first() == Some(&paso) {
+            proteccion.into_iter().skip(1).collect()
+        } else {
+            Vec::new()
+        };
+        let bloqueo = p
+            .motivo_de_bloqueo()
+            .filter(|_| p.cierre != Some(Cierre::Conservada));
+        let mut avisos = BTreeSet::new();
+        let mut avisar = |si: bool, aviso| {
+            if si {
+                avisos.insert(aviso);
+            }
+        };
+        let se_nota = |p: &Paso| {
+            matches!(
+                p,
+                Paso::CortarConexion | Paso::QuitarAccesos | Paso::Desinstalar
+            )
+        };
+        let se_nota = se_nota(&paso) || tambien.iter().any(se_nota);
+        avisar(p.pueden_notarlo() && se_nota, AvisoPlan::PodrianNotarlo);
+        avisar(abierto && p.sin_otro_telefono, AvisoPlan::OtraVia);
+        let en_riesgo = bloqueo.is_some() || abierto && p.camino.troyano;
+        avisar(en_riesgo, AvisoPlan::NoUsarElBanco);
+        let cortada = p.hecho(Paso::CortarConexion);
+        let en_marcha = abierto && paso != Paso::RecuperarCuentas || bloqueo.is_some();
+        avisar(
+            en_marcha && p.camino.troyano && cortada,
+            AvisoPlan::SeguirSinConexion,
+        );
+        // Si Seguridad se encarga, o no se puede quitar, no se llega al paso que lo pide.
+        let sin_llegar = bloqueo.is_some() || p.cierre == Some(Cierre::Derivada);
+        avisar(sin_llegar, AvisoPlan::CambiarClaves);
+        avisar(paso == Paso::GuardarEvidencia, AvisoPlan::EvidenciaSePierde);
+        avisar(self.falta_aceptar_guardar(), AvisoPlan::SeGuardaAqui);
+        avisar(
+            p.del_sistema && matches!(paso, Paso::Desinstalar | Paso::Comprobar),
+            AvisoPlan::NoPuedesDesinstalarla,
+        );
+        let ultimo = abierto && !p.retirada && bloqueo.is_some() && p.hecho(Paso::PedirAyuda);
+        Plan {
+            paso,
+            tambien,
+            avisos,
+            preguntar_si_teme: abierto
+                && p.pueden_notarlo()
+                && p.teme.is_none()
+                && !matches!(paso, Paso::Reconocer | Paso::QuienLaPidio),
+            bloqueo,
+            ultimo_recurso: if ultimo { UltimoRecurso::TODOS } else { &[] },
+        }
+    }
+
+    /// Pasó a pedir ayuda y nadie dijo que el caso se guarda aquí. Hay que decirlo, y dejar borrarlo, antes de seguir.
+    pub fn falta_aceptar_guardar(&self) -> bool {
+        self.progreso.camino.ruta == Ruta::PedirAyuda && !self.progreso.acepta_guardar
     }
 
     /// Está cerrado y pasó su plazo. Un reloj atrasado no lo vence.
@@ -500,7 +840,7 @@ impl Caso {
     pub fn debe_reabrirse(&self, ahora: &Observado, camino: Camino) -> bool {
         match self.progreso.cierre {
             None => false,
-            Some(Cierre::Retirada) => true,
+            Some(Cierre::Retirada | Cierre::SinComprobar) => true,
             Some(Cierre::Conservada | Cierre::Derivada) => {
                 let cerrado = self.progreso.camino;
                 self.visto.difiere(ahora) || cerrado.unir(camino) != cerrado
@@ -509,9 +849,11 @@ impl Caso {
     }
 
     /// Añade lo que otra revisión supo después: reglas nuevas y datos que faltaban. No reemplaza nada. Si Seguridad ya
-    /// tenía la evidencia, hay que volver a entregarla.
+    /// tenía la evidencia, hay que volver a entregarla. Si la persona no quiso guardarla, no se vuelve a pedir.
     pub fn completar_evidencia(&mut self, otra: Evidencia, hoy: Fecha) {
-        let mut nueva = self.evidencia.clone();
+        let Some(mut nueva) = self.evidencia.clone() else {
+            return;
+        };
         nueva.sumar_reglas(otra.reglas);
         nueva.version_codigo = nueva.version_codigo.or(otra.version_codigo);
         nueva.certificados = nueva.certificados.or(otra.certificados);
@@ -524,8 +866,8 @@ impl Caso {
         if nueva.origen == Origen::Desconocido {
             nueva.origen = otra.origen;
         }
-        if nueva != self.evidencia {
-            self.evidencia = nueva;
+        if Some(&nueva) != self.evidencia.as_ref() {
+            self.evidencia = Some(nueva);
             self.actualizado = hoy;
             if self.progreso.cierre.is_none() {
                 self.progreso.hechos.remove(&Paso::GuardarEvidencia);
@@ -536,18 +878,23 @@ impl Caso {
 
     /// Aplica un evento. Si no corresponde al paso, el caso queda igual.
     pub fn aplicar(&mut self, evento: Evento, hoy: Fecha) -> Result<(), EventoFueraDeLugar> {
+        if evento == Evento::EvidenciaEntregada && self.evidencia.is_none() {
+            return Err(EventoFueraDeLugar);
+        }
         let mut nuevo = self.progreso.clone();
         transitar(&mut nuevo, self.paso(), evento)?;
-        if let Evento::AccesosObservados {
-            accesibilidad,
-            administrador,
-            segun_la_persona,
-        } = evento
-        {
-            self.visto
-                .acceso_visto(Capacidad::Accesibilidad, accesibilidad, segun_la_persona);
-            self.visto
-                .acceso_visto(Capacidad::Administrador, administrador, segun_la_persona);
+        match evento {
+            Evento::EvidenciaOmitida => self.evidencia = None,
+            Evento::AccesosObservados {
+                vistos,
+                segun_la_persona,
+            } => {
+                for &acceso in AccesoRetirable::TODOS {
+                    let visto = vistos.valor(acceso);
+                    (self.visto).acceso_visto(acceso.capacidad(), visto, segun_la_persona);
+                }
+            }
+            _ => {}
         }
         self.cambiar(nuevo, hoy);
         Ok(())
@@ -569,6 +916,7 @@ impl Caso {
         if camino.ruta == Ruta::PedirAyuda && self.progreso.camino.ruta != Ruta::PedirAyuda {
             nuevo.hechos.remove(&Paso::PedirAyuda);
         }
+        nuevo.reconocida &= nuevo.camino.ruta == Ruta::Reconocer;
         nuevo.repetir_retirada();
         self.cambiar(nuevo, hoy);
     }
@@ -586,41 +934,81 @@ fn transitar(p: &mut Progreso, paso: Paso, evento: Evento) -> Result<(), EventoF
         (Paso::Cerrado, _) => return Err(EventoFueraDeLugar),
         (_, Evento::PresenciaObservada(presencia)) => p.presencia(paso, presencia),
         (_, Evento::NecesitaAyuda) => p.pedir_ayuda(),
-        (Paso::Reconocer, Evento::LaReconoce) => {
-            p.cierre = Some(if p.retirada {
-                Cierre::Retirada
-            } else {
-                Cierre::Conservada
-            });
+        (_, Evento::Teme(teme)) => p.teme = Some(teme),
+        (_, Evento::AceptaGuardar) => p.acepta_guardar = true,
+        (_, Evento::SinOtroTelefono) => p.sin_otro_telefono = true,
+        (Paso::Reconocer, Evento::LaReconoce) => p.reconocida = true,
+        (Paso::QuienLaPidio, Evento::LaPidio(quien)) => {
+            p.reconocida = false;
+            p.hechos.insert(Paso::Reconocer);
+            match quien {
+                Quien::Nadie => {
+                    p.hechos.remove(&Paso::Reconocer);
+                    p.cierre = Some(if p.retirada {
+                        p.cierre_sin_ella()
+                    } else {
+                        Cierre::Conservada
+                    });
+                }
+                Quien::AlguienConocido => p.camino = p.camino.unir(Ruta::PedirAyuda.into()),
+                Quien::Desconocido | Quien::NoEstaSegura => {
+                    p.camino = Camino::nuevo(Ruta::PedirAyuda, true);
+                    p.cortar_primero = true;
+                }
+            }
         }
-        (Paso::PedirAyuda, Evento::AyudaRecibida) => {
-            p.intentos = 0;
+        // Cambia de idea antes de decir quién.
+        (Paso::QuienLaPidio, Evento::NoLaReconoce) => {
+            p.reconocida = false;
+            p.hechos.insert(Paso::Reconocer);
+        }
+        // Los tres se pueden dar en cualquier orden: nadie espera a la ayuda para cortar la conexión o llamar al banco.
+        (
+            Paso::PedirAyuda | Paso::CortarConexion | Paso::LlamarAlBanco,
+            Evento::AyudaRecibida | Evento::ConexionCortada | Evento::BancoAvisado,
+        ) => {
+            let hecho = match evento {
+                Evento::AyudaRecibida => Paso::PedirAyuda,
+                Evento::ConexionCortada => Paso::CortarConexion,
+                _ => Paso::LlamarAlBanco,
+            };
+            if !p.proteccion().contains(&hecho) {
+                return Err(EventoFueraDeLugar);
+            }
+            if hecho == Paso::PedirAyuda {
+                p.intentos = 0;
+            }
+            p.hechos.insert(hecho);
+        }
+        (Paso::UsarOtroTelefono, Evento::OtroTelefonoListo) => {
+            p.sin_otro_telefono = false;
             p.hechos.insert(paso);
         }
-        // Mientras llega la ayuda no hay que dejar al troyano conectado ni al banco sin avisar.
-        (Paso::PedirAyuda, Evento::ConexionCortada) if p.camino.troyano => {
-            p.hechos.insert(Paso::CortarConexion);
-        }
-        (Paso::PedirAyuda, Evento::BancoAvisado) if p.camino.troyano => {
-            p.hechos.insert(Paso::LlamarAlBanco);
-        }
         (Paso::Reconocer, Evento::NoLaReconoce)
-        | (Paso::CortarConexion, Evento::ConexionCortada)
-        | (Paso::LlamarAlBanco, Evento::BancoAvisado)
-        | (Paso::UsarOtroTelefono, Evento::OtroTelefonoListo)
-        | (Paso::GuardarEvidencia, Evento::EvidenciaEntregada)
+        | (Paso::GuardarEvidencia, Evento::EvidenciaEntregada | Evento::EvidenciaOmitida)
         | (Paso::Desinstalar, Evento::DialogoCerrado) => {
             p.hechos.insert(paso);
         }
         (
             Paso::QuitarAccesos | Paso::Desinstalar,
             Evento::AccesosObservados {
-                accesibilidad,
-                administrador,
+                vistos,
                 segun_la_persona,
             },
-        ) => p.accesos(paso, [accesibilidad, administrador], segun_la_persona),
-        (Paso::RecuperarCuentas, Evento::CuentasRevisadas) => p.cierre = Some(Cierre::Retirada),
+        ) => p.accesos(paso, &vistos, segun_la_persona),
+        // Si no se puede comprobar, no hay que dejar a nadie sin llegar a cambiar sus claves.
+        (Paso::Comprobar, Evento::DiceQueNoEsta) => {
+            p.retirada = true;
+            p.retirada_sin_comprobar = true;
+            p.repetir_retirada();
+        }
+        (Paso::QuitarAccesos | Paso::Desinstalar | Paso::Comprobar, Evento::NoSePuede(motivo))
+            if motivo != MotivoBloqueo::Intentos =>
+        {
+            p.bloqueo = Some(motivo);
+            p.pedir_ayuda();
+        }
+        (Paso::RecuperarCuentas, Evento::CuentasRevisadas) => p.cierre = Some(p.cierre_sin_ella()),
         // Estos pasos van después de la ayuda y del banco, si el caso los pide.
         (
             Paso::UsarOtroTelefono

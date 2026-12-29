@@ -158,6 +158,8 @@ pub struct RevisionRapida {
     observadas: Vec<(ObservacionApp, Senales)>,
     base: LineaBase,
     inventario: Option<BTreeSet<Paquete>>,
+    /// Lo que se sabía de las apps que esta revisión ya no encontró. Se olvida al terminar.
+    retiradas: BTreeMap<Paquete, RegistroApp>,
     momento: Momento,
 }
 
@@ -174,6 +176,16 @@ impl RevisionRapida {
 
     pub(crate) const fn inventario(&self) -> Option<&BTreeSet<Paquete>> {
         self.inventario.as_ref()
+    }
+
+    /// Lo que se recuerda de las apps que siguen.
+    pub(crate) const fn base(&self) -> &LineaBase {
+        &self.base
+    }
+
+    /// Lo que se recordaba de una que esta revisión ya no encontró.
+    pub(crate) fn retirada(&self, paquete: &Paquete) -> Option<&RegistroApp> {
+        self.retiradas.get(paquete)
     }
 
     pub(crate) fn en_informe(self) -> InformeRevision {
@@ -293,9 +305,11 @@ pub fn revisar_senales(
         ReferenciaLineaBase::Danada | ReferenciaLineaBase::Ilegible => Motivo::RegistroDanado,
     };
 
+    let mut retiradas = BTreeMap::new();
     if let Some(instaladas) = &inventario {
-        base.apps
-            .retain(|paquete, _| instaladas.contains(paquete) || apps.contains_key(paquete));
+        let sigue = |paquete: &Paquete| instaladas.contains(paquete) || apps.contains_key(paquete);
+        let (siguen, faltan) = base.apps.into_iter().partition(|(p, _)| sigue(p));
+        (base.apps, retiradas) = (siguen, faltan);
     }
 
     let momento = Momento {
@@ -388,6 +402,7 @@ pub fn revisar_senales(
         observadas,
         base,
         inventario,
+        retiradas,
         momento,
     };
     rapida.correlacionar(evaluador, indicadores, correlador);

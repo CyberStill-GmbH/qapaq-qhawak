@@ -240,3 +240,120 @@ fn el_estado_del_paquete_cumple_el_esquema() {
         assert!(esquema.is_valid(&salida), "{salida}");
     }
 }
+
+// ---- MDM: solo el contrato. No hay código que lo use ----------------------------------------------------------------
+
+fn admite(tipo: &str, documento: &Value) -> bool {
+    let esquema = esquema(tipo);
+    jsonschema::validator_for(&esquema)
+        .unwrap()
+        .is_valid(documento)
+}
+
+fn solicitud() -> Value {
+    serde_json::json!({
+        "contrato": 1, "tipo": "solicitud_mdm", "accion": "suspender", "paquete": "pe.ejemplo.app",
+        "certificados_sha256": ["ab".repeat(32)], "caso": "0123456789abcdef0123456789abcdef",
+        "motivo": "posible_troyano", "decision_de_seguridad": null, "caduca": "2026-12-31"
+    })
+}
+
+#[test]
+fn s10_r28_contrato_mdm_minimo() {
+    assert!(admite("solicitud-mdm", &solicitud()));
+    for campo in [
+        "certificados_sha256",
+        "caduca",
+        "caso",
+        "motivo",
+        "decision_de_seguridad",
+    ] {
+        let mut sin = solicitud();
+        sin.as_object_mut().unwrap().remove(campo);
+        assert!(!admite("solicitud-mdm", &sin), "{campo}");
+    }
+    for (campo, valor) in [
+        ("inventario", serde_json::json!(["a.b"])),
+        ("persona", "Nombre".into()),
+        ("certificados_sha256", serde_json::json!([])),
+        ("motivo", "otro".into()),
+        ("caso", "Nombre de la persona".into()),
+    ] {
+        let mut mala = solicitud();
+        mala[campo] = valor;
+        assert!(!admite("solicitud-mdm", &mala), "{campo}");
+    }
+    let respuesta = |resultado: &str, motivo: Value| {
+        serde_json::json!({
+            "contrato": 1, "tipo": "respuesta_mdm", "caso": "0123456789abcdef0123456789abcdef",
+            "resultado": resultado, "motivo": motivo
+        })
+    };
+    assert!(admite("respuesta-mdm", &respuesta("aceptada", Value::Null)));
+    assert!(admite(
+        "respuesta-mdm",
+        &respuesta("rechazada", "es_administradora".into())
+    ));
+    assert!(!admite(
+        "respuesta-mdm",
+        &respuesta("rechazada", Value::Null)
+    ));
+    assert!(!admite(
+        "respuesta-mdm",
+        &respuesta("aceptada", "es_administradora".into())
+    ));
+}
+
+#[test]
+fn s10_r29_espionaje_exige_seguridad() {
+    for motivo in ["posible_espionaje", "ambiguo"] {
+        for (decision, vale) in [
+            (Value::Null, false),
+            (Value::Bool(true), false),
+            ("sí".into(), false),
+            ("SEG-0A1B2C3D".into(), true),
+        ] {
+            let mut s = solicitud();
+            s["motivo"] = motivo.into();
+            s["decision_de_seguridad"] = decision;
+            assert_eq!(admite("solicitud-mdm", &s), vale, "{motivo}");
+        }
+    }
+}
+
+/// Ningún código lee ni escribe estos documentos: una respuesta del MDM no puede completar un paso.
+#[test]
+fn s10_r30_mdm_no_cierra() {
+    let mut pendientes = vec![PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")];
+    while let Some(ruta) = pendientes.pop() {
+        for entrada in std::fs::read_dir(ruta).unwrap() {
+            let ruta = entrada.unwrap().path();
+            if ruta.is_dir() && !ruta.ends_with("tests") {
+                pendientes.push(ruta);
+            } else if ruta.extension().is_some_and(|e| e == "rs") {
+                let texto = std::fs::read_to_string(&ruta).unwrap();
+                assert!(
+                    !texto.contains("solicitud_mdm") && !texto.contains("respuesta_mdm"),
+                    "{ruta:?}"
+                );
+            }
+        }
+    }
+}
+
+/// Ningún texto lo ofrece.
+#[test]
+fn s10_r31_mdm_no_se_ofrece() {
+    use dominio::{AccionSistema, AvisoPlan, Paso, SiFalla, UltimoRecurso};
+    let textos = (Paso::TODOS.iter().map(|p| p.descripcion()))
+        .chain(AvisoPlan::TODOS.iter().map(|a| a.descripcion()))
+        .chain(SiFalla::TODOS.iter().map(|s| s.descripcion()))
+        .chain(UltimoRecurso::TODOS.iter().map(|u| u.descripcion()))
+        .chain(AccionSistema::TODOS.iter().map(|a| a.descripcion()));
+    for texto in textos {
+        assert!(
+            !texto.contains("MDM") && !texto.contains("suspend"),
+            "{texto}"
+        );
+    }
+}

@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use dominio::{
-    Camino, Caso, Cierre, Evidencia, Fecha, IdRegla, Observado, Origen, Paquete, Paso, Progreso,
-    ReferenciaRegla, Ruta,
+    Camino, Caso, Cierre, Evidencia, Fecha, IdRegla, MotivoBloqueo, Observado, Origen, Paquete,
+    Paso, Progreso, ReferenciaRegla, Ruta,
 };
 use serde::{Deserialize, Serialize};
 
@@ -58,7 +58,25 @@ struct CasoJson {
     retirada: bool,
     accesos_sin_comprobar: bool,
     intentos: u8,
-    evidencia: EvidenciaJson,
+    // Los siguientes faltan si valen lo mismo que cuando no existían: un caso antiguo se escribe igual que entonces.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    reconocida: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    cortar_primero: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    teme: Option<bool>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    sin_otro_telefono: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bloqueo: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    retirada_sin_comprobar: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    del_sistema: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    acepta_guardar: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    evidencia: Option<EvidenciaJson>,
     visto: VistoJson,
 }
 
@@ -120,7 +138,15 @@ fn caso_a_json(caso: &Caso) -> CasoJson {
         retirada: p.retirada,
         accesos_sin_comprobar: p.accesos_sin_comprobar,
         intentos: p.intentos,
-        evidencia: EvidenciaJson {
+        reconocida: p.reconocida,
+        cortar_primero: p.cortar_primero,
+        teme: p.teme,
+        sin_otro_telefono: p.sin_otro_telefono,
+        bloqueo: p.bloqueo.map(|b| b.nombre().to_owned()),
+        retirada_sin_comprobar: p.retirada_sin_comprobar,
+        del_sistema: p.del_sistema,
+        acepta_guardar: p.acepta_guardar,
+        evidencia: e.map(|e| EvidenciaJson {
             fecha: e.fecha.to_string(),
             version_codigo: e.version_codigo,
             certificados_sha256: certificados_a_json(e.certificados.as_ref()),
@@ -129,7 +155,7 @@ fn caso_a_json(caso: &Caso) -> CasoJson {
             declarados: AccesosJson::nuevo(&e.permisos, |p| p.declarado),
             concedidos: AccesosJson::nuevo(&e.permisos, |p| p.concedido),
             reglas: reglas_a_json(&e.reglas),
-        },
+        }),
         visto: VistoJson {
             version_codigo: v.version_codigo,
             certificados_sha256: certificados_a_json(v.certificados.as_ref()),
@@ -161,21 +187,25 @@ pub fn leer_casos(bytes: &[u8]) -> Result<Casos, ErrorContrato> {
     Ok(casos)
 }
 
+fn evidencia_de_json(e: EvidenciaJson) -> Result<Evidencia, ErrorContrato> {
+    Ok(Evidencia {
+        fecha: Fecha::desde_texto(&e.fecha)?,
+        version_codigo: e.version_codigo,
+        certificados: certificados_de_json(e.certificados_sha256)?,
+        instalador: e.instalador.map(|t| Paquete::nuevo(&t)).transpose()?,
+        origen: Origen::desde_nombre(&e.origen).ok_or(ErrorContrato::CampoInvalido("origen"))?,
+        permisos: AccesosJson::leer(&e.declarados, &e.concedidos)?,
+        reglas: reglas_de_json(e.reglas)?,
+    })
+}
+
 fn caso_de_json(json: CasoJson) -> Result<Caso, ErrorContrato> {
     let campo = ErrorContrato::CampoInvalido;
     let (e, v) = (json.evidencia, json.visto);
     if v.detras.len() > limites::REGLAS_POR_CASO {
         return Err(ErrorContrato::FueraDeLimite("detras"));
     }
-    let evidencia = Evidencia {
-        fecha: Fecha::desde_texto(&e.fecha)?,
-        version_codigo: e.version_codigo,
-        certificados: certificados_de_json(e.certificados_sha256)?,
-        instalador: e.instalador.map(|t| Paquete::nuevo(&t)).transpose()?,
-        origen: Origen::desde_nombre(&e.origen).ok_or(campo("origen"))?,
-        permisos: AccesosJson::leer(&e.declarados, &e.concedidos)?,
-        reglas: reglas_de_json(e.reglas)?,
-    };
+    let evidencia = e.map(evidencia_de_json).transpose()?;
     let visto = Observado {
         version_codigo: v.version_codigo,
         certificados: certificados_de_json(v.certificados_sha256)?,
@@ -204,6 +234,16 @@ fn caso_de_json(json: CasoJson) -> Result<Caso, ErrorContrato> {
         retirada: json.retirada,
         accesos_sin_comprobar: json.accesos_sin_comprobar,
         intentos: json.intentos,
+        reconocida: json.reconocida,
+        cortar_primero: json.cortar_primero,
+        teme: json.teme,
+        sin_otro_telefono: json.sin_otro_telefono,
+        bloqueo: (json.bloqueo)
+            .map(|t| MotivoBloqueo::desde_nombre(&t).ok_or(campo("bloqueo")))
+            .transpose()?,
+        retirada_sin_comprobar: json.retirada_sin_comprobar,
+        del_sistema: json.del_sistema,
+        acepta_guardar: json.acepta_guardar,
     };
     let fechas = (
         Fecha::desde_texto(&json.abierto)?,
