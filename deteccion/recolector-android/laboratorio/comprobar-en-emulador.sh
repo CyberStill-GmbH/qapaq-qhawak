@@ -396,12 +396,65 @@ espera 's04_r07 reinstalar no cambia la primera fecha' "$(dato_crudo $app instal
 espera 's09_r06 pero sí la de actualización' "$(($(dato_crudo $app actualizada) > instalada_antes))" 1
 [[ $moderno == no ]] || espera iniciador "$(dato $app iniciador)" "$iniciador"
 
+echo '== Pantallas de cada paso'
+adb shell am instrument -w -e prueba ajustes -e paquetes $app "$lab/.ExportarMedicion" | tr -d '\r' > "$resultados/pantallas.txt"
+cat "$resultados/pantallas.txt"
+pantalla() { awk -v a="$1" '$1 == a { print $2 }' "$resultados/pantallas.txt"; }
+for accion in lista_de_accesibilidad administradores lista_de_notificaciones superposicion_de_la_app lista_de_superposicion \
+    instalar_desde_la_app ficha_de_la_app dialogo_de_desinstalar modo_avion conexiones desarrollador vpn seguridad ajustes; do
+    espera "s10_r09 hay pantalla: $accion" "$([[ $(pantalla $accion) == */* ]] && echo si)" si
+done
+# La de una sola app existe desde Android 11, y pide que ya lea las notificaciones.
+adb shell settings get secure enabled_notification_listeners
+if [[ $moderno == si ]]; then echo "nota   notificaciones de la app: $(pantalla notificaciones_de_la_app)"; else
+    espera 's10_r09 notificaciones de la app' "$(pantalla notificaciones_de_la_app)" ninguna
+fi
+espera 's10_r11 la falsa se ofrece' "$(adb shell cmd package query-activities --brief -a android.settings.ACCESSIBILITY_SETTINGS | grep -c "$app/")" 1
+espera 's10_r11 y no se elige' "$(grep -c "$app/" "$resultados/pantallas.txt" || true)" 0
+for accion in lista_de_accesibilidad administradores ficha_de_la_app dialogo_de_desinstalar; do
+    espera "s10_r09 abrir: $accion" "$(adb shell am instrument -w -e prueba abrir -e accion $accion -e paquetes $app "$lab/.ExportarMedicion" | grep -oE 'ABIERTA|SIN_PANTALLA|NO_ES_DEL_SISTEMA')" ABIERTA
+    encima=''
+    for _ in 1 2 3 4 5; do
+        sleep 1
+        encima=$(adb shell dumpsys activity activities | tr -d '\r' | grep -E 'opResumedActivity|mResumedActivity' | head -n 1)
+        [[ $encima == *"$(pantalla $accion | cut -d/ -f1)/"* ]] && break
+    done
+    espera "s10_r09 a la vista: $accion" "$([[ $encima == *"$(pantalla $accion | cut -d/ -f1)/"* ]] && echo si || echo "$encima")" si
+    adb shell input keyevent KEYCODE_HOME
+done
+espera 's10_r01 abrir el diálogo no la desinstala' "$(adb shell pm path $app | grep -c '^package:')" 1
+
+echo '== Después de desinstalar'
+retirada() { # paquete: lo que queda de ella
+    adb shell am instrument -w -e prueba retirada -e paquetes "$1" "$lab/.ExportarMedicion" | grep -o '{.*}'
+}
+otra=pe.qapaq.compartida.b
+adb install -t -r "$apks/compartida-b.apk"
+autorizar $otra .Nada
+espera 's11_r03 con accesos' "$(retirada $otra | jq -r .con_accesos)" presente
+adb uninstall $otra
+sleep 3
+espera 's11_r03 al desinstalar no queda nada' "$(retirada $otra)" \
+    '{"archivada":"ausente","con_accesos":"ausente","con_dueno":"ausente","otro_perfil":"ausente"}'
+if ((api >= 35)); then
+    # Android solo archiva si quien la instaló sabe restaurarla. Si aquí no se puede, no queda comprobado.
+    adb install -t -r -i com.android.vending "$apks/compartida-b.apk"
+    adb shell pm archive $otra 2>&1 | tee "$resultados/archivar.txt" || true
+    if adb shell pm path $otra | grep -q '^package:'; then
+        echo 'nota   s11_r05 este emulador no archiva: sin comprobar'
+    else
+        espera 's11_r05 archivada' "$(retirada $otra | jq -r .archivada)" presente
+    fi
+    adb uninstall $otra || true
+fi
+
 echo '== Dueña del dispositivo'
 if adb shell dpm set-device-owner $app/.Administrador; then
     exportar
     # Así se nombraría dueña a una app espía: no debe librarla de las reglas.
     espera mdm "$(senal $app app.gestionada_por_mdm)" $restringido
     espera ajustes.mdm "$(senal com.android.settings app.gestionada_por_mdm)" $restringido
+    espera 's11_r04 con administración' "$(retirada $otra | jq -r .con_dueno)" presente
 else
     echo 'FALLO  no se pudo nombrar dueña del dispositivo'
     fallos=$((fallos + 1))

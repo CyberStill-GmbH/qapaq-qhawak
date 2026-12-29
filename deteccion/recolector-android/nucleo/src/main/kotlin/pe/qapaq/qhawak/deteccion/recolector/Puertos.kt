@@ -1,6 +1,8 @@
 package pe.qapaq.qhawak.deteccion.recolector
 
 import java.io.IOException
+import pe.qapaq.qhawak.deteccion.recolector.modelo.AccionSistema
+import pe.qapaq.qhawak.deteccion.recolector.modelo.Apertura
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionApp
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionDispositivo
 
@@ -72,4 +74,10 @@ public interface AlmacenLineaBase {
 
     @Throws(IOException::class)
     public fun borrar()
+}
+
+/** Abre pantallas de Android. Nunca desinstala, quita un acceso ni pulsa nada: eso lo hace la persona. */
+public fun interface AbridorDeAjustes {
+    /** Hay que llamarla justo después de que la persona confirme el paso. [paquete] es la app del paso. */
+    public fun abrir(accion: AccionSistema, paquete: String): Apertura
 }

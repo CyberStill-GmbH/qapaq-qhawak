@@ -41,8 +41,8 @@ public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolea
             serviciosAutorizados = serviciosAutorizados(),
             serviciosEnMarcha = contexto.serviciosEnMarcha(),
             notificaciones = ajuste("enabled_notification_listeners"),
-            administradores = administradores(),
-            administradoras = administradoras(),
+            administradores = contexto.administradores(),
+            administradoras = contexto.administradoras(),
             // Desde Android 15 manda el papel de billetera, y solo cada app sabe si lo tiene ella.
             appDePago = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 Lectura.NoComprobable(Motivo.RESTRINGIDO_POR_SISTEMA)
@@ -118,18 +118,6 @@ public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolea
             .split(':').mapNotNullTo(mutableSetOf()) { ComponentName.unflattenFromString(it.trim()) }
     }
 
-    private fun administradores(): Lectura<Set<String>> = leer {
-        contexto.getSystemService(DevicePolicyManager::class.java)
-            .activeAdmins.orEmpty().mapTo(mutableSetOf()) { it.packageName }
-    }
-
-    /** El dueño del dispositivo o del perfil siempre es también administrador activo. */
-    private fun administradoras(): Lectura<Set<String>> = leer {
-        val politicas = contexto.getSystemService(DevicePolicyManager::class.java)
-        politicas.activeAdmins.orEmpty().map { it.packageName }
-            .filterTo(mutableSetOf()) { politicas.isDeviceOwnerApp(it) || politicas.isProfileOwnerApp(it) }
-    }
-
     private class Vista(
         override val paquetes: Set<String>,
         override val sinDescribir: Int,
@@ -151,6 +139,17 @@ public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolea
 
 internal fun Context.appsDeAjuste(nombre: String): Lectura<Set<String>> =
     leer { paquetesDeAjuste(Settings.Secure.getString(contentResolver, nombre)) }
+
+internal fun Context.administradores(): Lectura<Set<String>> = leer {
+    getSystemService(DevicePolicyManager::class.java).activeAdmins.orEmpty().mapTo(mutableSetOf()) { it.packageName }
+}
+
+/** El dueño del dispositivo o del perfil siempre es también administrador activo. */
+internal fun Context.administradoras(): Lectura<Set<String>> = leer {
+    val politicas = getSystemService(DevicePolicyManager::class.java)
+    politicas.activeAdmins.orEmpty().map { it.packageName }
+        .filterTo(mutableSetOf()) { politicas.isDeviceOwnerApp(it) || politicas.isProfileOwnerApp(it) }
+}
 
 internal fun Context.conAccesibilidadAutorizada(): Lectura<Set<String>> =
     appsDeAjuste(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)

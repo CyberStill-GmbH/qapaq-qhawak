@@ -1,11 +1,12 @@
 # S10 · Pruebas
 
-**En breve.** La máquina se prueba sin Android, también con eventos en cualquier orden. Las pantallas del sistema, en emulador. Los fabricantes solo se pueden probar con teléfonos reales. *Ninguna prueba nueva existe todavía.*
+**En breve.** La máquina se prueba sin Android, también con eventos en cualquier orden. Las pantallas del sistema, en emulador. Los fabricantes solo se pueden probar con teléfonos reales. Las de la máquina están en `remediacion.rs`, y las del MDM en `contrato.rs`.
 
 | Requisito | Prueba | Entrada | Resultado esperado |
 | --- | --- | --- | --- |
 | R01 | `s10_r01_sin_acciones_silenciosas` | Todas las `FichaPaso` | Solo abren pantallas. El módulo no llama a API de desinstalación ni de gestos |
 | R02 | `s10_r02_primer_paso_por_tipo` | Todas las reglas publicadas y una por clasificación | El primer paso de la tabla. ACC-01 pregunta si la reconoce |
+| R02 | `s10_r02_configuracion_se_explica_y_se_abre` | Un hallazgo de configuración sintético | Explicación, ajuste y comprobación. Sin caso |
 | R03 | `s10_r03_supervision_pide_ayuda` | ESP-04 | Primer paso: pedir ayuda |
 | R04 | `s10_r04_nunca_empieza_por_retirar` | Propiedad: hallazgos al azar | El primer paso no es accesos ni desinstalar |
 | R05 | `s10_r05_troyano_y_espionaje` | TRO-01 y ESP-02 sin comprobar | Pide ayuda. Conexión y banco disponibles sin haberla recibido |
@@ -13,20 +14,21 @@
 | R07 | `s10_r07_ayuda_siempre` | Propiedad: cualquier paso | El evento de ayuda se acepta |
 | R08 | `s10_r08_orden_de_accesos` | Los cuatro; solo dos; uno `no_comprobable` | El orden fijado, sin los ausentes, y «compruébalo tú» |
 | R09 | `s10_r09_ficha_completa` | Todos los pasos por API 26 a 37 | Cuatro datos en cada uno |
-| R09 | `s10_r09_pantallas_en_emulador` | Cada acción, en la matriz de API | Se abre o devuelve `SinPantalla`. Rótulo: emulador |
+| R09 | `s10_r09_kotlin_abre_las_mismas_pantallas` | Los nombres de Kotlin y de Rust | Iguales |
 | R10 | `s10_r10_sin_pantalla_da_indicaciones` | `SinPantalla` dos veces | Indicaciones y ayuda. El paso sigue pendiente |
-| R11 | `s10_r11_pantalla_falsa` | App sintética que atiende `ACCESSIBILITY_SETTINGS` | Se abre la del sistema. Si no la hay, `NoEsDelSistema` |
 | R12 | `s10_r12_observado_o_dicho` | Accesibilidad con «ya lo hice» y activa; superposición en Android 10 | Sigue pendiente; y completado «según la persona» |
 | R13 | `s10_r13_administradora_no_se_desinstala` | Administrador activo tras retirar accesibilidad | No ofrece desinstalar |
 | R14 | `s10_r14_dialogo_cerrado` | Diálogo cerrado con la app presente; inventario incompleto; ausente con dueño del dispositivo | No cuenta como retirada en ninguno. En el último, solo si la persona lo confirma |
 | R15 | `s10_r15_cada_caso_tiene_salida` | Un caso por fila | La salida de la tabla |
 | R16 | `s10_r16_tercer_intento_bloquea` | Tres vueltas con el acceso activo | `Bloqueada` y pedir ayuda |
 | R17 | `s10_r17_ultimo_recurso` | Propiedad: cualquier camino | Modo seguro y restablecer solo tras `Bloqueada` y ayuda recibida. El texto avisa de los datos |
+| R17 | `s10_r17_solo_tras_bloqueo_y_ayuda` | Propiedad: cualquier camino | Lo mismo. Cortar la conexión, siempre a la vista si puede ser un troyano |
 | R18 | `s10_r18_reinstalada_revisa_instalador` | Caso retirado, vuelve la app y el grafo conoce al instalador | Reabierto. El instalador figura en el plan |
 | R19 | `s10_r19_orden_de_grupo` | CAD-01 con dos hallazgos | Proteger una vez, accesos de ambas, instalador, la otra |
 | R20 | `s10_r20_instalador_sin_hallazgo` | Instalador sin hallazgo: «lo conozco», «no lo conozco» y «no estoy segura» | Sigue; y en los otros dos, ayuda y quitar el permiso de instalar antes de desinstalar la otra |
 | R21 | `s10_r21_instalador_retirado` | CAD-01 con instalador `retirado` | Lo dice. El caso sigue abierto |
 | R22 | `s10_r22_continua_tras_cierre` | Fallo al guardar en cada paso; y cierre del proceso | No avanza sin guardar. Al volver mira el teléfono |
+| R22 | `s10_r22_abre_los_casos_antiguos` | Nueve archivos con el formato de la entrega 3 | Se abren en el mismo paso |
 | R23 | `s10_r23_evidencia_opcional` | Saltarla en cada camino, y después leer un dato nuevo | Se llega al final. No se vuelve a pedir ni se repiten los accesos |
 | R23 | `s10_r23_aviso_antes_de_guardar` | Espionaje: aceptar y rechazar el aviso, mirando todos los almacenes | Al rechazar, no se escribe ningún caso, y la línea base no contiene identificadores de reglas |
 | R23 | `s10_r23_caso_sin_evidencia` | Caso con la evidencia omitida; después, una regla nueva | El archivo no contiene origen ni instalador. Se reabre como hoy |
@@ -44,7 +46,11 @@
 | R35 | `s10_r35_bloqueada_sigue_protegiendo` | Bloqueada con troyano y sin él | Los consejos siguen a la vista |
 | R36 | `s10_r36_sin_canal_no_hay_planes` | Compilación publicada sin canal de ayuda; y paquete de reglas | Los planes nuevos quedan apagados y siguen las guías de hoy. Las reglas se empaquetan igual |
 
-Las pruebas actuales de la máquina siguen valiendo, salvo las que exigen entregar evidencia: se cambian con el ADR 0015 y se dice cuáles.
+**Pruebas anteriores que cambiaron con el ADR 0015**, en `maquina.rs` y `respuesta.rs`: las que entregaban la evidencia la saltan; las que cerraban con «la reconozco» contestan además quién se la pidió; y sin contestar si teme, el banco va antes que cortar la conexión.
+
+## En emulador
+
+`comprobar-en-emulador.sh`, de Android 8 a 17. R09: hay una pantalla del sistema para cada acción, y cuatro se abren de verdad: accesibilidad, administradores, ficha de la app y desinstalar. R11: una app sintética se ofrece como pantalla de accesibilidad y no se elige. R01: abrir el diálogo no desinstala.
 
 ## Legítimos
 
@@ -54,8 +60,8 @@ Asistencia remota de la empresa, control parental reconocido, MDM y lector de pa
 
 | Evasión | Resultado esperado |
 | --- | --- |
-| La app vuelve a activar la accesibilidad entre dos pasos | Regresa a accesos. `evasion_recupera_accesos` |
-| Cambia de icono y nombre durante el plan | El caso sigue al paquete y al certificado. `evasion_cambia_de_nombre` |
+| La app vuelve a activar la accesibilidad entre dos pasos | Regresa a accesos. `s10_r13_evasion_recupera_accesos` |
+| Cambia de icono y nombre durante el plan | El caso sigue al paquete y al certificado. `s10_r22_evasion_cambia_de_nombre` |
 
 ## Solo con teléfonos reales
 

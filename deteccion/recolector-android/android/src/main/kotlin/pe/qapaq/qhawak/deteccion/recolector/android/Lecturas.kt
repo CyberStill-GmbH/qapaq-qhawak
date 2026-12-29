@@ -2,6 +2,8 @@ package pe.qapaq.qhawak.deteccion.recolector.android
 
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Motivo
+import pe.qapaq.qhawak.deteccion.recolector.modelo.Valor
+import pe.qapaq.qhawak.deteccion.recolector.modelo.valor
 
 /**
  * Ejecuta una lectura. `null` significa que Android respondió que no hay valor.
@@ -41,4 +43,10 @@ internal inline fun <T, R : Any> Lectura<T>.dato(lectura: (T) -> R?): Lectura<R>
     }
     Lectura.Ausente -> Lectura.NoComprobable(Motivo.ERROR_LECTURA)
     is Lectura.NoComprobable -> this
+}
+
+/** Una lista ilegible deja la duda, salvo que esté en otra. */
+internal fun estaEnAlguna(listas: List<Lectura<Set<String>>>, paquete: String): Valor = when {
+    listas.any { it is Lectura.Presente && paquete in it.valor } -> valor(true)
+    else -> listas.firstNotNullOfOrNull { it as? Lectura.NoComprobable } ?: valor(false)
 }

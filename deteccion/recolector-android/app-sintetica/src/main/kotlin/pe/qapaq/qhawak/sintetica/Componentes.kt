@@ -1,6 +1,7 @@
 package pe.qapaq.qhawak.sintetica
 
 import android.accessibilityservice.AccessibilityService
+import android.app.Activity
 import android.app.admin.DeviceAdminReceiver
 import android.service.notification.NotificationListenerService
 import android.view.accessibility.AccessibilityEvent
@@ -27,3 +28,6 @@ class AccesibilidadSinTipo : Accesibilidad()
 class Notificaciones : NotificationListenerService()
 
 class Administrador : DeviceAdminReceiver()
+
+/** Se ofrece para la acción de abrir la accesibilidad. No muestra nada. */
+class PantallaFalsa : Activity()

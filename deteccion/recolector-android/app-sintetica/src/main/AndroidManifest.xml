@@ -54,6 +54,16 @@
             </intent-filter>
         </service>
 
+        <!-- Se ofrece como pantalla de Ajustes. Qhawak no debe abrirla. -->
+        <activity
+            android:name=".PantallaFalsa"
+            android:exported="true">
+            <intent-filter android:priority="999">
+                <action android:name="android.settings.ACCESSIBILITY_SETTINGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".Administrador"
             android:exported="true"

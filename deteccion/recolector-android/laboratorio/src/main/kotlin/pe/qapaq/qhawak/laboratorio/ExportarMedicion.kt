@@ -13,11 +13,14 @@ import pe.qapaq.qhawak.deteccion.recolector.Cancelacion
 import pe.qapaq.qhawak.deteccion.recolector.Final
 import pe.qapaq.qhawak.deteccion.recolector.Receptor
 import pe.qapaq.qhawak.deteccion.recolector.Resumen
+import pe.qapaq.qhawak.deteccion.recolector.android.AjustesAndroid
 import pe.qapaq.qhawak.deteccion.recolector.android.archivosDeApp
 import pe.qapaq.qhawak.deteccion.recolector.android.observarQhawak
+import pe.qapaq.qhawak.deteccion.recolector.android.observarRetirada
 import pe.qapaq.qhawak.deteccion.recolector.android.recolectorAndroid
 import pe.qapaq.qhawak.deteccion.recolector.contrato.escribirObservacionApp
 import pe.qapaq.qhawak.deteccion.recolector.contrato.escribirObservacionDispositivo
+import pe.qapaq.qhawak.deteccion.recolector.modelo.AccionSistema
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionApp
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionDispositivo
@@ -33,6 +36,8 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionDispositivo
  * Con `-e etiquetas no` repite la revisión sin leer nombres, como debe hacer la app si una anterior se cerró a mitad. Con
  * `-e prueba cancelacion` no exporta nada: comprueba que se puede cancelar en cualquier momento y seguir después. Con
  * `-e prueba archivos` cuenta cuántas apps dejan leer sus archivos, y con `-e prueba propia` dice qué ve de sí misma.
+ * `-e prueba retirada` mira qué quedó de la primera app pedida; `-e prueba ajustes`, qué pantalla abriría cada paso, y
+ * `-e prueba abrir -e accion x` abre una.
  *
  * Es una [Instrumentation] sin UiAutomation, porque UiAutomation detiene los servicios de accesibilidad que se miden.
  */
@@ -40,12 +45,14 @@ class ExportarMedicion : Instrumentation() {
     private var pedidas = emptySet<String>()
     private var etiquetas = true
     private var prueba: String? = null
+    private var accion: String? = null
 
     override fun onCreate(argumentos: Bundle?) {
         super.onCreate(argumentos)
         pedidas = argumentos?.getString("paquetes").orEmpty().split(',').filter { it.isNotBlank() }.toSet()
         etiquetas = argumentos?.getString("etiquetas") != "no"
         prueba = argumentos?.getString("prueba")
+        accion = argumentos?.getString("accion")
         start()
     }
 
@@ -67,6 +74,9 @@ class ExportarMedicion : Instrumentation() {
         "cancelacion" -> cancelar()
         "archivos" -> archivos()
         "propia" -> propia()
+        "retirada" -> retirada()
+        "ajustes" -> ajustes()
+        "abrir" -> AjustesAndroid(targetContext).abrir(AccionSistema.entries.first { it.nombre == accion }, pedidas.first()).name
         else -> exportar()
     }
 
@@ -101,16 +111,31 @@ class ExportarMedicion : Instrumentation() {
     /** Los nombres de las demás apps no salen: solo si está una de las pedidas. */
     private fun propia(): String {
         val propia = observarQhawak(targetContext, null)
-        fun estado(lectura: Lectura<*>) = when (lectura) {
-            is Lectura.Presente -> "presente"
-            Lectura.Ausente -> "ausente"
-            is Lectura.NoComprobable -> "no_comprobable"
-        }
         fun pedida(lectura: Lectura<Set<String>>) =
             (lectura as? Lectura.Presente)?.valor.orEmpty().any(pedidas::contains)
         return """{"depurable":"${estado(propia.depurable)}","depurador":"${estado(propia.depurador)}",""" +
             """"certificados":"${estado(propia.certificados)}","ventana":"${estado(propia.ventanaTapada)}",""" +
             """"en_marcha":${pedida(propia.accesibilidadEnMarcha)},"autorizada":${pedida(propia.accesibilidadAutorizada)}}"""
+    }
+
+    private fun estado(lectura: Lectura<*>) = when (lectura) {
+        is Lectura.Presente -> "presente"
+        Lectura.Ausente -> "ausente"
+        is Lectura.NoComprobable -> "no_comprobable"
+    }
+
+    private fun retirada(): String {
+        val vista = observarRetirada(targetContext, pedidas.first())
+        return """{"archivada":"${estado(vista.archivada)}","con_accesos":"${estado(vista.conAccesos)}",""" +
+            """"con_dueno":"${estado(vista.conDueno)}","otro_perfil":"${estado(vista.otroPerfil)}"}"""
+    }
+
+    /** Una línea por acción, con la pantalla del sistema que la atiende. */
+    private fun ajustes(): String {
+        val ajustes = AjustesAndroid(targetContext)
+        return AccionSistema.entries.joinToString("\n") {
+            "${it.nombre} ${ajustes.pantalla(it, pedidas.first())?.flattenToShortString() ?: "ninguna"}"
+        }
     }
 
     private fun exportar(): String {
