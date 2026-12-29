@@ -14,9 +14,11 @@ import pe.qapaq.qhawak.deteccion.recolector.Final
 import pe.qapaq.qhawak.deteccion.recolector.Receptor
 import pe.qapaq.qhawak.deteccion.recolector.Resumen
 import pe.qapaq.qhawak.deteccion.recolector.android.archivosDeApp
+import pe.qapaq.qhawak.deteccion.recolector.android.observarQhawak
 import pe.qapaq.qhawak.deteccion.recolector.android.recolectorAndroid
 import pe.qapaq.qhawak.deteccion.recolector.contrato.escribirObservacionApp
 import pe.qapaq.qhawak.deteccion.recolector.contrato.escribirObservacionDispositivo
+import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionApp
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionDispositivo
 
@@ -30,7 +32,7 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionDispositivo
  *
  * Con `-e etiquetas no` repite la revisión sin leer nombres, como debe hacer la app si una anterior se cerró a mitad. Con
  * `-e prueba cancelacion` no exporta nada: comprueba que se puede cancelar en cualquier momento y seguir después. Con
- * `-e prueba archivos` cuenta cuántas apps dejan leer sus archivos.
+ * `-e prueba archivos` cuenta cuántas apps dejan leer sus archivos, y con `-e prueba propia` dice qué ve de sí misma.
  *
  * Es una [Instrumentation] sin UiAutomation, porque UiAutomation detiene los servicios de accesibilidad que se miden.
  */
@@ -64,6 +66,7 @@ class ExportarMedicion : Instrumentation() {
     private fun ejecutar() = when (prueba) {
         "cancelacion" -> cancelar()
         "archivos" -> archivos()
+        "propia" -> propia()
         else -> exportar()
     }
 
@@ -93,6 +96,21 @@ class ExportarMedicion : Instrumentation() {
         }
         return """{"apps":${nombres.size},"legibles":$legibles,"iguales":$iguales,"mb":${bytes shr 20},""" +
             """"ms":${SystemClock.elapsedRealtime() - inicio}}"""
+    }
+
+    /** Los nombres de las demás apps no salen: solo si está una de las pedidas. */
+    private fun propia(): String {
+        val propia = observarQhawak(targetContext, null)
+        fun estado(lectura: Lectura<*>) = when (lectura) {
+            is Lectura.Presente -> "presente"
+            Lectura.Ausente -> "ausente"
+            is Lectura.NoComprobable -> "no_comprobable"
+        }
+        fun pedida(lectura: Lectura<Set<String>>) =
+            (lectura as? Lectura.Presente)?.valor.orEmpty().any(pedidas::contains)
+        return """{"depurable":"${estado(propia.depurable)}","depurador":"${estado(propia.depurador)}",""" +
+            """"certificados":"${estado(propia.certificados)}","ventana":"${estado(propia.ventanaTapada)}",""" +
+            """"en_marcha":${pedida(propia.accesibilidadEnMarcha)},"autorizada":${pedida(propia.accesibilidadAutorizada)}}"""
     }
 
     private fun exportar(): String {

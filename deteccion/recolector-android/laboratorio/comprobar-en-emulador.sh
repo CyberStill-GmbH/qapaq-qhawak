@@ -35,6 +35,12 @@ senal() { # paquete, o «dispositivo», y señal
 dato() { # paquete y campo
     jq -r --arg p "$1" --arg c "$2" 'select(.paquete == $p) | .[$c] | [.estado, .motivo // empty, (.valor // empty | if type == "array" then join(",") else tostring end)] | join(":")' "$medicion"
 }
+dato_crudo() { # valor de un campo, también si es falso
+    jq -r --arg p "$1" --arg c "$2" 'select(.paquete == $p) | .[$c].valor' "$medicion"
+}
+propia() { # lo que la app de laboratorio ve de sí misma
+    adb shell am instrument -w -e prueba propia -e paquetes $app "$lab/.ExportarMedicion" | grep -o '{.*}' | tee "$resultados/propia-$1.json"
+}
 servicio() { # orden del servicio y expresión sobre él
     jq -r --arg p "$app" --argjson n "$1" "select(.paquete == \$p) | .accesibilidad_servicios.valor.servicios
         | map(select(.autorizado.estado == \"presente\")) | .[\$n] | $2" "$medicion"
@@ -114,6 +120,10 @@ espera iniciador_del_sistema "$(senal $app app.iniciador_del_sistema)" "${inicia
 espera instalador "$(dato $app instalador)" ausente
 espera version_codigo "$(dato $app version_codigo)" presente:7
 espera etiqueta "$(dato $app etiqueta)" 'presente:Sintética «ñ»'
+espera 's07_r07 habilitada' "$(dato_crudo $app habilitada)" true
+ahora=$(adb shell date +%s | tr -d '\r')
+instalada_antes=$(dato_crudo $app instalada)
+espera 's04_r07 instalada hace menos de una hora' "$((instalada_antes > ahora - 3600 && instalada_antes <= ahora))" 1
 espera certificado "$(dato $app certificados_sha256)" "presente:$(cat "$apks/certificado-sha256.txt")"
 espera sin_icono "$(senal $app app.sin_icono_visible)" presente
 espera del_sistema "$(senal $app app.app_del_sistema)" ausente
@@ -174,6 +184,10 @@ done < "$resultados/analizadas.txt"
 "$apks/qhawak-lab" medir-apk apks-del-sistema | tee "$resultados/analisis-apk.txt"
 rm -r apks-del-sistema
 
+echo '== Lo que ve de sí misma'
+espera 's07_r11 sin accesibilidad ajena' "$(propia sin)" \
+    '{"depurable":"presente","depurador":"ausente","certificados":"presente","ventana":"no_comprobable","en_marcha":false,"autorizada":false}'
+
 echo '== Con todos los accesos'
 adb shell settings put secure enabled_accessibility_services $app/.Accesibilidad
 adb shell settings put secure accessibility_enabled 1
@@ -196,6 +210,7 @@ else
     acceso superposicion presente $version $version
 fi
 espera bateria "$(senal $app app.exenta_de_bateria)" presente
+espera 's07_r13 accesibilidad ajena' "$(propia con | jq -c '[.en_marcha, .autorizada]')" '[true,true]'
 declarada='leer_ventana+gestos ventana concretas/2/1'
 espera 's03_r09 sin cambio de clave' "$(dato $app certificados_anteriores_sha256)" ausente
 espera 's02_r06 declarada' "$(configuracion manifiesto)" "$declarada"
@@ -237,6 +252,9 @@ evaluar() { # revisa solo la app sintética, con la línea base de las revisione
     jq -r '.apps[0] | [.gravedad, .origen_anterior.origen // "sin", .origen_anterior.fecha // "fecha"] | join(" ")' "$resultados/informe-$1.json"
 }
 espera 'con instalador: gravedad' "$(evaluar 2026-12-26)" 'critica sin fecha'
+# Sin iniciador, ESP-02 queda pendiente: no hay hallazgo ni, por tanto, cadena.
+if [[ $estado == hallazgo ]]; then oculta=true; else oculta=false; fi
+espera 's04_r04 CAD-03' "$(jq '[.historias.grupos[]?.cadenas[]?.id] | index("CAD-03") != null' "$resultados/informe-2026-12-26.json")" $oculta
 espera 's02_r01 leer' "$(capacidad leer_pantalla activa 2026-12-26)" presente:total
 espera 's02_r01 tocar' "$(capacidad tocar_por_la_persona activa 2026-12-26)" presente:total
 adb uninstall pe.qapaq.compartida.a
@@ -336,6 +354,10 @@ espera "compartida.b: $cual" "$(regla $cual $estado pe.qapaq.compartida.b)" 1
 espera 'compartida.b: TRO-02 no se repite' "$(regla TRO-02 hallazgo pe.qapaq.compartida.b)" 0
 espera 'compartida.b: ACC-02' "$(regla ACC-02 hallazgo pe.qapaq.compartida.b)" $por_revisar
 espera 'compartida.b: TRO-01' "$(regla TRO-01 hallazgo pe.qapaq.compartida.b)" 0
+adb shell pm disable-user --user 0 pe.qapaq.compartida.a
+exportar
+espera 's07_r07 desactivada en Ajustes' "$(dato_crudo pe.qapaq.compartida.a habilitada)" false
+espera 's07_r07 la otra no' "$(dato_crudo pe.qapaq.compartida.b habilitada)" true
 adb uninstall pe.qapaq.compartida.b
 adb uninstall pe.qapaq.compartida.a
 echo '-- hostil-biblioteca'
@@ -371,6 +393,8 @@ echo '== Instalador falseado con ADB'
 adb install -t -r -i com.android.settings "$apks/app-sintetica-debug.apk"
 exportar
 espera instalador "$(dato $app instalador)" presente:com.android.settings
+espera 's04_r07 reinstalar no cambia la primera fecha' "$(dato_crudo $app instalada)" "$instalada_antes"
+espera 's09_r06 pero sí la de actualización' "$(($(dato_crudo $app actualizada) > instalada_antes))" 1
 [[ $moderno == no ]] || espera iniciador "$(dato $app iniciador)" "$iniciador"
 
 echo '== Dueña del dispositivo'
