@@ -37,9 +37,9 @@ public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolea
         val estado = EstadoGlobal(
             veTodas = veTodas,
             conIcono = conIcono(),
-            accesibilidadAutorizada = ajuste(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
+            accesibilidadAutorizada = contexto.conAccesibilidadAutorizada(),
             serviciosAutorizados = serviciosAutorizados(),
-            serviciosEnMarcha = serviciosEnMarcha(),
+            serviciosEnMarcha = contexto.serviciosEnMarcha(),
             notificaciones = ajuste("enabled_notification_listeners"),
             administradores = administradores(),
             administradoras = administradoras(),
@@ -63,7 +63,7 @@ public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolea
         val sinDescribir = lista.nombres.size - validos.size
         val completa = veTodas && lista.completa && sinDescribir == 0
         if (completa) lector.instaladas = Lectura.Presente(validos)
-        return Vista(validos, sinDescribir, lista.sinFicha, completa, lector)
+        return Vista(validos, sinDescribir, lista.sinFicha, completa, estado.delicadas, lector)
     }
 
     private class Lista(val nombres: Set<String>, val sinFicha: Int, val completa: Boolean)
@@ -111,19 +111,11 @@ public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolea
         if (apps.isEmpty()) Lectura.NoComprobable(Motivo.ERROR_LECTURA) else Lectura.Presente(apps)
     }
 
-    private fun ajuste(nombre: String): Lectura<Set<String>> =
-        leer { paquetesDeAjuste(Settings.Secure.getString(contexto.contentResolver, nombre)) }
+    private fun ajuste(nombre: String) = contexto.appsDeAjuste(nombre)
 
     private fun serviciosAutorizados(): Lectura<Set<ComponentName>> = leer {
         Settings.Secure.getString(contexto.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
             .split(':').mapNotNullTo(mutableSetOf()) { ComponentName.unflattenFromString(it.trim()) }
-    }
-
-    /** Con la configuración que usan ahora, que la app puede haber cambiado. */
-    private fun serviciosEnMarcha(): Lectura<Map<ComponentName, AccessibilityServiceInfo>> = leer {
-        contexto.getSystemService(AccessibilityManager::class.java)
-            .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-            .mapNotNull { info -> ComponentName.unflattenFromString(info.id)?.let { it to info } }.toMap()
     }
 
     private fun administradores(): Lectura<Set<String>> = leer {
@@ -143,6 +135,7 @@ public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolea
         override val sinDescribir: Int,
         override val sinFicha: Int,
         override val completa: Boolean,
+        override val delicadas: Set<String>,
         private val lector: LectorDeApp,
     ) : VistaDeApps {
         override fun observar(paquete: String) = lector.leer(paquete)
@@ -154,6 +147,19 @@ public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolea
         val DEL_SISTEMA = 1_000..2_999
         val DE_APPS = Process.FIRST_APPLICATION_UID..Process.LAST_APPLICATION_UID
     }
+}
+
+internal fun Context.appsDeAjuste(nombre: String): Lectura<Set<String>> =
+    leer { paquetesDeAjuste(Settings.Secure.getString(contentResolver, nombre)) }
+
+internal fun Context.conAccesibilidadAutorizada(): Lectura<Set<String>> =
+    appsDeAjuste(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+
+/** Con la configuración que usan ahora, que la app puede haber cambiado. */
+internal fun Context.serviciosEnMarcha(): Lectura<Map<ComponentName, AccessibilityServiceInfo>> = leer {
+    getSystemService(AccessibilityManager::class.java)
+        .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+        .mapNotNull { info -> ComponentName.unflattenFromString(info.id)?.let { it to info } }.toMap()
 }
 
 /** Una app puede desactivar un componente y activarlo después: cuenta como declarado. */
@@ -175,4 +181,9 @@ internal class EstadoGlobal(
 ) {
     val accesibilidadEnMarcha: Lectura<Set<String>> =
         serviciosEnMarcha.transformar { it.keys.mapTo(mutableSetOf(), ComponentName::getPackageName) }
+
+    /** Una lista ilegible no adelanta a nadie. */
+    val delicadas: Set<String> =
+        listOf(accesibilidadAutorizada, accesibilidadEnMarcha, administradores, notificaciones)
+            .flatMapTo(mutableSetOf()) { if (it is Lectura.Presente) it.valor else emptySet() }
 }

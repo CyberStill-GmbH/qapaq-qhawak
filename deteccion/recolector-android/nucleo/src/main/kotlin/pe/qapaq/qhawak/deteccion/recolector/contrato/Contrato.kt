@@ -31,6 +31,9 @@ public fun escribirObservacionApp(app: ObservacionApp): String = documento("obse
     lectura("certificados_sha256", app.certificados.transformar { it.sha256 }, ::huellas)
     lectura("certificados_anteriores_sha256", app.certificadosAnteriores.transformar { it.sha256 }, ::huellas)
     lectura("certificados_sha1", app.certificados.transformar { it.sha1 }, ::huellas)
+    lectura("instalada", app.instalacion.instalada) { numero(it) }
+    lectura("actualizada", app.instalacion.actualizada) { numero(it) }
+    lectura("habilitada", app.instalacion.habilitada) { booleano(it) }
     campo("senales") {
         lista {
             for ((capacidad, estado) in app.capacidades) {

@@ -14,6 +14,7 @@ class RecolectorTest {
     private var telefonos = 0
     private var ahora = 0L
     private var completa = true
+    private var delicadas = emptySet<String>()
 
     private val receptor = object : Receptor {
         override fun dispositivo(observacion: ObservacionDispositivo) {
@@ -32,6 +33,7 @@ class RecolectorTest {
                 override val paquetes = solo ?: setOf("c.c", "a.a", "b.b")
                 override val completa = this@RecolectorTest.completa
                 override val sinDescribir = 0
+                override val delicadas = this@RecolectorTest.delicadas
                 override val sinFicha = 2
 
                 // Cada app tarda 10 ms. «b.b» se desinstala durante la recolección.
@@ -51,6 +53,17 @@ class RecolectorTest {
         assertEquals(Resumen(Final.COMPLETA, setOf("a.a", "c.c"), emptySet(), 0, 2), resumen)
         assertEquals(listOf("a.a 1/3", "c.c 3/3"), recibidas)
         assertEquals(1, telefonos)
+    }
+
+    @Test
+    fun `s09_r04 primero lo pendiente y lo delicado`() {
+        delicadas = setOf("c.c")
+        recolector.recolectar(receptor, { false }, 1_000)
+        assertEquals(listOf("c.c 1/3", "a.a 2/3"), recibidas)
+        recibidas.clear()
+        delicadas = setOf("a.a")
+        recolector.recolectar(receptor, { false }, 1_000, primero = setOf("c.c"))
+        assertEquals(listOf("c.c 1/3", "a.a 2/3"), recibidas)
     }
 
     @Test

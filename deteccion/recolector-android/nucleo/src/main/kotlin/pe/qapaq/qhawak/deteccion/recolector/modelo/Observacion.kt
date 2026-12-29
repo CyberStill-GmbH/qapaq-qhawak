@@ -41,6 +41,27 @@ public data class Origen(
     }
 }
 
+/** Cuándo llegó la app, según el reloj del teléfono, y si está activada en Ajustes. */
+public data class Instalacion(
+    /** Segundos desde 1970. */
+    val instalada: Lectura<Long>,
+    val actualizada: Lectura<Long>,
+    val habilitada: Lectura<Boolean>,
+) {
+    public companion object {
+        /** Año 3000. El contrato no admite más. */
+        private const val MAXIMO = 32_503_680_000L
+
+        public fun noComprobable(motivo: Motivo): Instalacion =
+            Lectura.NoComprobable(motivo).let { Instalacion(it, it, it) }
+
+        /** Android da milisegundos. Una fecha imposible sale de un reloj mal puesto: no es un dato. */
+        public fun segundos(milisegundos: Long): Lectura<Long> = Math.floorDiv(milisegundos, 1000L).let {
+            if (it in 0 until MAXIMO) Lectura.Presente(it) else Lectura.NoComprobable(Motivo.ERROR_LECTURA)
+        }
+    }
+}
+
 /** Lo que se vio de una app instalada. */
 public data class ObservacionApp(
     val paquete: String,
@@ -54,8 +75,30 @@ public data class ObservacionApp(
     val capacidades: Map<Capacidad, EstadoCapacidad>,
     val rasgos: Map<Rasgo, Valor>,
     val detalle: DetalleAccesos,
+    val instalacion: Instalacion,
 ) {
+    /**
+     * Para una app que se actualizó mientras se leía: sus datos son de dos momentos. Lo que se vio, se vio. Todo lo
+     * demás queda en duda, también lo que pareció ausente.
+     */
+    public fun deDosMomentos(): ObservacionApp {
+        val vacia = noComprobable(paquete, Motivo.ERROR_LECTURA)
+        fun Valor.oDuda(): Valor = if (this is Lectura.Ausente) Lectura.NoComprobable(Motivo.ERROR_LECTURA) else this
+        return vacia.copy(
+            etiqueta = etiqueta,
+            capacidades = capacidades.mapValues { (_, c) ->
+                EstadoCapacidad(c.declarado.oDuda(), c.concedido.oDuda(), c.activo.oDuda())
+            },
+            // Estos dos tranquilizan: solo valen si son seguros.
+            rasgos = rasgos.mapValues { (rasgo, v) ->
+                if (rasgo in TRANQUILIZAN) Lectura.NoComprobable(Motivo.ERROR_LECTURA) else v.oDuda()
+            },
+        )
+    }
+
     public companion object {
+        private val TRANQUILIZAN = setOf(Rasgo.APP_DEL_SISTEMA, Rasgo.INICIADOR_DEL_SISTEMA, Rasgo.GESTIONADA_POR_MDM)
+
         /** Una app que está instalada y no se pudo leer. */
         public fun noComprobable(paquete: String, motivo: Motivo): ObservacionApp {
             val lectura = Lectura.NoComprobable(motivo)
@@ -64,6 +107,7 @@ public data class ObservacionApp(
                 Capacidad.entries.associateWith { EstadoCapacidad(lectura, lectura, lectura) },
                 Rasgo.entries.associateWith { lectura },
                 DetalleAccesos.noComprobable(motivo),
+                Instalacion.noComprobable(motivo),
             )
         }
     }

@@ -16,6 +16,7 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.DetalleAccesos
 import pe.qapaq.qhawak.deteccion.recolector.modelo.DetalleNfc
 import pe.qapaq.qhawak.deteccion.recolector.modelo.EstadoCapacidad
 import pe.qapaq.qhawak.deteccion.recolector.modelo.EventoServicio
+import pe.qapaq.qhawak.deteccion.recolector.modelo.Instalacion
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Motivo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionApp
@@ -62,6 +63,9 @@ class ContratoTest {
                     ),
                 ),
                 DetalleNfc(valor(true), Lectura.Presente(setOf(CategoriaNfc.OTROS, CategoriaNfc.PAGO)), valor(false)),
+            ),
+            instalacion = Instalacion(
+                Instalacion.segundos(1_796_083_200_999), Instalacion.segundos(-1), Lectura.Presente(false),
             ),
         )
         comparar("app-completa.json", escribirObservacionApp(app))

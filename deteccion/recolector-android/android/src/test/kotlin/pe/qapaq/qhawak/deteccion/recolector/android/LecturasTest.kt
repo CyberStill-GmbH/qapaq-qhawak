@@ -16,6 +16,21 @@ class LecturasTest {
     }
 
     @Test
+    fun `s07_r15 toque tapado`() {
+        val tapado = 1
+        val enParte = 2
+        for (marcas in listOf(tapado, enParte, tapado or enParte)) {
+            assertEquals(Lectura.Presente(Unit), ventanaTapada(marcas or 8, 29))
+        }
+        assertEquals(Lectura.Ausente, ventanaTapada(8, 29))
+        // Android 9 no dice si estaba tapada en parte.
+        assertEquals(Lectura.Presente(Unit), ventanaTapada(tapado, 28))
+        for (marcas in listOf(0, enParte)) {
+            assertEquals(Lectura.NoComprobable(Motivo.VERSION_ANDROID), ventanaTapada(marcas, 28))
+        }
+    }
+
+    @Test
     fun `el parche debe ser una fecha que exista`() {
         assertEquals(Lectura.Presente("2026-10-05"), FuenteDeDispositivoAndroid.parche("2026-10-05"))
         for (malo in listOf(null, "", "2026-02-30", "2026-13-01", "26-1-1", "2026-10-05x")) {

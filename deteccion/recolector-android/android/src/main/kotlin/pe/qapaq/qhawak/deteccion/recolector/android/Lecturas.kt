@@ -26,3 +26,19 @@ internal inline fun <T> leerLectura(lectura: () -> Lectura<T>): Lectura<T> = try
 } catch (_: StackOverflowError) {
     Lectura.NoComprobable(Motivo.ERROR_LECTURA)
 }
+
+/** Encadena una lectura que depende de otra. */
+internal inline fun <T, R> Lectura<T>.leerDe(lectura: (T) -> Lectura<R>): Lectura<R> = when (this) {
+    is Lectura.Presente -> leerLectura { lectura(this.valor) }
+    Lectura.Ausente -> Lectura.Ausente
+    is Lectura.NoComprobable -> this
+}
+
+/** Para datos que toda app tiene: si no está, no se pudo comprobar. */
+internal inline fun <T, R : Any> Lectura<T>.dato(lectura: (T) -> R?): Lectura<R> = when (this) {
+    is Lectura.Presente -> leerLectura {
+        lectura(this.valor)?.let { Lectura.Presente(it) } ?: Lectura.NoComprobable(Motivo.ERROR_LECTURA)
+    }
+    Lectura.Ausente -> Lectura.NoComprobable(Motivo.ERROR_LECTURA)
+    is Lectura.NoComprobable -> this
+}

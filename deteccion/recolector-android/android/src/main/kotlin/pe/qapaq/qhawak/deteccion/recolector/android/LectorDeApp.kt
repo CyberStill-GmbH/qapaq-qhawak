@@ -3,7 +3,6 @@ package pe.qapaq.qhawak.deteccion.recolector.android
 import android.Manifest.permission
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
-import android.annotation.TargetApi
 import android.app.AppOpsManager
 import android.app.admin.DeviceAdminReceiver
 import android.content.Intent
@@ -21,6 +20,7 @@ import android.view.inputmethod.InputMethod
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Capacidad
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Certificados
 import pe.qapaq.qhawak.deteccion.recolector.modelo.EstadoCapacidad
+import pe.qapaq.qhawak.deteccion.recolector.modelo.Instalacion
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Motivo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionApp
@@ -51,11 +51,26 @@ internal class LectorDeApp(
     /** Un usuario compartido puede tener cien apps del sistema: se lee una vez. */
     private val pedidosPorUsuario = mutableMapOf<Int, Lectura<Set<String>>>()
 
+    /** Si se actualiza mientras se lee, se repite una vez: mezclar datos de dos versiones podría esconder algo. */
+    fun leer(paquete: String): ObservacionApp? {
+        var ultima: ObservacionApp? = null
+        repeat(2) {
+            val leida = leerUnaVez(paquete) ?: return null
+            if (leida.sello == leer { paquetes.getPackageInfo(paquete, 0) }.transformar(::sello)) return leida.app
+            ultima = leida.app
+        }
+        return ultima?.deDosMomentos()
+    }
+
+    private class Leida(val app: ObservacionApp, val sello: Lectura<Pair<Long?, Long>>)
+
+    private fun sello(info: PackageInfo) = version(info) to info.lastUpdateTime
+
     /**
      * Cada dato se pide por separado. Una app puede declarar tanto que una respuesta no quepa, y entonces solo debe
      * faltar esa. Lo que se sabe por las listas globales se conserva siempre.
      */
-    fun leer(paquete: String): ObservacionApp? {
+    private fun leerUnaVez(paquete: String): Leida? {
         if (!esApp(paquete)) return null
         val info = leer { paquetes.getPackageInfo(paquete, 0) }
         val app = info.dato { it.applicationInfo }
@@ -68,11 +83,11 @@ internal class LectorDeApp(
         val receptores =
             permisosDeComponentes(paquete, PackageManager.GET_RECEIVERS) { it.receivers?.map { r -> r.permission } }
         val origen = origen(paquete)
-        val firma = firma(paquete)
-        return ObservacionApp(
+        val firma = paquetes.firma(paquete)
+        val leida = ObservacionApp(
             paquete = paquete,
             versionCodigo = info.dato(::version),
-            certificados = certificados(paquete, firma),
+            certificados = paquetes.certificados(paquete, firma),
             certificadosAnteriores = certificadosAnteriores(firma),
             origen = origen,
             capacidades = capacidades(paquete, uid, pedidos, servicios, receptores),
@@ -86,7 +101,13 @@ internal class LectorDeApp(
             } else {
                 Lectura.NoComprobable(Motivo.ERROR_LECTURA)
             },
+            instalacion = Instalacion(
+                info.leerDe { Instalacion.segundos(it.firstInstallTime) },
+                info.leerDe { Instalacion.segundos(it.lastUpdateTime) },
+                app.transformar { it.enabled },
+            ),
         )
+        return Leida(leida, info.transformar(::sello))
     }
 
     /**
@@ -172,13 +193,6 @@ internal class LectorDeApp(
 
     // --- Firma y origen ---
 
-    /** Antes de Android 9 no existe. */
-    private fun firma(paquete: String): Lectura<SigningInfo> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return Lectura.NoComprobable(Motivo.VERSION_ANDROID)
-        val firma = leer { paquetes.getPackageInfo(paquete, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo }
-        return if (firma is Lectura.Ausente) Lectura.NoComprobable(Motivo.ERROR_LECTURA) else firma
-    }
-
     /** Android solo deja cambiar de clave sin desinstalar si la anterior lo autorizó, y lo comprueba él. */
     private fun certificadosAnteriores(firma: Lectura<SigningInfo>): Lectura<Certificados> {
         // Antes de Android 9 no se podía cambiar.
@@ -192,25 +206,6 @@ internal class LectorDeApp(
                 ?: Lectura.NoComprobable(Motivo.ERROR_LECTURA)
         }
     }
-
-    @SuppressLint("PackageManagerGetSignatures")
-    @Suppress("DEPRECATION")
-    private fun certificados(paquete: String, firma: Lectura<SigningInfo>): Lectura<Certificados> {
-        val lectura = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            firma.dato(::certificados)
-        } else {
-            leer {
-                paquetes.getPackageInfo(paquete, PackageManager.GET_SIGNATURES).signatures
-                    ?.let { firmas -> Certificados.de(firmas.map { it.toByteArray() }) }
-            }
-        }
-        // Toda app instalada está firmada.
-        return if (lectura is Lectura.Ausente) Lectura.NoComprobable(Motivo.ERROR_LECTURA) else lectura
-    }
-
-    @TargetApi(Build.VERSION_CODES.P)
-    private fun certificados(firma: SigningInfo): Certificados? =
-        firma.apkContentsSigners?.let { firmas -> Certificados.de(firmas.map { it.toByteArray() }) }
 
     private fun origen(paquete: String): Origen {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
@@ -230,7 +225,7 @@ internal class LectorDeApp(
         return Origen(
             instalador = paqueteDeOrigen(fuente.installingPackageName, siFalta = Lectura.Ausente),
             iniciador = iniciador,
-            certificadosIniciador = iniciador.dato { fuente.initiatingPackageSigningInfo?.let(::certificados) },
+            certificadosIniciador = iniciador.dato { fuente.initiatingPackageSigningInfo?.let(::certificadosDe) },
             iniciadorDelSistema = iniciador.leerDe { valor(esDelSistema(paquetes.getApplicationInfo(it, 0))) },
         )
     }
@@ -348,23 +343,6 @@ internal class LectorDeApp(
         if (apps is Lectura.Presente && paquete in apps.valor) return Lectura.Ausente
         val inicio = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(paquete)
         return leerLectura { valor(paquetes.queryIntentActivities(inicio, 0).isEmpty()) }
-    }
-
-    // --- Lecturas que parten de otra ---
-
-    private inline fun <T, R> Lectura<T>.leerDe(lectura: (T) -> Lectura<R>): Lectura<R> = when (this) {
-        is Lectura.Presente -> leerLectura { lectura(this.valor) }
-        Lectura.Ausente -> Lectura.Ausente
-        is Lectura.NoComprobable -> this
-    }
-
-    /** Para datos que toda app tiene: si no está, no se pudo comprobar. */
-    private inline fun <T, R : Any> Lectura<T>.dato(lectura: (T) -> R?): Lectura<R> = when (this) {
-        is Lectura.Presente -> leerLectura {
-            lectura(this.valor)?.let { Lectura.Presente(it) } ?: Lectura.NoComprobable(Motivo.ERROR_LECTURA)
-        }
-        Lectura.Ausente -> Lectura.NoComprobable(Motivo.ERROR_LECTURA)
-        is Lectura.NoComprobable -> this
     }
 
     private fun Lectura<Set<String>>.contiene(permiso: String): Valor = leerDe { valor(permiso in it) }

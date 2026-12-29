@@ -22,6 +22,8 @@ internal class EscritorJson {
 
     fun numero(valor: Long) = crudo(valor.toString())
 
+    fun booleano(valor: Boolean) = crudo(valor.toString())
+
     fun texto(valor: String) = crudo(
         buildString(valor.length + 2) {
             append('"')

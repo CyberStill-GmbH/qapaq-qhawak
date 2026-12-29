@@ -27,6 +27,9 @@ public interface VistaDeApps {
      */
     public val sinFicha: Int
 
+    /** Las que tienen en marcha un acceso delicado, como la accesibilidad. Se leen antes. */
+    public val delicadas: Set<String>
+
     /** `false` si Android pudo ocultar alguna app. Con una lista parcial no se borra nada de la línea base. */
     public val completa: Boolean
 
