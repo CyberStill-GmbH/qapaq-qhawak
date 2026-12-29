@@ -1,6 +1,6 @@
 # Modelo de amenazas del motor y del paquete de reglas
 
-Alcance: lo que existe en la fase E, sin la D. Las filas marcadas *planeado* no protegen todavía.
+Alcance: lo que existe hasta la entrega 3 del motor avanzado, sin la fase D. Las filas marcadas *planeado* no protegen todavía.
 
 ## Qué se protege
 
@@ -38,7 +38,13 @@ El resultado de la revisión, el inventario de apps, la línea base, los casos d
 | Denegación | Una app hace que Android entregue cortada la lista de las demás | Se cruza con una segunda lista | Existe |
 | Denegación | JSON enorme, anidado o con miles de elementos | Límite de bytes antes de analizar, límites por lista, condiciones de profundidad 6 y 64 nodos | Existe |
 | Denegación | Una observación rechazada deja una app sin revisar | El error es explícito. La interfaz debe mostrarla como no comprobada | Núcleo: existe. Interfaz: *pendiente* |
-| Elevación | Fallo de memoria al leer datos hostiles | Crates propios con `forbid(unsafe_code)`. Fuzzing de contrato, línea base, casos, firma, reglas, indicadores y YAML | Existe |
+| Manipulación | Otra app tapa Qhawak, usa accesibilidad o la depura durante una acción sensible | Se avisa. Con la ventana tapada, tres acciones no se ejecutan. Son avisos, no garantías. Un depurador nativo puede no verse | Motor y recolector: existe. App: *pendiente* |
+| Manipulación | Una copia de Qhawak firmada por otro | Se compara su certificado con el esperado. Quien modifica la app también puede quitar esa comprobación | Existe. Certificado de publicación: *pendiente* |
+| Manipulación | Reloj movido para falsear la historia | Se compara con las fechas de Android y con la última lectura de cada app. Si no cuadran, se avisa y no se afirma el orden | Existe |
+| Manipulación | Una caché vieja o editada tranquiliza | Depende de la app, su fecha y versión, las reglas, los límites y el motor. Si algo no coincide, se analiza otra vez. Una edición coherente no se detecta | Parcial |
+| Denegación | Apps que agotan siempre su tiempo impiden analizar las demás | Límite por app, y turno detrás de las de igual riesgo. Con poco tiempo total puede no terminar nunca, y se dice qué falta | Parcial |
+| Denegación | Una revisión cortada reemplaza a la última completa | Solo la reemplaza una que leyó todas las apps | Existe |
+| Elevación | Fallo de memoria al leer datos hostiles | Crates propios con `forbid(unsafe_code)`. Fuzzing de contrato, línea base, caché, casos, firma, reglas, indicadores y YAML | Existe |
 
 ## Evasión
 
@@ -58,6 +64,12 @@ El resultado de la revisión, el inventario de apps, la línea base, los casos d
 - **Usar un nombre de paquete raro.** El contrato admite todo lo que Android instala. Los catálogos propios siguen exigiendo la forma habitual.
 - **Declararse biblioteca desde Android 13.** Android niega su ficha a las demás apps. El recolector la detecta por sus accesos y componentes, también si es un teclado o emula una tarjeta, y la observa con lo que se pueda leer. **Una sin ninguno de los rastros que busca solo suma en `sinFicha`** y no se compara con los indicadores.
 - **Superar el máximo de 2000 apps.** La revisión devuelve error, no un resultado parcial.
+
+- **Repartir el ataque entre varias apps.** Las cadenas unen a quien instaló con lo instalado, si Android lo dice o se vio antes. Cada app conserva su propio aviso. Dos apps sin relación visible no se unen.
+- **Quitar el icono después.** Si una revisión anterior la vio con icono, se dice y desde cuándo. Si nunca se vio, no se sabe.
+- **Reinstalarse.** Los accesos de la instalación anterior ya no cuentan para el orden. El aviso de hoy no cambia.
+
+Al menos dos formas de evadir cada regla, con su resultado, en el campo `evasiones` de cada [archivo de regla](../reglas/README.md). Lo que probaron los revisores, en la [entrega 3](revision-entrega-3.md).
 
 ## Fuera de alcance
 

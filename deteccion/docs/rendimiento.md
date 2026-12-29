@@ -59,6 +59,8 @@ El peor caso agota los dos topes y el informe lo dice. **Límites propuestos: 10
 
 ## Cadenas y revisión en dos fases
 
+Repetido el 2026-12-28 después de corregir lo que hallaron los revisores: 2000 apps, 0,14 s la rápida y 0,31 a 0,43 s las dos fases; el grafo, 0,10 y 0,17 s. Sin cambios apreciables.
+
 En el mismo equipo, el 2026-12-28, en versión optimizada: `cargo test --release -p cli --test revision -- --ignored --nocapture`. Un cuarto de las apps cumple TRO-01, otro cuarto ACC-03, y todas las señaladas forman cadena. Una sola ejecución. **No es un teléfono, y no incluye leer Android ni abrir ningún APK.**
 
 | Apps | Rápida, con cadenas | Las dos fases, sin nada guardado | Las dos, con todo guardado | Análisis guardados |
