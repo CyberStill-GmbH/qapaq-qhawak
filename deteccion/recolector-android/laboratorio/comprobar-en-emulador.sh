@@ -413,37 +413,6 @@ else
 fi
 espera 's10_r11 la falsa se ofrece' "$(adb shell cmd package query-activities --brief -a android.settings.ACCESSIBILITY_SETTINGS | grep -c "$app/")" 1
 espera 's10_r11 y no se elige' "$(grep -c "$app/" "$resultados/pantallas.txt" || true)" 0
-sistema() { adb shell pidof system_server 2> /dev/null | tr -d '\r' || true; }
-abrir_y_mirar() { # acción: qué respondió y si se ve
-    local paquete respuesta encima=''
-    paquete=$(pantalla "$1" | cut -d/ -f1)
-    respuesta=$(adb shell am instrument -w -e prueba abrir -e accion "$1" -e paquetes $app "$lab/.ExportarMedicion" 2>&1 | grep -oE 'ABIERTA|SIN_PANTALLA|NO_ES_DEL_SISTEMA' || true)
-    for _ in 1 2 3 4 5 6 7 8; do
-        sleep 1
-        encima=$(adb shell dumpsys activity activities 2> /dev/null | tr -d '\r' | grep -E 'opResumedActivity|mResumedActivity' | head -n 1 || true)
-        [[ $encima == *" $paquete/"* ]] && break
-    done
-    if [[ $encima == *" $paquete/"* ]]; then echo "$respuesta a la vista"; else echo "$respuesta «$encima»"; fi
-}
-for accion in lista_de_accesibilidad administradores ficha_de_la_app dialogo_de_desinstalar; do
-    # El emulador de Android 17 a veces reinicia su sistema al cambiar de pantalla. Solo entonces se repite.
-    for _ in 1 2 3; do
-        antes=$(sistema)
-        visto=$(abrir_y_mirar $accion)
-        adb shell input keyevent KEYCODE_HOME || true
-        sleep 2
-        [[ -n $antes && $(sistema) == "$antes" ]] && break
-        echo "nota   el sistema del emulador se reinició al abrir $accion. Se repite"
-        for _ in $(seq 60); do
-            adb shell pm path android 2> /dev/null | grep -q '^package:' && break
-            sleep 2
-        done
-        sleep 20
-    done
-    espera "s10_r09 abrir: $accion" "$visto" 'ABIERTA a la vista'
-done
-espera 's10_r01 abrir el diálogo no la desinstala' "$(adb shell pm path $app | grep -c '^package:')" 1
-
 echo '== Después de desinstalar'
 retirada() { # paquete: lo que queda de ella
     adb shell am instrument -w -e prueba retirada -e paquetes "$1" "$lab/.ExportarMedicion" | grep -o '{.*}'
@@ -533,6 +502,46 @@ if [[ $instalada == si ]]; then
     adb uninstall pe.qapaq.etiqueta
 fi
 cp "$medicion" "$resultados/medicion-sin-etiquetas.jsonl"
+
+echo '== Abrir las pantallas'
+# Va lo último: en Android 17, el sistema del emulador a veces se cae después de cambiar de pantalla.
+adb shell dpm remove-active-admin $app/.Administrador || true
+sistema() { adb shell pidof system_server 2> /dev/null | tr -d '\r' || true; }
+abrir_y_mirar() { # acción: qué respondió y si se ve
+    local paquete respuesta encima=''
+    paquete=$(pantalla "$1" | cut -d/ -f1)
+    respuesta=$(adb shell am instrument -w -e prueba abrir -e accion "$1" -e paquetes $app "$lab/.ExportarMedicion" 2>&1 | grep -oE 'ABIERTA|SIN_PANTALLA|NO_ES_DEL_SISTEMA' || true)
+    for _ in 1 2 3 4 5 6 7 8; do
+        sleep 1
+        encima=$(adb shell dumpsys activity activities 2> /dev/null | tr -d '\r' | grep -E 'opResumedActivity|mResumedActivity' | head -n 1 || true)
+        [[ $encima == *" $paquete/"* ]] && break
+    done
+    if [[ $encima == *" $paquete/"* ]]; then echo "$respuesta a la vista"; else echo "$respuesta «$encima»"; fi
+}
+for accion in lista_de_accesibilidad administradores ficha_de_la_app dialogo_de_desinstalar; do
+    # El emulador de Android 17 a veces reinicia su sistema al cambiar de pantalla. Solo entonces se repite.
+    for _ in 1 2 3; do
+        antes=$(sistema)
+        visto=$(abrir_y_mirar $accion)
+        adb shell input keyevent KEYCODE_HOME || true
+        sleep 2
+        [[ -n $antes && $(sistema) == "$antes" ]] && break
+        echo "nota   el sistema del emulador se reinició al abrir $accion. Se repite"
+        for _ in $(seq 60); do
+            adb shell pm path android 2> /dev/null | grep -q '^package:' && break
+            sleep 2
+        done
+        sleep 20
+    done
+    espera "s10_r09 abrir: $accion" "$visto" 'ABIERTA a la vista'
+done
+instalada=''
+for _ in $(seq 30); do
+    instalada=$(adb shell pm path $app 2> /dev/null | grep -c '^package:' || true)
+    [[ $instalada == 1 ]] && break
+    sleep 2
+done
+espera 's10_r01 abrir el diálogo no la desinstala' "$instalada" 1
 
 echo "$fallos fallos en API $api"
 ((fallos == 0))

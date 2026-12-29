@@ -570,7 +570,10 @@ proptest! {
             if matches!(caso.paso(), Paso::QuitarAccesos | Paso::Desinstalar | Paso::Comprobar | Paso::RecuperarCuentas) {
                 prop_assert!(hecho.evidencia && hecho.basta(caso.progreso().camino));
             }
-            if caso.paso() == Paso::Desinstalar && antes.paso() != Paso::Desinstalar {
+            // Dejar sin conservar una app vuelve al paso en que se estaba, con los accesos ya quitados.
+            let vuelve = antes.paso() == Paso::QuienLaPidio
+                && antes.progreso().hechos.contains(&Paso::QuitarAccesos);
+            if caso.paso() == Paso::Desinstalar && antes.paso() != Paso::Desinstalar && !vuelve {
                 prop_assert_eq!(antes.paso(), Paso::QuitarAccesos);
                 let sin_verlos = matches!(evento, Evento::AccesosObservados { vistos: v, segun_la_persona }
                     if v.accesibilidad != SI && v.administrador != SI
