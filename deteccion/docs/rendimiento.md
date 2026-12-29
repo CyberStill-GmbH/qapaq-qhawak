@@ -76,6 +76,28 @@ El rango va de apps sin nada dentro a apps con tres archivos incrustados. **Lo q
 
 El 2026-12-29, en el mismo equipo y versión optimizada, sin contar la revisión que la precede: 0,6 ms con 300 apps y 3,2 ms con 2000, todas instaladas por la que se quitó. Una sola ejecución: `cargo test --release -p cli --test comprobacion -- --ignored --nocapture`.
 
+## Entrega 5, antes y después
+
+El 2026-12-29, en el mismo equipo y versión optimizada, alternando tres ejecuciones de cada versión. Con 2000 apps, la revisión rápida tardó 0,13 a 0,15 s antes y 0,13 a 0,14 s después; las dos fases, 0,33 a 0,54 s y 0,31 a 0,53 s. **Sin diferencia apreciable.** No incluye la comparación de nombres e iconos, que está apagada.
+
+## Parecidos de S05
+
+**Iconos.** En los [12 emuladores del CI](https://github.com/CyberStill-GmbH/qapaq-qhawak/actions/runs/52605529708), del 2026-12-29, con 16 a 23 apps con icono en cada uno: 1890 parejas en total, muchas repetidas de una versión a otra. Es la diferencia de 0 a 100 entre apps distintas.
+
+| Diferencia | Parejas |
+| --- | --- |
+| 0 | 2. Son dos herramientas de Google que usan el mismo icono |
+| 1 a 25 | 0 |
+| 26 a 29 | 1 |
+| 30 a 49 | 51 |
+| 50 a 100 | 1836 |
+
+El umbral es 25. **El margen es estrecho:** la pareja distinta más cercana quedó entre 26 y 29. Leer y reducir los iconos de una revisión añade tiempo: la revisión entera con iconos tardó 0,6 a 3,8 s.
+
+**Nombres.** Entre los nombres de la [propuesta](propuesta-apps-protegidas.md), como aparecen en Google Play, y 26 apps corrientes, las dos de entidades distintas que más se parecen son «BBVA Empresas» y «BanBif Empresas», con 72 de 100. El umbral es 80, y ninguna pareja se confunde. Lo repite `s05_r09_umbrales_medidos`.
+
+**Límites.** Son iconos de apps de emulador, no de bancos, que comparten colores y formas. El nombre que se ve en el teléfono puede no ser el de Google Play. **Antes de activar S05 hay que repetir las dos medidas con las apps de la lista aprobada.**
+
 ## Sin medir
 
 Tiempo y memoria del recolector y del núcleo en un teléfono arm64, y tamaño de la biblioteca. Los presupuestos se propondrán con esas cifras.

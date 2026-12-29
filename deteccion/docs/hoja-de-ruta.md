@@ -20,7 +20,7 @@
 | 2 | S01, S02 y S03, y el control de [trazabilidad](trazabilidad.md) en el CI | Implementada en Rust y Kotlin, sin conectar. Faltan medidas en un teléfono |
 | 3 | S04, S07 y S09: [cadenas](cadenas-de-ataque.md), evasiones y [revisión en dos fases](flujo-de-revision.md) | Implementada en Rust y Kotlin, sin conectar. Cadenas y NFC-01, experimentales. Ver la [revisión](revision-entrega-3.md). Faltan medidas en un teléfono |
 | 4 | S10 y S11. Se detiene para revisar las [guías con el SOC](guias-para-el-soc.md) | Implementada, sin conectar. Textos sin aprobar. Ver la [revisión](revision-entrega-4.md) |
-| 5 | S05, S06, S08 y S12: suplantación, [familias](familias.md), estado del teléfono e informe para el SOC | Implementada, sin conectar. S05, apagada hasta tener la lista con certificados |
+| 5 | S05, S06, S08 y S12: suplantación, [familias](familias.md), estado del teléfono e informe para el SOC | Implementada, sin conectar. S05, apagada hasta tener la lista con certificados. Ver la [revisión](revision-entrega-5.md) |
 | 6 | S13, documentación final y revisión adversaria | Bloqueada hasta que los PR 1 y 3 estén en `main` |
 
 ## Después, sin diseño ni compromiso

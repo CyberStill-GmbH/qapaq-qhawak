@@ -92,7 +92,7 @@ Se prueba en emulador con la imagen `android-37.0`, **con la interfaz del sistem
 
 | Dato | De dónde sale | Límite | Comprobado |
 | --- | --- | --- | --- |
-| Nombre e icono del lanzador | Su primera actividad con `CATEGORY_LAUNCHER` | Puede tener varias. El fabricante puede cambiar forma y color. Solo se lee si se pide | Emulador |
+| Nombre e icono del lanzador | Su primera actividad con `CATEGORY_LAUNCHER` | Se lee el de la actividad, como el lanzador, no el de su filtro. Puede tener varias. El fabricante puede cambiar forma y color. Solo se lee si se pide | Emulador |
 
 ## Retirar una app
 

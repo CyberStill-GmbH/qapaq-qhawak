@@ -12,7 +12,7 @@ La persona puede exportar un hallazgo para Seguridad. Hay que elegir entre un JS
 | --- | --- | --- |
 | La app | Objeto `software`: exige `name` y no tiene campo para el certificado que la firma. Haría falta una extensión | Paquete, versión y certificados |
 | Lo que no se pudo comprobar | Sin campo propio. Haría falta otra extensión | Es parte del contrato |
-| Qué hizo la persona | `course-of-action`, que el propio estándar llama *stub*: solo texto | Pasos y cierre |
+| Qué hizo la persona | `course-of-action`, que el propio estándar llama *stub*: solo texto | No se incluye: revelaría sus respuestas |
 | La regla que avisó | `indicator` describe un patrón que buscar, no el resultado de una regla en un teléfono | Identificador y versión |
 | Que lo lea una herramienta de terceros | Sí, sin las extensiones, que son casi todo | No |
 

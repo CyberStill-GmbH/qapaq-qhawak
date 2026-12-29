@@ -19,7 +19,7 @@
 | Accesos potentes en una app de Play | ACC-01 · informativa | Experimental | `una_app_de_play_con_accesos_potentes_solo_se_informa` | No es una alarma |
 | Emula una tarjeta y viene de fuera de Play | NFC-01 · revisar | Experimental | Los tres casos de su YAML y `cad_04_rele_nfc` | Pregunta. Una cartera legítima se ve igual |
 | Elegida para pagar y de fuera de Play: relé inverso | NFC-02 · revisar | Experimental | `s06_r09_pago_predeterminado` | Solo hasta Android 14. Una cartera de otra tienda se ve igual |
-| Imita a una entidad protegida | SUP-01 | **Inactiva** | `cli/tests/suplantacion.rs`, con una entidad inventada | Sin lista no compara nada |
+| Imita a una entidad protegida | SUP-01 | **Inactiva** | `cli/tests/suplantacion.rs`, con una entidad inventada | Sin lista no compara nada. No ve las de Google Play |
 | Ajustes que facilitan un ataque | DIS-01 a DIS-04 · informativas | Experimentales | `cli/tests/dispositivo.rs` | No señalan a ninguna app |
 | Varios avisos de una misma historia | [CAD-01 a CAD-05](cadenas-de-ataque.md) | Experimentales | `cli/tests/cadenas.rs` | No detectan: explican reglas ya cumplidas |
 | Acceso suelto u origen | Ninguna, por diseño | | `software_espia_exige_dos_accesos_distintos` | Lo impone el validador |
@@ -35,7 +35,7 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | **Falsos positivos de ESP-01 con apps de doble uso** | Las familias dudosas siguen como espionaje | Resolver las dudas de la [revisión](reclasificacion-doble-uso.md) |
 | **Asistencia remota desde Google Play** | Es la vía habitual de esa estafa, y ninguna regla la señala para no acusar a apps legítimas | Lista aprobada de apps de asistencia, para preguntar |
 | **Evasiones conocidas de cada regla** | Cada una tiene al menos una que la burla del todo | Están en el [catálogo](catalogo-de-reglas.md) |
-| **Suplantación** | Está construida y apagada. Hay 25 [candidatas](propuesta-apps-protegidas.md), sin certificados oficiales | Obtener cada certificado de dos fuentes y probar iconos hostiles |
+| **Suplantación** | Está construida y apagada. Hay 25 [candidatas](propuesta-apps-protegidas.md), sin certificados oficiales | Obtener cada certificado de dos fuentes, medir con sus iconos y leerlos en un proceso aparte |
 | **Accesibilidad sola, de fuera de Play** | Varias [familias](familias.md) empiezan así. Avisar de toda app con accesibilidad señalaría a lectores de pantalla y gestores de claves | Medir en teléfonos reales qué más las separa |
 | Supervisión conocida solo por el paquete | 14 de 27 familias no publican certificado. Se avisa con ESP-07, sin confirmarla | Certificados de una fuente aprobada |
 | **ESP-08 no se publica todavía.** Mientras tanto, ESP-06 pregunta si se reconoce la app, con gravedad informativa | Contrastado con Exodus Privacy el 2026-12-26: de los paquetes de supervisión con certificado, coinciden 13, difiere `com.wisemo.wsmguest.v18` y no hay dato de `com.life360.android.safetymapd`, `org.findmykids.app` ni otros tres | Leer las firmas vigentes en un teléfono |
@@ -46,7 +46,7 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | Origen en Android 10 o anterior | No existe el iniciador, así que Play nunca se confirma y las reglas que dependen de él quedan sin comprobar | Sin solución conocida desde una app |
 | Troyano que no declara la superposición | TRO-02 lo cubre fuera de Play. ACC-01 sigue sin ver una app de Play así | Medir TRO-02 |
 
-Las pruebas de cada capacidad, requisito a requisito, están en [trazabilidad](trazabilidad.md), y lo que encontraron dos revisores, en las revisiones de la [entrega 2](revision-entrega-2.md) la [entrega 3](revision-entrega-3.md) y la [entrega 4](revision-entrega-4.md).
+Las pruebas de cada capacidad, requisito a requisito, están en [trazabilidad](trazabilidad.md), y lo que encontraron dos revisores, en las revisiones de la [entrega 2](revision-entrega-2.md) la [entrega 3](revision-entrega-3.md), la [entrega 4](revision-entrega-4.md) y la [entrega 5](revision-entrega-5.md).
 
 ## Garantías del motor
 
