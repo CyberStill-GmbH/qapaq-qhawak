@@ -25,7 +25,11 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.paquetesDeAjuste
 import pe.qapaq.qhawak.deteccion.recolector.modelo.transformar
 
 /** Lee las apps del perfil en el que se ejecuta. */
-public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolean) : FuenteDeApps {
+public class FuenteDeAppsAndroid(
+    context: Context,
+    private val etiquetas: Boolean,
+    private val iconos: Boolean = false,
+) : FuenteDeApps {
     private val contexto = context.applicationContext
     private val paquetes = contexto.packageManager
 
@@ -57,6 +61,7 @@ public class FuenteDeAppsAndroid(context: Context, private val etiquetas: Boolea
             contexto.getSystemService(PowerManager::class.java),
             estado,
             etiquetas,
+            iconos && etiquetas,
         )
         val lista = if (solo != null) Lista(solo, sinFicha = 0, completa = false) else listar(cancelacion, lector)
         val validos = lista.nombres.filterTo(mutableSetOf(), ::esPaquete)

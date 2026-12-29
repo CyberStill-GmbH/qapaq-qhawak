@@ -47,4 +47,6 @@ public enum class SenalDispositivo(public val codigo: String) {
     SIN_BLOQUEO_PANTALLA("sin_bloqueo_pantalla"),
     VPN_EN_RED_ACTIVA("vpn_en_red_activa"),
     INDICIOS_ROOT("indicios_root"),
+    CERTIFICADOS_ANADIDOS("certificados_anadidos"),
+    CON_ADMINISTRACION("con_administracion"),
 }

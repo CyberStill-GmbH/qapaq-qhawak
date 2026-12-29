@@ -62,6 +62,28 @@ public data class Instalacion(
     }
 }
 
+/** Nombre e icono de su actividad en el lanzador, que pueden no ser los de la app. Son de un desconocido. */
+public data class Visible(
+    /** Recortado con [recortarEtiqueta]. Ausente si no está en el lanzador. */
+    val nombre: Lectura<String>,
+    /** 32 × 32 puntos en grises, por filas, con dos cifras hexadecimales cada uno. Ausente si no tiene uno propio. */
+    val icono: Lectura<String>,
+) {
+    public companion object {
+        public const val LADO: Int = 32
+
+        /** Convierte colores ARGB, ya sin transparencia, en grises. */
+        public fun grises(colores: IntArray): String = buildString(colores.size * 2) {
+            for (color in colores) {
+                val gris = ((color shr 16 and 0xff) * 299 + (color shr 8 and 0xff) * 587 + (color and 0xff) * 114) / 1000
+                append(CIFRAS[gris shr 4]).append(CIFRAS[gris and 0xf])
+            }
+        }
+
+        private const val CIFRAS = "0123456789abcdef"
+    }
+}
+
 /** Lo que se vio de una app instalada. */
 public data class ObservacionApp(
     val paquete: String,
@@ -76,6 +98,8 @@ public data class ObservacionApp(
     val rasgos: Map<Rasgo, Valor>,
     val detalle: DetalleAccesos,
     val instalacion: Instalacion,
+    /** Solo si se pidió. */
+    val visible: Visible? = null,
 ) {
     /**
      * Para una app que se actualizó mientras se leía: sus datos son de dos momentos. Lo que se vio, se vio. Todo lo

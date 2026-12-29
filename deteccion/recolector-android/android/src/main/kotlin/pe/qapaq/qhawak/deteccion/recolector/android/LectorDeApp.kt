@@ -10,6 +10,11 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.SigningInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
 import android.net.VpnService
 import android.nfc.cardemulation.HostApduService
 import android.nfc.cardemulation.OffHostApduService
@@ -27,6 +32,7 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionApp
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Origen
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Rasgo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Valor
+import pe.qapaq.qhawak.deteccion.recolector.modelo.Visible
 import pe.qapaq.qhawak.deteccion.recolector.modelo.esPaquete
 import pe.qapaq.qhawak.deteccion.recolector.modelo.estadoPorLista
 import pe.qapaq.qhawak.deteccion.recolector.modelo.estadoSinActividad
@@ -42,6 +48,7 @@ internal class LectorDeApp(
     private val energia: PowerManager,
     private val estado: EstadoGlobal,
     private val etiquetas: Boolean,
+    private val iconos: Boolean,
 ) {
     /** Apps instaladas, si la lista es completa. */
     var instaladas: Lectura<Set<String>> = Lectura.NoComprobable(Motivo.ERROR_LECTURA)
@@ -107,8 +114,47 @@ internal class LectorDeApp(
                 info.leerDe { Instalacion.segundos(it.lastUpdateTime) },
                 app.transformar { it.enabled },
             ),
+            visible = if (iconos) visible(paquete) else null,
         )
         return Leida(leida, info.transformar(::sello))
+    }
+
+    /** Lo que ve la persona en el lanzador. El icono es de un desconocido: si es enorme, la lectura falla y consta así. */
+    @SuppressLint("QueryPermissionsNeeded")
+    private fun visible(paquete: String): Visible {
+        val inicio = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(paquete)
+        val actividad = leer { paquetes.queryIntentActivities(inicio, 0).firstOrNull() }
+        return Visible(
+            nombre = actividad.leerDe { leer { recortarEtiqueta(it.loadLabel(paquetes).toString()) } },
+            icono = actividad.leerDe { info ->
+                val propio = info.iconResource
+                // Sin icono propio Android enseña uno genérico, que se parecería al de cualquier otra sin icono.
+                if (propio == 0) Lectura.Ausente
+                else leer { paquetes.getDrawable(paquete, propio, info.activityInfo.applicationInfo)?.let(::reducir) }
+            },
+        )
+    }
+
+    /** Sin la forma que le da el lanzador: cada fabricante usa una. */
+    private fun reducir(icono: Drawable): String {
+        val lado = Visible.LADO
+        val mapa = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
+        val lienzo = Canvas(mapa).apply { drawColor(Color.WHITE) }
+        if (icono is AdaptiveIconDrawable) {
+            // Sus capas miden una vez y media lo que se ve: lo de fuera queda para las animaciones.
+            val margen = lado / 4
+            for (capa in listOfNotNull(icono.background, icono.foreground)) {
+                capa.setBounds(-margen, -margen, lado + margen, lado + margen)
+                capa.draw(lienzo)
+            }
+        } else {
+            icono.setBounds(0, 0, lado, lado)
+            icono.draw(lienzo)
+        }
+        val colores = IntArray(lado * lado)
+        mapa.getPixels(colores, 0, lado, 0, 0, lado, lado)
+        mapa.recycle()
+        return Visible.grises(colores)
     }
 
     /**

@@ -41,6 +41,24 @@ class LecturasTest {
     }
 
     @Test
+    fun `s08_r12 otro perfil deja la duda`() {
+        val si = Lectura.Presente(Unit)
+        val duda = Lectura.NoComprobable(Motivo.RESTRINGIDO_POR_SISTEMA)
+        val ilegible = Lectura.NoComprobable(Motivo.ERROR_LECTURA)
+        assertEquals(Lectura.Ausente, FuenteDeDispositivoAndroid.enEstePerfil(Lectura.Ausente, Lectura.Presente(1)))
+        assertEquals(duda, FuenteDeDispositivoAndroid.enEstePerfil(Lectura.Ausente, Lectura.Presente(2)))
+        assertEquals(duda, FuenteDeDispositivoAndroid.enEstePerfil(Lectura.Ausente, ilegible))
+        assertEquals(si, FuenteDeDispositivoAndroid.enEstePerfil(si, Lectura.Presente(2)))
+    }
+
+    @Test
+    fun `s08_r03 certificado añadido`() {
+        assertEquals(false, FuenteDeDispositivoAndroid.hayAnadidos(sequenceOf()))
+        assertEquals(false, FuenteDeDispositivoAndroid.hayAnadidos(sequenceOf("system:00673b5b.0", "system:user:1.0")))
+        assertEquals(true, FuenteDeDispositivoAndroid.hayAnadidos(sequenceOf("system:00673b5b.0", "user:9a5ba575.0")))
+    }
+
+    @Test
     fun `el parche debe ser una fecha que exista`() {
         assertEquals(Lectura.Presente("2026-10-05"), FuenteDeDispositivoAndroid.parche("2026-10-05"))
         for (malo in listOf(null, "", "2026-02-30", "2026-13-01", "26-1-1", "2026-10-05x")) {

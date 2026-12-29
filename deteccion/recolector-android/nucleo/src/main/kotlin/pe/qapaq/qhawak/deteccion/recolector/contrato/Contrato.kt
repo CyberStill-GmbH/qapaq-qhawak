@@ -49,6 +49,10 @@ public fun escribirObservacionApp(app: ObservacionApp): String = documento("obse
     }
     lectura("accesibilidad_servicios", accesibilidad) { servicios(it) }
     campo("nfc_detalle") { nfc(app.detalle.nfc) }
+    app.visible?.let { visible ->
+        lectura("nombre_en_lanzador", visible.nombre) { texto(it) }
+        lectura("icono", visible.icono) { texto(it) }
+    }
 }
 
 private fun EscritorJson.servicios(detalle: DetalleAccesibilidad) = objeto {

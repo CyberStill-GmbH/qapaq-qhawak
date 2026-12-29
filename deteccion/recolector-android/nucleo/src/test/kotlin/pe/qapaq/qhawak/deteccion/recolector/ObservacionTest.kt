@@ -10,6 +10,7 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.Motivo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionApp
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Rasgo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.valor
+import pe.qapaq.qhawak.deteccion.recolector.modelo.Visible
 
 class ObservacionTest {
     private val duda = Lectura.NoComprobable(Motivo.ERROR_LECTURA)
@@ -36,5 +37,12 @@ class ObservacionTest {
         for ((rasgo, estado) in mezcla.rasgos) {
             assertEquals(if (rasgo in tranquilizan) duda else valor(true), estado)
         }
+    }
+
+    @Test
+    fun `s05_r07 grises del icono`() {
+        assertEquals("00ff", Visible.grises(intArrayOf(0xff000000.toInt(), 0xffffffff.toInt())))
+        // El ojo ve más claro el verde que el azul.
+        assertEquals("4c951d", Visible.grises(intArrayOf(0xffff0000.toInt(), 0xff00ff00.toInt(), 0xff0000ff.toInt())))
     }
 }

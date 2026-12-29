@@ -36,6 +36,7 @@ import pe.qapaq.qhawak.deteccion.recolector.modelo.ObservacionDispositivo
  * Con `-e etiquetas no` repite la revisión sin leer nombres, como debe hacer la app si una anterior se cerró a mitad. Con
  * `-e prueba cancelacion` no exporta nada: comprueba que se puede cancelar en cualquier momento y seguir después. Con
  * `-e prueba archivos` cuenta cuántas apps dejan leer sus archivos, y con `-e prueba propia` dice qué ve de sí misma.
+ * `-e prueba iconos` escribe `files/iconos.jsonl` con el nombre y el icono reducido de cada app, solo en un emulador.
  * `-e prueba retirada` mira qué quedó de la primera app pedida; `-e prueba ajustes`, qué pantalla abriría cada paso, y
  * `-e prueba abrir -e accion x` abre una.
  *
@@ -75,6 +76,7 @@ class ExportarMedicion : Instrumentation() {
         "archivos" -> archivos()
         "propia" -> propia()
         "retirada" -> retirada()
+        "iconos" -> iconos()
         "ajustes" -> ajustes()
         "abrir" -> AjustesAndroid(targetContext).abrir(AccionSistema.entries.first { it.nombre == accion }, pedidas.first()).name
         else -> exportar()
@@ -122,6 +124,22 @@ class ExportarMedicion : Instrumentation() {
         is Lectura.Presente -> "presente"
         Lectura.Ausente -> "ausente"
         is Lectura.NoComprobable -> "no_comprobable"
+    }
+
+    /** Para medir cuánto se parecen dos iconos cualesquiera. Es un inventario: nunca en el teléfono de una persona. */
+    private fun iconos(): String {
+        if (!esEmulador()) return "Falló: solo en un emulador"
+        val lineas = mutableListOf<String>()
+        val receptor = object : Receptor {
+            override fun dispositivo(observacion: ObservacionDispositivo) = Unit
+            override fun app(observacion: ObservacionApp, avance: Int, total: Int) {
+                if (observacion.visible?.icono is Lectura.Presente) lineas += escribirObservacionApp(observacion)
+            }
+        }
+        val inicio = SystemClock.elapsedRealtime()
+        recolectorAndroid(targetContext, iconos = true).recolectar(receptor, { false }, LIMITE_MS)
+        File(targetContext.filesDir, "iconos.jsonl").writeText(lineas.joinToString("\n", postfix = "\n"))
+        return """{"iconos":${lineas.size},"ms":${SystemClock.elapsedRealtime() - inicio}}"""
     }
 
     private fun retirada(): String {

@@ -503,6 +503,35 @@ if [[ $instalada == si ]]; then
 fi
 cp "$medicion" "$resultados/medicion-sin-etiquetas.jsonl"
 
+echo '== Iconos'
+adb shell am instrument -w -e prueba iconos "$lab/.ExportarMedicion" | grep -o '{.*}' | tee "$resultados/iconos.txt"
+adb exec-out run-as "$lab" cat files/iconos.jsonl > "$resultados/iconos.jsonl"
+espera 's05_r07 hay iconos' "$(($(jq .iconos "$resultados/iconos.txt") >= 5))" 1
+"$apks/qhawak-lab" medir-parecido "$resultados/iconos.jsonl" | tee "$resultados/parecido.txt"
+
+echo '== Certificado raíz añadido'
+estado_del_telefono() { exportar; senal dispositivo "dispositivo.$1"; }
+espera 's08_r03 sin ninguno' "$(estado_del_telefono certificados_anadidos)" ausente
+espera 's08_r06 con administración' "$(estado_del_telefono con_administracion)" presente
+if adb root 2>&1 | grep -qE 'restarting|already'; then
+    sleep 3
+    adb wait-for-device
+    openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -out prueba-raiz.pem -days 2 -subj '/CN=Prueba de laboratorio' 2> /dev/null
+    archivo=$(openssl x509 -in prueba-raiz.pem -noout -subject_hash_old).0
+    carpeta=/data/misc/user/0/cacerts-added
+    adb push prueba-raiz.pem "/data/local/tmp/$archivo" > /dev/null
+    adb shell "mkdir -p $carpeta && cp /data/local/tmp/$archivo $carpeta/ && chown -R system:system $carpeta && chmod 755 $carpeta && chmod 644 $carpeta/$archivo && restorecon -R $carpeta"
+    espera 's08_r03 con uno' "$(estado_del_telefono certificados_anadidos)" presente
+    adb shell "rm $carpeta/$archivo /data/local/tmp/$archivo"
+    rm prueba-raiz.pem
+    espera 's08_r03 al quitarlo' "$(estado_del_telefono certificados_anadidos)" ausente
+    adb unroot > /dev/null 2>&1 || true
+    sleep 3
+    adb wait-for-device
+else
+    echo 'nota   s08_r03 este emulador no deja añadirlo: sin comprobar'
+fi
+
 echo '== Abrir las pantallas'
 # Va lo último: en Android 17, el sistema del emulador a veces se cae después de cambiar de pantalla.
 adb shell dpm remove-active-admin $app/.Administrador || true

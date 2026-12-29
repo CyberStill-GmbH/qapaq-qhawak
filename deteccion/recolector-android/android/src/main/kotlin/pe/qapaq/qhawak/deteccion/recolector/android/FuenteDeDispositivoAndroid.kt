@@ -8,8 +8,10 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
+import android.os.UserManager
 import android.provider.Settings
 import java.io.File
+import java.security.KeyStore
 import java.time.LocalDate
 import pe.qapaq.qhawak.deteccion.recolector.FuenteDeDispositivo
 import pe.qapaq.qhawak.deteccion.recolector.modelo.Lectura
@@ -40,6 +42,10 @@ public class FuenteDeDispositivoAndroid(context: Context) : FuenteDeDispositivo 
             leerLectura { valor(!contexto.getSystemService(KeyguardManager::class.java).isDeviceSecure) }
         SenalDispositivo.VPN_EN_RED_ACTIVA -> vpn()
         SenalDispositivo.INDICIOS_ROOT -> root()
+        SenalDispositivo.CERTIFICADOS_ANADIDOS -> soloEstePerfil(certificadosAnadidos())
+        SenalDispositivo.CON_ADMINISTRACION -> soloEstePerfil(
+            contexto.administradoras().leerDe { valor(it.isNotEmpty()) },
+        )
     }
 
     /**
@@ -70,6 +76,17 @@ public class FuenteDeDispositivoAndroid(context: Context) : FuenteDeDispositivo 
         }
     }
 
+    /** Solo si hay alguno. Ni su nombre ni su contenido: podrían decir de qué empresa es. */
+    private fun certificadosAnadidos(): Valor = leerLectura {
+        val almacen = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
+        valor(hayAnadidos(almacen.aliases().asSequence()))
+    }
+
+    /** Lo del otro perfil no se ve. Si hay uno, no encontrar nada en este no permite descartarlo. */
+    private fun soloEstePerfil(leido: Valor): Valor {
+        return enEstePerfil(leido, leer { contexto.getSystemService(UserManager::class.java).userProfiles.size })
+    }
+
     /** No encontrar indicios no prueba nada: el root actual se oculta. Por eso nunca responde «ausente». */
     private fun root(): Valor = leerLectura {
         val hay = Build.TAGS?.contains("test-keys") == true || RUTAS_SU.any { File(it).exists() }
@@ -77,6 +94,13 @@ public class FuenteDeDispositivoAndroid(context: Context) : FuenteDeDispositivo 
     }
 
     internal companion object {
+        fun enEstePerfil(leido: Valor, perfiles: Lectura<Int>): Valor =
+            if (leido !is Lectura.Ausente || perfiles == Lectura.Presente(1)) leido
+            else Lectura.NoComprobable(Motivo.RESTRINGIDO_POR_SISTEMA)
+
+        /** Android antepone «user:» a los que añadió la persona o la empresa. Los suyos empiezan por «system:». */
+        fun hayAnadidos(nombres: Sequence<String>): Boolean = nombres.any { it.startsWith("user:") }
+
         /** Según AOSP, Android 17 puede devolver cero a las apps con el ajuste activado. */
         private const val OCULTA_DEPURACION = 37
         private val RUTAS_SU =
