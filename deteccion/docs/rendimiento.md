@@ -57,6 +57,19 @@ En los [12 emuladores del CI](https://github.com/CyberStill-GmbH/qapaq-qhawak/ac
 
 El peor caso agota los dos topes y el informe lo dice. **Límites propuestos: 10 000 nodos y 20 000 relaciones.** La línea base pasa de 8 a 16 MiB como máximo, porque recuerda dos instaladores por app con hasta 16 certificados cada uno.
 
+## Cadenas y revisión en dos fases
+
+En el mismo equipo, el 2026-12-28, en versión optimizada: `cargo test --release -p cli --test revision -- --ignored --nocapture`. Un cuarto de las apps cumple TRO-01, otro cuarto ACC-03, y todas las señaladas forman cadena. Una sola ejecución. **No es un teléfono, y no incluye leer Android ni abrir ningún APK.**
+
+| Apps | Rápida, con cadenas | Las dos fases, sin nada guardado | Las dos, con todo guardado | Análisis guardados |
+| --- | --- | --- | --- | --- |
+| 300 | 0,03 s | 0,04 a 0,07 s | 0,07 a 0,08 s | 0,2 a 0,4 MB |
+| 2000 | 0,14 a 0,21 s | 0,36 a 0,43 s | 0,34 a 0,40 s | 1,3 a 2,6 MB |
+
+El rango va de apps sin nada dentro a apps con tres archivos incrustados. **Lo que se ahorra es abrir los archivos**, no el tiempo de esta tabla: con todo guardado se abrieron cero de 2000.
+
+**Límite propuesto: 8 MiB**, el triple de lo medido con 2000 apps. Con 2000 apps y 32 archivos dentro de cada una se supera: no se guarda nada y la siguiente revisión las abre todas otra vez.
+
 ## Sin medir
 
 Tiempo y memoria del recolector y del núcleo en un teléfono arm64, y tamaño de la biblioteca. Los presupuestos se propondrán con esas cifras.

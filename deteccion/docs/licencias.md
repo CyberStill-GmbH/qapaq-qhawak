@@ -10,7 +10,7 @@
 | --- | --- | --- | --- | --- |
 | `serde` | 1.0.230 | MIT o Apache-2.0 | Contrato y paquete | Sí |
 | `serde_json` | 1.0.157 | MIT o Apache-2.0 | Contrato y paquete | Sí |
-| `sha2` | 0.11.3 | MIT o Apache-2.0 | Huella del paquete y de las claves | Sí |
+| `sha2` | 0.11.3 | MIT o Apache-2.0 | Huella del paquete, de las claves y de la identidad de una app | Sí |
 | `ed25519-dalek` | 3.0.0 | BSD-3-Clause | Comprobar la firma del paquete. Firma solo en pruebas | Sí |
 | `miniz_oxide` | 0.9.1 | MIT, Zlib o Apache-2.0 | Descomprimir APK | Sí, cuando se integre el análisis |
 | `serde-saphyr` | 3.1.0 | MIT o Apache-2.0 | Leer reglas e indicadores YAML al compilar | No |
@@ -49,6 +49,12 @@ Herramientas: `cargo-deny` 0.22.3 y `cargo-fuzz` 0.13.2, ambas MIT o Apache-2.0.
 **La app debe mostrar la atribución**, por ejemplo en su pantalla de créditos. El paquete la incluye y el motor la entrega con `Indicadores::atribucion()`.
 
 La fuente identifica los certificados con SHA-1. Se usa solo para comparar con ella. Lo propio usa SHA-256.
+
+### MITRE ATT&CK
+
+Los identificadores de técnica de las reglas y las cadenas, y la lista de técnicas vigentes de `crates/cli/tests/datos/attack-mobile-20.2.txt`, salen de [ATT&CK Mobile 20.2](https://github.com/mitre-attack/attack-stix-data), del 2026-12-23. Solo se guardan identificador y nombre, y la lista no llega al teléfono. MITRE permite usarlo con esta atribución:
+
+> © 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation.
 
 ### Consultas puntuales
 

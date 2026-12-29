@@ -61,6 +61,8 @@ jobs:
         run: bash probar-firma.sh
       - name: El catálogo de reglas está al día
         run: cargo run --quiet --locked -p cli -- catalogo ../reglas | diff - ../docs/catalogo-de-reglas.md
+      - name: Las cadenas de ataque están al día
+        run: cargo run --quiet --locked -p cli -- cadenas ../reglas | diff - ../docs/cadenas-de-ataque.md
       - name: Cada requisito hecho tiene su prueba, y la lista está al día
         run: cargo run --quiet --locked -p cli -- trazabilidad .. | diff - ../docs/trazabilidad.md
       - name: El código cambia con su especificación
@@ -218,7 +220,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        objetivo: [observaciones, linea_base, paquete_reglas, reglas_yaml, indicadores, indicadores_yaml, paquete_firmado, casos, apk, apk_dentro]
+        objetivo: [observaciones, linea_base, paquete_reglas, reglas_yaml, indicadores, indicadores_yaml, paquete_firmado, casos, cache, apk, apk_dentro]
     env:
       NIGHTLY: nightly-2026-12-20
       # En cada push, fuzzing corto. El largo solo se pide a mano: con el botón o, mientras el workflow no esté en la rama

@@ -1,6 +1,6 @@
 # Arquitectura del motor de detección
 
-**En breve.** Un recolector en Kotlin lee Android y un núcleo en Rust decide. Hoy existen los indicadores, trece reglas, los paquetes firmados, la respuesta guiada, el perfil de cada app, el grafo y el análisis de APK, sin conexión con la app. La primera parte describe lo que **existe**; «[Arquitectura objetivo](#arquitectura-objetivo)» separa lo **planeado**.
+**En breve.** Un recolector en Kotlin lee Android y un núcleo en Rust decide. Hoy existen los indicadores, catorce reglas, cinco cadenas, los paquetes firmados, la respuesta guiada, el perfil de cada app, el grafo, el análisis de APK y la revisión en dos fases, sin conexión con la app. La primera parte describe lo que **existe**; «[Arquitectura objetivo](#arquitectura-objetivo)» separa lo **planeado**.
 
 ## C4 · Contenedores
 
@@ -70,10 +70,10 @@ Los paquetes de Cargo de los dos primeros se llaman `deteccion-dominio` y `detec
 | Crate | Responsabilidad | Dependencias externas |
 | --- | --- | --- |
 | `dominio` | Señales de tres estados, origen, hallazgos, veredicto, comparación con la línea base, máquina de respuesta | Ninguna |
-| `aplicacion` | `revisar`, `aceptar_cambios`, `borrar_datos`, `abrir_paquete`, `instalar_paquete` y los casos de respuesta, con `actualizar_casos`; puertos `EvaluadorReglas`, `CatalogoIndicadores`, `Correlador`, `AnalizadorApk`, `VerificadorPaquetes`, `LectorContenido`, `AlmacenLineaBase`, `AlmacenPaquetes` y `AlmacenCasos`; contrato | `serde`, `serde_json` |
+| `aplicacion` | `revisar`, `revisar_senales`, `profundizar`, `aceptar_cambios`, `borrar_datos`, `abrir_paquete`, `instalar_paquete` y los casos de respuesta, con `actualizar_casos`; puertos `EvaluadorReglas`, `CatalogoIndicadores`, `Correlador`, `AnalizadorApk`, `VerificadorPaquetes`, `LectorContenido`, `AlmacenLineaBase`, `AlmacenPaquetes`, `AlmacenCasos`, `AlmacenCache` y `AppsInstaladas`; contrato | `serde`, `serde_json`, `sha2` |
 | `reglas` | Implementa `EvaluadorReglas`; lee y escribe el paquete compilado | Las anteriores. `serde-saphyr` solo con la función `compilador` |
 | `firmas` | Implementa `CatalogoIndicadores`: compara cada app con los indicadores y las tiendas. Implementa `VerificadorPaquetes`: comprueba la huella o la firma | Las mismas que `reglas`, más `sha2` y `ed25519-dalek` |
-| `correlacion` | Implementa `Correlador`: relaciona apps, instaladores, certificados, accesos y cambios | Ninguna |
+| `correlacion` | Implementa `Correlador`: relaciona apps, instaladores, certificados, accesos y cambios, y reconoce las cadenas | Ninguna |
 | `analisis-apk` | Implementa `AnalizadorApk`: lee ZIP, manifiesto y DEX sin ejecutarlos. Solo lo usa el laboratorio | `miniz_oxide`, `sha2` |
 | `motor` | Entrada de la app: abre e instala paquetes solo del canal publicado y de origen comprobado | Ninguna más |
 | `cli` | Laboratorio: compilar, importar, verificar, empaquetar, sellar, evaluar y generar el catálogo | Ninguna más |
@@ -89,9 +89,11 @@ Los paquetes de Cargo de los dos primeros se llaman `deteccion-dominio` y `detec
 
 `Recolector.recolectar` entrega cada app en cuanto la lee. Entre una app y la siguiente comprueba la cancelación y el límite de tiempo. Lo que falta queda en `pendientes` y se puede pedir en otra llamada. Una llamada a Android que ya empezó no se puede interrumpir. No depende de corrutinas: la app lo envuelve como prefiera.
 
-En Android, los almacenes del paquete y de los casos **no existen todavía**: hoy solo hay el de la línea base.
+En Android, los almacenes del paquete, de los casos y de los análisis **no existen todavía**, y tampoco la implementación de `AppsInstaladas`: hoy solo hay el de la línea base.
 
 ## Flujo de una revisión
+
+Este es el detalle de la fase rápida. Las dos fases, la cancelación y el último resultado válido están en [flujo de revisión](flujo-de-revision.md).
 
 ```mermaid
 sequenceDiagram
@@ -127,7 +129,7 @@ La fecha es un dato de entrada: el núcleo no consulta el reloj, la red ni el si
 
 ## Arquitectura objetivo
 
-De esta sección existen S01, S02 y S03. **S04, S10 y S11 están planeadas.** El detalle está en las [especificaciones](../specs/README.md).
+De esta sección existen S01, S02, S03, S04, S07 y S09. **S10 y S11 están planeadas.** El detalle está en las [especificaciones](../specs/README.md).
 
 ### Del teléfono al hallazgo
 
@@ -142,7 +144,7 @@ flowchart LR
     D -->|"No"| F["Grafo de evidencias<br/>S03, existe"]
     E --> F
     C --> P["Perfil<br/>S02, existe"]
-    G --> H["Correlación<br/>S04, planeada"]
+    G --> H["Cadenas<br/>S04, existe"]
     F --> H
     P --> F
     H --> I["Hallazgo explicado"]

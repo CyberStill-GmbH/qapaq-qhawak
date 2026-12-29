@@ -17,6 +17,8 @@
 | Accesos delicados con el origen en duda, como lo instalado por ADB en Android 11 a 13 | ACC-02 · revisar | Experimental | `lo_instalado_por_adb_se_avisa_aunque_android_lo_calle`, `un_origen_nunca_visto_es_alto_por_revisar_y_protege_las_cuentas` | No acusa: pide revisarla |
 | Control amplio y difícil de retirar: accesibilidad y administración fuera de Play | ACC-03 · revisar | Experimental | `acc_03_pregunta_por_el_control_amplio_sin_acusar`, `acc_03_queda_como_evidencia_de_las_mas_graves` | No acusa. Avisa también de apps legítimas de la empresa |
 | Accesos potentes en una app de Play | ACC-01 · informativa | Experimental | `una_app_de_play_con_accesos_potentes_solo_se_informa` | No es una alarma |
+| Emula una tarjeta y viene de fuera de Play | NFC-01 · revisar | Experimental | Los tres casos de su YAML y `cad_04_rele_nfc` | Pregunta. Una cartera legítima se ve igual |
+| Varios avisos de una misma historia | [CAD-01 a CAD-05](cadenas-de-ataque.md) | Experimentales | `cli/tests/cadenas.rs` | No detectan: explican reglas ya cumplidas |
 | Acceso suelto u origen | Ninguna, por diseño | | `software_espia_exige_dos_accesos_distintos` | Lo impone el validador |
 
 Las experimentales **no se incluyen en publicación**. Mientras tanto, una app publicada no avisa de troyanos ni de vigilancia desconocida, y el informe lo declara en `detecciones_sin_activar`.
@@ -28,6 +30,8 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | **Fraude con NFC por lectura** | La señal actual solo ve apps que emulan una tarjeta. El permiso para leer es demasiado común | Investigar una combinación fiable |
 | **41 familias de espionaje sin paquete o sin certificado** | 22 publican solo el paquete, 2 solo el certificado y 17 ninguno. No pueden abrir P11. Si el paquete está instalado, se avisa con ESP-06 y ESP-01 queda sin comprobar | Certificados de la fuente u otra fuente aprobada |
 | **Falsos positivos de ESP-01 con apps de doble uso** | Las familias dudosas siguen como espionaje | Resolver las dudas de la [revisión](reclasificacion-doble-uso.md) |
+| **Asistencia remota desde Google Play** | Es la vía habitual de esa estafa, y ninguna regla la señala para no acusar a apps legítimas | Lista aprobada de apps de asistencia, para preguntar |
+| **Evasiones conocidas de cada regla** | Cada una tiene al menos una que la burla del todo | Están en el [catálogo](catalogo-de-reglas.md) |
 | **Suplantación** | Hay 25 [candidatas](propuesta-apps-protegidas.md), sin certificados oficiales | Obtener cada certificado de dos fuentes |
 | Supervisión conocida solo por el paquete | 14 de 27 familias no publican certificado. Se avisa con ESP-07, sin confirmarla | Certificados de una fuente aprobada |
 | **ESP-08 no se publica todavía.** Mientras tanto, ESP-06 pregunta si se reconoce la app, con gravedad informativa | Contrastado con Exodus Privacy el 2026-12-26: de los paquetes de supervisión con certificado, coinciden 13, difiere `com.wisemo.wsmguest.v18` y no hay dato de `com.life360.android.safetymapd`, `org.findmykids.app` ni otros tres | Leer las firmas vigentes en un teléfono |
@@ -38,7 +42,7 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | Origen en Android 10 o anterior | No existe el iniciador, así que Play nunca se confirma y las reglas que dependen de él quedan sin comprobar | Sin solución conocida desde una app |
 | Troyano que no declara la superposición | TRO-02 lo cubre fuera de Play. ACC-01 sigue sin ver una app de Play así | Medir TRO-02 |
 
-Las pruebas de S01, S02 y S03, requisito a requisito, están en [trazabilidad](trazabilidad.md), y lo que encontraron dos revisores, en la [revisión de la entrega 2](revision-entrega-2.md).
+Las pruebas de S01, S02, S03, S04, S07 y S09, requisito a requisito, están en [trazabilidad](trazabilidad.md), y lo que encontraron dos revisores, en la [revisión de la entrega 2](revision-entrega-2.md).
 
 ## Garantías del motor
 
@@ -83,6 +87,10 @@ Las pruebas de S01, S02 y S03, requisito a requisito, están en [trazabilidad](t
 | Borrar el instalador no lo borra de la explicación, si se había visto | `s03_r06_instalador_retirado`, `s03_r26_actualizacion_no_borra_al_primero` |
 | Cambiar de clave no borra a quien la instaló | `s03_r09_rotar_la_clave_no_borra_al_instalador` |
 | Compartir firma o instalador no acusa a nadie | `s03_r12_certificado_no_culpa`, `legitimos_parecidos_sin_propuestas` |
+| Una cadena no crea hallazgos ni cambia su gravedad | `s04_r11_sin_regla_no_hay_cadena`, `s04_r20_gravedad_no_supera` |
+| Agrupar no quita pasos de protección | `s04_r21_agrupar_no_quita_pasos` |
+| Un análisis antiguo no se da por actual | `cli/tests/revision.rs`, S09-R06 a R08 |
+| Una revisión a medias no reemplaza a la última completa | `cli/tests/revision.rs`, S09-R15 |
 | La respuesta nunca empieza por desinstalar | Ver [respuesta](respuesta-a-incidentes.md) |
 
 ## Fuzzing

@@ -53,6 +53,8 @@ Se prueba en emulador con la imagen `android-37.0`, **con la interfaz del sistem
 
 | Señal | De dónde sale | Límite |
 | --- | --- | --- |
+| Primera instalación y última actualización | `firstInstallTime` y `lastUpdateTime` | Usan el reloj del teléfono, que la persona u otra app con permiso puede mover. Sirven para ordenar hechos, nunca para descartar un hallazgo |
+| Desactivada en Ajustes | `ApplicationInfo.enabled` | Sin ella no se distingue un icono retirado por la app de uno que quitó la persona |
 | Certificados | `GET_SIGNING_CERTIFICATES` desde API 28, antes `GET_SIGNATURES` | Solo los vigentes. El historial de rotación no se usa |
 | `app.sin_icono_visible` | Actividades con la categoría del menú de apps | Las desactivadas no cuentan como icono |
 | `app.emula_tarjeta_nfc` | Servicio con el permiso `BIND_NFC_SERVICE` | |
@@ -68,6 +70,15 @@ Se prueba en emulador con la imagen `android-37.0`, **con la interfaz del sistem
 | Bloqueo de pantalla | | Emulador, sin PIN |
 | VPN en la red activa | Necesita `ACCESS_NETWORK_STATE`. Sin él, `permiso_faltante` | Emulador, sin VPN |
 | Root | Solo indicios. **Nunca responde «ausente»**, porque el root actual se oculta. Desde Android 12 no ve ni el `su` del propio emulador | Emulador |
+
+## Lo que Qhawak ve de sí misma
+
+| Aviso | De dónde sale | Límite | Comprobado |
+| --- | --- | --- | --- |
+| Firma distinta | Sus certificados, contra la huella oficial | **Hoy siempre sin comprobar:** no existe la clave de publicación. Quien altere la app también puede quitar el aviso | Documentación |
+| Depuración | `FLAG_DEBUGGABLE` y `Debug.isDebuggerConnected` | Con root se puede falsear | Documentación |
+| Accesibilidad ajena | Servicios en marcha y Ajustes | No dice si la app la usa contra Qhawak. Aparece también un lector de pantalla | Las mismas lecturas, en emulador |
+| Ventana tapada | Marcas del toque. En parte, desde Android 10 | No ve las ventanas de una app con accesibilidad, ni una pulsación hecha con ella | Documentación y código de Android 14 |
 
 ## Lo que no se ve
 

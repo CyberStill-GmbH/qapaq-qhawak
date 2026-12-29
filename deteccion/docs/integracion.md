@@ -91,7 +91,7 @@ Con los dos tipos asociados, `MotorDeteccionActual` implementa el mismo puerto s
 | `android/app/…/InicioFactory.kt` y `MainActivity.kt` | Aquí se conecta todo: crean los dos recolectores y eligen **uno** de los dos: en publicación, `ejecutar_revision_ffi` hasta el PR final. **Es el interruptor para volver atrás** |
 | `android/adaptadores/almacenamiento/…/PreferenciasLocales.kt` y `RevisionTipada.kt` | La app no ofrece todavía «Borrar datos». Cuando lo haga, debe llamar a `borrar_datos` y también a `RepositorioRevisionLocal.borrar()`. Si falta el segundo, queda guardado el nombre de la app señalada |
 
-**No existen todavía en Android** los almacenes del paquete, de su marca y de los casos. `AlmacenEnArchivo` sirve de base, con un archivo para cada uno. El del paquete puede esperar mientras no haya clave de producción: basta uno que siempre responda que no hay ninguno.
+**No existen todavía en Android** los almacenes del paquete, de su marca, de los casos y de los análisis guardados (`AlmacenCache`), ni `AppsInstaladas`, que abre los archivos de cada app. `borrar_datos` borra ahora tres almacenes: línea base, casos y análisis. Todos van en `noBackupFilesDir`. `AlmacenEnArchivo` sirve de base, con un archivo para cada uno. El del paquete puede esperar mientras no haya clave de producción: basta uno que siempre responda que no hay ninguno.
 
 `aceptar_cambios` recibe el `InformeApp` que la persona vio. La frontera debe conservarlo en memoria mientras se muestre, porque el JSON no lo incluye.
 
@@ -159,6 +159,8 @@ Hasta entonces los dos están en el código, pero cada compilación muestra solo
 - **`iniciador`** y sus certificados, desde API 30. En versiones anteriores, `no_comprobable` con `version_android`.
 - **Los certificados en SHA-1 y SHA-256.** El SHA-1 solo sirve para comparar con la fuente pública.
 - **`<queries>`** o el permiso equivalente para ver Google Play y las tiendas. Si no se ven, Android devuelve un iniciador nulo. Incluir también `com.android.shell`, para reconocer las instalaciones por ADB.
+- **Las fechas de instalación y actualización**, y si la app está habilitada. Sin ellas no se ordenan hechos ni se reutiliza un análisis.
+- **La versión y la fecha deben ser de la misma lectura.** `LectorDeApp` ya lo cuida: si la app cambia a mitad, repite.
 - **Para S10, planeado:** la app deberá declarar `REQUEST_DELETE_PACKAGES`, para abrir la desinstalación, y `HIDE_OVERLAY_WINDOWS`, para ocultar ventanas ajenas desde Android 12. El recolector no los necesita.
 - **`app.iniciador_del_sistema`**, necesario para confirmar Google Play y las tiendas.
 - **`superposicion.declarado`** es lo que usan las reglas. `concedido` solo se puede leer desde Android 11.
@@ -182,6 +184,10 @@ Hasta entonces los dos están en el código, pero cada compilación muestra solo
 - Mostrar `sin_reglas` como «no se comprobó».
 - Mostrar `reglas_sin_comprobar` y las observaciones rechazadas como no comprobadas.
 - Sanear la etiqueta de las apps antes de mostrarla.
+- Seguir el [flujo de revisión](flujo-de-revision.md): primero el informe rápido, después el profundo, y no reemplazar el último completo por uno a medias.
+- Si hay `historias`, mostrar un aviso por grupo con sus miembros. No llamar troyano ni espía a quien solo consta en `sin_hallazgos`, ni mostrar el nombre interno de la cadena.
+- **Avisos sobre la propia Qhawak**, de `observarQhawak`: mostrarlos aparte y no como hallazgos. No bloquean nada, porque una persona puede necesitar un lector de pantalla. Nombrar las apps de accesibilidad que haya.
+- **Toque tapado:** en los botones sensibles, pasar el toque a `ventanaTapada`. Si es «presente», no ejecutar la acción y pedir que se repita tras cerrar lo que tapa la pantalla. Si no se sabe, seguir.
 
 ## Cambios en documentos del repositorio
 
