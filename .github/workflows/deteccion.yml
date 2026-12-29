@@ -65,6 +65,8 @@ jobs:
         run: cargo run --quiet --locked -p cli -- cadenas ../reglas | diff - ../docs/cadenas-de-ataque.md
       - name: Las guías que revisa el SOC están al día
         run: cargo run --quiet --locked -p cli -- guias | diff - ../docs/guias-para-el-soc.md
+      - name: Las fichas de familias están al día, y sus comportamientos dan los avisos que dicen
+        run: cargo run --quiet --locked -p cli -- familias ../familias ../reglas | diff - ../docs/familias.md
       - name: Cada requisito hecho tiene su prueba, y la lista está al día
         run: cargo run --quiet --locked -p cli -- trazabilidad .. | diff - ../docs/trazabilidad.md
       - name: El código cambia con su especificación
