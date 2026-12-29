@@ -15,7 +15,22 @@
         android:allowBackup="false"
         android:label="Laboratorio Qhawak"
         android:testOnly="true"
-        tools:ignore="DataExtractionRules,HardcodedText" />
+        tools:ignore="DataExtractionRules,HardcodedText">
+
+        <!-- El lanzador enseña el nombre y el icono de la actividad, no los del filtro. No tiene contenido. -->
+        <activity
+            android:name="android.app.Activity"
+            android:exported="true"
+            android:icon="@android:drawable/ic_menu_camera"
+            android:label="Así se ve">
+            <intent-filter
+                android:icon="@android:drawable/ic_menu_call"
+                android:label="Nadie lo ve">
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
 
     <!-- Se lanza por ADB. Hasta Android 13 otra app también podría, pero el resultado queda en el almacenamiento
          privado y no lo puede leer. -->

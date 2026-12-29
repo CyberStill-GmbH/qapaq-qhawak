@@ -154,14 +154,25 @@ public fun esPaquete(texto: String): Boolean = texto.length <= 255 && PAQUETE.ma
 
 private const val ETIQUETA_MAXIMA = 200
 
-/** Recorta a 200 caracteres sin partir ninguno. Sustituye las mitades sueltas, que no se pueden escribir en UTF-8. */
+/**
+ * Recorta a 200 caracteres sin partir ninguno. Sustituye las mitades sueltas, que no se pueden escribir en UTF-8. Quita los
+ * invisibles, salvo los que cambian el sentido de lectura: 200 delante del nombre lo dejarían fuera.
+ */
 public fun recortarEtiqueta(texto: String): String = buildString {
     var i = 0
     var caracteres = 0
     while (i < texto.length && caracteres < ETIQUETA_MAXIMA) {
         val codigo = texto.codePointAt(i)
-        appendCodePoint(if (codigo in 0xD800..0xDFFF) 0xFFFD else codigo)
         i += Character.charCount(codigo)
+        // Los que unen un emoji o dos letras se quedan, uno cada vez.
+        val une = codigo in UNEN && isNotEmpty() && last().code !in UNEN
+        if (invisible(codigo) && !une) continue
+        appendCodePoint(if (codigo in 0xD800..0xDFFF) 0xFFFD else codigo)
         caracteres++
     }
 }
+
+private val UNEN = 0x200C..0x200D
+
+private fun invisible(codigo: Int): Boolean = codigo == 0xAD || codigo == 0x34F || codigo == 0x3164 || codigo == 0xFEFF ||
+    codigo == 0xFFA0 || codigo in 0x115F..0x1160 || codigo in 0x200B..0x200F || codigo in 0x2060..0x2064 || codigo in 0xE0000..0xE0FFF

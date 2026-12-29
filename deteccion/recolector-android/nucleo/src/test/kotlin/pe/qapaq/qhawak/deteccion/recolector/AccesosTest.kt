@@ -82,6 +82,10 @@ class AccesosTest {
     fun `recorta la etiqueta sin partir caracteres`() {
         assertEquals("😀".repeat(200), recortarEtiqueta("😀".repeat(300)))
         assertEquals("a�b�", recortarEtiqueta("a\uD83Db\uDE00"))
+        // Invisibles delante, para que el nombre quede fuera del recorte.
+        assertEquals("Banco", recortarEtiqueta("\u200B".repeat(300) + "Ban\u00ADco"))
+        assertEquals("👩\u200D💻", recortarEtiqueta("👩\u200D\u200D💻"))
+        assertEquals("\u202Eocnab", recortarEtiqueta("\u202Eocnab"))
     }
 
     @Test

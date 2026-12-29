@@ -119,15 +119,16 @@ internal class LectorDeApp(
         return Leida(leida, info.transformar(::sello))
     }
 
-    /** Lo que ve la persona en el lanzador. El icono es de un desconocido: si es enorme, la lectura falla y consta así. */
+    /** Lo que ve la persona en el lanzador. El icono es de un desconocido: uno enorme puede cerrar el proceso. */
     @SuppressLint("QueryPermissionsNeeded")
     private fun visible(paquete: String): Visible {
         val inicio = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(paquete)
         val actividad = leer { paquetes.queryIntentActivities(inicio, 0).firstOrNull() }
         return Visible(
-            nombre = actividad.leerDe { leer { recortarEtiqueta(it.loadLabel(paquetes).toString()) } },
+            // De la actividad, como hace el lanzador. El filtro puede declarar otro nombre y otro icono que nadie ve.
+            nombre = actividad.leerDe { leer { recortarEtiqueta(it.activityInfo.loadLabel(paquetes).toString()) } },
             icono = actividad.leerDe { info ->
-                val propio = info.iconResource
+                val propio = info.activityInfo.iconResource
                 // Sin icono propio Android enseña uno genérico, que se parecería al de cualquier otra sin icono.
                 if (propio == 0) Lectura.Ausente
                 else leer { paquetes.getDrawable(paquete, propio, info.activityInfo.applicationInfo)?.let(::reducir) }

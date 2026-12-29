@@ -506,6 +506,7 @@ cp "$medicion" "$resultados/medicion-sin-etiquetas.jsonl"
 echo '== Iconos'
 adb shell am instrument -w -e prueba iconos "$lab/.ExportarMedicion" | grep -o '{.*}' | tee "$resultados/iconos.txt"
 adb exec-out run-as "$lab" cat files/iconos.jsonl > "$resultados/iconos.jsonl"
+espera 's05_r08 nombre de la actividad' "$(jq -r --arg p "$lab" 'select(.paquete == $p).nombre_en_lanzador.valor' "$resultados/iconos.jsonl")" 'Así se ve'
 espera 's05_r07 hay iconos' "$(($(jq .iconos "$resultados/iconos.txt") >= 5))" 1
 "$apks/qhawak-lab" medir-parecido "$resultados/iconos.jsonl" | tee "$resultados/parecido.txt"
 
