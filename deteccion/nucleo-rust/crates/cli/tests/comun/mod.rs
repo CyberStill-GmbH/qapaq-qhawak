@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
+use std::sync::LazyLock;
 
 use aplicacion::contrato::{escribir_linea_base, leer_linea_base};
 use aplicacion::*;
@@ -40,8 +41,12 @@ pub(crate) fn compilar(archivos: &[(String, Vec<u8>)]) -> Result<Fuentes, Causa>
 }
 
 pub(crate) fn laboratorio() -> ConjuntoReglas {
-    let conjunto = compilar(&archivos()).unwrap().para(Canal::Laboratorio);
-    conjunto.unwrap()
+    // Una sola vez: las pruebas de propiedades lo piden en cada uno de sus miles de casos.
+    static REGLAS: LazyLock<ConjuntoReglas> = LazyLock::new(|| {
+        let conjunto = compilar(&archivos()).unwrap().para(Canal::Laboratorio);
+        conjunto.unwrap()
+    });
+    REGLAS.clone()
 }
 
 /// Compila con un cambio en CAD-01.

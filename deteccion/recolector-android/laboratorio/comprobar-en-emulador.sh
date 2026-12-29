@@ -252,9 +252,8 @@ evaluar() { # revisa solo la app sintética, con la línea base de las revisione
     jq -r '.apps[0] | [.gravedad, .origen_anterior.origen // "sin", .origen_anterior.fecha // "fecha"] | join(" ")' "$resultados/informe-$1.json"
 }
 espera 'con instalador: gravedad' "$(evaluar 2026-12-26)" 'critica sin fecha'
-# Sin iniciador, ESP-02 queda pendiente: no hay hallazgo ni, por tanto, cadena.
-if [[ $estado == hallazgo ]]; then oculta=true; else oculta=false; fi
-espera 's04_r04 CAD-03' "$(jq '[.historias.grupos[]?.cadenas[]?.id] | index("CAD-03") != null' "$resultados/informe-2026-12-26.json")" $oculta
+# Consta que la instaló otra app. Eso basta para el origen, aunque Android no diga quién lo pidió: ESP-02 es un hallazgo.
+espera 's04_r04 CAD-03' "$(jq '[.historias.grupos[]?.cadenas[]?.id] | index("CAD-03") != null' "$resultados/informe-2026-12-26.json")" true
 espera 's02_r01 leer' "$(capacidad leer_pantalla activa 2026-12-26)" presente:total
 espera 's02_r01 tocar' "$(capacidad tocar_por_la_persona activa 2026-12-26)" presente:total
 adb uninstall pe.qapaq.compartida.a
