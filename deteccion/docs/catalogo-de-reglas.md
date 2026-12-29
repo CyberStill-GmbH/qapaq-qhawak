@@ -137,7 +137,7 @@ Falsos positivos conocidos:
 
 ## DIS-03 · Certificado raíz añadido
 
-Alguien añadió un certificado raíz a este perfil. Su dueño podría leer parte de la conexión, sobre todo en el navegador. Es normal en teléfonos del trabajo. Es información, no un ataque.
+Alguien añadió un certificado raíz a este perfil. Sirven para decidir en qué sitios confía el teléfono. Quien lo creó podría leer parte de la conexión, sobre todo en el navegador. Es normal en teléfonos del trabajo. Es información, no un ataque.
 
 | Campo | Valor |
 | --- | --- |
@@ -480,7 +480,7 @@ Cómo se puede burlar. El compilador ejecuta cada caso:
 
 ## SUP-01 · Posible imitación de la app de una entidad conocida
 
-Esta app se parece a la de una entidad conocida, pero no lleva su firma. Puede ser una imitación hecha para quedarse con tus claves, o una app legítima con un nombre y un icono parecidos. No escribas claves en ella. Llama a la entidad desde otro teléfono, al número de tu tarjeta.
+Esta app se parece a la de una entidad conocida, pero no lleva su firma ni consta como instalada desde Google Play. Puede ser una imitación hecha para quedarse con tus claves, o una app legítima con un nombre y un icono parecidos. No escribas claves en ella. Llama a la entidad desde otro teléfono, al número de tu tarjeta.
 
 | Campo | Valor |
 | --- | --- |
@@ -491,7 +491,7 @@ Esta app se parece a la de una entidad conocida, pero no lleva su firma. Puede s
 | Confianza | Media |
 | Primer paso | No usar el banco en este teléfono, revisar las cuentas y pedir ayuda a Seguridad desde otro teléfono, y no desinstalar todavía |
 | MITRE ATT&CK Mobile | T1655.001 |
-| Condición | al menos 2 de (`app.nombre_parecido`, `app.icono_parecido`, `app.paquete_de_protegida`) |
+| Condición | (`app.instalador_fuera_de_play` y al menos 2 de (`app.nombre_parecido`, `app.icono_parecido`, `app.paquete_de_protegida`)) |
 | Salvo | `app.app_del_sistema` |
 | Sustituye a | ninguna |
 
@@ -504,6 +504,7 @@ Cómo se puede burlar. El compilador ejecuta cada caso:
 
 | Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
 | --- | --- | --- | --- | --- |
+| imitación publicada en Google Play | **No se detecta** | Ninguna | Razonamiento, sin comprobar | Límite conocido. Allí hay muchas apps legítimas con nombres e iconos parecidos, y la guía pide dejar de usar el banco en el teléfono. |
 | cambia bastante el icono | **No se detecta** | Ninguna | Razonamiento, sin comprobar | Límite conocido. Un nombre parecido, solo, señalaría a muchas apps legítimas. |
 | nombre e icono propios, y pantallas falsas sobre la app del banco | **No se detecta** | Ninguna | Razonamiento, sin comprobar | No imita nada a la vista. Lo miran las reglas de comportamiento, como TRO-01. |
 

@@ -71,7 +71,7 @@ fn s06_r01_ficha_completa() {
 }
 
 #[test]
-fn s06_r02_todo_con_fuente() {
+fn s06_r02_etapas_y_peru_con_fuente() {
     let malos: [(&str, &str, &str); 6] = [
         ("fuentes: [ZI, E1, E2] }", "fuentes: [] }", "no cita"),
         ("fuentes: [ZI, E1, E2] }", "fuentes: [NADIE] }", "no cita"),
@@ -84,18 +84,29 @@ fn s06_r02_todo_con_fuente() {
         let real = con(|t| t.replacen(antes, despues, 1));
         assert!(real.contains(error), "{despues}: {real}");
     }
-    let sobra = "  - { id: X1, titulo: Otra, editor: Otro, fecha: no_consta, leida: resumen, url: \"https://ejemplo.pe\" }\netapas:";
+    let sobra = "  - { id: X1, titulo: Otra, editor: Otro, fecha: no_consta, leida: resumen, url: \"https://securelist.com/x\" }\netapas:";
     assert!(con(|t| t.replacen("etapas:", sobra, 1)).contains("X1 no se cita"));
 }
 
 #[test]
 fn s06_r03_sin_indicadores() {
     let huella = "ab".repeat(32);
+    let con_guiones = huella.replace("abab", "abab-");
+    let entre_acentos = format!("`{huella}`");
     for indicador in [
         huella.as_str(),
+        &con_guiones,
+        &entre_acentos,
         "servidor.ejemplo.top",
+        "ejemplo[.]top",
+        "`ejemplo.top`",
+        "@ejemplo.top",
+        "*.ejemplo.top",
+        "1ejemplo.top",
         "com.ejemplo.falsa",
         "10.20.30.40",
+        "10.20.30.40.",
+        "fe80::1:2",
     ] {
         let real = con(|t| {
             t.replacen(
@@ -105,6 +116,29 @@ fn s06_r03_sin_indicadores() {
             )
         });
         assert!(real.contains("indicador"), "{indicador}: {real}");
+    }
+}
+
+#[test]
+fn s06_r03_las_fuentes_tampoco() {
+    for (antes, despues, error) in [
+        ("titulo: BTMOB RAT", "titulo: ejemplo.top", "indicador"),
+        ("editor: Zimperium", "editor: ejemplo.top", "indicador"),
+        (
+            "https://zimperium.com/",
+            "https://ejemplo.top/",
+            "incompleta",
+        ),
+        (
+            "https://zimperium.com/",
+            "https://zimperium.com.ejemplo.top/",
+            "incompleta",
+        ),
+        ("fecha: 2025-04-23", "fecha: 2099-01-01", "incompleta"),
+        ("estable: [\"", "estable: [\" \", \"", "vacío"),
+    ] {
+        let real = con(|t| t.replacen(antes, despues, 1));
+        assert!(real.contains(error), "{despues}: {real}");
     }
 }
 
@@ -183,7 +217,7 @@ fn s06_r08_peru() {
         let peru = ficha.1.lines().find(|l| l.starts_with("peru:")).unwrap();
         // Solo una lo confirma. En las demás se dice que ninguna fuente lo hace.
         assert_eq!(
-            peru.contains("Ninguna fuente abierta"),
+            peru.contains("no aparece"),
             ficha.0 != "zanubis.yaml",
             "{}",
             ficha.0

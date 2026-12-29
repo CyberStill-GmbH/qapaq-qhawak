@@ -13,7 +13,7 @@ etapas:
   - { etapa: accesos, texto: "Pide la accesibilidad y quedar fuera del ahorro de batería.", fuentes: [K1, K2, K7] }
   - { etapa: control, texto: "Registra lo que se escribe o graba la pantalla con ciertas apps abiertas. Una falsa actualización bloquea el teléfono.", fuentes: [K1, K2] }
   - { etapa: robo_de_codigos, texto: "Dibuja pantallas falsas, y puede leer y borrar SMS con códigos al volverse la app de mensajes por defecto.", fuentes: [K1, K7] }
-  - { etapa: ocultamiento, texto: "Una fuente dice que oculta su icono. Las demás no lo mencionan.", fuentes: [K7] }
+  - { etapa: ocultamiento, texto: "Una fuente dice que oculta su icono. En el resumen de las demás no aparece.", fuentes: [K7] }
 visible: [accesibilidad.activo, sms.concedido, app.exenta_de_bateria, app.instalador_fuera_de_play, app.sin_icono_visible]
 no_visible:
   - "Las pantallas falsas, lo que se escribe y lo que graba."

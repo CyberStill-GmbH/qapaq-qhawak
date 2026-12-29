@@ -22,9 +22,9 @@ Quien analiza un aviso quiere saber a qué se parece. Quien escribe reglas neces
 
 **S06-R01.** Cada ficha DEBE llevar señuelo, etapas, señales visibles, lo que no puede verse, reglas y fuentes.
 
-**S06-R02.** Cada afirmación de una ficha DEBE citar al menos una fuente, con título, editor, enlace y fecha. CUANDO la fecha no conste, DEBE decirse. Una fuente que no se pudo abrir NO DEBE citarse como leída.
+**S06-R02.** Cada etapa de una ficha, y lo que diga del Perú, DEBE citar al menos una fuente, con título, editor, enlace y fecha. CUANDO la fecha no conste, DEBE decirse. Una fuente que no se pudo abrir NO DEBE citarse como leída, y de una leída en resumen NO DEBE decirse que no menciona algo: solo que en el resumen no aparece. El resto de la ficha resume las etapas.
 
-**S06-R03.** Una ficha NO DEBE incluir hashes, dominios, direcciones ni nombres de paquete, salvo los enlaces de sus fuentes.
+**S06-R03.** Una ficha NO DEBE incluir hashes, dominios, direcciones ni nombres de paquete, tampoco disimulados ni en el título de una fuente. Los enlaces DEBEN ser de los editores admitidos en el validador.
 
 **S06-R04.** Cada ficha DEBE separar lo que las fuentes dan por estable de lo que caduca, y anotar sus contradicciones.
 

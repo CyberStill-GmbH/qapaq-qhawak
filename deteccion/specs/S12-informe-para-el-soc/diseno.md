@@ -30,7 +30,7 @@ pub struct OpcionesSoc { pub con_instalador: bool }     // apagado si no se dice
 pub struct VistaPrevia(/* privado */);
 impl VistaPrevia {
     pub fn nueva(planes: &PlanesActivos, informe: &InformeRevision, caso: Option<&Caso>, paquete: &Paquete, opciones: OpcionesSoc) -> Option<Self>;
-    pub fn filas(&self) -> Result<Vec<FilaSoc>, ErrorContrato>;   // nombre y valor
+    pub fn filas(&self) -> Result<Vec<FilaSoc>, ErrorContrato>;   // nombre, valor y su significado
     pub const fn aviso(&self) -> &'static str;                    // siempre
     pub fn aceptar(self) -> Result<Vec<u8>, ErrorContrato>;
 }
@@ -38,7 +38,7 @@ impl VistaPrevia {
 
 `filas` recorre el mismo documento que se serializa. Un campo sin nombre visible saldría con el del archivo: nunca se esconde. Una prueba compara las filas con las hojas del JSON.
 
-**De dónde salen los datos.** De la revisión de hoy, si la app está. Si no, de su caso, sin accesos: ahí constan también los que la persona dijo haber quitado.
+**De dónde salen los datos.** De la revisión de hoy, si la app está. Si no, de su caso, con lo último que se supo de ella y el día del primer aviso. Sin accesos: ahí constan también los que la persona dijo haber quitado. Sin origen ni instalador: solo están en la evidencia, y que aparezcan diría si quiso guardarla.
 
 El esquema está en `contratos/v1/informe-soc.schema.json`.
 
@@ -52,7 +52,7 @@ El esquema está en `contratos/v1/informe-soc.schema.json`.
 | --- | --- |
 | STIX 2.1 | [ADR 0017](../../docs/decisiones/0017-informe-para-el-soc.md) |
 | Exportar el informe completo | Lleva todas las apps |
-| Reutilizar la evidencia de S10 | Es opcional y de otro momento. Si existe y la app ya no está, aporta origen, fecha e instalador |
+| Reutilizar la evidencia de S10 | Es opcional y de otro momento: mezclarla daba una app que nunca existió, y revelaba una decisión de la persona |
 | Incluir los pasos del caso | «Cortó la conexión» en una duda revela que dijo «me la pidió un desconocido» |
 | Incluir a qué entidad se parece | Nombraría otra app |
 | Incluir la etiqueta, limpiándola | El paquete y el certificado identifican mejor, y no engañan |

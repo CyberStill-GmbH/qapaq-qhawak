@@ -101,7 +101,7 @@ impl DatoDelTelefono {
                 "Una app con ese acceso puede leer y cambiar casi todo, también lo que Qhawak ve"
             }
             D::CertificadosAnadidos => {
-                "Su dueño podría leer parte de la conexión, sobre todo en el navegador. Muchas apps no confían en él"
+                "Quien lo creó podría leer parte de la conexión, sobre todo en el navegador. Muchas apps no confían en él"
             }
             D::ConAdministracion => "Quien administra puede instalar, ocultar y bloquear apps",
             D::ParcheAntiguo => "Puede tener fallos ya corregidos en versiones más nuevas",
@@ -115,9 +115,8 @@ impl DatoDelTelefono {
             D::DepuracionUsb | D::DepuracionInalambrica | D::OpcionesDesarrollador => {
                 "Si programas, o si la activó quien repara o administra el teléfono"
             }
-            D::SinBloqueoPantalla => {
-                "Es una decisión tuya, aunque conviene ponerlo si usas el banco"
-            }
+            // Sin recomendar que se ponga: quien vigila a esa persona lo notaría.
+            D::SinBloqueoPantalla => "Si prefieres no usarlo. Es una decisión tuya",
             D::VpnEnRedActiva => "Si la pusiste tú o la usa tu trabajo",
             D::IndiciosRoot => "Si modificaste el teléfono a propósito",
             D::CertificadosAnadidos => {

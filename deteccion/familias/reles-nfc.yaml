@@ -25,8 +25,8 @@ estable: ["Instalarse desde fuera de la tienda.", "El pretexto de proteger la ta
 caduca: ["El nombre, el icono y la marca.", "Sobre qué programa están hechas."]
 contradicciones:
   - "Ser la app elegida para pagar es imprescindible en el modo inverso y no hace falta en el directo."
-  - "Una fuente describe cómo hacen de tarjeta y otras no lo mencionan."
-peru: { texto: "Ninguna fuente abierta confirma casos en el Perú. Hay casos descritos en Brasil.", fuentes: [E2, TP, KN] }
+  - "Una fuente describe cómo hacen de tarjeta y en el resumen de otras no aparece."
+peru: { texto: "En el resumen leído de estas fuentes no aparece el Perú. Hay casos descritos en Brasil.", fuentes: [E1, E2, TP, CS, KN, TR, GI] }
 tecnicas: [T1644, T1417.002]
 comportamientos:
   - nombre: "inverso: de fuera de Google Play y elegida para pagar"

@@ -65,18 +65,49 @@ pub struct Familia {
     comportamientos: Vec<Comportamiento>,
 }
 
-/// Lleva una huella, un dominio o un nombre de paquete: caducan, y no hay una fuente aprobada para ellos.
+/// Quién publica los informes. Un enlace a otro sitio podría ser el del propio programa dañino.
+const EDITORES: [&str; 12] = [
+    "attack.mitre.org",
+    "cleafy.com",
+    "dti.domaintools.com",
+    "labs.k7computing.com",
+    "securelist.com",
+    "www.cleafy.com",
+    "www.eset.com",
+    "www.f-secure.com",
+    "www.group-ib.com",
+    "www.kaspersky.com",
+    "www.threatfabric.com",
+    "zimperium.com",
+];
+
+/// Lleva una huella, un dominio, una dirección o un nombre de paquete: caducan, y no hay una fuente aprobada para ellos.
 fn lleva_indicador(texto: &str) -> bool {
-    let huella = |p: &str| p.len() >= 32 && p.bytes().all(|b| b.is_ascii_hexdigit());
-    let con_puntos = |p: &str| {
-        let partes: Vec<_> = p.trim_end_matches('.').split('.').collect();
-        let letras = |t: &&str| t.starts_with(|c: char| c.is_alphabetic());
-        partes.len() > 1 && partes.iter().all(letras)
+    // Maneras de escribirlos para que no se abran al pulsarlos.
+    let texto = texto
+        .replace(['[', ']', '(', ')', '{', '}'], "")
+        .replace(" punto ", ".");
+    let hexadecimal = |p: &str| p.bytes().all(|b| b.is_ascii_hexdigit());
+    let huella = |p: &str| {
+        let junto = p.replace([':', '-', '_', '.'], "");
+        let junto = junto.trim_start_matches("0x");
+        junto.len() >= 32 && hexadecimal(junto)
     };
-    let direccion =
-        |p: &str| p.split('.').count() == 4 && p.split('.').all(|n| n.parse::<u8>().is_ok());
-    (texto.split(|c: char| c.is_whitespace() || "«»(),;:/[]".contains(c)))
-        .any(|p| huella(p) || con_puntos(p) || direccion(p))
+    let con_puntos = |p: &str| {
+        let partes: Vec<_> = p.trim_matches(['.', '-', '_', ':']).split('.').collect();
+        let numeros = partes.iter().all(|t| t.bytes().all(|b| b.is_ascii_digit()));
+        // «13.2» es una versión. «10.20.30.40», una dirección.
+        partes.len() > 1 && partes.iter().all(|t| !t.is_empty()) && (!numeros || partes.len() > 3)
+    };
+    let ipv6 = |p: &str| p.matches(':').count() > 1 && hexadecimal(&p.replace(':', ""));
+    (texto.split(|c: char| !(c.is_alphanumeric() || ".-_:".contains(c))))
+        .any(|p| huella(p) || con_puntos(p) || ipv6(p))
+}
+
+fn enlace_de_un_editor(url: &str) -> bool {
+    let sin_esquema = url.strip_prefix("https://").unwrap_or_default();
+    let sitio = sin_esquema.split('/').next().unwrap_or_default();
+    EDITORES.contains(&sitio) && !url.to_lowercase().ends_with(".apk")
 }
 
 impl Familia {
@@ -117,11 +148,16 @@ impl Familia {
         if let Some((falta, _)) = vacias.iter().find(|(_, vacia)| *vacia) {
             return Err(format!("falta {falta}"));
         }
-        Fecha::desde_texto(&self.consultado).map_err(|_| "consultado no es una fecha")?;
+        let consultado =
+            Fecha::desde_texto(&self.consultado).map_err(|_| "consultado no es una fecha")?;
+        if self.textos().any(|t| t.trim().is_empty()) {
+            return Err("hay un texto vacío".to_owned());
+        }
         for f in &self.fuentes {
-            let con_fecha = f.fecha == NO_CONSTA || Fecha::desde_texto(&f.fecha).is_ok();
+            let con_fecha =
+                f.fecha == NO_CONSTA || Fecha::desde_texto(&f.fecha).is_ok_and(|f| f <= consultado);
             let bien = con_fecha
-                && f.url.starts_with("https://")
+                && enlace_de_un_editor(&f.url)
                 && ["completa", "resumen"].contains(&f.leida.as_str())
                 && ![&f.id, &f.titulo, &f.editor]
                     .iter()
@@ -154,7 +190,11 @@ impl Familia {
                 .filter(|s| s.ambito() == Ambito::App)
                 .ok_or_else(|| format!("señal desconocida: {s}"))?;
         }
-        if let Some(texto) = self.textos().find(|t| lleva_indicador(t)) {
+        let de_fuentes = self
+            .fuentes
+            .iter()
+            .flat_map(|f| [f.titulo.as_str(), &f.editor]);
+        if let Some(texto) = self.textos().chain(de_fuentes).find(|t| lleva_indicador(t)) {
             return Err(format!("lleva un indicador que caduca: {texto}"));
         }
         Ok(())

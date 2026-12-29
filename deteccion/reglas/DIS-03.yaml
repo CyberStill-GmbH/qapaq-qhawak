@@ -7,8 +7,8 @@ gravedad: informativa
 confianza: alta
 guia: revisar_en_ajustes
 explicacion: >-
-  Alguien añadió un certificado raíz a este perfil. Su dueño podría leer parte de la conexión, sobre todo en el
-  navegador. Es normal en teléfonos del trabajo. Es información, no un ataque.
+  Alguien añadió un certificado raíz a este perfil. Sirven para decidir en qué sitios confía el teléfono. Quien lo creó
+  podría leer parte de la conexión, sobre todo en el navegador. Es normal en teléfonos del trabajo. Es información, no un ataque.
 falsos_positivos:
   - Lo puso la empresa o el centro de estudios para su red.
   - Un bloqueador de anuncios que la persona instaló.

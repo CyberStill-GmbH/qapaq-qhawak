@@ -5,8 +5,8 @@
 use std::collections::BTreeSet;
 
 use dominio::{
-    Caso, Fecha, Hallazgo, HuellaSha256, IdSenal, Lectura, Paquete, Permisos, ReferenciaRegla,
-    SenalSinComprobar,
+    Capacidad, Caso, Clasificacion, Confianza, Fecha, Gravedad, Hallazgo, HuellaSha256, IdSenal,
+    Lectura, Motivo, Origen, Paquete, Permisos, ReferenciaRegla, SenalSinComprobar,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -22,7 +22,9 @@ del resto del teléfono.";
 
 /// Hay que mostrarlo siempre: una regla «por revisar» también puede tratar de una app de vigilancia.
 const PUEDE_VERSE: &str = "Otra persona que use este teléfono podría ver el archivo. Compártelo solo con Seguridad, por el \
-contacto que aparece en Qhawak, y bórralo después. Nadie debería pedírtelo por teléfono ni por mensaje";
+contacto que aparece en Qhawak, y bórralo después. Nadie debería pedírtelo por teléfono ni por mensaje. Si crees que \
+alguien te vigila con este teléfono, no lo envíes desde aquí: esa app podría ver lo que haces. Pide ayuda a Seguridad desde \
+otro teléfono";
 
 /// Hallazgos y reglas sin comprobar que caben.
 const MAXIMO: usize = 32;
@@ -71,7 +73,11 @@ struct Pendiente {
 struct App {
     paquete: String,
     /// Día en que se vio así.
-    vista: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    vista: Option<String>,
+    /// Día del primer aviso, si ya no está. Lo demás es lo último que se supo de ella, que puede ser posterior.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    primer_aviso: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     version_codigo: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -107,6 +113,9 @@ struct Documento {
     app: App,
     /// Se comprobó que falta en una lista completa de apps.
     ya_no_instalada: bool,
+    /// Tuvo otra firma mientras su caso estaba abierto. Puede ser otra app con el mismo identificador, o un cambio de clave
+    /// de su autor: lo de antes puede no ser de la de hoy.
+    cambio_de_firma: bool,
     hallazgos: Vec<Visto>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     reglas_sin_comprobar: Vec<Pendiente>,
@@ -123,6 +132,8 @@ pub struct FilaSoc {
     pub nombre: String,
     /// Su valor, tal como está en el archivo.
     pub valor: String,
+    /// Lo mismo en palabras corrientes, si en el archivo va como un código. Hay que mostrarlo primero.
+    pub en_claro: Option<String>,
 }
 
 /// Lo que llevaría el archivo. Aceptarla es la única manera de obtenerlo.
@@ -161,6 +172,13 @@ fn certificados(c: Option<&BTreeSet<HuellaSha256>>) -> Option<Vec<String>> {
     c.map(|c| c.iter().map(ToString::to_string).collect())
 }
 
+fn cambio_de_firma(caso: &Caso, hoy: Option<&InformeApp>) -> bool {
+    let antes = caso.visto();
+    let ahora = hoy.and_then(|a| a.visto.certificados.as_ref());
+    let otra = matches!((&antes.certificados, ahora), (Some(a), Some(b)) if a != b);
+    otra || !antes.anteriores.is_empty()
+}
+
 fn accesos(permisos: &Permisos, estado: Option<bool>) -> Vec<&'static str> {
     (permisos.iter())
         // Uno que no declara no está «sin comprobar»: no puede tenerlo.
@@ -174,7 +192,8 @@ impl App {
         let instalador = app.visto.instalador.as_ref();
         Self {
             paquete: app.paquete.texto().to_owned(),
-            vista: fecha.to_string(),
+            vista: Some(fecha.to_string()),
+            primer_aviso: None,
             version_codigo: app.visto.version_codigo,
             certificados_sha256: certificados(app.visto.certificados.as_ref()),
             origen: Some(app.origen.nombre()),
@@ -186,17 +205,16 @@ impl App {
     }
 
     /// Ya no está, o no se leyó hoy. Sin accesos: en el caso constan también los que la persona dijo haber quitado.
-    fn del_caso(caso: &Caso, opciones: OpcionesSoc) -> Self {
-        let evidencia = caso.evidencia();
-        let instalador = evidencia.and_then(|e| e.instalador.as_ref());
+    /// Sin origen ni instalador: solo están en la evidencia, y que aparezcan diría si la persona quiso guardarla.
+    fn del_caso(caso: &Caso) -> Self {
         Self {
             paquete: caso.paquete.texto().to_owned(),
-            vista: evidencia.map_or(caso.abierto, |e| e.fecha).to_string(),
+            vista: None,
+            primer_aviso: Some(caso.abierto.to_string()),
             version_codigo: caso.visto().version_codigo,
             certificados_sha256: certificados(caso.visto().certificados.as_ref()),
-            origen: evidencia.map(|e| e.origen.nombre()),
-            instalador: (instalador.filter(|_| opciones.con_instalador))
-                .map(|p| p.texto().to_owned()),
+            origen: None,
+            instalador: None,
             accesos_concedidos: None,
             accesos_sin_comprobar: None,
         }
@@ -220,7 +238,7 @@ impl VistaPrevia {
         let hoy = hoy.filter(|a| caso.is_some() || !a.resultado.hallazgos.is_empty());
         let app = match (hoy, caso) {
             (Some(app), _) => App::de_la_revision(app, informe.fecha, opciones),
-            (None, Some(caso)) => App::del_caso(caso, opciones),
+            (None, Some(caso)) => App::del_caso(caso),
             (None, None) => return None,
         };
         let resultado = hoy.map(|a| &a.resultado);
@@ -256,6 +274,7 @@ impl VistaPrevia {
             version_indicadores: informe.version_indicadores,
             app,
             ya_no_instalada: quitada && hoy.is_none(),
+            cambio_de_firma: caso.is_some_and(|c| cambio_de_firma(c, hoy)),
             hallazgos: hallazgos.into_iter().take(MAXIMO).map(visto).collect(),
             reglas_sin_comprobar: (pendientes.into_iter().take(MAXIMO))
                 .map(|p| Pendiente {
@@ -281,11 +300,11 @@ impl VistaPrevia {
         }))
     }
 
-    /// Todo lo que lleva el archivo, en su orden y sin quitar nada.
+    /// Todo lo que lleva el archivo, sin quitar nada.
     pub fn filas(&self) -> Result<Vec<FilaSoc>, ErrorContrato> {
         let valor = serde_json::to_value(&self.0).map_err(|_| ErrorContrato::Escritura)?;
         let mut filas = Vec::new();
-        recorrer("", &valor, &mut filas);
+        recorrer("", "", &valor, &mut filas);
         Ok(filas)
     }
 
@@ -309,13 +328,14 @@ fn nombre_visible(clave: &str) -> &str {
     match clave {
         "contrato" => "Versión del formato",
         "tipo" => "Tipo de archivo",
-        "aviso" => "Aviso",
+        "aviso" => "Qué dice este archivo",
         "fecha" => "Fecha de la revisión",
         "version_reglas" => "Versión de las reglas",
         "version_indicadores" => "Versión de los indicadores",
         "app" => "App",
         "paquete" => "Identificador",
         "vista" => "Vista así el",
+        "primer_aviso" => "Primer aviso",
         "version_codigo" => "Versión",
         "certificados_sha256" => "Firma",
         "origen" => "Quién la instaló, por tipo",
@@ -323,7 +343,8 @@ fn nombre_visible(clave: &str) -> &str {
         "accesos_concedidos" => "Accesos que tiene",
         "accesos_sin_comprobar" => "Accesos sin comprobar",
         "ya_no_instalada" => "Se comprobó que ya no está",
-        "hallazgos" => "Aviso",
+        "cambio_de_firma" => "Cambió de firma: puede ser otra app",
+        "hallazgos" => "Avisos de hoy",
         "regla" => "Regla",
         "id" => "Código",
         "version" => "Versión",
@@ -348,10 +369,38 @@ fn nombre_visible(clave: &str) -> &str {
     }
 }
 
-fn recorrer(ruta: &str, valor: &Value, filas: &mut Vec<FilaSoc>) {
+/// Un código del archivo, en palabras corrientes.
+fn en_claro(clave: &str, valor: &str) -> Option<String> {
+    let fijo = match (clave, valor) {
+        ("tipo", TIPO) => Some("Informe para Seguridad"),
+        ("clasificacion", v) => Clasificacion::desde_nombre(v).map(Clasificacion::descripcion),
+        ("gravedad", v) => Gravedad::desde_nombre(v).map(Gravedad::descripcion),
+        ("confianza", v) => Confianza::desde_nombre(v).map(Confianza::descripcion),
+        ("origen", v) => Origen::desde_nombre(v).map(Origen::descripcion),
+        ("motivo", v) => Motivo::desde_nombre(v).map(Motivo::descripcion),
+        ("accesos_concedidos" | "accesos_sin_comprobar", v) => {
+            Capacidad::desde_nombre(v).map(Capacidad::descripcion)
+        }
+        ("archivo", "analizado") => Some("Se revisó entero"),
+        ("archivo", "analizado_en_parte") => Some("Se revisó una parte"),
+        ("archivo", "sin_analizar") => Some("No se revisó"),
+        ("archivo", "no_comprobable") => Some("No se pudo revisar"),
+        ("linea_base", "disponible") => Some("Se comparó con la anterior"),
+        ("linea_base", "no_creada") => Some("No había una anterior"),
+        ("linea_base", "danada") => Some("La anterior estaba dañada"),
+        ("causas" | "senal", v) => {
+            return IdSenal::desde_nombre(v).map(IdSenal::descripcion);
+        }
+        _ => None,
+    };
+    fijo.map(str::to_owned)
+}
+
+fn recorrer(ruta: &str, clave: &str, valor: &Value, filas: &mut Vec<FilaSoc>) {
     let mut fila = |valor: String| {
         filas.push(FilaSoc {
             nombre: ruta.to_owned(),
+            en_claro: en_claro(clave, &valor),
             valor,
         });
     };
@@ -364,7 +413,7 @@ fn recorrer(ruta: &str, valor: &Value, filas: &mut Vec<FilaSoc>) {
                 } else {
                     format!("{ruta} · {nombre}")
                 };
-                recorrer(&ruta, valor, filas);
+                recorrer(&ruta, clave, valor, filas);
             }
         }
         // Una lista vacía también es un dato: dice que no se vio ninguno.
@@ -376,7 +425,7 @@ fn recorrer(ruta: &str, valor: &Value, filas: &mut Vec<FilaSoc>) {
                 } else {
                     format!("{ruta} {}", i + 1)
                 };
-                recorrer(&ruta, valor, filas);
+                recorrer(&ruta, clave, valor, filas);
             }
         }
         Value::Bool(si) => fila(if *si { "Sí" } else { "No" }.to_owned()),

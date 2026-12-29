@@ -34,6 +34,17 @@ fn s05_r04_letras_que_se_confunden() {
     for (falso, real) in [
         ("0ro", "Oro"),
         ("BlM", "BIM"),
+        ("BlM", "Bim"),
+        ("BlPAY", "BiPay"),
+        ("LlGO", "Ligo"),
+        ("lZlPAY", "izipay"),
+        ("Y4pe", "Yape"),
+        ("Ej3mpl4r", "Ejemplar"),
+        ("Yape²", "Yape"),
+        ("Bim™", "Bim"),
+        ("🅱🅸🅼", "Bim"),
+        ("🇧🇮🇲", "Bim"),
+        ("B i m", "Bim"),
         ("Lig0", "Ligo"),
         ("l0", "IO"),
     ] {
@@ -56,9 +67,40 @@ fn s05_r05_ajuste_por_longitud() {
         assert!(imita(a, "Ejemplar"), "{a}");
     }
     // Con sus palabras y alguna más, sí.
-    for a in ["Ejemplar Perú", "Ejemplar Token 2", "Mi Banco Ejemplar"] {
+    for a in [
+        "Ejemplar Perú",
+        "Ejemplar Token 2",
+        "Mi Banco Ejemplar",
+        "EjemplarToken",
+        "Ejemplar★Seguridad",
+        "E j e m p l a r Token",
+    ] {
         assert!(imita(a, "Banco Ejemplar"), "{a}");
     }
+    assert!(imita("Mi Banco Perú", "Mibanco"));
+    // Con otra palabra, lo normal es que sea otra cosa.
+    for (a, b) in [
+        ("Taxi Cusco", "Caja Cusco App"),
+        ("Visit Arequipa", "Caja Arequipa"),
+        ("Los Andes Trekking", "Caja Los Andes"),
+        ("Encontrar mi dispositivo", "Dispositivo Digital"),
+        ("Panda Express", "Panda"),
+        ("BIM Viewer", "Bim"),
+        ("Zoiper SIP", "Sip: tu billetera digital"),
+        ("BBVA México", "BBVA Perú"),
+        ("Cupones Ejemplar", "Banco Ejemplar"),
+    ] {
+        assert!(!imita(a, b), "{a} {b}");
+    }
+}
+
+/// Escrito al revés y dado la vuelta con un carácter invisible.
+#[test]
+fn s05_r04_al_reves() {
+    let real = nombre("Banco Ejemplar");
+    let leidos = Nombre::leidos("\u{202E}ralpmejE ocnaB");
+    assert!(leidos.iter().any(|n| n.imita(&real)));
+    assert_eq!(Nombre::leidos("Banco Ejemplar").len(), 1);
 }
 
 #[test]

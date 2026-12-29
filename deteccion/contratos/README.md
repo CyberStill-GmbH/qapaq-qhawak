@@ -36,7 +36,7 @@ Todo documento empieza con `contrato` y `tipo`. El motor rechaza cualquier versi
 
 `guia` combina los hallazgos y las reglas sin comprobar, para que un dato que falta no lleve a un consejo menos prudente. Si es más prudente que la guía de los hallazgos, viene de una regla sin comprobar: es una precaución, no una alerta. `guia_pasos` son sus pasos, en el orden en que deben mostrarse.
 
-`incompleta` indica que quedó algo sin comprobar en alguna app, aunque haya hallazgos. Lo que falta del teléfono consta en `estado_del_telefono`. Cada resultado lo repite en `incompleto`, y `reglas_sin_comprobar` nombra las señales que faltaron. Un hallazgo `experimental` solo aparece en laboratorio. Uno `rebajado` viene de una tienda verificada.
+`incompleta` indica que quedó algo sin comprobar en alguna app, aunque haya hallazgos. Lo que falta del teléfono consta en `estado_del_telefono`, que no aparece si no llegó ninguna observación suya. Cada resultado lo repite en `incompleto`, y `reglas_sin_comprobar` nombra las señales que faltaron. Un hallazgo `experimental` solo aparece en laboratorio. Uno `rebajado` viene de una tienda verificada.
 
 `paquete`, si existe, dice qué reglas se usaron y si están al día. Unas reglas vencidas siguen sirviendo, pero hay que decirlo.
 

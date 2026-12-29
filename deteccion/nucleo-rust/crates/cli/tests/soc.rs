@@ -199,6 +199,21 @@ fn s12_r04_app_ya_retirada() {
     assert!(j["app"]["accesos_concedidos"].is_null());
 }
 
+/// Otra app con el mismo identificador, o un cambio de clave: no se callan los avisos de antes, y se dice.
+#[test]
+fn s12_r04_cambio_de_firma() {
+    let antes = una_vez(vec![troyano("a.mala", "a.nav")]);
+    let caso = en_memoria(&antes, "a.mala");
+    let j = json(&bytes(&antes, Some(&caso), "a.mala"));
+    assert_eq!(j["cambio_de_firma"], false);
+    let mut otra = app("a.mala", &[]);
+    otra.certificados_sha256 = Lectura::Presente(certificado("la auténtica"));
+    let hoy = una_vez(vec![otra]);
+    let j = json(&bytes(&hoy, Some(&caso), "a.mala"));
+    assert_eq!(j["cambio_de_firma"], true);
+    assert_eq!(j["reglas_anteriores"][0]["id"], "TRO-01");
+}
+
 #[test]
 fn s12_r05_cobertura() {
     let dudosa = duda(troyano("a.mala", "a.nav"), "app.sin_icono_visible");
@@ -302,6 +317,8 @@ fn s12_r08_avisa_siempre() {
             .aviso();
         assert!(aviso.contains("podría ver el archivo") && aviso.contains("bórralo"));
         assert!(aviso.contains("Nadie debería pedírtelo"));
+        // Una app con accesibilidad vería la vista previa y el envío.
+        assert!(aviso.contains("no lo envíes desde aquí") && aviso.contains("otro teléfono"));
     }
 }
 
@@ -338,6 +355,26 @@ fn s12_r09_sin_respuestas_de_la_persona() {
             Evento::SeguridadSeEncarga,
         ],
     ];
+    // Guardar o no la evidencia tampoco se nota cuando la app ya no está.
+    let mala = una_vez(vec![troyano("a.mala", "a.nav")]);
+    let fuera = una_vez(vec![app("a.otra", &[])]);
+    let mut casos = [en_memoria(&mala, "a.mala"), en_memoria(&mala, "a.mala")];
+    for caso in &mut casos {
+        dar(caso, &[Evento::ConexionCortada, Evento::BancoAvisado]);
+    }
+    let evidencia = Evidencia {
+        fecha: hoy(),
+        version_codigo: Some(1),
+        certificados: None,
+        instalador: Some(paquete("a.nav")),
+        origen: Origen::Otro,
+        permisos: Permisos::default(),
+        reglas: BTreeSet::default(),
+    };
+    casos[0].guardar_evidencia(evidencia, hoy()).unwrap();
+    dar(&mut casos[1], &[Evento::EvidenciaOmitida]);
+    let con = |c| bytes(&fuera, Some(c), "a.mala");
+    assert_eq!(con(&casos[0]), con(&casos[1]));
     for eventos in recorridos {
         let mut caso = nuevo();
         dar(&mut caso, eventos);

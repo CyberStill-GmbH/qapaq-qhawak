@@ -278,6 +278,11 @@ impl ObservacionDispositivo {
             IdSenal::Dispositivo(SenalDispositivo::ParcheAntiguo),
             antiguo,
         );
+        // No encontrar indicios no prueba nada, lo diga quien lo diga.
+        let root = IdSenal::Dispositivo(SenalDispositivo::IndiciosRoot);
+        if senales.valor(root) == Lectura::Ausente {
+            senales.fijar(root, Lectura::NoComprobable(Motivo::RestringidoPorSistema));
+        }
         senales
     }
 }

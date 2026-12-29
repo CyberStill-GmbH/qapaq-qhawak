@@ -13,6 +13,7 @@
     "version_indicadores",
     "app",
     "ya_no_instalada",
+    "cambio_de_firma",
     "hallazgos",
     "cobertura"
   ],
@@ -42,15 +43,14 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "paquete",
-        "vista"
+        "paquete"
       ],
       "properties": {
         "paquete": {
           "$ref": "#/$defs/paquete"
         },
         "vista": {
-          "description": "Día en que se vio así. Puede ser anterior si ya no está.",
+          "description": "Día en que se vio así.",
           "$ref": "#/$defs/fecha"
         },
         "version_codigo": {
@@ -85,11 +85,31 @@
         },
         "accesos_sin_comprobar": {
           "$ref": "#/$defs/accesos"
+        },
+        "primer_aviso": {
+          "description": "Solo si ya no está o no se vio hoy. La versión y la firma son las últimas que se supieron, y pueden ser posteriores.",
+          "$ref": "#/$defs/fecha"
         }
-      }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "vista"
+          ]
+        },
+        {
+          "required": [
+            "primer_aviso"
+          ]
+        }
+      ]
     },
     "ya_no_instalada": {
       "description": "Se comprobó que falta en una lista completa. Falso también si no se pudo comprobar.",
+      "type": "boolean"
+    },
+    "cambio_de_firma": {
+      "description": "Tuvo otra firma con el caso abierto. Puede ser otra app con el mismo identificador: las reglas anteriores pueden no ser suyas.",
       "type": "boolean"
     },
     "hallazgos": {

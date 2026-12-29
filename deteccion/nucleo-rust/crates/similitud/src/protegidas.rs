@@ -90,57 +90,65 @@ impl Protegidas {
         self.0.is_empty()
     }
 
-    /// La firma alguna entidad de la lista. Cualquiera de sus apps queda fuera frente a toda la lista, esté o no en ella.
+    /// La firma alguna entidad de la lista, hoy o antes de un cambio de clave que Android comprobó. Cualquiera de sus apps
+    /// queda fuera frente a toda la lista, esté o no en ella.
     fn es_de_la_lista(&self, app: &ObservacionApp) -> Valor {
-        match &app.certificados_sha256 {
-            Lectura::Presente(suyos) => {
-                let conocido = |p: &Protegida| !p.certificados.is_disjoint(suyos);
-                if self.0.iter().any(conocido) {
-                    Lectura::Presente(())
-                } else {
-                    Lectura::Ausente
+        let mut duda = None;
+        for (certificados, si_falta) in [
+            (&app.certificados_sha256, Some(Motivo::NoInformada)),
+            (&app.certificados_anteriores, None),
+        ] {
+            match certificados {
+                Lectura::Presente(suyos) => {
+                    if (self.0.iter()).any(|p| !p.certificados.is_disjoint(suyos)) {
+                        return Lectura::Presente(());
+                    }
                 }
+                Lectura::Ausente => duda = duda.or(si_falta),
+                Lectura::NoComprobable(motivo) => duda = duda.or(Some(*motivo)),
             }
-            Lectura::Ausente => Lectura::NoComprobable(Motivo::NoInformada),
-            Lectura::NoComprobable(motivo) => Lectura::NoComprobable(*motivo),
         }
+        duda.map_or(Lectura::Ausente, Lectura::NoComprobable)
+    }
+
+    /// La entidad con la que más coincide, y en qué. Las tres cosas se miran en la misma: el nombre de un banco y el icono
+    /// de otro no son una imitación de ninguno.
+    fn mas_parecida(&self, vista: &Vista<'_>) -> Option<(&Protegida, [bool; 3])> {
+        let mut mejor = None;
+        for p in &self.0 {
+            let en = [
+                vista.nombre_de(p),
+                vista.icono_de(p),
+                p.paquetes.contains(vista.paquete),
+            ];
+            let cuantas = en.iter().filter(|si| **si).count();
+            if cuantas > mejor.map_or(0, |(_, _, n)| n) {
+                mejor = Some((p, en, cuantas));
+            }
+        }
+        mejor.map(|(p, en, _)| (p, en))
     }
 
     fn comparar(&self, app: &ObservacionApp) -> Apariencia {
-        const NADA: Apariencia = Apariencia {
-            nombre: Lectura::Ausente,
-            icono: Lectura::Ausente,
-            paquete: Lectura::Ausente,
-        };
         if self.vacia() {
             return Apariencia::SIN_LISTA;
         }
         let firma = self.es_de_la_lista(app);
-        if firma == Lectura::Presente(()) {
-            return NADA;
-        }
+        let vista = Vista::de(app);
+        let en = self.mas_parecida(&vista).map_or([false; 3], |(_, en)| en);
         // Con la firma ilegible puede ser la original: lo que coincida queda en duda.
-        let si_coincide = |coincide: bool| match (coincide, firma) {
-            (false, _) => Lectura::Ausente,
-            (true, Lectura::NoComprobable(motivo)) => Lectura::NoComprobable(motivo),
-            (true, _) => Lectura::Presente(()),
+        let valor = |coincide: bool, falta: Option<Motivo>| match (firma, coincide, falta) {
+            (Lectura::Presente(()), ..) | (_, false, None) => Lectura::Ausente,
+            (Lectura::NoComprobable(motivo), true, _) | (_, false, Some(motivo)) => {
+                Lectura::NoComprobable(motivo)
+            }
+            (_, true, _) => Lectura::Presente(()),
         };
-        let nombres = Nombres::de(app);
-        let icono = &app.visible.icono;
-        let huella = icono.dato().and_then(HuellaDeIcono::nueva);
+        let [nombre, icono, paquete] = en;
         Apariencia {
-            nombre: match nombres.falta {
-                Some(motivo) if !self.0.iter().any(|p| nombres.imitan(p)) => {
-                    Lectura::NoComprobable(motivo)
-                }
-                _ => si_coincide(self.0.iter().any(|p| nombres.imitan(p))),
-            },
-            icono: match icono {
-                Lectura::Presente(_) => si_coincide(self.0.iter().any(|p| icono_de(p, huella))),
-                Lectura::Ausente => Lectura::Ausente,
-                Lectura::NoComprobable(motivo) => Lectura::NoComprobable(*motivo),
-            },
-            paquete: si_coincide(self.0.iter().any(|p| p.paquetes.contains(&app.paquete))),
+            nombre: valor(nombre, vista.falta_nombre),
+            icono: valor(icono, vista.falta_icono),
+            paquete: valor(paquete, None),
         }
     }
 
@@ -149,49 +157,56 @@ impl Protegidas {
         if self.es_de_la_lista(app) != Lectura::Ausente {
             return None;
         }
-        let nombres = Nombres::de(app);
-        let huella = app.visible.icono.dato().and_then(HuellaDeIcono::nueva);
-        let parecidos = |p: &&Protegida| {
-            let en = [
-                nombres.imitan(p),
-                icono_de(p, huella),
-                p.paquetes.contains(&app.paquete),
-            ];
-            en.iter().filter(|si| **si).count() >= 2
-        };
-        self.0.iter().find(parecidos).map(|p| p.entidad.as_str())
+        let (entidad, en) = self.mas_parecida(&Vista::de(app))?;
+        (en.iter().filter(|si| **si).count() >= 2).then_some(entidad.entidad.as_str())
     }
 }
 
-fn icono_de(protegida: &Protegida, huella: Option<HuellaDeIcono>) -> bool {
-    huella.is_some_and(|h| protegida.iconos.iter().any(|i| i.se_parece(h)))
+/// Lo que ve la persona. El nombre de la app y el del lanzador pueden ser distintos a propósito: se miran los dos.
+struct Vista<'a> {
+    paquete: &'a Paquete,
+    nombres: Vec<Nombre>,
+    falta_nombre: Option<Motivo>,
+    icono: Option<HuellaDeIcono>,
+    falta_icono: Option<Motivo>,
 }
 
-/// El nombre de la app y el del lanzador. Pueden ser distintos a propósito: se miran los dos.
-struct Nombres {
-    leidos: Vec<Nombre>,
-    falta: Option<Motivo>,
-}
-
-impl Nombres {
-    fn de(app: &ObservacionApp) -> Self {
-        let mut nombres = Self {
-            leidos: Vec::new(),
-            falta: None,
+impl<'a> Vista<'a> {
+    fn de(app: &'a ObservacionApp) -> Self {
+        let mut vista = Self {
+            paquete: &app.paquete,
+            nombres: Vec::new(),
+            falta_nombre: None,
+            icono: app.visible.icono.dato().and_then(HuellaDeIcono::nueva),
+            falta_icono: None,
         };
         for lectura in [&app.etiqueta, &app.visible.nombre] {
             match lectura {
-                Lectura::Presente(texto) => nombres.leidos.extend(Nombre::nuevo(texto)),
+                Lectura::Presente(texto) => {
+                    let leidos = Nombre::leidos(texto);
+                    // Hay algo escrito y no se sabe qué lee la persona.
+                    if leidos.is_empty() && !texto.trim().is_empty() {
+                        vista.falta_nombre = Some(Motivo::ErrorLectura);
+                    }
+                    vista.nombres.extend(leidos);
+                }
                 Lectura::Ausente => {}
-                Lectura::NoComprobable(motivo) => nombres.falta = Some(*motivo),
+                Lectura::NoComprobable(motivo) => vista.falta_nombre = Some(*motivo),
             }
         }
-        nombres
+        if let Lectura::NoComprobable(motivo) = app.visible.icono {
+            vista.falta_icono = Some(motivo);
+        }
+        vista
     }
 
-    fn imitan(&self, protegida: &Protegida) -> bool {
+    fn nombre_de(&self, protegida: &Protegida) -> bool {
         let de_ella = |n: &Nombre| protegida.nombres.iter().any(|p| n.imita(p));
-        self.leidos.iter().any(de_ella)
+        self.nombres.iter().any(de_ella)
+    }
+
+    fn icono_de(&self, protegida: &Protegida) -> bool {
+        (self.icono).is_some_and(|h| protegida.iconos.iter().any(|i| i.se_parece(h)))
     }
 }
 

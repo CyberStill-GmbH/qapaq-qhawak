@@ -8,42 +8,54 @@ confianza: media
 guia: prudente
 tecnicas: [T1655.001]
 explicacion: >-
-  Esta app se parece a la de una entidad conocida, pero no lleva su firma. Puede ser una imitación hecha para quedarse con
+  Esta app se parece a la de una entidad conocida, pero no lleva su firma ni consta como instalada desde Google Play. Puede ser una imitación hecha para quedarse con
   tus claves, o una app legítima con un nombre y un icono parecidos. No escribas claves en ella. Llama a la entidad desde
   otro teléfono, al número de tu tarjeta.
 falsos_positivos:
   - Una app antigua o de otro país de la misma entidad, firmada con otra clave.
   - Una app de terceros que usa el nombre y el logotipo de la entidad para algo legítimo, como cupones.
 condicion:
-  al_menos:
-    cantidad: 2
-    de:
-      - senal: app.nombre_parecido
-      - senal: app.icono_parecido
-      - senal: app.paquete_de_protegida
+  todas:
+    - senal: app.instalador_fuera_de_play
+    - al_menos:
+        cantidad: 2
+        de:
+          - senal: app.nombre_parecido
+          - senal: app.icono_parecido
+          - senal: app.paquete_de_protegida
 salvo: [app.app_del_sistema]
 pruebas:
   - nombre: nombre e icono parecidos
     caso: detecta
     senales:
+      - { senal: app.instalador_fuera_de_play, estado: presente }
       - { senal: app.nombre_parecido, estado: presente }
       - { senal: app.icono_parecido, estado: presente }
   - nombre: usa su identificador y su nombre, con otra firma
     caso: detecta
     senales:
+      - { senal: app.instalador_fuera_de_play, estado: presente }
       - { senal: app.nombre_parecido, estado: presente }
       - { senal: app.paquete_de_protegida, estado: presente }
   - nombre: solo el nombre se parece
     caso: legitimo
     senales:
+      - { senal: app.instalador_fuera_de_play, estado: presente }
       - { senal: app.nombre_parecido, estado: presente }
   - nombre: solo el icono se parece
     caso: legitimo
     senales:
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: app.icono_parecido, estado: presente }
+  - nombre: nombre e icono parecidos, desde Google Play
+    caso: legitimo
+    senales:
+      - { senal: app.nombre_parecido, estado: presente }
       - { senal: app.icono_parecido, estado: presente }
   - nombre: no se pudo leer el icono
     caso: incompleto
     senales:
+      - { senal: app.instalador_fuera_de_play, estado: presente }
       - { senal: app.nombre_parecido, estado: presente }
       - { senal: app.icono_parecido, estado: no_comprobable }
 escenarios:
@@ -51,9 +63,19 @@ escenarios:
   tienda_fabricante: no_aplica
   supervision_con_accesos: no_aplica
 evasiones:
+  - nombre: imitación publicada en Google Play
+    resultado: no_detecta
+    senales:
+      - { senal: app.nombre_parecido, estado: presente }
+      - { senal: app.icono_parecido, estado: presente }
+    comprobada: razonada
+    nota: >-
+      Límite conocido. Allí hay muchas apps legítimas con nombres e iconos parecidos, y la guía pide dejar de usar el banco en
+      el teléfono.
   - nombre: cambia bastante el icono
     resultado: no_detecta
     senales:
+      - { senal: app.instalador_fuera_de_play, estado: presente }
       - { senal: app.nombre_parecido, estado: presente }
     comprobada: razonada
     nota: >-

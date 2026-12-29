@@ -20,7 +20,7 @@ Un teléfono sin bloqueo, con la depuración activada o con un certificado raíz
 
 ## Requisitos
 
-**S08-R01.** El informe DEBE incluir los nueve datos, cada uno con su estado, por qué importa y cuándo es normal. Lo que no se pudo leer DEBE decirse.
+**S08-R01.** El informe DEBE incluir los nueve datos, cada uno con su estado, por qué importa y cuándo es normal. Lo que no se pudo leer DEBE decirse. NO DEBE recomendar un cambio sin el aviso de que otra persona puede notarlo.
 
 Lo que falta del teléfono NO DEBE hacer que la revisión de las apps conste como incompleta: Android nunca deja descartar el root, y pasaría siempre.
 
@@ -30,7 +30,7 @@ Lo que falta del teléfono NO DEBE hacer que la revisión de las apps conste com
 
 **S08-R04.** La antigüedad del parche DEBE calcularse con la fecha de la revisión. CUANDO el reloj sea anterior al parche, DEBE quedar sin comprobar. Un reloj atrasado menos que eso puede esconder que es antiguo: *es un límite*.
 
-**S08-R05.** NO DEBE decirse nunca que el teléfono no tiene root: sin indicios, queda sin comprobar.
+**S08-R05.** NO DEBE decirse nunca que el teléfono no tiene root: sin indicios, queda sin comprobar, aunque la observación diga «ausente».
 
 **S08-R06.** Con administración activa, el informe DEBE decir que varios de estos ajustes pueden ser de la empresa.
 

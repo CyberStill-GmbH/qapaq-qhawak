@@ -51,7 +51,7 @@ Se ven siempre, también sin canal de ayuda.
 
 **`revisar_en_ajustes`**
 
-1. Comprueba en Ajustes si lo reconoces y si lo necesitas.
+1. Míralo en Ajustes y decide si quieres cambiarlo.
 
 **`pedir_ayuda_antes_de_desinstalar`**
 

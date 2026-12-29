@@ -140,11 +140,11 @@
 | S05-R01 | Pendiente | `s05_r01_sin_lista_no_hace_nada` |
 | S05-R02 | Hecho | `s05_r02_protegida_completa` |
 | S05-R03 | Hecho | `s05_r03_la_original_nunca` |
-| S05-R04 | Hecho | `s05_r04_letras_que_se_confunden` |
+| S05-R04 | Hecho | `s05_r04_al_reves`<br>`s05_r04_letras_que_se_confunden` |
 | S05-R05 | Hecho | `s05_r05_ajuste_por_longitud` |
 | S05-R06 | Hecho | `s05_r06_palabras_comunes` |
 | S05-R07 | Hecho | `s05_r07 grises del icono`<br>`s05_r07 hay iconos`<br>`s05_r07_cambios_pequenos`<br>`s05_r07_icono_liso` |
-| S05-R08 | Hecho | `s05_r08_mira_lo_que_ve_la_persona`<br>`s05_r08_uno_solo_no_basta` |
+| S05-R08 | Hecho | `s05_r08 nombre de la actividad`<br>`s05_r08_en_la_misma_entidad`<br>`s05_r08_fuera_de_play`<br>`s05_r08_mira_lo_que_ve_la_persona`<br>`s05_r08_uno_solo_no_basta` |
 | S05-R09 | Hecho | `s05_r09_umbrales_medidos` |
 | S05-R10 | Hecho | `s05_r10_ilegible_no_es_ausente` |
 | S05-R11 | Hecho | `s05_r11_no_afirma_que_es_falsa` |
@@ -157,8 +157,8 @@
 | Requisito | Estado | Pruebas |
 | --- | --- | --- |
 | S06-R01 | Hecho | `s06_r01_ficha_completa` |
-| S06-R02 | Pendiente | `s06_r02_todo_con_fuente` |
-| S06-R03 | Hecho | `s06_r03_sin_indicadores` |
+| S06-R02 | Pendiente | `s06_r02_etapas_y_peru_con_fuente` |
+| S06-R03 | Hecho | `s06_r03_las_fuentes_tampoco`<br>`s06_r03_sin_indicadores` |
 | S06-R04 | Hecho | `s06_r04_estable_y_caduca` |
 | S06-R05 | Hecho | `s06_r05_los_comportamientos_se_cumplen` |
 | S06-R06 | Hecho | `s06_r06_la_persona_no_ve_familias` |
@@ -307,7 +307,7 @@
 | S12-R01 | Hecho | `s12_r01_una_sola_app` |
 | S12-R02 | Hecho | `s12_r02_instalador_si_acepta` |
 | S12-R03 | Hecho | `s12_r03_sin_identificadores` |
-| S12-R04 | Hecho | `s12_r04_app_ya_retirada`<br>`s12_r04_lo_necesario` |
+| S12-R04 | Hecho | `s12_r04_app_ya_retirada`<br>`s12_r04_cambio_de_firma`<br>`s12_r04_lo_necesario` |
 | S12-R05 | Hecho | `s12_r05_cobertura` |
 | S12-R06 | Pendiente: se prueba en la app | `s12_r06_solo_tras_aceptar` |
 | S12-R07 | Hecho | `s12_r07_cada_dato_tiene_nombre`<br>`s12_r07_vista_igual_al_archivo` |

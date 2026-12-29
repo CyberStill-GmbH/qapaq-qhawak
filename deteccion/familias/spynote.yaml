@@ -24,7 +24,7 @@ caduca: ["El nombre y la marca que imita.", "El servidor y la forma de cargar su
 contradicciones:
   - "Una fuente da SpyMax y CypherRat como otros nombres suyos. La ficha de MITRE no los recoge."
   - "Ser administradora del teléfono solo aparece en una fuente, y como posibilidad."
-peru: { texto: "Ninguna fuente abierta lo sitúa en el Perú. Una habla de clientes europeos en 2023 y otra ve señuelos en portugués.", fuentes: [CL, DT] }
+peru: { texto: "En el resumen leído de estas fuentes no aparece el Perú. Una habla de clientes europeos en 2023 y otra ve señuelos en portugués.", fuentes: [TF, CL, FS, DT, AT] }
 tecnicas: [T1429, T1430, T1636.004, T1624.001]
 comportamientos:
   - nombre: oculta, con accesibilidad, SMS, cámara y micrófono, de fuera de Google Play

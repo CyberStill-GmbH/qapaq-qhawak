@@ -1,4 +1,4 @@
-//! HuellaDeIcono de un icono: dónde cambia la claridad y hacia dónde.
+//! Huella de un icono: dónde cambia la claridad y hacia dónde.
 
 use dominio::Icono;
 

@@ -140,7 +140,7 @@ impl Guia {
     /// Pasos para la persona, en el orden en que debe darlos.
     pub const fn pasos(self) -> &'static [&'static str] {
         match self {
-            Self::RevisarEnAjustes => &["Comprueba en Ajustes si lo reconoces y si lo necesitas."],
+            Self::RevisarEnAjustes => &["Míralo en Ajustes y decide si quieres cambiarlo."],
             Self::PedirAyudaAntesDeDesinstalar => &[
                 "No desinstales la app todavía: hacerlo puede avisar a quien la instaló.",
                 "Pide ayuda a Seguridad desde otro teléfono.",

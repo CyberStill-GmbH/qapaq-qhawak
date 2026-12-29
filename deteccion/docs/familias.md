@@ -54,10 +54,10 @@ Programa de control remoto que se alquila, activo en Brasil y Argentina según s
 
 **No coinciden:**
 
-- El icono oculto solo aparece en una fuente.
+- El icono oculto solo aparece en el resumen de una fuente.
 - Impedir que la desinstalen aparece en una fuente y no en las demás.
 
-**En el Perú:** Ninguna fuente abierta nombra al Perú. Hablan de Brasil, de Argentina y de Latinoamérica en general. (E1, E2, KB)
+**En el Perú:** En el resumen leído de estas fuentes no aparece el Perú. Hablan de Brasil, de Argentina y de Latinoamérica en general. (ZI, E1, E2, KB)
 
 **MITRE ATT&CK:** T1516, T1628.001, T1636.004. Compatible con, no confirmado.
 
@@ -103,9 +103,9 @@ Varias familias, como NGate, SuperCard X, PhantomCard o RatOn, que llevan el pag
 **No coinciden:**
 
 - Ser la app elegida para pagar es imprescindible en el modo inverso y no hace falta en el directo.
-- Una fuente describe cómo hacen de tarjeta y otras no lo mencionan.
+- Una fuente describe cómo hacen de tarjeta y en el resumen de otras no aparece.
 
-**En el Perú:** Ninguna fuente abierta confirma casos en el Perú. Hay casos descritos en Brasil. (E2, TP, KN)
+**En el Perú:** En el resumen leído de estas fuentes no aparece el Perú. Hay casos descritos en Brasil. (E1, E2, TP, CS, KN, TR, GI)
 
 **MITRE ATT&CK:** T1644, T1417.002. Compatible con, no confirmado.
 
@@ -157,7 +157,7 @@ Programa de control remoto que se vende o se filtra, también con los nombres Sp
 - Una fuente da SpyMax y CypherRat como otros nombres suyos. La ficha de MITRE no los recoge.
 - Ser administradora del teléfono solo aparece en una fuente, y como posibilidad.
 
-**En el Perú:** Ninguna fuente abierta lo sitúa en el Perú. Una habla de clientes europeos en 2023 y otra ve señuelos en portugués. (CL, DT)
+**En el Perú:** En el resumen leído de estas fuentes no aparece el Perú. Una habla de clientes europeos en 2023 y otra ve señuelos en portugués. (TF, CL, FS, DT, AT)
 
 **MITRE ATT&CK:** T1429, T1430, T1636.004, T1624.001. Compatible con, no confirmado.
 
@@ -180,7 +180,7 @@ Troyano bancario dirigido a entidades del Perú. Se hace pasar por organismos y 
 | Qué accesos consiguió | Pide la accesibilidad y quedar fuera del ahorro de batería. | K1, K2, K7 |
 | Cuánto controla el teléfono | Registra lo que se escribe o graba la pantalla con ciertas apps abiertas. Una falsa actualización bloquea el teléfono. | K1, K2 |
 | Si puede leer códigos | Dibuja pantallas falsas, y puede leer y borrar SMS con códigos al volverse la app de mensajes por defecto. | K1, K7 |
-| Si se oculta | Una fuente dice que oculta su icono. Las demás no lo mencionan. | K7 |
+| Si se oculta | Una fuente dice que oculta su icono. En el resumen de las demás no aparece. | K7 |
 
 **Qhawak puede ver:** `accesibilidad.activo`, `sms.concedido`, `app.exenta_de_bateria`, `app.instalador_fuera_de_play`, `app.sin_icono_visible`.
 

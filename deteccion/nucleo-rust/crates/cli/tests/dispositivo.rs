@@ -64,9 +64,12 @@ fn s08_r01_nueve_datos() {
         let datos = informe["estado_del_telefono"]["datos"].as_array().unwrap();
         assert_eq!(datos.len(), 9);
         for d in datos {
-            if d["dato"] != "parche_antiguo" {
-                assert_eq!(d["estado"], estado, "{d}");
-            }
+            let esperado = match d["dato"].as_str().unwrap() {
+                "parche_antiguo" => continue,
+                "indicios_root" if estado == "ausente" => "no_comprobable",
+                _ => estado,
+            };
+            assert_eq!(d["estado"], esperado, "{d}");
             assert_eq!(d["estado"] == "no_comprobable", d["motivo"].is_string());
             for texto in ["texto", "por_que", "cuando_es_normal"] {
                 assert!(d[texto].as_str().unwrap().len() > 10);
@@ -135,7 +138,7 @@ fn s08_r04_antiguedad_del_parche() {
     };
     assert_eq!(con(Lectura::Presente("2025-12-20")), NO, "365 días");
     assert_eq!(con(Lectura::Presente("2025-12-19")), SI, "366 días");
-    // Un reloj atrasado no puede esconder que es antiguo.
+    // Un reloj anterior al propio parche no sirve para saberlo.
     assert!(matches!(
         con(Lectura::Presente("2026-12-21")),
         Lectura::NoComprobable(_)
@@ -156,6 +159,10 @@ fn s08_r05_root_nunca_descartado() {
         assert_eq!(dato.frase(), "No se puede saber si tiene acceso root");
     }
     assert!(!avisos(telefono(|_| SI)).iter().any(|r| r.contains("root")));
+    let root = senal("dispositivo.indicios_root");
+    let hoy = Fecha::desde_texto("2026-12-20").unwrap();
+    let valor = telefono(|_| NO).senales_completas(hoy).valor(root);
+    assert!(matches!(valor, Lectura::NoComprobable(_)));
 }
 
 #[test]

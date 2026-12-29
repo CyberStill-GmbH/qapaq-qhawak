@@ -21,9 +21,9 @@ no_visible:
 estable: ["Instalarse desde fuera de la tienda.", "Usar la accesibilidad para concederse lo demás.", "Quedarse con el PIN del teléfono."]
 caduca: ["El nombre, el icono y el señuelo.", "Si viene en una o en dos partes."]
 contradicciones:
-  - "El icono oculto solo aparece en una fuente."
+  - "El icono oculto solo aparece en el resumen de una fuente."
   - "Impedir que la desinstalen aparece en una fuente y no en las demás."
-peru: { texto: "Ninguna fuente abierta nombra al Perú. Hablan de Brasil, de Argentina y de Latinoamérica en general.", fuentes: [E1, E2, KB] }
+peru: { texto: "En el resumen leído de estas fuentes no aparece el Perú. Hablan de Brasil, de Argentina y de Latinoamérica en general.", fuentes: [ZI, E1, E2, KB] }
 tecnicas: [T1516, T1628.001, T1636.004]
 comportamientos:
   - nombre: accesibilidad y SMS, sin icono, de fuera de Google Play

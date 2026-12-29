@@ -3,8 +3,9 @@
 | Requisito | Prueba | Entrada | Resultado esperado |
 | --- | --- | --- | --- |
 | R01 | `s06_r01_ficha_completa` | Cada ficha sin uno de sus apartados | Rechazada |
-| R02 | `s06_r02_todo_con_fuente` | Etapa sin fuente; fuente inexistente, sin usar o sin fecha ni aviso | Rechazada |
-| R03 | `s06_r03_sin_indicadores` | Un hash, un dominio suelto y un nombre de paquete | Rechazada |
+| R02 | `s06_r02_etapas_y_peru_con_fuente` | Etapa sin fuente; fuente inexistente, sin usar o sin fecha ni aviso | Rechazada |
+| R03 | `s06_r03_sin_indicadores` | Huellas, dominios, direcciones y paquetes, también disimulados | Rechazada |
+| R03 | `s06_r03_las_fuentes_tampoco` | Indicador en el título; enlace a un sitio desconocido; fecha futura | Rechazada |
 | R04 | `s06_r04_estable_y_caduca` | Las fichas del repositorio | Los dos apartados, con contenido |
 | R05 | `s06_r05_los_comportamientos_se_cumplen` | Cada comportamiento contra las reglas | Exactamente las reglas declaradas |
 | R06 | `s06_r06_la_persona_no_ve_familias` | Reglas, cadenas, guías y un informe | Ningún nombre de familia |

@@ -146,6 +146,12 @@ fn s05_r03_la_original_nunca() {
             "{quien}"
         );
     }
+    // Cambió de clave con permiso de la anterior, y la lista aún no tiene la nueva.
+    let mut rotada = vista("pe.ejemplar.app", "clave nueva", "Banco Ejemplar", true);
+    rotada.certificados_anteriores = Lectura::Presente(certificado(banco));
+    assert_eq!(apariencia(&rotada), [NO; 3]);
+    rotada.certificados_anteriores = Lectura::NoComprobable(DUDA);
+    assert_eq!(apariencia(&rotada), [Lectura::NoComprobable(DUDA); 3]);
     // Sin poder leer su firma no se sabe si es ella.
     let mut sin_firma = vista("pe.ejemplar.app", banco, "Banco Ejemplar", true);
     sin_firma.certificados_sha256 = Lectura::NoComprobable(DUDA);
@@ -193,6 +199,44 @@ fn s05_r08_mira_lo_que_ve_la_persona() {
     assert_eq!(reglas_de(&revisada(a), "a.a"), ["SUP-01"]);
 }
 
+/// El nombre de una entidad y el icono de otra no imitan a ninguna.
+#[test]
+fn s05_r08_en_la_misma_entidad() {
+    let otra = Protegida {
+        entidad: "Caja Distinta".to_owned(),
+        paquetes: [paquete("pe.distinta.app")].into(),
+        certificados: certificado("firma de la caja"),
+        nombres: vec![Nombre::nuevo("Caja Distinta").unwrap()],
+        iconos: vec![],
+    };
+    let a = vista("a.a", "otra", "Caja Distinta", true);
+    let lista = catalogo(vec![entidad(), otra]);
+    let v = lista.comparar(&a).apariencia;
+    assert_eq!(
+        [v.nombre, v.icono, v.paquete]
+            .iter()
+            .filter(|v| **v == SI)
+            .count(),
+        1
+    );
+    assert_eq!(lista.parecida(&a), None);
+}
+
+/// De Google Play no se pide dejar de usar el banco por un parecido.
+#[test]
+fn s05_r08_fuera_de_play() {
+    let fuera = vista("a.a", "otra", "Ejemplar Perú", true);
+    let de_play = ObservacionApp {
+        certificados_sha256: fuera.certificados_sha256.clone(),
+        etiqueta: fuera.etiqueta.clone(),
+        visible: fuera.visible.clone(),
+        ..app("a.a", &[])
+    };
+    let avisa = |a| reglas_de(&revisada(a), "a.a").contains(&"SUP-01".to_owned());
+    assert!(avisa(fuera));
+    assert!(!avisa(de_play));
+}
+
 #[test]
 fn s05_r10_ilegible_no_es_ausente() {
     let mut a = vista("a.a", "otra", "Notas", false);
@@ -200,6 +244,13 @@ fn s05_r10_ilegible_no_es_ausente() {
     a.visible.icono = Lectura::NoComprobable(DUDA);
     let duda = Lectura::NoComprobable(DUDA);
     assert_eq!(apariencia(&a), [duda, duda, NO]);
+    // Un texto en el que no queda ninguna letra no es «no se parece».
+    a.etiqueta = Lectura::Presente("\u{200B}★".to_owned());
+    a.visible.nombre = Lectura::Ausente;
+    assert_eq!(
+        apariencia(&a)[0],
+        Lectura::NoComprobable(Motivo::ErrorLectura)
+    );
     // Un nombre leído que coincide basta, aunque el otro falte.
     a.etiqueta = Lectura::Presente("Banco Ejemplar".to_owned());
     assert_eq!(apariencia(&a), [SI, duda, NO]);
