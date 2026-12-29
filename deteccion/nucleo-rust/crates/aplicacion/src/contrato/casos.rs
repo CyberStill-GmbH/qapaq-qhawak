@@ -43,6 +43,10 @@ struct VistoJson {
     concedidos: AccesosJson,
     reglas: Vec<ReglaJson>,
     detras: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    anteriores_sha256: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pudo_instalar: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -61,10 +65,20 @@ struct CasoJson {
     // Los siguientes faltan si valen lo mismo que cuando no existían: un caso antiguo se escribe igual que entonces.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     reconocida: bool,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    cortar_primero: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    teme: Option<bool>,
+    conectado: Option<bool>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    del_trabajo: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    guiada: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    sin_temor: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    sistema_sin_saber: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    desactivada: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    avisar_guardado: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     sin_otro_telefono: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -139,8 +153,13 @@ fn caso_a_json(caso: &Caso) -> CasoJson {
         accesos_sin_comprobar: p.accesos_sin_comprobar,
         intentos: p.intentos,
         reconocida: p.reconocida,
-        cortar_primero: p.cortar_primero,
-        teme: p.teme,
+        conectado: p.conectado,
+        del_trabajo: p.del_trabajo,
+        guiada: p.guiada,
+        sin_temor: p.sin_temor,
+        sistema_sin_saber: p.sistema_sin_saber,
+        desactivada: p.desactivada,
+        avisar_guardado: p.avisar_guardado,
         sin_otro_telefono: p.sin_otro_telefono,
         bloqueo: p.bloqueo.map(|b| b.nombre().to_owned()),
         retirada_sin_comprobar: p.retirada_sin_comprobar,
@@ -163,6 +182,8 @@ fn caso_a_json(caso: &Caso) -> CasoJson {
             concedidos: AccesosJson::nuevo(&v.permisos, |p| p.concedido),
             reglas: reglas_a_json(&v.reglas),
             detras: v.detras.iter().map(|id| id.texto().to_owned()).collect(),
+            anteriores_sha256: v.anteriores.iter().map(ToString::to_string).collect(),
+            pudo_instalar: v.pudo_instalar,
         },
     }
 }
@@ -216,6 +237,12 @@ fn caso_de_json(json: CasoJson) -> Result<Caso, ErrorContrato> {
             .iter()
             .map(|id| IdRegla::nuevo(id))
             .collect::<Result<_, _>>()?,
+        anteriores: if v.anteriores_sha256.is_empty() {
+            BTreeSet::new()
+        } else {
+            certificados_de_json(Some(v.anteriores_sha256))?.unwrap_or_default()
+        },
+        pudo_instalar: v.pudo_instalar,
     };
     let progreso = Progreso {
         camino: Camino::nuevo(
@@ -235,8 +262,13 @@ fn caso_de_json(json: CasoJson) -> Result<Caso, ErrorContrato> {
         accesos_sin_comprobar: json.accesos_sin_comprobar,
         intentos: json.intentos,
         reconocida: json.reconocida,
-        cortar_primero: json.cortar_primero,
-        teme: json.teme,
+        conectado: json.conectado,
+        del_trabajo: json.del_trabajo,
+        guiada: json.guiada,
+        sin_temor: json.sin_temor,
+        sistema_sin_saber: json.sistema_sin_saber,
+        desactivada: json.desactivada,
+        avisar_guardado: json.avisar_guardado,
         sin_otro_telefono: json.sin_otro_telefono,
         bloqueo: (json.bloqueo)
             .map(|t| MotivoBloqueo::desde_nombre(&t).ok_or(campo("bloqueo")))

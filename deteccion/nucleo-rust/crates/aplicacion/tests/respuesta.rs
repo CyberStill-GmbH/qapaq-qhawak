@@ -55,6 +55,20 @@ fn abrir_caso(
     aplicacion::abrir_caso(almacen, &planes, informe, paquete, Guardado::Aceptado)
 }
 
+/// Conservarla pregunta quién se la pidió. Aquí, siempre nadie.
+fn avanzar_caso(
+    almacen: &mut Memoria,
+    app: &Paquete,
+    evento: Evento,
+    dia: Fecha,
+) -> Result<Caso, ErrorCaso> {
+    let caso = aplicacion::avanzar_caso(almacen, app, evento, dia)?;
+    if evento != Evento::Conservar {
+        return Ok(caso);
+    }
+    aplicacion::avanzar_caso(almacen, app, Evento::LaPidio(Quien::Nadie), dia)
+}
+
 /// La reconoce, y nadie se la pidió.
 fn reconocer(almacen: &mut Memoria, app: &Paquete, dia: Fecha) -> Caso {
     avanzar_caso(almacen, app, Evento::LaReconoce, dia).unwrap();
@@ -132,6 +146,7 @@ fn informe(apps: &[(&str, Option<Guia>)]) -> InformeRevision {
                 paquete: paquete(nombre),
                 origen: Origen::Otro,
                 del_sistema: false,
+                del_sistema_sin_saber: None,
                 origen_anterior: None,
                 cambios: CambiosApp::sin_referencia(Motivo::PrimeraRevision),
                 comparada: false,

@@ -18,7 +18,7 @@ fuzz_target!(|bytes: &[u8]| {
     // Los propios bytes deciden los eventos.
     for (i, byte) in bytes.iter().enumerate().take(200) {
         let valor = |n: u8| valores[usize::from(n % 3)];
-        let evento = match byte % 21 {
+        let evento = match byte % 23 {
             0 => Evento::LaReconoce,
             1 => Evento::NoLaReconoce,
             2 => Evento::AyudaRecibida,
@@ -49,6 +49,8 @@ fuzz_target!(|bytes: &[u8]| {
             19 => Evento::NoSePuede(
                 MotivoBloqueo::TODOS[usize::from(byte / 21) % MotivoBloqueo::TODOS.len()],
             ),
+            21 => Evento::ConstaDesactivada,
+            20 => Evento::HayAlguien(byte & 2 == 0),
             _ => Evento::Conservar,
         };
         for caso in casos.values_mut() {

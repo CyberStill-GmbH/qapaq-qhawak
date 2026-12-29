@@ -25,6 +25,17 @@ enumeracion! {
     }
 }
 
+/// Lo que se sabe de quien instaló a otra app del grupo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InstaladorVisto {
+    /// Si sigue en el teléfono.
+    pub estado: EstadoInstalador,
+    /// Hoy tiene un aviso, o su caso no terminó con ella fuera.
+    pub con_aviso: bool,
+    /// Puede instalar apps, o no se sabe.
+    pub puede_instalar: bool,
+}
+
 /// Un paso sobre una app del grupo.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PasoDeApp {
@@ -45,6 +56,8 @@ pub struct PlanDeGrupo {
     pub por_app: Vec<PasoDeApp>,
     /// Quienes instalaron a alguna del grupo.
     pub instaladores: BTreeMap<Paquete, InstaladorDelGrupo>,
+    /// Instaladores con un aviso y sin un caso abierto. Hay que abrirlo antes de seguir: no basta con reconocerlos.
+    pub sin_caso: BTreeSet<Paquete>,
 }
 
 impl PlanDeGrupo {
@@ -52,17 +65,19 @@ impl PlanDeGrupo {
     /// lo que venía con él.
     pub fn nuevo(
         casos: &[&Caso],
-        instaladores: &BTreeMap<Paquete, EstadoInstalador>,
+        vistos: &BTreeMap<Paquete, InstaladorVisto>,
         respuestas: &BTreeMap<Paquete, SobreElInstalador>,
     ) -> Self {
         let abiertos: Vec<_> = (casos.iter().copied())
             .filter(|c| c.paso() != Paso::Cerrado)
             .collect();
         let con_caso: BTreeSet<_> = abiertos.iter().map(|c| &c.paquete).collect();
-        let instaladores: BTreeMap<_, _> = (instaladores.iter())
-            .map(|(paquete, estado)| {
-                let que = match (estado, respuestas.get(paquete)) {
-                    _ if con_caso.contains(paquete) => InstaladorDelGrupo::ConAviso,
+        let instaladores: BTreeMap<_, _> = (vistos.iter())
+            .map(|(paquete, visto)| {
+                let que = match (visto.estado, respuestas.get(paquete)) {
+                    _ if visto.con_aviso || con_caso.contains(paquete) => {
+                        InstaladorDelGrupo::ConAviso
+                    }
                     (EstadoInstalador::Retirado, _) => InstaladorDelGrupo::YaNoEsta,
                     (EstadoInstalador::SinConfirmar, _) => InstaladorDelGrupo::SinConfirmar,
                     (EstadoInstalador::Presente, None) => InstaladorDelGrupo::PorReconocer,
@@ -77,9 +92,16 @@ impl PlanDeGrupo {
             })
             .collect();
 
-        let mut comunes = Progreso::proteccion_de_varias(abiertos.iter().map(|c| c.progreso()));
+        let mut comunes = Progreso::proteccion_de_varias(
+            &abiertos.iter().map(|c| c.progreso()).collect::<Vec<_>>(),
+        );
         let sin_reconocer = |que: &InstaladorDelGrupo| *que == InstaladorDelGrupo::NoReconocida;
-        if instaladores.values().any(sin_reconocer) && !comunes.contains(&Paso::PedirAyuda) {
+        // La ayuda recibida consta en los casos del grupo: al no reconocerla, la app les aplica `NecesitaAyuda`.
+        let con_ayuda = |c: &&Caso| c.progreso().hechos.contains(&Paso::PedirAyuda);
+        if instaladores.values().any(sin_reconocer)
+            && !comunes.contains(&Paso::PedirAyuda)
+            && !abiertos.iter().any(con_ayuda)
+        {
             comunes.push(Paso::PedirAyuda);
         }
         let otro_telefono = |c: &&Caso| c.paso() == Paso::UsarOtroTelefono;
@@ -108,7 +130,9 @@ impl PlanDeGrupo {
                 }
             }
         }
-        for (paquete, _) in instaladores.iter().filter(|(_, que)| sin_reconocer(que)) {
+        for (paquete, _) in instaladores.iter().filter(|(p, que)| {
+            sin_reconocer(que) && vistos.get(*p).is_none_or(|v| v.puede_instalar)
+        }) {
             anadir(paquete, PasoConcreto::QuitarInstalacion);
         }
         // Quien instala sale antes, para que no vuelva a poner la otra.
@@ -124,11 +148,22 @@ impl PlanDeGrupo {
                 }
             }
         }
+        let sin_caso = (instaladores.iter())
+            .filter(|(p, que)| {
+                **que == InstaladorDelGrupo::ConAviso
+                    && !con_caso.contains(p)
+                    && vistos
+                        .get(*p)
+                        .is_some_and(|v| v.estado != EstadoInstalador::Retirado)
+            })
+            .map(|(p, _)| p.clone())
+            .collect();
         Self {
             por_responder: por_responder.iter().map(|c| c.paquete.clone()).collect(),
             comunes,
             por_app,
             instaladores,
+            sin_caso,
         }
     }
 }

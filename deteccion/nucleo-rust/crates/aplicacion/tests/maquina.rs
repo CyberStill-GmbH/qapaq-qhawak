@@ -33,6 +33,8 @@ fn caso(camino: impl Into<Camino>) -> Caso {
         permisos: Permisos::new(),
         reglas: [regla("TRO-01", 1)].into(),
         detras: Default::default(),
+        anteriores: Default::default(),
+        pudo_instalar: false,
     };
     Caso::abrir(
         Paquete::nuevo("pe.ejemplo.app").unwrap(),
@@ -246,7 +248,14 @@ fn no_se_conserva_antes_de_la_ayuda_ni_del_banco() {
         assert_eq!(nuevo, caso(ruta));
     }
     let mut con_ayuda = caso(Ruta::PedirAyuda);
-    recorrer(&mut con_ayuda, &[Evento::AyudaRecibida, Evento::Conservar]);
+    recorrer(
+        &mut con_ayuda,
+        &[
+            Evento::AyudaRecibida,
+            Evento::Conservar,
+            Evento::LaPidio(Quien::Nadie),
+        ],
+    );
     assert_eq!(con_ayuda.progreso().cierre, Some(Cierre::Conservada));
 }
 
@@ -537,11 +546,16 @@ proptest! {
             }
             match caso.progreso().cierre {
                 Some(Cierre::Conservada) if antes.paso() == Paso::QuienLaPidio =>
-                    prop_assert_eq!(evento, Evento::LaPidio(Quien::Nadie)),
+                    prop_assert!(
+                    evento == Evento::LaPidio(Quien::Nadie)
+                        // Fue alguien que conoce: solo después de la ayuda.
+                        || hecho.ayuda && matches!(evento, Evento::LaPidio(Quien::AlguienConocido | Quien::MiTrabajo))),
                 Some(Cierre::Conservada) => prop_assert!(hecho.basta(caso.progreso().camino)),
                 Some(Cierre::Derivada) => prop_assert!(hecho.ayuda && hecho.basta(caso.progreso().camino)),
                 Some(Cierre::Retirada) => prop_assert_eq!(vista, Some(NO)),
                 Some(Cierre::SinComprobar) => prop_assert!(dicho),
+                // Aquí ninguna venía con el teléfono.
+                Some(Cierre::Desactivada) => prop_assert!(false),
                 None => {}
             }
             if caso.paso() == Paso::Cerrado {

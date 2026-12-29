@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use dominio::{
     AvisoComprobacion, Capacidad, Caso, Comprobacion, Falta, HuellaSha256, IdSenal, Iniciadores,
-    Lectura, ObservacionApp, ObservacionRetirada, Origen, Paquete, Rasgo, Resto, TipoResto,
+    Lectura, ObservacionApp, ObservacionRetirada, Origen, Paquete, Paso, Rasgo, Resto, TipoResto,
 };
 
 use crate::casos::RevisionRapida;
@@ -52,9 +52,10 @@ impl RevisionRapida {
             }
         };
         // Sin hora de la revisión no se sabe si fue después.
+        let esperaba = retirada.dialogo.is_none() && en_la_lista && caso.paso() == Paso::Comprobar;
         let antes =
             (retirada.dialogo).is_some_and(|d| self.informe().instante.is_none_or(|i| i < d));
-        falta(antes, Falta::RevisionAnterior);
+        falta(antes || esperaba, Falta::RevisionAnterior);
         falta(self.inventario().is_none(), Falta::ListaIncompleta);
         falta(
             retirada.con_accesos != Lectura::Ausente,
@@ -64,13 +65,15 @@ impl RevisionRapida {
             retirada.con_dueno != Lectura::Ausente,
             Falta::Administracion,
         );
-        falta(caso.progreso().del_sistema, Falta::DelSistema);
+        let sistema = caso.progreso().del_sistema || caso.progreso().sistema_sin_saber;
+        falta(sistema && !en_la_lista, Falta::DelSistema);
         falta(
             matches!(retirada.archivada, Lectura::NoComprobable(_)),
             Falta::Archivada,
         );
 
         let suyos: BTreeSet<&HuellaSha256> = (caso.visto().certificados.iter().flatten())
+            .chain(&caso.visto().anteriores)
             .filter(|h| !indicadores.es_certificado_publico(h))
             .collect();
         falta(suyos.is_empty(), Falta::SuFirma);
@@ -79,7 +82,8 @@ impl RevisionRapida {
         falta(sin_leer, Falta::AppsSinLeer);
 
         let podia = caso.visto().permisos.get(&Capacidad::InstalarApps);
-        let podia_instalar = podia.and_then(|p| p.declarado) != Some(false);
+        let podia_instalar =
+            caso.visto().pudo_instalar || podia.and_then(|p| p.declarado) != Some(false);
         // Quién la trajo: lo que se recordaba hasta esta revisión, o lo que se guardó como evidencia.
         let registro = self.retirada(paquete);
         let la_trajo: BTreeSet<&Paquete> = de_antes(registro.and_then(|r| r.iniciadores.as_ref()))
@@ -157,7 +161,7 @@ impl RevisionRapida {
             avisos.insert(AvisoComprobacion::OtroPerfil);
         }
         if la_trajo.is_empty() && !en_la_lista {
-            avisos.insert(AvisoComprobacion::QuienLaTrajo);
+            faltan.insert(Falta::QuienLaTrajo);
         }
         let otra = |a: &ObservacionApp| {
             let hoy = a.certificados_sha256.dato();
@@ -166,11 +170,16 @@ impl RevisionRapida {
                 && hoy != caso.visto().certificados.as_ref()
         };
         if ella.is_some_and(otra) {
-            avisos.insert(AvisoComprobacion::OtraFirma);
+            faltan.insert(Falta::OtraFirma);
         }
+        let apagada = |a: &ObservacionApp| {
+            a.instalacion.habilitada == Lectura::Presente(false)
+                && del_sistema(a) == Lectura::Presente(())
+        };
         Comprobacion {
             paquete: paquete.clone(),
             en_la_lista,
+            desactivada: ella.is_some_and(apagada),
             restos,
             faltan,
             avisos,

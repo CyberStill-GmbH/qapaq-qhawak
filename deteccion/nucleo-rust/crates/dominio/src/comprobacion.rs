@@ -36,12 +36,14 @@ enumeracion! {
         RevisionAnterior => "revision_anterior", "La revisión es anterior a la desinstalación. Hay que hacer otra";
         ListaIncompleta => "lista_incompleta", "Android no dio la lista completa de apps";
         AccesosVivos => "accesos_vivos", "Ya no sale en la lista, pero algún permiso puede seguir a su nombre. Algo no cuadra";
-        Administracion => "administracion", "Este teléfono puede tener quien lo administre, y podría ocultar apps";
-        DelSistema => "del_sistema", "Venía con el teléfono y puede seguir ahí, desactivada";
-        Archivada => "archivada", "No se sabe si quedó archivada";
-        SuFirma => "su_firma", "No se conoce su firma, o la usa mucha gente, y no se pudo buscar otras apps del mismo autor";
-        FirmasDeOtras => "firmas_de_otras", "Alguna app no dejó leer su firma";
+        Administracion => "administracion", "Este teléfono puede estar administrado, y quien lo administra puede ocultar apps. En un teléfono del trabajo siempre sale esto: no significa que haya algo malo";
+        OtraFirma => "otra_firma", "Hay una app con el mismo nombre, pero hecha por otro autor. Puede ser la original. Comprueba que la instalaste tú desde la tienda oficial";
+        DelSistema => "del_sistema", "Pudo venir con el teléfono, y entonces seguiría ahí, desactivada";
+        Archivada => "archivada", "No se sabe si Android guardó sus datos para restaurarla";
+        SuFirma => "su_firma", "No se pudo buscar otras apps del mismo autor";
+        FirmasDeOtras => "firmas_de_otras", "De alguna app no se pudo saber el autor";
         AppsSinLeer => "apps_sin_leer", "Alguna app no se pudo revisar";
+        QuienLaTrajo => "quien_la_trajo", "No consta qué app la instaló, y podría seguir aquí. Si la que quitaste vuelve a aparecer, pide ayuda a Seguridad desde otro teléfono";
         QuienInstalo => "quien_instalo", "De alguna app no se sabe quién la instaló, y la que quitaste podía instalar otras";
     }
 }
@@ -55,6 +57,7 @@ impl Falta {
                 | Self::ListaIncompleta
                 | Self::AccesosVivos
                 | Self::Administracion
+                | Self::OtraFirma
                 | Self::DelSistema
         )
     }
@@ -65,18 +68,16 @@ enumeracion! {
     AvisoComprobacion {
         OtroPerfil => "otro_perfil", "Solo se miró este perfil. Si usas otro, como el de trabajo, búscala también ahí";
         PudoInstalarOtras => "pudo_instalar_otras", "Pudo instalar otras apps sin que quede constancia. Mira si hay alguna que no reconozcas";
-        QuienLaTrajo => "quien_la_trajo", "No se sabe qué app la instaló. Si vuelve a aparecer, pide ayuda a Seguridad desde otro teléfono";
-        OtraFirma => "otra_firma", "Hay una app con el mismo nombre interno y otra firma. Puede ser la original, o una copia";
     }
 }
 
 enumeracion! {
     /// Por qué una app es un resto.
     TipoResto {
-        Archivada => "archivada", "Está archivada: quedan sus datos y se puede restaurar. Termina de borrarla en Ajustes";
+        Archivada => "archivada", "Android la archivó: quedan sus datos y se puede restaurar. Termina de borrarla en Ajustes";
         LaInstalo => "la_instalo", "La instaló o actualizó la app que quitaste";
         LaTrajo => "la_trajo", "Instaló o actualizó la app que quitaste, y podría volver a hacerlo";
-        MismaFirma => "misma_firma", "Tiene la misma firma que la app que quitaste. Puede ser de la misma empresa";
+        MismaFirma => "misma_firma", "Es del mismo autor que la app que quitaste. Puede ser de la misma empresa";
     }
 }
 
@@ -115,6 +116,8 @@ pub struct Comprobacion {
     pub paquete: Paquete,
     /// Está en la lista de apps.
     pub en_la_lista: bool,
+    /// Venía con el teléfono y está desactivada, que es lo que se pedía. Hay que dar `ConstaDesactivada` a la máquina.
+    pub desactivada: bool,
     /// Restos, ordenados por paquete.
     pub restos: Vec<Resto>,
     /// Lo que faltó.
@@ -127,8 +130,9 @@ impl Comprobacion {
     /// Se calcula: a «resuelto» solo se llega si no falta nada.
     pub fn resultado(&self) -> ResultadoRetirada {
         if self.en_la_lista {
-            // Una revisión hecha antes de desinstalarla no dice nada de ahora.
-            if self.faltan.contains(&Falta::RevisionAnterior) {
+            // Una revisión de antes de desinstalarla no dice nada de ahora, y otra app con el mismo nombre no es ella.
+            let no_es = [Falta::RevisionAnterior, Falta::OtraFirma];
+            if no_es.iter().any(|f| self.faltan.contains(f)) {
                 ResultadoRetirada::NoComprobable
             } else {
                 ResultadoRetirada::SiguePresente
@@ -145,6 +149,9 @@ impl Comprobacion {
     /// Lo que recibe la máquina de respuesta: si sigue instalada. Que falte buscar restos no la detiene.
     pub fn presencia(&self) -> Valor {
         match self.resultado() {
+            ResultadoRetirada::SiguePresente if self.desactivada => {
+                Lectura::NoComprobable(Motivo::RestringidoPorSistema)
+            }
             ResultadoRetirada::SiguePresente => Lectura::Presente(()),
             _ if self.faltan.iter().any(|f| f.sobre_la_app()) => {
                 Lectura::NoComprobable(Motivo::RestringidoPorSistema)
@@ -156,8 +163,14 @@ impl Comprobacion {
     /// Frase que resume el resultado. No es lo mismo no saber si sigue que no haber podido buscar todo.
     pub fn texto(&self) -> &'static str {
         match (self.resultado(), self.presencia()) {
+            (ResultadoRetirada::SiguePresente, _) if self.desactivada => {
+                "Sigue en el teléfono, desactivada. Venía con él y no se puede desinstalar"
+            }
             (ResultadoRetirada::NoComprobable, Lectura::Ausente) => {
                 "La app de este aviso ya no está, pero no se pudo comprobar si dejó algo"
+            }
+            (ResultadoRetirada::NoComprobable, _) if self.faltan.contains(&Falta::OtraFirma) => {
+                "La app de este aviso ya no parece estar. Hay otra con el mismo nombre y de otro autor"
             }
             (ResultadoRetirada::NoComprobable, _) => "No se pudo comprobar si la app sigue",
             (otro, _) => otro.descripcion(),

@@ -12,7 +12,9 @@
 | 2 | Revisar los textos, sobre todo los de violencia de pareja y los de una llamada falsa en curso | Un consejo mal puesto puede poner en peligro a alguien |
 | 3 | Decidir cuántos días se guarda un caso cerrado. Propuesta: 90 | Sirve para reabrirlo si la app vuelve. Quien use el teléfono podría verlo |
 | 4 | Decir cómo recibe Seguridad los datos de la app | Hoy solo se guardan en el teléfono |
-| 5 | Nombrar a dos personas que aprueben una excepción de reglas | El procedimiento ya las exige |
+| 5 | ¿Vuelve a avisar una app que la persona decidió conservar cada vez que se actualiza? | Hoy sí. Avisar mucho enseña a no mirar; no avisar deja pasar una actualización dañina |
+| 6 | Que lea los textos una organización que acompañe a víctimas de violencia de pareja | Lo recomendó un revisor. Nadie con esa experiencia los ha visto |
+| 7 | Nombrar a dos personas que aprueben una excepción de reglas | El procedimiento ya las exige |
 
 **No los inventa este motor.** Los teléfonos deben salir de una fuente oficial.
 
@@ -28,7 +30,7 @@ flowchart TB
     F -->|"No, o no sabe"| D
     F -->|"Sí"| G{"¿Se la pidió alguien?"}
     G -->|"Nadie"| H["Se conserva"]
-    G -->|"Un conocido"| D
+    G -->|"Un conocido o su trabajo"| D
     G -->|"Un desconocido, el banco,<br/>soporte o no sabe"| I["Cortar, banco y ayuda"]
     B --> J["Quitar accesos, desinstalar,<br/>comprobar y cambiar claves"]
     D --> J
@@ -37,7 +39,11 @@ flowchart TB
 
 *Qué mirar: ninguna flecha lleva directamente a desinstalar.*
 
-**Si teme por su seguridad, o no contesta**, el orden pasa a ser: pedir ayuda, llamar al banco y, al final, cortar la conexión, que es lo que más se nota. Los tres siguen a la vista y ninguno espera a otro.
+**Si teme por su seguridad, o no contesta**, el orden pasa a ser: pedir ayuda, llamar al banco y, al final, cortar la conexión, que es lo que más se nota. Los tres siguen a la vista y ninguno espera a otro. Que teme no queda guardado en el teléfono.
+
+**Si hay alguien conectado ahora y no teme**, cortar la conexión va primero.
+
+**Conservar una app** pregunta siempre quién se la pidió. Si la guio un desconocido, solo Seguridad puede cerrar el caso.
 
 ## Guía de cada hallazgo
 
@@ -81,14 +87,14 @@ Qué toca ahora.
 | `quien_la_pidio` | Decir si alguien te pidió instalarla, o está conectado ahora, y quién |
 | `pedir_ayuda` | Pedir ayuda a Seguridad desde otro teléfono. No desinstales la app todavía |
 | `cortar_conexion` | Activar el modo avión y apagar el wifi |
-| `llamar_al_banco` | Llamar a tu banco desde otro teléfono |
+| `llamar_al_banco` | Llamar a tu banco desde otro teléfono, al número de tu tarjeta. No al que te dieron en una llamada o un mensaje |
 | `usar_otro_telefono` | Usar otro teléfono para el banco, las claves y hablar de esto |
 | `guardar_evidencia` | Decidir si guardas los datos de la app para entregárselos a Seguridad. Puedes saltarlo |
 | `quitar_accesos` | Quitarle los accesos, uno por uno y en orden |
 | `desinstalar` | Desinstalarla con el diálogo de Android |
 | `comprobar` | Comprobar que ya no está instalada |
-| `recuperar_cuentas` | Cambiar las claves desde otro teléfono, revisar tus cuentas y volver a conectar este |
-| `cerrado` | Nada pendiente |
+| `recuperar_cuentas` | Cambiar tus claves y revisar tus cuentas desde otro teléfono |
+| `cerrado` | Este caso está cerrado. Solo trata de esta app |
 
 ## Avisos junto a un paso
 
@@ -96,14 +102,29 @@ Se muestran antes de que la persona actúe.
 
 | Código | Texto |
 | --- | --- |
-| `podrian_notarlo` | Si alguien te vigila, puede notar este paso. Si temes por tu seguridad, primero pide ayuda desde otro teléfono |
-| `otra_via` | Si no tienes otro teléfono, pide prestado uno, ve a una agencia o busca a alguien de confianza |
+| `podrian_notarlo` | Si alguien te vigila, puede notar este paso. Hazlo cuando te sientas a salvo |
+| `otra_via` | Si no tienes otro teléfono, pide prestado uno a alguien de confianza o ve a una agencia de tu banco o financiera |
 | `no_usar_el_banco` | No uses apps bancarias ni escribas claves en este teléfono |
 | `seguir_sin_conexion` | Mantén este teléfono sin conexión |
+| `reconectar` | Vuelve a conectar este teléfono solo después de cambiar las claves |
+| `cuelga` | Si hay alguien al teléfono contigo, o manejando tu pantalla, cuelga ahora |
+| `si_la_necesitas` | Si usas esta app para leer la pantalla o manejar el teléfono, no la apagues: pide ayuda a Seguridad o elige conservarla |
+| `podras_conservarla` | Si la pusiste tú y la necesitas, como un control parental, díselo a Seguridad. Después podrás conservarla |
+| `confirma_con_tu_trabajo` | Pregunta en tu trabajo si es suya, por un contacto que ya tenías. No uses el que te dio quien te pidió instalarla |
+| `claves_compartidas` | Si alguien conoce tus claves o comparte tus cuentas, puede notar el cambio. Decídelo antes con quien te ayuda |
 | `cambiar_claves` | Cambia tus claves desde otro teléfono, aunque la app siga aquí |
 | `evidencia_se_pierde` | Si lo saltas y desinstalas, Seguridad no podrá ver esos datos |
 | `se_guarda_aqui` | Para continuar después, Qhawak guarda en este teléfono el nombre de la app, su firma, su versión, sus accesos, los avisos y por dónde vas. Quien use este teléfono podría verlo. Puedes seguir sin guardarlo o borrarlo cuando quieras |
 | `no_puedes_desinstalarla` | Venía con el teléfono: intenta desactivarla en su ficha |
+
+## Preguntas junto a un paso
+
+Se pueden dejar sin contestar. Sin respuesta, se actúa con la mayor prudencia.
+
+| Código | Texto |
+| --- | --- |
+| `teme` | ¿Temes por tu seguridad si alguien nota lo que haces en este teléfono? Si dices que sí, no queda guardado aquí |
+| `hay_alguien` | ¿Hay alguien al teléfono contigo, o manejando tu pantalla, ahora mismo? |
 
 ## ¿Alguien te pidió instalarla?
 
@@ -113,6 +134,7 @@ Se pregunta siempre antes de aceptar «la reconozco»: a la víctima de una llam
 | --- | --- |
 | `nadie` | Nadie. La instalé yo, por mi cuenta, y nadie está conectado |
 | `alguien_conocido` | Alguien que conozco |
+| `mi_trabajo` | Mi trabajo |
 | `desconocido` | Alguien que no conozco, o que dijo ser del banco o de soporte |
 | `no_esta_segura` | No estoy segura o seguro |
 
@@ -210,12 +232,14 @@ Con uno solo de estos, nunca se dice «resuelto».
 | `revision_anterior` | La revisión es anterior a la desinstalación. Hay que hacer otra |
 | `lista_incompleta` | Android no dio la lista completa de apps |
 | `accesos_vivos` | Ya no sale en la lista, pero algún permiso puede seguir a su nombre. Algo no cuadra |
-| `administracion` | Este teléfono puede tener quien lo administre, y podría ocultar apps |
-| `del_sistema` | Venía con el teléfono y puede seguir ahí, desactivada |
-| `archivada` | No se sabe si quedó archivada |
-| `su_firma` | No se conoce su firma, o la usa mucha gente, y no se pudo buscar otras apps del mismo autor |
-| `firmas_de_otras` | Alguna app no dejó leer su firma |
+| `administracion` | Este teléfono puede estar administrado, y quien lo administra puede ocultar apps. En un teléfono del trabajo siempre sale esto: no significa que haya algo malo |
+| `otra_firma` | Hay una app con el mismo nombre, pero hecha por otro autor. Puede ser la original. Comprueba que la instalaste tú desde la tienda oficial |
+| `del_sistema` | Pudo venir con el teléfono, y entonces seguiría ahí, desactivada |
+| `archivada` | No se sabe si Android guardó sus datos para restaurarla |
+| `su_firma` | No se pudo buscar otras apps del mismo autor |
+| `firmas_de_otras` | De alguna app no se pudo saber el autor |
 | `apps_sin_leer` | Alguna app no se pudo revisar |
+| `quien_la_trajo` | No consta qué app la instaló, y podría seguir aquí. Si la que quitaste vuelve a aparecer, pide ayuda a Seguridad desde otro teléfono |
 | `quien_instalo` | De alguna app no se sabe quién la instaló, y la que quitaste podía instalar otras |
 
 ## Avisos de la comprobación
@@ -226,8 +250,6 @@ No cambian el resultado.
 | --- | --- |
 | `otro_perfil` | Solo se miró este perfil. Si usas otro, como el de trabajo, búscala también ahí |
 | `pudo_instalar_otras` | Pudo instalar otras apps sin que quede constancia. Mira si hay alguna que no reconozcas |
-| `quien_la_trajo` | No se sabe qué app la instaló. Si vuelve a aparecer, pide ayuda a Seguridad desde otro teléfono |
-| `otra_firma` | Hay una app con el mismo nombre interno y otra firma. Puede ser la original, o una copia |
 
 ## Restos
 
@@ -235,10 +257,10 @@ Nunca se llaman malware ni se aconseja desinstalarlos.
 
 | Código | Texto |
 | --- | --- |
-| `archivada` | Está archivada: quedan sus datos y se puede restaurar. Termina de borrarla en Ajustes |
+| `archivada` | Android la archivó: quedan sus datos y se puede restaurar. Termina de borrarla en Ajustes |
 | `la_instalo` | La instaló o actualizó la app que quitaste |
 | `la_trajo` | Instaló o actualizó la app que quitaste, y podría volver a hacerlo |
-| `misma_firma` | Tiene la misma firma que la app que quitaste. Puede ser de la misma empresa |
+| `misma_firma` | Es del mismo autor que la app que quitaste. Puede ser de la misma empresa |
 
 ## Cómo termina un caso
 
@@ -248,5 +270,6 @@ Se refiere a esa app, nunca a todo el teléfono.
 | --- | --- |
 | `conservada` | La persona decidió conservar la app |
 | `retirada` | La app ya no está instalada |
-| `sin_comprobar` | Dices que la desinstalaste, y no se pudo comprobar |
+| `desactivada` | La desactivaste. Venía con el teléfono y sigue en él, sin funcionar |
+| `sin_comprobar` | Nos dijiste que la quitaste, y no se pudo comprobar |
 | `derivada` | Seguridad sigue el caso con la persona. La app puede seguir instalada |

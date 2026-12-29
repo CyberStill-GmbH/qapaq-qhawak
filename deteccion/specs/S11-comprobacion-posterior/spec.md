@@ -26,13 +26,13 @@ S10 termina cuando la app falta en la lista de Android. Eso no basta. Puede habe
 
 **S11-R03.** CUANDO un acceso de accesibilidad, notificaciones o administración siga a nombre de una app que falta en la lista, o no se pueda leer, NO DEBE darse por retirada. DEBE decir que algo no cuadra, sin afirmar que se oculta.
 
-**S11-R04.** CUANDO el teléfono tenga dueño del dispositivo o del perfil, o no se sepa, el resultado DEBE ser `no_se_pudo_comprobar`, aunque la persona diga que la desinstaló. Igual si la app venía con el teléfono. Su palabra permite seguir el plan hasta cambiar las claves (S10-R14), no afirmar que ya no está.
+**S11-R04.** CUANDO el teléfono tenga dueño del dispositivo o del perfil, o no se sepa, el resultado DEBE ser `no_se_pudo_comprobar`, aunque la persona diga que la desinstaló. Igual si la app venía con el teléfono, o no se sabe. CUANDO conste desactivada, DEBE decirlo y no contar como intento fallido. Su palabra permite seguir el plan hasta cambiar las claves (S10-R14), no afirmar que ya no está.
 
 **S11-R05.** Una app archivada DEBE constar como resto. Se fue su código, pero quedan sus datos y se puede restaurar con un toque.
 
-**S11-R06.** DEBE constar como resto toda app instalada de la que aún conste que la instaló o actualizó la retirada, y la app que trajo a la retirada, si consta y no venía con el teléfono. CUANDO no conste quién la trajo, DEBE decirlo.
+**S11-R06.** DEBE constar como resto toda app instalada de la que aún conste que la instaló o actualizó la retirada, y la app que trajo a la retirada, si consta y no venía con el teléfono. CUANDO no conste quién la trajo, el resultado DEBE ser `no_se_pudo_comprobar`.
 
-**S11-R07.** DEBE constar como resto toda app con un certificado en común con la retirada. Un certificado público, que usa mucha gente, NO DEBE relacionar a dos apps.
+**S11-R07.** DEBE constar como resto toda app con un certificado en común con la retirada. Cuentan también los que tuvo antes. Un certificado público, que usa mucha gente, NO DEBE relacionar a dos apps.
 
 **S11-R08.** Un resto NO DEBE presentarse como malware ni aconsejar desinstalarlo, salvo terminar de borrar la propia app retirada si quedó archivada. CUANDO tenga su propio aviso, DEBE remitir a los pasos de ese aviso. CUANDO no, DEBE preguntar si la persona la reconoce y, si no, pedir ayuda.
 
@@ -42,7 +42,7 @@ S10 termina cuando la app falta en la lista de Android. Eso no basta. Puede habe
 
 **S11-R11.** Los datos para buscar restos DEBEN salir del caso y de la línea base. La comprobación NO DEBE guardar nada nuevo ni incluir el inventario.
 
-**S11-R12.** CUANDO la app vuelva, DEBE dar `sigue_presente`, aunque hoy ninguna regla la señale, y decir si su firma es otra: puede ser la app original.
+**S11-R12.** CUANDO la app vuelva, DEBE dar `sigue_presente`, aunque hoy ninguna regla la señale. CUANDO su firma sea otra puede ser la app original: NO DEBE darse por buena ni pedir que se quite, y el resultado DEBE ser `no_se_pudo_comprobar`.
 
 **S11-R13.** Ningún texto DEBE decir que el teléfono está limpio, seguro o protegido. `resuelto` DEBE decir que se refiere a esa app.
 

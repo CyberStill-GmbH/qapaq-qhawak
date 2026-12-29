@@ -15,13 +15,16 @@
 | R05 | `s11_r05_archivada` | Archivada; y sin poder saberlo | Resto; y no se pudo comprobar |
 | R06 | `s11_r06_apps_que_instalo` | Iniciadora hoy; recordada; instaladora en Android 10 | Resto en las tres |
 | R06 | `s11_r06_quien_la_trajo_sigue_ahi` | Quien trajo la retirada sigue instalado; es del sistema; no consta | Resto; nada; se dice |
+| R06 | `s11_r06_quien_la_trajo_en_la_segunda_revision` | Dos revisiones con quien la trajo instalado | Nunca `resuelto` |
+| R07 | `s11_r07_rota_su_firma` | La retirada cambió de firma antes de irse | La otra app del autor sigue siendo un resto |
+| R09 | `s11_r09_se_quita_el_permiso_de_instalar` | Su última versión ya no pide instalar | Falta `quien_instalo` |
 | R07 | `s11_r07_misma_firma` | Un certificado común; uno público | Resto; ninguno |
 | R08 | `s11_r08_un_resto_no_es_malware` | Resto con aviso, sin aviso y del sistema | Los textos de cada caso. Ninguno dice desinstalar |
 | R09 | `s11_r09_lo_que_falta_se_dice` | Una por fila de la tabla, con un resto | No se pudo comprobar, con el motivo y el resto |
 | R09 | `s11_r09_sin_permiso_de_instalar` | La retirada no podía instalar; otra app sin origen | `resuelto` |
 | R10 | `s11_r10_dos_maneras_de_no_saber` | Sin lista; con lista y sin una firma | Textos distintos |
 | R11 | `s11_r11_no_guarda_nada` | Comprobar con almacenes vigilados | Ninguna escritura |
-| R12 | `s11_r12_vuelve` | Vuelve igual y sin hallazgos; con otra firma | Sigue presente; y dice que la firma es otra |
+| R12 | `s11_r12_vuelve` | Vuelve igual y sin hallazgos; con otra firma | Sigue presente; no se pudo comprobar, y puede ser la original |
 | R13 | `s11_r13_sin_promesas` | Todos los textos | Sin «limpio», «seguro» ni «protegido» |
 | R14 | `s11_r14_otro_perfil` | Con otro perfil, sin él y sin saberlo | Lo pide en el primero y el último |
 | R15 | `s11_r15_no_cambia_nada_mas` | Restos con y sin aviso | Mismo informe y mismos casos |

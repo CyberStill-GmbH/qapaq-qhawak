@@ -185,39 +185,39 @@
 | --- | --- | --- |
 | S10-R01 | Hecho | `s10_r01 abrir el diálogo no la desinstala`<br>`s10_r01_sin_acciones_silenciosas` |
 | S10-R02 | Hecho | `s10_r02_configuracion_se_explica_y_se_abre`<br>`s10_r02_primer_paso_por_tipo` |
-| S10-R03 | Hecho | `s10_r03_supervision_pide_ayuda` |
+| S10-R03 | Hecho | `s10_r03_supervision_dice_que_podra_conservarla`<br>`s10_r03_supervision_pide_ayuda` |
 | S10-R04 | Hecho | `s10_r04_nunca_empieza_por_retirar` |
 | S10-R05 | Hecho | `s10_r05_troyano_y_espionaje` |
 | S10-R06 | Hecho | `s10_r06_no_la_reconoce` |
 | S10-R07 | Hecho | `s10_r07_ayuda_siempre` |
-| S10-R08 | Hecho | `s10_r08_orden_de_accesos` |
+| S10-R08 | Hecho | `s10_r08_ilegible_no_desaparece`<br>`s10_r08_orden_de_accesos` |
 | S10-R09 | Pendiente | `s10_r09 notificaciones de la app`<br>`s10_r09_ficha_completa`<br>`s10_r09_kotlin_abre_las_mismas_pantallas` |
 | S10-R10 | Hecho | `s10_r10_sin_pantalla_da_indicaciones` |
 | S10-R11 | Hecho | `s10_r11 la falsa se ofrece`<br>`s10_r11 y no se elige` |
 | S10-R12 | Hecho | `s10_r12_observado_o_dicho` |
 | S10-R13 | Hecho | `s10_r13_administradora_no_se_desinstala`<br>`s10_r13_evasion_recupera_accesos` |
 | S10-R14 | Hecho | `s10_r14_dialogo_cerrado` |
-| S10-R15 | Pendiente | `s10_r15_cada_caso_tiene_salida` |
-| S10-R16 | Hecho | `s10_r16_tercer_intento_bloquea` |
+| S10-R15 | Pendiente | `s10_r15_app_del_sistema_desactivada`<br>`s10_r15_cada_caso_tiene_salida` |
+| S10-R16 | Hecho | `s10_r16_retirada_ya_no_esta_bloqueada`<br>`s10_r16_tercer_intento_bloquea` |
 | S10-R17 | Pendiente | `s10_r17_solo_tras_bloqueo_y_ayuda`<br>`s10_r17_ultimo_recurso` |
 | S10-R18 | Hecho | `s10_r18_reinstalada_revisa_instalador` |
-| S10-R19 | Hecho | `s10_r19_orden_de_grupo` |
-| S10-R20 | Hecho | `s10_r20_instalador_sin_hallazgo` |
+| S10-R19 | Hecho | `s10_r19_el_banco_de_otra_app`<br>`s10_r19_orden_de_grupo` |
+| S10-R20 | Hecho | `s10_r20_ayuda_comun_con_salida`<br>`s10_r20_instalador_con_aviso_sin_caso`<br>`s10_r20_instalador_conservado`<br>`s10_r20_instalador_sin_hallazgo` |
 | S10-R21 | Hecho | `s10_r21_instalador_retirado` |
-| S10-R22 | Hecho | `s10_r22_abre_los_casos_antiguos`<br>`s10_r22_continua_tras_cierre`<br>`s10_r22_evasion_cambia_de_nombre` |
-| S10-R23 | Hecho | `s10_r23_aviso_antes_de_guardar`<br>`s10_r23_caso_sin_evidencia`<br>`s10_r23_evidencia_opcional` |
+| S10-R22 | Hecho | `s10_r22_abre_los_casos_antiguos`<br>`s10_r22_continua_tras_cierre`<br>`s10_r22_evasion_cambia_de_nombre`<br>`s10_r22_json_tocado`<br>`s10_r22_todo_junto` |
+| S10-R23 | Hecho | `s10_r23_aviso_antes_de_guardar`<br>`s10_r23_caso_sin_evidencia`<br>`s10_r23_el_temor_no_se_guarda`<br>`s10_r23_evidencia_opcional`<br>`s10_r23_pasa_a_doble_uso_y_avisa`<br>`s10_r23_reabrir_avisa` |
 | S10-R24 | Hecho | `s10_r24_borrar_siempre` |
-| S10-R25 | Pendiente | `s10_r25_recuperar_sin_promesas` |
+| S10-R25 | Pendiente | `s10_r25_claves_y_reconexion`<br>`s10_r25_recuperar_sin_promesas` |
 | S10-R26 | Pendiente: se prueba en la app | — |
 | S10-R27 | Hecho | `s10_r27_abandonar_no_calma` |
 | S10-R28 | Hecho | `s10_r28_contrato_mdm_minimo` |
 | S10-R29 | Hecho | `s10_r29_espionaje_exige_seguridad` |
 | S10-R30 | Hecho | `s10_r30_mdm_no_cierra` |
 | S10-R31 | Hecho | `s10_r31_mdm_no_se_ofrece` |
-| S10-R32 | Hecho | `s10_r32_se_la_pidieron` |
-| S10-R33 | Pendiente | `s10_r33_sin_otro_telefono` |
-| S10-R34 | Pendiente | `s10_r34_avisa_antes_de_actuar` |
-| S10-R35 | Hecho | `s10_r35_bloqueada_sigue_protegiendo` |
+| S10-R32 | Hecho | `s10_r32_guiada_no_se_conserva`<br>`s10_r32_llamada_en_curso`<br>`s10_r32_se_la_pidieron`<br>`s10_r32_troyano_conservado_pregunta` |
+| S10-R33 | Pendiente | `s10_r33_sin_otro_telefono`<br>`s10_r33_sin_otro_telefono_no_atrapa` |
+| S10-R34 | Pendiente | `s10_r34_avisa_antes_de_actuar`<br>`s10_r34_no_apagar_un_lector_de_pantalla_sin_avisar` |
+| S10-R35 | Hecho | `s10_r35_bloqueada_sigue_protegiendo`<br>`s10_r35_cerrar_no_tranquiliza` |
 | S10-R36 | Pendiente | `s10_r36_sin_canal_no_hay_planes` |
 
 ## S11 · Comprobación posterior
@@ -227,14 +227,14 @@
 | Requisito | Estado | Pruebas |
 | --- | --- | --- |
 | S11-R01 | Hecho | `s11_r01_cuatro_resultados`<br>`s11_r01_resuelto_solo_si_consta_todo` |
-| S11-R02 | Hecho | `s11_r02_lista_incompleta`<br>`s11_r02_revision_anterior_no_cuenta` |
+| S11-R02 | Hecho | `s11_r02_lista_incompleta`<br>`s11_r02_revision_anterior_no_cuenta`<br>`s11_r02_sin_hora_del_dialogo` |
 | S11-R03 | Hecho | `s11_r03 al desinstalar no queda nada`<br>`s11_r03 con accesos`<br>`s11_r03 una lista ilegible deja la duda`<br>`s11_r03_accesos_vivos` |
-| S11-R04 | Hecho | `s11_r04 con administración`<br>`s11_r04_con_administracion`<br>`s11_r04_venia_con_el_telefono` |
+| S11-R04 | Hecho | `s11_r04 con administración`<br>`s11_r04_con_administracion`<br>`s11_r04_no_se_leyo_si_era_del_sistema`<br>`s11_r04_venia_con_el_telefono` |
 | S11-R05 | Hecho | `s11_r05 archivada`<br>`s11_r05_archivada` |
-| S11-R06 | Hecho | `s11_r06_apps_que_instalo`<br>`s11_r06_quien_la_trajo_sigue_ahi` |
-| S11-R07 | Hecho | `s11_r07_misma_firma` |
+| S11-R06 | Hecho | `s11_r06_apps_que_instalo`<br>`s11_r06_quien_la_trajo_en_la_segunda_revision`<br>`s11_r06_quien_la_trajo_sigue_ahi` |
+| S11-R07 | Hecho | `s11_r07_misma_firma`<br>`s11_r07_rota_su_firma` |
 | S11-R08 | Pendiente | `s11_r08_legitima_una_tienda_retirada`<br>`s11_r08_un_resto_no_es_malware` |
-| S11-R09 | Hecho | `s11_r09_lo_que_falta_se_dice`<br>`s11_r09_sin_permiso_de_instalar` |
+| S11-R09 | Hecho | `s11_r09_lo_que_falta_se_dice`<br>`s11_r09_se_quita_el_permiso_de_instalar`<br>`s11_r09_sin_permiso_de_instalar` |
 | S11-R10 | Hecho | `s11_r10_dos_maneras_de_no_saber` |
 | S11-R11 | Hecho | `s11_r11_no_guarda_nada` |
 | S11-R12 | Hecho | `s11_r12_vuelve` |

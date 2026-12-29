@@ -72,6 +72,8 @@ pub struct InformeApp {
     pub origen: Origen,
     /// Venía con el teléfono, y se comprobó.
     pub del_sistema: bool,
+    /// No se pudo leer si venía con el teléfono.
+    pub del_sistema_sin_saber: Option<Motivo>,
     /// Android ya no lo dice, pero una revisión anterior vio que venía de fuera de Google Play. Las reglas lo tienen en
     /// cuenta: que desaparezca quien la instaló no reduce el riesgo.
     pub origen_anterior: Option<OrigenVisto>,
@@ -349,8 +351,12 @@ pub fn revisar_senales(
         let icono_retirado = anterior.and_then(|r| r.icono_retirado(&app));
         siguiente.anotar_cronologia(&app, momento, anterior, &resultado);
         base.apps.insert(paquete.clone(), siguiente);
-        let del_sistema = senales.valor(dominio::IdSenal::Rasgo(dominio::Rasgo::AppDelSistema))
-            == dominio::Lectura::Presente(());
+        let sistema = senales.valor(dominio::IdSenal::Rasgo(dominio::Rasgo::AppDelSistema));
+        let del_sistema = sistema == dominio::Lectura::Presente(());
+        let del_sistema_sin_saber = match sistema {
+            dominio::Lectura::NoComprobable(motivo) => Some(motivo),
+            _ => None,
+        };
         let analisis = analisis.remove(&paquete);
         let leido = analisis.as_ref().and_then(|a| a.dato());
         let (perfil, respaldo) = describir(&app, &senales, &resultado, leido);
@@ -360,6 +366,7 @@ pub fn revisar_senales(
             paquete,
             origen,
             del_sistema,
+            del_sistema_sin_saber,
             origen_anterior,
             cambios,
             visto,

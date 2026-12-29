@@ -47,15 +47,15 @@ Los marcados **[app]** solo se pueden probar con la interfaz y se verifican en S
 
 **S10-R07.** Pedir ayuda DEBE estar disponible en todos los pasos.
 
-**S10-R32.** Antes de aceptar «la reconozco», el plan DEBE preguntar si alguien pidió instalarla o está conectado ahora, y quién. CUANDO sea un desconocido, el banco, soporte o no esté segura, DEBE pasar a cortar la conexión, llamar al banco y pedir ayuda. CUANDO sea alguien que conoce, DEBE pasar primero a pedir ayuda, sin cortar la conexión. En esos casos NO DEBE cerrarlo. Solo se conserva si nadie se la pidió.
+**S10-R32.** Antes de aceptar «la reconozco», el plan DEBE preguntar si alguien pidió instalarla o está conectado ahora, y quién. CUANDO sea un desconocido, el banco, soporte o no esté segura, DEBE pasar a cortar la conexión, llamar al banco y pedir ayuda. CUANDO sea alguien que conoce, DEBE pasar primero a pedir ayuda, sin cortar la conexión. En esos casos NO DEBE cerrarlo. Conservar una app, en cualquier paso, DEBE hacer antes la misma pregunta. CUANDO la guiara un desconocido, no esté segura o hubiera alguien conectado, NO DEBE poder conservarla ella sola: el caso lo cierra Seguridad. CUANDO fuera alguien que conoce o su trabajo, solo después de recibir ayuda.
 
-**S10-R33.** CUANDO la persona diga que no tiene otro teléfono, el plan DEBE ofrecer otra vía: uno prestado, una agencia o alguien de confianza. NO DEBE sugerir usar el banco ni cambiar claves en este.
+**S10-R33.** CUANDO la persona diga que no tiene otro teléfono, el plan DEBE ofrecer otra vía: uno prestado, una agencia o alguien de confianza. NO DEBE sugerir usar el banco ni cambiar claves en este. Con la ayuda ya recibida, NO DEBE impedir seguir.
 
-**S10-R34.** CUANDO haya posible espionaje, vigilancia, supervisión, doble uso o se llegue por R32, el plan DEBE avisar, antes de cortar la conexión y antes de retirar accesos, de que otra persona podría notarlo, y preguntar si teme por su seguridad. CUANDO la persona tema o no responda, DEBE proponer primero pedir ayuda y, si hay posible troyano, llamar al banco, todo desde otro teléfono y sin tocar este. Cortar la conexión DEBE seguir a la vista, en último lugar: puede haber alguien conectado ahora. Un posible troyano sin nada más no pregunta.
+**S10-R34.** CUANDO haya posible espionaje, vigilancia, supervisión, doble uso o se llegue por R32, el plan DEBE avisar, antes de cortar la conexión y antes de retirar accesos, de que otra persona podría notarlo, y preguntar si teme por su seguridad. CUANDO la persona tema o no responda, DEBE proponer primero pedir ayuda y, si hay posible troyano, llamar al banco, todo desde otro teléfono y sin tocar este. Cortar la conexión DEBE seguir a la vista, en último lugar: puede haber alguien conectado ahora. Un posible troyano sin nada más no pregunta. CUANDO pueda haber un troyano, DEBE preguntar también si hay alguien al teléfono o manejando la pantalla, y decir que cuelgue. Que teme NO DEBE quedar guardado: solo que no teme.
 
 ### Retirar y desinstalar
 
-**S10-R08.** Los accesos DEBEN retirarse en este orden: accesibilidad, administrador, notificaciones y superposición. Los que la app no tenga se omiten. Uno `no_comprobable` DEBE mostrarse como «compruébalo tú», no omitirse.
+**S10-R08.** Los accesos DEBEN retirarse en este orden: accesibilidad, administrador, notificaciones y superposición. Los que la app no tenga se omiten. Uno `no_comprobable` DEBE mostrarse como «compruébalo tú», no omitirse. Antes de quitar la accesibilidad, DEBE avisar a quien use la app para leer la pantalla o manejar el teléfono de que no la apague.
 
 **S10-R09.** Cada paso DEBE tener acción del sistema, alternativa, comprobación y qué hacer si falla, según la [tabla de pasos](diseno.md#pasos). Un paso sin los cuatro datos NO DEBE compilar.
 
@@ -87,7 +87,7 @@ Los marcados **[app]** solo se pueden probar con la interfaz y se verifican en S
 
 **S10-R19.** CUANDO un grupo de S04 tenga varias apps, cada una DEBE conservar su caso, y el plan DEBE ordenar los pasos: primero los de proteger a la persona, una sola vez; después los accesos de todas; después desinstalar la que instala, si tiene hallazgo propio; y al final las demás.
 
-**S10-R20.** Un instalador sin hallazgo propio NO DEBE recibir un plan de retirada automático. DEBE preguntarse si la persona lo reconoce. CUANDO no lo reconozca o no esté segura, el plan DEBE pedir ayuda y ofrecer quitarle el permiso de instalar apps **antes** de desinstalar la otra.
+**S10-R20.** Un instalador con hallazgo propio DEBE tener su caso, aunque la persona lo reconozca. Un instalador sin hallazgo propio NO DEBE recibir un plan de retirada automático. DEBE preguntarse si la persona lo reconoce. CUANDO no lo reconozca o no esté segura, el plan DEBE pedir ayuda y ofrecer quitarle el permiso de instalar apps **antes** de desinstalar la otra.
 
 **S10-R21.** CUANDO el instalador ya no esté, el plan DEBE decirlo y NO DEBE dar el caso por resuelto por eso.
 

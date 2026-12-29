@@ -225,7 +225,7 @@ fn s11_r06_quien_la_trajo_sigue_ahi() {
     let mut otro = Telefono::nuevo();
     let s = solicitud("2026-12-05", Some(mediodia(5)), e.despues.clone());
     let c = rapida(&mut otro, s).comprobar_retirada(&caso, &LIMPIA, &Indicadores);
-    assert!(c.avisos.contains(&AvisoComprobacion::QuienLaTrajo));
+    assert!(c.faltan.contains(&Falta::QuienLaTrajo));
 }
 
 /// Con el certificado de «a.mala» marcado como público.
@@ -375,12 +375,14 @@ fn s11_r12_vuelve() {
     // Igual, y hoy nada la señala.
     let c = Escena::nueva(vec![app("a.mala", &[])]).comprobar();
     assert_eq!(c.resultado(), SiguePresente);
-    assert!(!c.avisos.contains(&AvisoComprobacion::OtraFirma));
+    // Con otra firma puede ser la original: ni se da por buena ni se pide quitarla.
     let mut otra = app("a.mala", &[]);
     otra.certificados_sha256 = Lectura::Presente(certificado("oficial"));
     let c = Escena::nueva(vec![otra]).comprobar();
-    assert_eq!(c.resultado(), SiguePresente);
-    assert!(c.avisos.contains(&AvisoComprobacion::OtraFirma));
+    assert_eq!(c.resultado(), NoComprobable);
+    assert!(c.faltan.contains(&Falta::OtraFirma));
+    assert!(matches!(c.presencia(), Lectura::NoComprobable(_)));
+    assert!(c.texto().contains("de otro autor"));
 }
 
 #[test]
@@ -460,5 +462,29 @@ proptest! {
         prop_assert_eq!(c.resultado() == Resuelto, consta && !sigue && !trajo);
         prop_assert_eq!(c.resultado() == SiguePresente, sigue);
         prop_assert!(c.presencia() != NO || !sigue && lista && accesos == 0 && dueno == 0);
+    }
+}
+
+#[test]
+#[ignore = "mide tiempo"]
+#[allow(clippy::print_stdout)]
+fn medir_la_comprobacion() {
+    let mut t = Telefono::nuevo();
+    let caso = caso(&t.dia(1, vec![mala()]), "a.mala");
+    let apps = |n| {
+        (0..n)
+            .map(|i| por(app(&format!("a.app{i}"), &[]), "a.mala"))
+            .collect::<Vec<_>>()
+    };
+    for cuantas in [300, 2000] {
+        let s = solicitud("2026-12-05", Some(mediodia(5)), apps(cuantas));
+        let revision = rapida(&mut t, s);
+        let inicio = std::time::Instant::now();
+        let c = revision.comprobar_retirada(&caso, &LIMPIA, &Indicadores);
+        println!(
+            "{cuantas} apps, {} restos: {:?}",
+            c.restos.len(),
+            inicio.elapsed()
+        );
     }
 }

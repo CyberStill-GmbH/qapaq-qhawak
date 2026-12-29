@@ -52,7 +52,7 @@ pub use grafo::{
     ClaseInstalador, Correlacion, EstadoInstalador, FuenteRelacion, Hueco, MotivoPropuesta, Nodo,
     Propuesta, Relacion, TipoRelacion,
 };
-pub use grupo::{InstaladorDelGrupo, PasoDeApp, PlanDeGrupo, SobreElInstalador};
+pub use grupo::{InstaladorDelGrupo, InstaladorVisto, PasoDeApp, PlanDeGrupo, SobreElInstalador};
 pub use hallazgo::{
     Clasificacion, Confianza, DeteccionSinActivar, Gravedad, Guia, Hallazgo, IdRegla, PasoGuia,
     ReferenciaRegla, ReglaExcluida, ReglaSinComprobar, ResultadoReglas, SenalSinComprobar,
@@ -72,8 +72,8 @@ pub use perfil::{Alcance, CapacidadReal, EstadoReal, NivelReal, Perfil, PerfilNf
 pub use propia::{AvisoPropio, ObservacionPropia};
 pub use respuesta::{
     AccesoPorQuitar, AccesosVistos, AvisoPlan, Caducidad, Camino, Caso, Cierre, Evento,
-    EventoFueraDeLugar, Evidencia, MotivoBloqueo, Observado, Paso, Plan, Progreso, Quien, Ruta,
-    UltimoRecurso,
+    EventoFueraDeLugar, Evidencia, MotivoBloqueo, Observado, Paso, Plan, PreguntaPlan, Progreso,
+    Quien, Ruta, UltimoRecurso,
 };
 pub use senal::{Ambito, Capacidad, IdSenal, Identidad, Nivel, Rasgo, SenalDispositivo, Senales};
 pub use tiempo::{Instante, Intervalo, Orden};

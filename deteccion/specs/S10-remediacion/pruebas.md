@@ -26,12 +26,17 @@
 | R18 | `s10_r18_reinstalada_revisa_instalador` | Caso retirado, vuelve la app y el grafo conoce al instalador | Reabierto. El instalador figura en el plan |
 | R19 | `s10_r19_orden_de_grupo` | CAD-01 con dos hallazgos | Proteger una vez, accesos de ambas, instalador, la otra |
 | R20 | `s10_r20_instalador_sin_hallazgo` | Instalador sin hallazgo: «lo conozco», «no lo conozco» y «no estoy segura» | Sigue; y en los otros dos, ayuda y quitar el permiso de instalar antes de desinstalar la otra |
+| R20 | `s10_r20_instalador_con_aviso_sin_caso` | Instalador con hallazgo: «la reconozco» | `con_aviso`, y pide abrir su caso |
+| R20 | `s10_r20_ayuda_comun_con_salida` | No reconoce al instalador de un troyano | Pide ayuda, y se puede dar por recibida |
+| R19 | `s10_r19_el_banco_de_otra_app` | El banco ya avisado por otra app | Se pide otra vez |
 | R21 | `s10_r21_instalador_retirado` | CAD-01 con instalador `retirado` | Lo dice. El caso sigue abierto |
 | R22 | `s10_r22_continua_tras_cierre` | Fallo al guardar en cada paso; y cierre del proceso | No avanza sin guardar. Al volver mira el teléfono |
 | R22 | `s10_r22_abre_los_casos_antiguos` | Nueve archivos con el formato de la entrega 3 | Se abren en el mismo paso |
 | R23 | `s10_r23_evidencia_opcional` | Saltarla en cada camino, y después leer un dato nuevo | Se llega al final. No se vuelve a pedir ni se repiten los accesos |
 | R23 | `s10_r23_aviso_antes_de_guardar` | Espionaje: aceptar y rechazar el aviso, mirando todos los almacenes | Al rechazar, no se escribe ningún caso, y la línea base no contiene identificadores de reglas |
 | R23 | `s10_r23_caso_sin_evidencia` | Caso con la evidencia omitida; después, una regla nueva | El archivo no contiene origen ni instalador. Se reabre como hoy |
+| R23 | `s10_r23_el_temor_no_se_guarda` | «Temo por mi seguridad» | No está en el archivo |
+| R23 | `s10_r23_pasa_a_doble_uso_y_avisa` | Un caso sin aviso suma una regla de doble uso | Avisa de que está guardado |
 | R24 | `s10_r24_borrar_siempre` | Propiedad: cualquier paso | El caso se borra |
 | R25 | `s10_r25_recuperar_sin_promesas` | Caso retirado | Otro equipo primero, reconectar después. Sin «limpio» |
 | R26 | `s10_r26_pantallas_protegidas` | **[app]** Pantallas de Qhawak, con una ventana superpuesta y otra de accesibilidad | Se anota qué bloquea cada versión. Se prueba en S13 |
@@ -41,8 +46,14 @@
 | R30 | `s10_r30_mdm_no_cierra` | Respuesta `aceptada` con la app presente | El paso sigue pendiente |
 | R31 | `s10_r31_mdm_no_se_ofrece` | Todos los planes | Ninguno menciona el MDM |
 | R32 | `s10_r32_se_la_pidieron` | DOB-01, ACC-03 y NFC-01 con «la reconozco» y: un desconocido, el banco, «no estoy segura» y «alguien que conozco» | Los tres primeros: conexión, banco y ayuda. El último: ayuda primero, sin cortar. Ninguno se cierra |
+| R32 | `s10_r32_llamada_en_curso` | «Hay alguien conectado», sin temor | Dice que cuelgue. Cortar, primero. Pedir ayuda puede ir antes |
+| R32 | `s10_r32_guiada_no_se_conserva` | La guio un desconocido y quiere conservarla, también tras volver a pedir ayuda | Rechazado |
+| R32 | `s10_r32_troyano_conservado_pregunta` | Conservar un posible troyano | Antes pregunta quién se la pidió |
+| R33 | `s10_r33_sin_otro_telefono_no_atrapa` | Sin otro teléfono, con ayuda recibida | Sigue, con el consejo a la vista |
 | R33 | `s10_r33_sin_otro_telefono` | «No tengo otro» en cada paso que lo pide | Otra vía. Ningún texto sugiere el banco en este teléfono |
 | R34 | `s10_r34_avisa_antes_de_actuar` | Espionaje solo; con troyano; DOB-01; llegada por R32. Con temor, sin temor y sin respuesta | Aviso antes de cortar y de retirar en todos. Con temor o sin respuesta, primero ayuda |
+| R34 | `s10_r34_no_apagar_un_lector_de_pantalla_sin_avisar` | Lector de pantalla de fuera de Play | Avisa y puede conservarlo |
+| R35 | `s10_r35_cerrar_no_tranquiliza` | Seguridad se encarga, con la app instalada | Siguen los consejos |
 | R35 | `s10_r35_bloqueada_sigue_protegiendo` | Bloqueada con troyano y sin él | Los consejos siguen a la vista |
 | R36 | `s10_r36_sin_canal_no_hay_planes` | Compilación publicada sin canal de ayuda; y paquete de reglas | Los planes nuevos quedan apagados y siguen las guías de hoy. Las reglas se empaquetan igual |
 
@@ -51,6 +62,8 @@
 ## En emulador
 
 `comprobar-en-emulador.sh`, de Android 8 a 17. R09: hay una pantalla del sistema para cada acción, y cuatro se abren de verdad: accesibilidad, administradores, ficha de la app y desinstalar. R11: una app sintética se ofrece como pantalla de accesibilidad y no se elige. R01: abrir el diálogo no desinstala.
+
+Además, `s10_r22_todo_junto` y `s10_r22_json_tocado` mezclan al azar eventos, revisiones, grupos y archivos alterados.
 
 ## Legítimos
 

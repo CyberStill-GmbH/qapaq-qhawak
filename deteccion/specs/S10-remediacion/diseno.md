@@ -69,7 +69,7 @@ pub struct PlanDeGrupo { pub por_responder, pub comunes: Vec<Paso>, pub por_app:
 | --- | --- |
 | Solo posible troyano | Conexión, banco |
 | Teme, o no contestó | Ayuda, banco, conexión |
-| No teme, y la guio un desconocido | Conexión, banco, ayuda |
+| No teme, y la guio un desconocido o hay alguien conectado | Conexión, banco, ayuda |
 | No teme, los demás | Ayuda, conexión, banco |
 
 El temor cambia el orden, nunca lo que se ofrece: los que falten están en `Plan::tambien` y se aceptan en cualquier orden. **Ocultar «cortar la conexión» hasta tener ayuda dejaría a la víctima de una llamada en curso con el atacante dentro.**
@@ -137,8 +137,12 @@ flowchart TB
 | Caso sin guardar | `caso_sin_guardar` da el mismo plan en memoria. Se pierde al cerrar la app |
 | Canal de ayuda | `abrir_caso` y `caso_sin_guardar` exigen `PlanesActivos`. En publicación solo se obtiene con `con_canales`, que rechaza una lista vacía |
 | Bloqueo | Se guarda con su motivo y no se borra al recibir ayuda. Desaparece si la app se retira |
-| App que venía con el teléfono | Que falte en la lista no la da por retirada. Termina como `sin_comprobar` o `derivada` |
-| Grupo | `avanzar_grupo` aplica a todos los casos lo que vale para todos, como haber llamado al banco. La respuesta sobre un instalador sin aviso no se guarda: al volver se pregunta otra vez |
+| App que venía con el teléfono | Que falte en la lista no la da por retirada. Si consta desactivada, termina como `desactivada`; si no, como `sin_comprobar` o `derivada` |
+| Temor | `sin_temor`. Guardar «teme» lo dejaría al alcance de quien vigila. No contestar y temer son lo mismo en el archivo |
+| Conservar | Pasa siempre por `quien_la_pidio`. `guiada` no se borra nunca |
+| Firmas y permiso de instalar | `Observado` recuerda hasta 16 firmas anteriores y si alguna versión pidió instalar: actualizarse no borra el rastro |
+| Instalador sin reconocer | La app aplica `NecesitaAyuda` a los casos del grupo. Así la ayuda queda guardada y se puede dar por recibida |
+| Grupo | `avanzar_grupo` aplica a todos los casos lo que vale para todos, como haber llamado al banco. En el plan, un paso común está hecho solo si lo está en todos los que lo piden. La respuesta sobre un instalador sin aviso no se guarda: al volver se pregunta otra vez |
 | Casos ya guardados | Se abren igual. Los campos nuevos faltan si valen lo de antes. Probado con archivos de la entrega 3 en nueve puntos del camino |
 
 ## Contrato del MDM

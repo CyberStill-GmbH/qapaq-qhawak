@@ -5,8 +5,8 @@ use std::fmt::Write;
 
 use dominio::{
     AccesoRetirable, AccionSistema, AvisoComprobacion, AvisoPlan, Cierre, ComoSeComprueba, Falta,
-    Guia, InstaladorDelGrupo, MotivoBloqueo, Paso, PasoConcreto, Quien, ResultadoRetirada,
-    SobreElInstalador, TipoResto, UltimoRecurso,
+    Guia, InstaladorDelGrupo, MotivoBloqueo, Paso, PasoConcreto, PreguntaPlan, Quien,
+    ResultadoRetirada, SobreElInstalador, TipoResto, UltimoRecurso,
 };
 
 const INICIO: &str = "# Guías para revisar con el SOC
@@ -23,7 +23,9 @@ const INICIO: &str = "# Guías para revisar con el SOC
 | 2 | Revisar los textos, sobre todo los de violencia de pareja y los de una llamada falsa en curso | Un consejo mal puesto puede poner en peligro a alguien |
 | 3 | Decidir cuántos días se guarda un caso cerrado. Propuesta: 90 | Sirve para reabrirlo si la app vuelve. Quien use el teléfono podría verlo |
 | 4 | Decir cómo recibe Seguridad los datos de la app | Hoy solo se guardan en el teléfono |
-| 5 | Nombrar a dos personas que aprueben una excepción de reglas | El procedimiento ya las exige |
+| 5 | ¿Vuelve a avisar una app que la persona decidió conservar cada vez que se actualiza? | Hoy sí. Avisar mucho enseña a no mirar; no avisar deja pasar una actualización dañina |
+| 6 | Que lea los textos una organización que acompañe a víctimas de violencia de pareja | Lo recomendó un revisor. Nadie con esa experiencia los ha visto |
+| 7 | Nombrar a dos personas que aprueben una excepción de reglas | El procedimiento ya las exige |
 
 **No los inventa este motor.** Los teléfonos deben salir de una fuente oficial.
 
@@ -39,7 +41,7 @@ flowchart TB
     F -->|\"No, o no sabe\"| D
     F -->|\"Sí\"| G{\"¿Se la pidió alguien?\"}
     G -->|\"Nadie\"| H[\"Se conserva\"]
-    G -->|\"Un conocido\"| D
+    G -->|\"Un conocido o su trabajo\"| D
     G -->|\"Un desconocido, el banco,<br/>soporte o no sabe\"| I[\"Cortar, banco y ayuda\"]
     B --> J[\"Quitar accesos, desinstalar,<br/>comprobar y cambiar claves\"]
     D --> J
@@ -48,7 +50,11 @@ flowchart TB
 
 *Qué mirar: ninguna flecha lleva directamente a desinstalar.*
 
-**Si teme por su seguridad, o no contesta**, el orden pasa a ser: pedir ayuda, llamar al banco y, al final, cortar la conexión, que es lo que más se nota. Los tres siguen a la vista y ninguno espera a otro.
+**Si teme por su seguridad, o no contesta**, el orden pasa a ser: pedir ayuda, llamar al banco y, al final, cortar la conexión, que es lo que más se nota. Los tres siguen a la vista y ninguno espera a otro. Que teme no queda guardado en el teléfono.
+
+**Si hay alguien conectado ahora y no teme**, cortar la conexión va primero.
+
+**Conservar una app** pregunta siempre quién se la pidió. Si la guio un desconocido, solo Seguridad puede cerrar el caso.
 
 ";
 
@@ -111,6 +117,12 @@ pub(crate) fn documento() -> String {
         "Avisos junto a un paso",
         "Se muestran antes de que la persona actúe.",
         filas!(AvisoPlan),
+    );
+    tabla(
+        &mut t,
+        "Preguntas junto a un paso",
+        "Se pueden dejar sin contestar. Sin respuesta, se actúa con la mayor prudencia.",
+        filas!(PreguntaPlan),
     );
     tabla(
         &mut t,

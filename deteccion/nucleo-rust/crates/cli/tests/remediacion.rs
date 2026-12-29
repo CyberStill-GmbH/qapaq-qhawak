@@ -189,6 +189,8 @@ fn s10_r02_primer_paso_por_tipo() {
             permisos: Permisos::new(),
             reglas: BTreeSet::new(),
             detras: BTreeSet::new(),
+            anteriores: BTreeSet::new(),
+            pudo_instalar: false,
         };
         let camino = Ruta::de_guia(regla.guia).into();
         let caso = Caso::abrir(paquete("a.b"), camino, visto, hoy());
@@ -288,9 +290,12 @@ fn s10_r32_se_la_pidieron() {
                     assert_eq!(caso.progreso().cierre, Some(Cierre::Conservada));
                     continue;
                 }
-                Quien::AlguienConocido => {
-                    assert_eq!(caso.paso(), Paso::PedirAyuda);
-                    assert!(caso.plan().tambien.is_empty(), "sin cortar la conexión");
+                Quien::AlguienConocido | Quien::MiTrabajo => {
+                    let plan = caso.plan();
+                    assert_eq!(plan.paso, Paso::PedirAyuda);
+                    assert!(plan.tambien.is_empty(), "sin cortar la conexión");
+                    let trabajo = plan.avisos.contains(&AvisoPlan::ConfirmaConTuTrabajo);
+                    assert_eq!(trabajo, quien == Quien::MiTrabajo);
                 }
                 Quien::Desconocido | Quien::NoEstaSegura => {
                     dar(&mut caso, &[Evento::Teme(false)]);
@@ -348,7 +353,7 @@ fn s10_r34_avisa_antes_de_actuar() {
             let mut caso = original.clone();
             if let Some(teme) = teme {
                 dar(&mut caso, &[Evento::Teme(teme)]);
-                assert!(!caso.plan().preguntar_si_teme);
+                assert_eq!(caso.plan().preguntar_si_teme, teme, "que teme no se guarda");
             }
             if teme != Some(false) {
                 assert_eq!(
@@ -881,7 +886,7 @@ fn s10_r22_continua_tras_cierre() {
     let mut almacen = Memoria::default();
     abrir(&mut almacen, &informe, "espia.mixta");
     for evento in [
-        Evento::Teme(true),
+        Evento::Teme(false),
         Evento::AyudaRecibida,
         Evento::BancoAvisado,
         Evento::ConexionCortada,
@@ -1024,6 +1029,7 @@ fn s10_r23_caso_sin_evidencia() {
     assert!(!almacen.texto().contains("a.nav"));
     // Sin evidencia, una regla nueva lo reabre como siempre.
     avanzar_caso(&mut almacen, &app, Evento::Conservar, hoy()).unwrap();
+    avanzar_caso(&mut almacen, &app, Evento::LaPidio(Quien::Nadie), hoy()).unwrap();
     let peor = una_vez(vec![con(
         troyano("a.b", "a.nav"),
         &["app.sin_icono_visible"],
@@ -1135,8 +1141,9 @@ fn s10_r22_abre_los_casos_antiguos() {
 #[test]
 fn s10_r25_recuperar_sin_promesas() {
     let recuperar = Paso::RecuperarCuentas.descripcion();
-    let claves = recuperar.find("claves desde otro teléfono").unwrap();
-    assert!(claves < recuperar.find("volver a conectar").unwrap());
+    assert!(recuperar.contains("claves") && recuperar.contains("desde otro teléfono"));
+    let reconectar = AvisoPlan::Reconectar.descripcion();
+    assert!(reconectar.contains("solo después de cambiar las claves"));
     let textos = (Paso::TODOS.iter().map(|p| p.descripcion()))
         .chain(Cierre::TODOS.iter().map(|c| c.descripcion()))
         .chain(AvisoPlan::TODOS.iter().map(|a| a.descripcion()))
@@ -1188,6 +1195,104 @@ fn s10_r36_sin_canal_no_hay_planes() {
         .para(reglas::Canal::Publicacion)
         .unwrap();
     assert!(!Guia::Prudente.pasos().is_empty());
+}
+
+// ---- Lo que encontraron los revisores --------------------------------------------------------------------------------
+
+/// Persona ciega con un lector de pantalla de fuera de Google Play: cumple lo mismo que un troyano.
+#[test]
+fn s10_r34_no_apagar_un_lector_de_pantalla_sin_avisar() {
+    let mut caso = en_memoria(troyano("a.lector", "a.tienda"));
+    proteger(&mut caso);
+    let plan = caso.plan();
+    assert!(plan.avisos.contains(&AvisoPlan::SiLaNecesitas) && plan.puede_conservarla);
+    dar(
+        &mut caso,
+        &[Evento::Conservar, Evento::LaPidio(Quien::Nadie)],
+    );
+    // Se queda con ella, pero no se le dice que ya puede usar el banco aquí.
+    let avisos = caso.plan().avisos;
+    assert_eq!(avisos, [AvisoPlan::NoUsarElBanco].into());
+}
+
+#[test]
+fn s10_r32_llamada_en_curso() {
+    let mut caso = en_memoria(mixta());
+    let plan = caso.plan();
+    assert!(plan.preguntar_si_hay_alguien && plan.avisos.contains(&AvisoPlan::Cuelga));
+    dar(&mut caso, &[Evento::HayAlguien(true), Evento::Teme(false)]);
+    assert_eq!(caso.paso(), Paso::CortarConexion);
+    assert!(!caso.plan().preguntar_si_hay_alguien);
+    // Pedir ayuda siempre puede ir antes.
+    dar(&mut caso, &[Evento::NecesitaAyuda]);
+    assert_eq!(caso.paso(), Paso::PedirAyuda);
+    assert!(
+        Paso::LlamarAlBanco
+            .descripcion()
+            .contains("número de tu tarjeta")
+    );
+}
+
+#[test]
+fn s10_r35_cerrar_no_tranquiliza() {
+    let mut caso = en_memoria(mixta());
+    proteger(&mut caso);
+    dar(&mut caso, &[Evento::SeguridadSeEncarga]);
+    let avisos = caso.plan().avisos;
+    for aviso in [
+        AvisoPlan::NoUsarElBanco,
+        AvisoPlan::SeguirSinConexion,
+        AvisoPlan::CambiarClaves,
+        AvisoPlan::ClavesCompartidas,
+    ] {
+        assert!(avisos.contains(&aviso), "{aviso:?}");
+    }
+    assert!(!Paso::Cerrado.descripcion().contains("Nada"));
+}
+
+#[test]
+fn s10_r25_claves_y_reconexion() {
+    for (app, cortada, vigilada) in [
+        (mixta(), true, true),
+        (troyano("a.b", "a.nav"), true, false),
+        (app("espia.b", &[]), false, true),
+    ] {
+        let mut caso = bloqueado(app);
+        dar(&mut caso, &[Evento::AyudaRecibida]);
+        let _ = caso.aplicar(Evento::OtroTelefonoListo, hoy());
+        dar(
+            &mut caso,
+            &[
+                quitados(false),
+                Evento::DialogoCerrado,
+                Evento::DiceQueNoEsta,
+            ],
+        );
+        let plan = caso.plan();
+        assert_eq!(plan.paso, Paso::RecuperarCuentas);
+        assert_eq!(plan.avisos.contains(&AvisoPlan::Reconectar), cortada);
+        // Un troyano que se bloqueó pasó a pedir ayuda, y ya cuenta que puedan notarlo.
+        assert!(plan.avisos.contains(&AvisoPlan::ClavesCompartidas) || !vigilada);
+        // Nada que contradiga: ni bloqueada ni «sigue sin conexión».
+        assert_eq!(plan.bloqueo, None);
+        assert!(!plan.avisos.contains(&AvisoPlan::SeguirSinConexion));
+    }
+}
+
+#[test]
+fn s10_r33_sin_otro_telefono_no_atrapa() {
+    let mut caso = en_memoria(app("espia.b", &[]));
+    dar(&mut caso, &[Evento::AyudaRecibida, Evento::SinOtroTelefono]);
+    assert_eq!(caso.paso(), Paso::GuardarEvidencia);
+    assert!(caso.plan().avisos.contains(&AvisoPlan::OtraVia));
+}
+
+#[test]
+fn s10_r03_supervision_dice_que_podra_conservarla() {
+    let mut caso = en_memoria(app("supervision.b", &[]));
+    assert!(caso.plan().avisos.contains(&AvisoPlan::PodrasConservarla));
+    dar(&mut caso, &[Evento::AyudaRecibida]);
+    assert!(caso.plan().puede_conservarla);
 }
 
 // ---- Evasiones ------------------------------------------------------------------------------------------------------
@@ -1248,6 +1353,7 @@ fn evento() -> impl Strategy<Value = Evento> {
             NecesitaAyuda,
         ]),
         any::<bool>().prop_map(Teme),
+        any::<bool>().prop_map(HayAlguien),
         prop::sample::select(Quien::TODOS).prop_map(LaPidio),
         prop::sample::select(MotivoBloqueo::TODOS).prop_map(NoSePuede),
         valor().prop_map(PresenciaObservada),

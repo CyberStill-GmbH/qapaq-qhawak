@@ -4,9 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use dominio::{
-    AccesosVistos, Caducidad, Camino, Caso, Cierre, Clasificacion, EstadoInstalador, Evento,
-    Evidencia, Fecha, IdSenal, Nodo, Observado, Paquete, Paso, PasoConcreto, PlanDeGrupo, Ruta,
-    SobreElInstalador, TipoRelacion, Valor,
+    AccesosVistos, Caducidad, Camino, Capacidad, Caso, Cierre, Clasificacion, EstadoInstalador,
+    Evento, Evidencia, Fecha, IdSenal, InstaladorVisto, Lectura, Nodo, Observado, Paquete, Paso,
+    PasoConcreto, PlanDeGrupo, Ruta, SobreElInstalador, TipoRelacion, Valor,
 };
 
 use crate::casos::{InformeApp, InformeRevision};
@@ -215,6 +215,7 @@ fn poner_al_dia(casos: &mut Casos, informe: &InformeRevision) {
             }
             caso.completar_evidencia(evidencia(app, hoy), hoy);
             caso.observar(observado(app));
+            contexto(caso, app);
         } else if let Some(app) = informe.apps.iter().find(|a| a.paquete == *paquete) {
             caso.anotar_perdidos(&app.visto.permisos);
         }
@@ -285,7 +286,8 @@ fn volvio(caso: &Caso, app: &InformeApp) -> bool {
     );
     let otra = matches!(
         (&caso.visto().certificados, &app.visto.certificados),
-        (Some(antes), Some(ahora)) if antes != ahora
+        (Some(antes), Some(ahora))
+            if antes != ahora && ahora.is_disjoint(antes) && ahora.is_disjoint(&caso.visto().anteriores)
     );
     quitada && !otra
 }
@@ -294,6 +296,7 @@ fn volvio(caso: &Caso, app: &InformeApp) -> bool {
 /// era de otro momento, y se vuelve a preguntar.
 fn reabrir(cerrado: &Caso, camino: Camino, app: &InformeApp, hoy: Fecha) -> Caso {
     let mut visto = observado(app);
+    visto.recordar(cerrado.visto());
     visto.sumar_reglas(cerrado.visto().reglas.clone());
     visto.sumar_reglas(
         cerrado
@@ -302,8 +305,8 @@ fn reabrir(cerrado: &Caso, camino: Camino, app: &InformeApp, hoy: Fecha) -> Caso
             .flat_map(|e| e.reglas.clone()),
     );
     let camino = camino.unir(cerrado.progreso().camino);
-    let nuevo =
-        Caso::abrir(cerrado.paquete.clone(), camino, visto, hoy).del_sistema(app.del_sistema);
+    let mut nuevo = Caso::abrir(cerrado.paquete.clone(), camino, visto, hoy);
+    contexto(&mut nuevo, app);
     if cerrado.progreso().acepta_guardar {
         nuevo.guardado_aceptado()
     } else {
@@ -338,9 +341,10 @@ pub fn caso_sin_guardar(
 ) -> Option<Caso> {
     let app = senalada(informe, paquete)?;
     let camino = clasificar(informe, casos, paquete)?;
-    let caso = Caso::abrir(paquete.clone(), camino, observado(app), informe.fecha);
+    let mut caso = Caso::abrir(paquete.clone(), camino, observado(app), informe.fecha);
+    contexto(&mut caso, app);
     // No se guarda, así que no hay nada que avisar.
-    Some(caso.del_sistema(app.del_sistema).guardado_aceptado())
+    Some(caso.guardado_aceptado())
 }
 
 /// Abre el caso de una app señalada y pone al día los demás. Si ya hay uno sin cerrar, lo retoma y solo puede hacerse
@@ -366,8 +370,9 @@ pub fn abrir_caso(
     }
     let nuevo = match casos.get(paquete) {
         None => {
-            let caso = Caso::abrir(paquete.clone(), camino, observado(app), hoy);
-            Some(caso.del_sistema(app.del_sistema))
+            let mut caso = Caso::abrir(paquete.clone(), camino, observado(app), hoy);
+            contexto(&mut caso, app);
+            Some(caso)
         }
         Some(c) if c.paso() == Paso::Cerrado => Some(reabrir(c, camino, app, hoy)),
         Some(_) => None,
@@ -395,6 +400,17 @@ pub fn abrir_caso(
     let caso = casos.get(paquete).ok_or(ErrorCaso::SinCaso)?.clone();
     almacen.guardar(&casos)?;
     Ok(caso)
+}
+
+/// Anota lo que hoy se sabe de la app y que el caso necesita, además de lo observado.
+fn contexto(caso: &mut Caso, app: &InformeApp) {
+    let del_sistema = match app.del_sistema_sin_saber {
+        Some(motivo) => Lectura::NoComprobable(motivo),
+        None if app.del_sistema => Lectura::Presente(()),
+        None => Lectura::Ausente,
+    };
+    let camino = caso.progreso().camino;
+    caso.anotar_contexto(del_sistema, puede_haber_alguien(app, camino));
 }
 
 /// Quien vigila puede ver el caso guardado. Cuentan también las reglas sin comprobar.
@@ -440,6 +456,7 @@ pub fn avanzar_grupo(
             | Evento::OtroTelefonoListo
             | Evento::SinOtroTelefono
             | Evento::Teme(_)
+            | Evento::HayAlguien(_)
     );
     let mut casos = leer_todos(almacen)?;
     let mut alguno = false;
@@ -463,7 +480,7 @@ pub fn plan_de_grupo(
     let del_grupo: Vec<_> = (casos.iter())
         .filter_map(|(p, c)| paquetes.contains(p).then_some(c))
         .collect();
-    let mut instaladores: BTreeMap<Paquete, EstadoInstalador> = BTreeMap::new();
+    let mut instaladores: BTreeMap<Paquete, InstaladorVisto> = BTreeMap::new();
     for relacion in &informe.correlacion.relaciones {
         if let (
             TipoRelacion::Instalo,
@@ -477,10 +494,24 @@ pub fn plan_de_grupo(
             && paquetes.contains(a)
             && !clase.es_general()
         {
+            let app = informe.apps.iter().find(|a| a.paquete == *paquete);
+            let en_curso = |c: &Caso| {
+                let fuera = [Cierre::Retirada, Cierre::SinComprobar, Cierre::Desactivada];
+                !c.progreso().cierre.is_some_and(|c| fuera.contains(&c))
+            };
+            let instalar = app.and_then(|a| a.visto.permisos.get(&Capacidad::InstalarApps));
+            let visto = instaladores
+                .entry(paquete.clone())
+                .or_insert(InstaladorVisto {
+                    estado: *estado,
+                    con_aviso: app.is_some_and(|a| !a.resultado.hallazgos.is_empty())
+                        || casos.get(paquete).is_some_and(en_curso),
+                    puede_instalar: instalar
+                        .is_none_or(|p| p.concedido.or(p.declarado.filter(|d| !d)) != Some(false)),
+                });
             // Puede constar hoy y en una revisión anterior: si en alguna sigue, sigue.
-            let visto = instaladores.entry(paquete.clone()).or_insert(*estado);
             if *estado == EstadoInstalador::Presente {
-                *visto = *estado;
+                visto.estado = *estado;
             }
         }
     }
@@ -522,6 +553,8 @@ fn observado(app: &InformeApp) -> Observado {
         permisos: app.visto.permisos.clone(),
         reglas: hallazgos.iter().map(|h| h.regla.clone()).collect(),
         detras: hallazgos.iter().flat_map(|h| h.sustituye.clone()).collect(),
+        anteriores: BTreeSet::new(),
+        pudo_instalar: false,
     }
 }
 

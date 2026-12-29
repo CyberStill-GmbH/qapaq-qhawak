@@ -48,20 +48,22 @@ pub struct Comprobacion { pub paquete, pub en_la_lista: bool, pub restos, pub fa
 
 | Falta | Cuándo | ¿Impide saber si sigue? |
 | --- | --- | --- |
-| `revision_anterior` | La revisión es de antes de cerrar el diálogo | Sí |
+| `revision_anterior` | La revisión es de antes de cerrar el diálogo, o se espera comprobar y no se sabe cuándo se cerró | Sí |
 | `lista_incompleta` | No hay inventario | Sí |
 | `accesos_vivos` | Un acceso sigue a su nombre, o no se pudo leer | Sí |
 | `administracion` | Hay dueño, o no se sabe | Sí |
-| `del_sistema` | Venía con el teléfono | Sí |
+| `del_sistema` | Falta en la lista, y venía con el teléfono o no se sabe | Sí |
+| `otra_firma` | Hay una con el mismo nombre y otra firma | Sí |
 | `archivada` | No se pudo saber si está archivada | No |
 | `su_firma` | El caso no tiene sus certificados, o todos son públicos | No |
 | `firmas_de_otras` | Una app que no venía con el teléfono no deja leer su firma | No |
 | `apps_sin_leer` | Una app de la lista no se observó en esta revisión | No |
-| `quien_instalo` | La retirada declaraba el permiso de instalar, o no se sabe, y de otra app que no venía con el teléfono no consta nadie | No |
+| `quien_la_trajo` | No consta quién instaló a la retirada | No |
+| `quien_instalo` | Alguna versión de la retirada declaraba el permiso de instalar, o no se sabe, y de otra app que no venía con el teléfono no consta nadie | No |
 
 Con los del «no», el plan sigue: la app ya no está.
 
-**Quién trajo a la retirada** solo se sabe en la primera revisión sin ella, que todavía tiene su registro, o si la persona guardó la evidencia. No se guarda en el caso para esto: S10-R23 no lo permite.
+**Quién trajo a la retirada** solo se sabe en la primera revisión sin ella, que todavía tiene su registro, o si la persona guardó la evidencia. No se guarda en el caso para esto: S10-R23 no lo permite. Por eso, sin evidencia, desde la segunda revisión sale `quien_la_trajo`. **Es preferible a un «resuelto» con el instalador dentro.** La interfaz conserva a la vista el primer resultado.
 
 **`pudo_instalar_otras`** es un aviso y no una falta: si una app sin aviso consta como instalada por Android o por ella misma, la retirada pudo pedirlo. Pasa en teléfonos normales con cualquier app instalada a mano, y tratarlo como falta haría inútil el resultado.
 
