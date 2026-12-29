@@ -10,6 +10,7 @@ mod paquetes;
 mod profunda;
 mod puertos;
 mod respuesta;
+mod soc;
 
 pub use analisis::{
     AnalizadorApk, AppInstalada, Continuar, Control, ErrorAnalisis, ErrorLectura, FuenteApk,
@@ -42,6 +43,7 @@ pub use respuesta::{
     avanzar_grupo, borrar_caso, caso_sin_guardar, clasificar, guardar_evidencia, plan_de_grupo,
     retomar_caso,
 };
+pub use soc::{FilaSoc, OpcionesSoc, VistaPrevia};
 
 /// Máximo de apps por revisión y de registros en la línea base.
 pub const MAXIMO_APPS: usize = 2000;

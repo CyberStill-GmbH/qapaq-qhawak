@@ -91,7 +91,9 @@ Tabla cerrada en `dominio::indicio`, sin valor por defecto: una señal nueva no 
 | Permiso `NFC`, uso de apps, VPN, `cambio_permisos_*`, arranque automático, primer plano, sin límite de batería, instalada hace poco | Una por señal | Contexto | Cualquiera |
 | Paquete de supervisión o doble uso con otra firma | `identidad` | Apoyo | La de esa familia |
 | Origen Play, tienda verificada, iniciador del sistema u origen sin confirmar | `origen` | Contexto | Cualquiera |
-| Señales `dispositivo.*` | Una por señal | Contexto | Cualquiera, hasta S08 |
+| Señales `dispositivo.*` | Una por señal | Contexto | Cualquiera |
+| `app.pago_predeterminado` | NFC, la misma que emular una tarjeta | Apoyo | Relé NFC |
+| `app.nombre_parecido`, `app.icono_parecido`, `app.paquete_de_protegida` | Una por señal | Contexto | Cualquiera |
 | Nivel `activo` de un acceso sin fila propia | La del acceso | Igual que concedido | La de ese acceso |
 | Cualquier acceso solo declarado | La del acceso | Contexto | Cualquiera |
 | Es del sistema o la gestiona la empresa | No es evidencia | — | Ninguna: solo excluye reglas, como hoy |

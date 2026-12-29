@@ -7,6 +7,7 @@ mod apk;
 mod guias;
 mod medicion;
 mod paquetes;
+mod parecido;
 mod trazabilidad;
 
 use std::collections::BTreeMap;
@@ -22,6 +23,7 @@ use aplicacion::{SolicitudRevision, revisar};
 use dominio::Fecha;
 use firmas::compilador::{Fuentes, contar, importar};
 use firmas::{Indicadores, escribir_indicadores, leer_indicadores};
+use reglas::familias::{self, Familia};
 use reglas::{Canal, ConjuntoReglas, ErrorPaquete, compilador, escribir_paquete, leer_paquete};
 
 use almacen::AlmacenEnArchivo;
@@ -40,6 +42,8 @@ const USO: &str = "Uso:
   qhawak-lab catalogo <carpeta-yaml>
   qhawak-lab cadenas <carpeta-yaml>
   qhawak-lab guias
+  qhawak-lab medir-parecido <iconos.jsonl>
+  qhawak-lab familias <carpeta-familias> <carpeta-yaml>
   qhawak-lab evaluar <reglas.json> <indicadores.json> <AAAA-MM-DD> [--linea-base <archivo>] [--inventario-completo] <observacion.json>...
   qhawak-lab medir <reglas.json> <indicadores.json> <AAAA-MM-DD> <medicion.jsonl>
   qhawak-lab apk <paquete> <base.apk> [<division.apk>...]
@@ -127,6 +131,14 @@ fn ejecutar(argumentos: &[String]) -> Resultado<()> {
             print!("{}", fuentes(Path::new(carpeta), 1)?.cadenas());
             Ok(())
         }
+        ["familias", carpeta, reglas] => {
+            print!("{}", de_familias(Path::new(carpeta), Path::new(reglas))?);
+            Ok(())
+        }
+        ["medir-parecido", archivo] => {
+            print!("{}", parecido::medir(Path::new(archivo))?);
+            Ok(())
+        }
         ["guias"] => {
             print!("{}", guias::documento());
             Ok(())
@@ -206,6 +218,23 @@ fn importar_carpeta(carpeta: &Path, version: u64) -> Resultado<Indicadores> {
         );
     }
     Ok(importar(version, fuentes)?)
+}
+
+/// Valida las fichas y ejecuta sus comportamientos con todas las reglas.
+fn de_familias(carpeta: &Path, reglas: &Path) -> Resultado<String> {
+    let conjunto = compilar(reglas, 1, Canal::Laboratorio)?;
+    let mut rutas: Vec<_> = (std::fs::read_dir(carpeta)?)
+        .map(|e| e.map(|e| e.path()))
+        .collect::<Result<_, _>>()?;
+    rutas.sort();
+    let mut fichas = Vec::new();
+    for ruta in rutas {
+        let nombre = (ruta.file_name().and_then(|n| n.to_str())).ok_or("nombre no válido")?;
+        let ficha = Familia::leer(nombre, &leer(&ruta, compilador::ARCHIVO_BYTES)?)?;
+        ficha.comprobar(&conjunto)?;
+        fichas.push(ficha);
+    }
+    Ok(familias::documento(&fichas))
 }
 
 fn compilar(carpeta: &Path, version: u64, canal: Canal) -> Resultado<ConjuntoReglas> {

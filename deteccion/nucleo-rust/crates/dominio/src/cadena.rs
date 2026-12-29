@@ -415,6 +415,16 @@ pub struct CadenaReconocida {
     pub orden: Vec<(Hecho, Hecho, Orden)>,
     /// Después de cambiar de versión hubo una revisión sin avisos.
     pub limpia_entre_medias: bool,
+    /// Datos del teléfono que tienen que ver con ella. No completan etapas ni cambian su gravedad.
+    pub contexto: Vec<ContextoDeCadena>,
+}
+
+enumeracion! {
+    /// Dato del teléfono que guarda relación con una cadena. Dice cómo está hoy, no qué pasó.
+    ContextoDeCadena {
+        DepuracionActivada => "depuracion_activada", "La depuración está activada, y esta app consta instalada por esa vía";
+        SinBloqueo => "sin_bloqueo", "Hoy el teléfono no tiene bloqueo de pantalla";
+    }
 }
 
 /// Hallazgo que forma parte de un grupo.

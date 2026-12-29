@@ -96,7 +96,7 @@
 
 ## S04 · Cadenas de ataque
 
-29 de 29 requisitos con prueba.
+30 de 30 requisitos con prueba.
 
 | Requisito | Estado | Pruebas |
 | --- | --- | --- |
@@ -129,6 +129,43 @@
 | S04-R27 | Hecho | `s04_r27_orden_indiferente` |
 | S04-R28 | Hecho | `s04_r28_confianza_del_titulo`<br>`s04_r28_titulo_de_troyano`<br>`s04_r28_titulo_neutro` |
 | S04-R29 | Hecho | `s04_r29_no_atribuye_origen_a_quien_vino_de_play`<br>`s04_r29_quien_instala_no_se_acusa` |
+| S04-R30 | Hecho | `s04_r30_el_contexto_va_aparte` |
+
+## S05 · Suplantación
+
+12 de 12 requisitos con prueba.
+
+| Requisito | Estado | Pruebas |
+| --- | --- | --- |
+| S05-R01 | Pendiente | `s05_r01_sin_lista_no_hace_nada` |
+| S05-R02 | Hecho | `s05_r02_protegida_completa` |
+| S05-R03 | Hecho | `s05_r03_la_original_nunca` |
+| S05-R04 | Hecho | `s05_r04_letras_que_se_confunden` |
+| S05-R05 | Hecho | `s05_r05_ajuste_por_longitud` |
+| S05-R06 | Hecho | `s05_r06_palabras_comunes` |
+| S05-R07 | Hecho | `s05_r07 grises del icono`<br>`s05_r07 hay iconos`<br>`s05_r07_cambios_pequenos`<br>`s05_r07_icono_liso` |
+| S05-R08 | Hecho | `s05_r08_mira_lo_que_ve_la_persona`<br>`s05_r08_uno_solo_no_basta` |
+| S05-R09 | Hecho | `s05_r09_umbrales_medidos` |
+| S05-R10 | Hecho | `s05_r10_ilegible_no_es_ausente` |
+| S05-R11 | Hecho | `s05_r11_no_afirma_que_es_falsa` |
+| S05-R12 | Hecho | `s05_r12_limites`<br>`s05_r12_sin_panico` |
+
+## S06 · Familias de la región
+
+10 de 10 requisitos con prueba.
+
+| Requisito | Estado | Pruebas |
+| --- | --- | --- |
+| S06-R01 | Hecho | `s06_r01_ficha_completa` |
+| S06-R02 | Pendiente | `s06_r02_todo_con_fuente` |
+| S06-R03 | Hecho | `s06_r03_sin_indicadores` |
+| S06-R04 | Hecho | `s06_r04_estable_y_caduca` |
+| S06-R05 | Hecho | `s06_r05_los_comportamientos_se_cumplen` |
+| S06-R06 | Hecho | `s06_r06_la_persona_no_ve_familias` |
+| S06-R07 | Hecho | `s06_r07_no_llegan_al_telefono` |
+| S06-R08 | Hecho | `s06_r08_peru` |
+| S06-R09 | Hecho | `s06_r09_pago_predeterminado` |
+| S06-R10 | Hecho | `s06_r10_tecnicas_vigentes` |
 
 ## S07 · Resistencia a la evasión
 
@@ -152,6 +189,25 @@
 | S07-R14 | Hecho | `s07_r14_no_cambia_la_revision` |
 | S07-R15 | Pendiente | `s07_r15 toque tapado` |
 | S07-R16 | Hecho | `s07_r16_no_se_guarda` |
+
+## S08 · Estado del dispositivo
+
+12 de 12 requisitos con prueba.
+
+| Requisito | Estado | Pruebas |
+| --- | --- | --- |
+| S08-R01 | Hecho | `s08_r01_nueve_datos`<br>`s08_r01_un_telefono_corriente_no_queda_incompleto` |
+| S08-R02 | Hecho | `s08_r02_solo_informan` |
+| S08-R03 | Hecho | `s08_r03 al quitarlo`<br>`s08_r03 certificado añadido`<br>`s08_r03 con uno`<br>`s08_r03 sin ninguno` |
+| S08-R04 | Pendiente | `s08_r04_antiguedad_del_parche` |
+| S08-R05 | Hecho | `s08_r05_root_nunca_descartado` |
+| S08-R06 | Hecho | `s08_r06 con administración`<br>`s08_r06_con_administracion` |
+| S08-R07 | Hecho | `s08_r07_no_toca_las_apps` |
+| S08-R08 | Hecho | `s08_r08_solo_con_relacion` |
+| S08-R09 | Hecho | `s08_r09_sin_identificadores` |
+| S08-R10 | Hecho | `s08_r10_sin_regla` |
+| S08-R11 | Hecho | `s08_r11_cada_regla_abre_su_ajuste` |
+| S08-R12 | Hecho | `s08_r12 otro perfil deja la duda` |
 
 ## S09 · Revisión inteligente
 
@@ -241,3 +297,22 @@
 | S11-R13 | Pendiente | `s11_r13_sin_promesas` |
 | S11-R14 | Hecho | `s11_r14_otro_perfil` |
 | S11-R15 | Hecho | `s11_r15_no_cambia_nada_mas` |
+
+## S12 · Informe para el SOC
+
+12 de 12 requisitos con prueba.
+
+| Requisito | Estado | Pruebas |
+| --- | --- | --- |
+| S12-R01 | Hecho | `s12_r01_una_sola_app` |
+| S12-R02 | Hecho | `s12_r02_instalador_si_acepta` |
+| S12-R03 | Hecho | `s12_r03_sin_identificadores` |
+| S12-R04 | Hecho | `s12_r04_app_ya_retirada`<br>`s12_r04_lo_necesario` |
+| S12-R05 | Hecho | `s12_r05_cobertura` |
+| S12-R06 | Pendiente: se prueba en la app | `s12_r06_solo_tras_aceptar` |
+| S12-R07 | Hecho | `s12_r07_cada_dato_tiene_nombre`<br>`s12_r07_vista_igual_al_archivo` |
+| S12-R08 | Pendiente | `s12_r08_avisa_siempre` |
+| S12-R09 | Hecho | `s12_r09_sin_respuestas_de_la_persona` |
+| S12-R10 | Hecho | `s12_r10_mismos_bytes` |
+| S12-R11 | Hecho | `s12_r11_sin_afirmaciones` |
+| S12-R12 | Hecho | `s12_r12_no_guarda_nada` |

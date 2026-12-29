@@ -32,9 +32,11 @@ fn s07_r01_todas_las_reglas_del_repositorio() {
     let catalogo = fuentes.catalogo();
     let conjunto = fuentes.para(Canal::Laboratorio).unwrap();
     let de_apps = (conjunto.reglas().iter()).filter(|r| r.ambito() == Ambito::App);
+    // SUP-01 es de apps y no entra en ningún canal, pero también tiene las suyas.
+    let inactivas = conjunto.sin_activar().len();
     assert_eq!(
         catalogo.matches("Cómo se puede burlar").count(),
-        de_apps.count()
+        de_apps.count() + inactivas
     );
 }
 

@@ -1,0 +1,29 @@
+id: DIS-02
+version: 1
+estado: experimental
+titulo: Sin bloqueo de pantalla
+clasificacion: configuracion_de_riesgo
+gravedad: informativa
+confianza: alta
+guia: revisar_en_ajustes
+explicacion: >-
+  Este teléfono no tiene PIN, patrón ni contraseña. Quien lo tenga en la mano puede usarlo entero, también para
+  instalar una app. Es información, no un ataque.
+falsos_positivos:
+  - La persona prefiere no tenerlo, por ejemplo porque le cuesta usarlo.
+  - Un teléfono compartido en casa o en un mostrador.
+condicion:
+  senal: dispositivo.sin_bloqueo_pantalla
+pruebas:
+  - nombre: el dato está presente
+    caso: detecta
+    senales:
+      - { senal: dispositivo.sin_bloqueo_pantalla, estado: presente }
+  - nombre: teléfono con PIN
+    caso: legitimo
+    senales:
+      - { senal: dispositivo.sin_bloqueo_pantalla, estado: ausente }
+  - nombre: Android no deja leerlo
+    caso: incompleto
+    senales:
+      - { senal: dispositivo.sin_bloqueo_pantalla, estado: no_comprobable }

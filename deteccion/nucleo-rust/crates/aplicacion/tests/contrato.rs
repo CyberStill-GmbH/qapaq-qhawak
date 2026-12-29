@@ -189,7 +189,11 @@ fn el_esquema_cubre_todo_el_catalogo() {
             es_de_app && !id.es_derivada(),
             "{nombre}"
         );
-        assert_eq!(de_dispositivo.is_valid(&nombre), !es_de_app, "{nombre}");
+        assert_eq!(
+            de_dispositivo.is_valid(&nombre),
+            !es_de_app && !id.es_derivada(),
+            "{nombre}"
+        );
     }
     let externos: Vec<_> = Motivo::TODOS
         .iter()
@@ -214,6 +218,7 @@ fn el_estado_del_paquete_cumple_el_esquema() {
         (Vigencia::NoComprobable, None),
     ] {
         let informe = InformeRevision {
+            telefono: vec![],
             fecha: fecha("2026-12-26"),
             instante: None,
             linea_base: ReferenciaLineaBase::NoCreada,

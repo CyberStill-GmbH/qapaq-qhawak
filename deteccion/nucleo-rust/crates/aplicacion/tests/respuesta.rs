@@ -124,6 +124,7 @@ fn perfil() -> Perfil {
         senales: Senales::default(),
         detalle: DetalleAccesos::default(),
         instalacion: InstalacionApp::default(),
+        visible: Default::default(),
     };
     Perfil::nuevo(&app, None)
 }
@@ -138,6 +139,7 @@ fn informe(apps: &[(&str, Option<Guia>)]) -> InformeRevision {
         paquete: None,
         sin_activar: vec![],
         dispositivo: None,
+        telefono: vec![],
         correlacion: Correlacion::default(),
         apps: apps
             .iter()
@@ -168,6 +170,7 @@ fn informe(apps: &[(&str, Option<Guia>)]) -> InformeRevision {
                 analisis: None,
                 respaldo: vec![],
                 icono_retirado: None,
+                parecida: None,
             })
             .collect(),
     }

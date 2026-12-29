@@ -169,6 +169,9 @@ Qhawak solo la abre. Si la primera no existe se prueba la segunda, y si tampoco,
 | Ajuste de riesgo: «Sin PIN, patrón ni contraseña» | Seguridad | Seguridad | Ajustes | Se mira el teléfono | Explicarlo por escrito y ofrecer ayuda. No darlo por hecho |
 | Ajuste de riesgo: «La red activa pasa por una VPN» | VPN | VPN | Ajustes | Se mira el teléfono | Explicarlo por escrito y ofrecer ayuda. No darlo por hecho |
 | Ajuste de riesgo: «Hay indicios de acceso root» | Ninguna: se explica por escrito | Ninguna: se explica por escrito | Ninguna: se explica por escrito | Se mira el teléfono | Explicarlo por escrito y ofrecer ayuda. No darlo por hecho |
+| Ajuste de riesgo: «Hay algún certificado raíz añadido» | Seguridad | Seguridad | Ajustes | Se mira el teléfono | Explicarlo por escrito y ofrecer ayuda. No darlo por hecho |
+| Ajuste de riesgo: «Alguien administra el teléfono o este perfil» | Apps de administración del dispositivo | Apps de administración del dispositivo | Ajustes | Se mira el teléfono | Explicarlo por escrito y ofrecer ayuda. No darlo por hecho |
+| Ajuste de riesgo: «Su parche de seguridad tiene más de un año» | Ajustes | Ajustes | Ninguna: se explica por escrito | Se mira el teléfono | Explicarlo por escrito y ofrecer ayuda. No darlo por hecho |
 
 ## Cuando no se puede seguir en el teléfono
 

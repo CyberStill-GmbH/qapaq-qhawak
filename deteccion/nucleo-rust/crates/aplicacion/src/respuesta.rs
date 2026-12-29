@@ -166,7 +166,10 @@ fn comprobado(app: &InformeApp) -> Camino {
 fn puede_ser_troyano(clasificacion: Clasificacion) -> bool {
     matches!(
         clasificacion,
-        Clasificacion::TroyanoBancario | Clasificacion::VigilanciaOControlRemoto
+        Clasificacion::TroyanoBancario
+            | Clasificacion::VigilanciaOControlRemoto
+            // Una copia de la app de su banco está ahí para quedarse con sus claves.
+            | Clasificacion::Suplantacion
     )
 }
 
@@ -526,6 +529,8 @@ pub struct AjusteDeRiesgo {
     pub explicacion: String,
     /// Qué ajustes se abren.
     pub pasos: Vec<PasoConcreto>,
+    /// Hay que decirlo antes de abrir ninguno.
+    pub aviso: &'static str,
 }
 
 /// Los ajustes de riesgo que encontró una revisión.
@@ -541,6 +546,7 @@ pub fn ajustes_de_riesgo(informe: &InformeRevision) -> Vec<AjusteDeRiesgo> {
                     _ => None,
                 })
                 .collect(),
+            aviso: dominio::AVISO_AL_CAMBIAR,
         })
         .collect()
 }

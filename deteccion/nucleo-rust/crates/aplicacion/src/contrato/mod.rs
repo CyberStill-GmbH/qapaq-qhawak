@@ -54,6 +54,8 @@ pub mod limites {
     pub const CASOS_BYTES: usize = 1024 * 1024;
     /// Reglas en la evidencia de un caso.
     pub const REGLAS_POR_CASO: usize = 256;
+    /// Bytes del informe para Seguridad.
+    pub const INFORME_SOC_BYTES: usize = 64 * 1024;
     /// Bytes de la marca del último paquete.
     pub const MARCA_BYTES: usize = 512;
 }
@@ -163,7 +165,7 @@ fn leer_documento<T: DeserializeOwned>(
     Ok(serde_json::from_slice(bytes)?)
 }
 
-fn escribir_documento(documento: &impl Serialize) -> Result<Vec<u8>, ErrorContrato> {
+pub(crate) fn escribir_documento(documento: &impl Serialize) -> Result<Vec<u8>, ErrorContrato> {
     let mut bytes = serde_json::to_vec(documento).map_err(|_| ErrorContrato::Escritura)?;
     bytes.push(b'\n');
     Ok(bytes)

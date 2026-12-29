@@ -64,9 +64,9 @@ impl Clasificacion {
                 guia,
                 Guia::PedirAyudaAntesDeDesinstalar | Guia::CortarConexionYLlamarAlBanco
             ),
-            Self::Suplantacion | Self::ConfiguracionDeRiesgo => {
-                matches!(guia, Guia::RevisarEnAjustes | Guia::Prudente)
-            }
+            // Quien instaló una copia de su banco cree que la reconoce: preguntárselo la dejaría puesta.
+            Self::Suplantacion => matches!(guia, Guia::Prudente),
+            Self::ConfiguracionDeRiesgo => matches!(guia, Guia::RevisarEnAjustes | Guia::Prudente),
         }
     }
 }

@@ -1,8 +1,8 @@
 //! Informe de una revisión.
 
 use dominio::{
-    CambiosApp, Hallazgo, IdSenal, Lectura, Rasgo, ReferenciaRegla, ResultadoReglas,
-    SenalSinComprobar,
+    CambiosApp, DatoDelTelefono, Hallazgo, IdSenal, Lectura, PUEDE_SER_DEL_TRABAJO, Rasgo,
+    ReferenciaRegla, ResultadoReglas, SenalDispositivo, SenalSinComprobar,
 };
 use serde::Serialize;
 
@@ -125,6 +125,8 @@ struct ResultadoSalida<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     icono_retirado: Option<IconoRetiradoSalida>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    se_parece_a: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     cambios: Option<Vec<SenalSalida>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     cambios_sin_comprobar: Option<Vec<SinComprobarSalida>>,
@@ -184,9 +186,55 @@ struct InformeSalida<'a> {
     apps: Vec<ResultadoSalida<'a>>,
     dispositivo: Option<ResultadoSalida<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    estado_del_telefono: Option<TelefonoSalida>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     relaciones: Option<RelacionesSalida>,
     #[serde(skip_serializing_if = "Option::is_none")]
     historias: Option<HistoriasSalida<'a>>,
+}
+
+/// Un dato del teléfono. Describe: no es un aviso ni suma puntos.
+#[derive(Serialize)]
+struct DatoSalida {
+    dato: &'static str,
+    estado: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    motivo: Option<&'static str>,
+    texto: &'static str,
+    por_que: &'static str,
+    cuando_es_normal: &'static str,
+}
+
+#[derive(Serialize)]
+struct TelefonoSalida {
+    datos: Vec<DatoSalida>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    nota: Option<&'static str>,
+}
+
+fn telefono(informe: &InformeRevision) -> Option<TelefonoSalida> {
+    let datos = &informe.telefono;
+    let administrado = (datos.iter())
+        .any(|d| d.dato == SenalDispositivo::ConAdministracion && d.valor != Lectura::Ausente);
+    let dato = |d: &DatoDelTelefono| {
+        let (estado, motivo) = match d.valor {
+            Lectura::Presente(()) => ("presente", None),
+            Lectura::Ausente => ("ausente", None),
+            Lectura::NoComprobable(m) => ("no_comprobable", Some(m.nombre())),
+        };
+        DatoSalida {
+            dato: d.dato.nombre(),
+            estado,
+            motivo,
+            texto: d.frase(),
+            por_que: d.por_que(),
+            cuando_es_normal: d.cuando_es_normal(),
+        }
+    };
+    (!datos.is_empty()).then(|| TelefonoSalida {
+        datos: datos.iter().map(dato).collect(),
+        nota: administrado.then_some(PUEDE_SER_DEL_TRABAJO),
+    })
 }
 
 /// Escribe el informe. El mismo informe produce siempre los mismos bytes.
@@ -220,6 +268,7 @@ pub fn escribir_informe(informe: &InformeRevision) -> Result<Vec<u8>, ErrorContr
             .collect(),
         apps: informe.apps.iter().map(informe_app).collect(),
         dispositivo: informe.dispositivo.as_ref().map(resultado),
+        estado_del_telefono: telefono(informe),
         relaciones: relaciones(&informe.correlacion),
         historias: informe.correlacion.historias.as_ref().map(historias),
     })
@@ -259,6 +308,7 @@ fn informe_app(app: &InformeApp) -> ResultadoSalida<'_> {
             visto: visto.to_string(),
             texto: ICONO_RETIRADO,
         }),
+        se_parece_a: app.parecida.as_deref(),
         cambios: Some(cambios),
         cambios_sin_comprobar: Some(cambios_sin_comprobar),
         perfil: Some(perfil(app)),
@@ -275,6 +325,7 @@ fn resultado(r: &ResultadoReglas) -> ResultadoSalida<'_> {
         origen: None,
         origen_anterior: None,
         icono_retirado: None,
+        se_parece_a: None,
         cambios: None,
         cambios_sin_comprobar: None,
         perfil: None,

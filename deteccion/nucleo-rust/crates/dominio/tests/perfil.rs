@@ -41,6 +41,7 @@ fn app(presentes: &[&str]) -> ObservacionApp {
         certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),
         senales,
         instalacion: dominio::InstalacionApp::default(),
+        visible: Default::default(),
         detalle: DetalleAccesos {
             accesibilidad: Lectura::Presente(DetalleAccesibilidad {
                 servicios: vec![],

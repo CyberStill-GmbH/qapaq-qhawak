@@ -1,0 +1,37 @@
+id: zanubis
+nombre: Zanubis
+resumen: Troyano bancario dirigido a entidades del Perú. Se hace pasar por organismos y empresas conocidas y usa la accesibilidad.
+consultado: 2026-12-29
+fuentes:
+  - { id: K1, titulo: Zanubis in motion, editor: Kaspersky, fecha: 2025-05-28, leida: resumen, url: "https://securelist.com/evolution-of-zanubis-banking-trojan-for-android" }
+  - { id: K2, titulo: Informe de crimeware sobre ASMCrypt Lumma y Zanubis, editor: Kaspersky, fecha: 2023-09-28, leida: resumen, url: "https://securelist.com/crimeware-report-asmcrypt-loader-lumma-stealer-zanubis-banker/110512/" }
+  - { id: K7, titulo: An upsurge of new Android Banking Trojan Zanubis, editor: K7 Labs, fecha: 2022-12-07, leida: resumen, url: "https://labs.k7computing.com/index.php/an-upsurge-of-new-android-banking-trojan-zanubis/" }
+  - { id: KP, titulo: Mobile malware posing as an invoice, editor: Kaspersky, fecha: 2025-05-28, leida: resumen, url: "https://www.kaspersky.com/about/press-releases/mobile-malware-posing-as-an-invoice-steals-banking-credentials-from-users" }
+etapas:
+  - { etapa: entrada, texto: "Se instala desde fuera de las tiendas. La versión de 2025 usa una app que lleva otra dentro.", fuentes: [K1, KP] }
+  - { etapa: engano, texto: "Se presenta como un lector de documentos, como la autoridad tributaria, como la factura de una eléctrica o como un banco.", fuentes: [K1, K2, K7, KP] }
+  - { etapa: accesos, texto: "Pide la accesibilidad y quedar fuera del ahorro de batería.", fuentes: [K1, K2, K7] }
+  - { etapa: control, texto: "Registra lo que se escribe o graba la pantalla con ciertas apps abiertas. Una falsa actualización bloquea el teléfono.", fuentes: [K1, K2] }
+  - { etapa: robo_de_codigos, texto: "Dibuja pantallas falsas, y puede leer y borrar SMS con códigos al volverse la app de mensajes por defecto.", fuentes: [K1, K7] }
+  - { etapa: ocultamiento, texto: "Una fuente dice que oculta su icono. Las demás no lo mencionan.", fuentes: [K7] }
+visible: [accesibilidad.activo, sms.concedido, app.exenta_de_bateria, app.instalador_fuera_de_play, app.sin_icono_visible]
+no_visible:
+  - "Las pantallas falsas, lo que se escribe y lo que graba."
+  - "Que se haya vuelto la app de mensajes por defecto: hoy Qhawak no lo lee."
+estable: ["Usar la accesibilidad.", "Hacerse pasar por entidades del Perú.", "Quedarse con claves."]
+caduca: ["El nombre y la marca que imita.", "Las apps que vigila.", "Cómo se instala y cómo se esconde del análisis."]
+contradicciones:
+  - "La fuente de 2022 ya mostraba la autoridad tributaria como señuelo. Otra lo sitúa en 2023."
+  - "Una fuente de 2025 dice que dejó de apuntar a monederos de criptomonedas. Otra del mismo día aún lo menciona."
+peru: { texto: "Todas las fuentes lo sitúan en el Perú. En 2025 se hablaba de más de 130 víctimas en la última campaña.", fuentes: [K1, K2, K7, KP] }
+tecnicas: [T1453, T1417.002, T1636.004]
+comportamientos:
+  - nombre: accesibilidad que toca la pantalla y SMS, de fuera de Google Play
+    senales: [accesibilidad.declarado, accesibilidad.concedido, accesibilidad.activo, sms.declarado, sms.concedido, app.instalador_fuera_de_play, app.exenta_de_bateria]
+    avisa: [TRO-02]
+  - nombre: lo mismo, declarando que se muestra sobre otras apps
+    senales: [accesibilidad.declarado, accesibilidad.concedido, accesibilidad.activo, sms.declarado, sms.concedido, superposicion.declarado, app.instalador_fuera_de_play]
+    avisa: [TRO-01]
+  - nombre: solo accesibilidad, antes de volverse la app de mensajes
+    senales: [accesibilidad.declarado, accesibilidad.concedido, accesibilidad.activo, app.instalador_fuera_de_play, app.exenta_de_bateria]
+    avisa: []

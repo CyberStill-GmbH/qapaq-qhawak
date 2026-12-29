@@ -273,8 +273,40 @@
         { "$ref": "#/$defs/no_comprobable" }
       ]
     },
+    "nombre_en_lanzador": {
+      "description": "Opcional. Nombre de su actividad en el lanzador, que puede no ser el de la app. «ausente»: no tiene. Solo se envía si hay apps protegidas con las que comparar.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": { "type": "string", "maxLength": 200 }
+          }
+        },
+        { "$ref": "#/$defs/ausente" },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "icono": {
+      "description": "Opcional. Icono de 32 × 32 en grises, por filas, con dos cifras hexadecimales por punto. Sin la forma del lanzador. «ausente»: no tiene uno propio.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": { "type": "string", "pattern": "^[0-9a-f]{2048}$" }
+          }
+        },
+        { "$ref": "#/$defs/ausente" },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
     "nfc_detalle": {
-      "description": "Opcional. Para qué usa NFC. Describe: ninguna regla lo usa.",
+      "description": "Opcional. Para qué usa NFC. De «elegida_para_pagar» sale la señal app.pago_predeterminado.",
       "type": "object",
       "additionalProperties": false,
       "required": ["permiso", "categorias", "elegida_para_pagar"],

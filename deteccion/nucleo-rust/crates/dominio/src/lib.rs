@@ -11,6 +11,7 @@ mod coincidencia;
 mod comprobacion;
 mod desfase;
 mod detalle;
+mod estado;
 mod ficha;
 mod grafo;
 mod grupo;
@@ -32,10 +33,10 @@ pub use analisis::{
     TipoIncrustado,
 };
 pub use cadena::{
-    Acompanante, Cadena, CadenaReconocida, EstadoCadena, EstadoEtapa, Etapa, EtapaCadena, Grupo,
-    Hecho, Historias, IdCadena, Miembro, Nota, Pista, Portadora,
+    Acompanante, Cadena, CadenaReconocida, ContextoDeCadena, EstadoCadena, EstadoEtapa, Etapa,
+    EtapaCadena, Grupo, Hecho, Historias, IdCadena, Miembro, Nota, Pista, Portadora,
 };
-pub use coincidencia::{Coincidencias, Origen};
+pub use coincidencia::{Apariencia, Coincidencias, Origen};
 pub use comprobacion::{
     AvisoComprobacion, Comprobacion, Falta, ObservacionRetirada, Resto, ResultadoRetirada,
     TipoResto,
@@ -45,6 +46,7 @@ pub use detalle::{
     CapacidadServicio, CategoriaNfc, ConfiguracionServicio, DetalleAccesibilidad, DetalleAccesos,
     DetalleNfc, EventoServicio, Objetivo, ServicioAccesibilidad,
 };
+pub use estado::{AVISO_AL_CAMBIAR, DatoDelTelefono, PUEDE_SER_DEL_TRABAJO, estado_del_telefono};
 pub use ficha::{
     AccesoRetirable, AccionSistema, ComoSeComprueba, FichaPaso, PasoConcreto, SiFalla,
 };
@@ -67,7 +69,9 @@ pub use linea_base::{
     AccesoVisto, CambiosApp, Cronologia, IniciadorVisto, Iniciadores, LineaBase, Momento,
     OrigenVisto, PermisoGuardado, Permisos, RegistroApp, SinAvisos,
 };
-pub use observacion::{INSTALADOR_PLAY, InstalacionApp, ObservacionApp, ObservacionDispositivo};
+pub use observacion::{
+    INSTALADOR_PLAY, Icono, InstalacionApp, ObservacionApp, ObservacionDispositivo, Visible,
+};
 pub use perfil::{Alcance, CapacidadReal, EstadoReal, NivelReal, Perfil, PerfilNfc};
 pub use propia::{AvisoPropio, ObservacionPropia};
 pub use respuesta::{

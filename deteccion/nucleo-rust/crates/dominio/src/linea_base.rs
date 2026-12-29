@@ -596,6 +596,7 @@ mod tests {
             senales,
             detalle: DetalleAccesos::default(),
             instalacion: InstalacionApp::default(),
+            visible: crate::Visible::default(),
         }
     }
 

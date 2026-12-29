@@ -158,16 +158,15 @@ impl Fuentes {
     /// Conjunto para un canal.
     pub fn para(&self, canal: Canal) -> Result<ConjuntoReglas, ErrorCompilacion> {
         let completo = &self.completo;
-        if canal == Canal::Laboratorio {
-            return Ok(completo.clone());
-        }
-        let (activas, experimentales): (Vec<_>, Vec<_>) = completo
-            .reglas()
-            .iter()
-            .cloned()
-            .partition(|r| r.estado == Estado::Activa);
+        let entra = |r: &Regla| match r.estado {
+            Estado::Activa => true,
+            Estado::Experimental => canal == Canal::Laboratorio,
+            Estado::Inactiva => false,
+        };
+        let (dentro, fuera): (Vec<_>, Vec<_>) =
+            (completo.reglas().iter().cloned()).partition(entra);
         // Lo que se deja fuera se declara, para que el informe no parezca más completo de lo que es.
-        let sin_activar = experimentales.into_iter().map(|r| DeteccionSinActivar {
+        let sin_activar = fuera.into_iter().map(|r| DeteccionSinActivar {
             regla: ReferenciaRegla {
                 id: r.id,
                 version: r.version,
@@ -175,8 +174,11 @@ impl Fuentes {
             titulo: r.titulo,
         });
         // Una cadena no detecta nada: apagada no deja nada sin comprobar.
-        let cadenas = completo.cadenas().iter().filter(|c| !c.experimental);
-        ConjuntoReglas::nuevo(completo.version(), canal, activas)
+        let cadenas = completo
+            .cadenas()
+            .iter()
+            .filter(|c| canal == Canal::Laboratorio || !c.experimental);
+        ConjuntoReglas::nuevo(completo.version(), canal, dentro)
             .and_then(|c| c.declarar_sin_activar(sin_activar.collect()))
             .and_then(|c| c.con_cadenas(cadenas.cloned().collect()))
             .map_err(del_conjunto)
@@ -427,7 +429,10 @@ impl Fuentes {
         for regla in self.completo.reglas() {
             describir_regla(regla, &mut texto);
             let evasiones = self.evasiones.get(&regla.id).into_iter().flatten();
-            self.describir_evasiones(evasiones, &mut texto);
+            // Las del teléfono no tienen: solo describen un ajuste.
+            if regla.ambito() == Ambito::App {
+                self.describir_evasiones(evasiones, &mut texto);
+            }
         }
         texto
     }

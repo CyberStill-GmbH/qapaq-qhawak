@@ -85,6 +85,8 @@ Un troyano puede disparar varias reglas en dos apps. La persona recibe avisos su
 
 **S04-R26.** Toda cadena DEBE nacer `experimental` y NO DEBE aplicarse en publicación. Apagarla DEBE dejar el informe igual que hoy.
 
+**S04-R30.** Un dato del teléfono que guarde relación con la cadena DEBE ir aparte, en `contexto`. NO DEBE completar etapas ni cambiar gravedad, título u orden. Cuáles son, en [S08](../S08-estado-del-dispositivo/diseno.md).
+
 **S04-R27.** Las mismas entradas, en cualquier orden, DEBEN dar los mismos grupos, byte a byte.
 
 ## Abusos posibles

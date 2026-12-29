@@ -10,6 +10,8 @@ pub mod compilador;
 mod conjunto;
 mod error;
 mod evaluacion;
+#[cfg(feature = "compilador")]
+pub mod familias;
 mod formato;
 mod regla;
 

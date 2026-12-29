@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use dominio::{
-    Ambito, Fecha, Huella, IdSenal, InstalacionApp, Instante, Lectura, Motivo, ObservacionApp,
-    ObservacionDispositivo, Paquete, Senales,
+    Ambito, Fecha, Huella, Icono, IdSenal, InstalacionApp, Instante, Lectura, Motivo,
+    ObservacionApp, ObservacionDispositivo, Paquete, Senales, Visible,
 };
 use serde::Deserialize;
 
@@ -49,6 +49,10 @@ struct AppJson {
     accesibilidad_servicios: Option<LecturaJson<detalle::ServiciosJson>>,
     #[serde(default, deserialize_with = "sin_null")]
     nfc_detalle: Option<detalle::NfcJson>,
+    #[serde(default, deserialize_with = "sin_null")]
+    nombre_en_lanzador: Option<LecturaJson<String>>,
+    #[serde(default, deserialize_with = "sin_null")]
+    icono: Option<LecturaJson<String>>,
 }
 
 #[derive(Deserialize)]
@@ -72,12 +76,9 @@ pub fn leer_observacion_app(bytes: &[u8]) -> Result<ObservacionApp, ErrorContrat
             json.version_codigo.convertir("version_codigo", Ok)?,
             "version_codigo",
         )?,
-        etiqueta: json.etiqueta.convertir("etiqueta", |texto| {
-            if texto.chars().count() > limites::ETIQUETA_CARACTERES {
-                return Err(ErrorContrato::FueraDeLimite("etiqueta"));
-            }
-            Ok(texto)
-        })?,
+        etiqueta: json
+            .etiqueta
+            .convertir("etiqueta", |texto| etiqueta(texto, "etiqueta"))?,
         instalador: json
             .instalador
             .convertir("instalador", |texto| Ok(Paquete::nuevo(&texto)?))?,
@@ -113,6 +114,14 @@ pub fn leer_observacion_app(bytes: &[u8]) -> Result<ObservacionApp, ErrorContrat
                 siempre_existe(l.convertir("habilitada", Ok)?, "habilitada")
             })?,
         },
+        visible: Visible {
+            nombre: opcional(json.nombre_en_lanzador, |l| {
+                l.convertir("nombre_en_lanzador", |texto| {
+                    etiqueta(texto, "nombre_en_lanzador")
+                })
+            })?,
+            icono: opcional(json.icono, |l| l.convertir("icono", |texto| icono(&texto)))?,
+        },
     })
 }
 
@@ -132,6 +141,30 @@ pub fn leer_observacion_dispositivo(bytes: &[u8]) -> Result<ObservacionDispositi
         )?,
         senales: senales(json.senales, Ambito::Dispositivo)?,
     })
+}
+
+fn etiqueta(texto: String, campo: &'static str) -> Result<String, ErrorContrato> {
+    if texto.chars().count() > limites::ETIQUETA_CARACTERES {
+        return Err(ErrorContrato::FueraDeLimite(campo));
+    }
+    Ok(texto)
+}
+
+/// Dos cifras hexadecimales en minúscula por punto.
+fn icono(texto: &str) -> Result<Icono, ErrorContrato> {
+    const CAMPO: ErrorContrato = ErrorContrato::CampoInvalido("icono");
+    let cifra = |b: u8| match b {
+        b'0'..=b'9' => Ok(b - b'0'),
+        b'a'..=b'f' => Ok(b - b'a' + 10),
+        _ => Err(CAMPO),
+    };
+    let puntos: Result<Vec<u8>, _> = (texto.as_bytes().chunks(2))
+        .map(|par| match par {
+            [a, b] => Ok(cifra(*a)? << 4 | cifra(*b)?),
+            _ => Err(CAMPO),
+        })
+        .collect();
+    Icono::nuevo(puntos?).ok_or(CAMPO)
 }
 
 fn instante(

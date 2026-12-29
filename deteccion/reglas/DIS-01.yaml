@@ -1,0 +1,37 @@
+id: DIS-01
+version: 1
+estado: experimental
+titulo: Depuración activada
+clasificacion: configuracion_de_riesgo
+gravedad: informativa
+confianza: alta
+guia: revisar_en_ajustes
+explicacion: >-
+  Este teléfono tiene activada la depuración, por USB o por la red. Con ella, desde un computador autorizado se pueden
+  instalar apps y leer datos. Es información, no un ataque.
+falsos_positivos:
+  - La persona programa, o alguien le reparó el teléfono y la dejó activada.
+  - La empresa la usa para configurar sus teléfonos.
+condicion:
+  alguna:
+    - senal: dispositivo.depuracion_usb
+    - senal: dispositivo.depuracion_inalambrica
+pruebas:
+  - nombre: por USB
+    caso: detecta
+    senales:
+      - { senal: dispositivo.depuracion_usb, estado: presente }
+  - nombre: por la red
+    caso: detecta
+    senales:
+      - { senal: dispositivo.depuracion_inalambrica, estado: presente }
+  - nombre: solo las opciones de desarrollador
+    caso: legitimo
+    senales:
+      - { senal: dispositivo.depuracion_usb, estado: ausente }
+      - { senal: dispositivo.depuracion_inalambrica, estado: ausente }
+  - nombre: Android 17 no deja leerlo
+    caso: incompleto
+    senales:
+      - { senal: dispositivo.depuracion_usb, estado: no_comprobable }
+      - { senal: dispositivo.depuracion_inalambrica, estado: no_comprobable }

@@ -34,6 +34,7 @@ Los marcados **[app]** solo se pueden probar con la interfaz y se verifican en S
 | Guía `cortar_conexion_y_llamar_al_banco` | Cortar la conexión y llamar al banco desde otro teléfono | Retirar accesos, desinstalar, comprobar y cambiar claves desde otro equipo |
 | `software_espia` o `app_de_supervision` | Pedir ayuda desde otro teléfono, sin desinstalar | Decidir con apoyo cuándo actuar |
 | Guía `prudente` | No usar banca ni escribir claves; revisar cuentas desde otro teléfono | Pedir ayuda |
+| `suplantacion` | Pedir ayuda, y también cortar la conexión y llamar al banco. **No se pregunta si la reconoce:** quien instaló una copia de su banco cree que sí | Lo mismo que un troyano |
 | `doble_uso`, o `revisar` con otra guía, como ACC-01 y ACC-03 | Preguntar si la reconoce, con R32 | Conservar o pedir ayuda |
 | `configuracion_de_riesgo`, que no señala a una app | Explicar el riesgo | Abrir el ajuste y comprobar |
 

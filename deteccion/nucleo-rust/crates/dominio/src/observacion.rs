@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use crate::{
     Coincidencias, DetalleAccesos, Fecha, HuellaSha1, HuellaSha256, IdSenal, Identidad, Instante,
-    Lectura, Motivo, Origen, Paquete, Rasgo, Senales, Valor,
+    Lectura, Motivo, Origen, Paquete, Rasgo, SenalDispositivo, Senales, Valor,
 };
 
 /// Paquete de Google Play Store como instalador.
@@ -59,6 +59,8 @@ pub struct ObservacionApp {
     pub detalle: DetalleAccesos,
     /// Cuándo se instaló y se actualizó, y si puede abrirse.
     pub instalacion: InstalacionApp,
+    /// Cómo se ve en el lanzador. Solo se lee si hay apps protegidas con las que comparar.
+    pub visible: Visible,
 }
 
 impl ObservacionApp {
@@ -180,9 +182,102 @@ impl ObservacionApp {
                 IdSenal::Identidad(Identidad::SoloPaquete),
                 coincidencias.solo_paquete,
             ),
+            (
+                IdSenal::Rasgo(Rasgo::PagoPredeterminado),
+                self.detalle.nfc.elegida_para_pagar,
+            ),
+            (
+                IdSenal::Rasgo(Rasgo::NombreParecido),
+                coincidencias.apariencia.nombre,
+            ),
+            (
+                IdSenal::Rasgo(Rasgo::IconoParecido),
+                coincidencias.apariencia.icono,
+            ),
+            (
+                IdSenal::Rasgo(Rasgo::PaqueteDeProtegida),
+                coincidencias.apariencia.paquete,
+            ),
         ] {
             senales.fijar(id, valor);
         }
+        senales
+    }
+}
+
+/// Nombre e icono de su actividad en el lanzador, que pueden no ser los de la app.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Visible {
+    /// Nombre.
+    pub nombre: Lectura<String>,
+    /// Icono reducido.
+    pub icono: Lectura<Icono>,
+}
+
+impl Default for Visible {
+    fn default() -> Self {
+        Self {
+            nombre: Lectura::NoComprobable(Motivo::NoInformada),
+            icono: Lectura::NoComprobable(Motivo::NoInformada),
+        }
+    }
+}
+
+impl std::fmt::Debug for Visible {
+    /// Sin el nombre: esto podría acabar en un registro.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Visible(..)")
+    }
+}
+
+/// Icono de 32 × 32 en grises, sin la forma que le da el lanzador.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Icono(Vec<u8>);
+
+impl Icono {
+    /// Puntos por lado.
+    pub const LADO: usize = 32;
+
+    /// `None` si no son exactamente sus puntos, por filas.
+    pub fn nuevo(grises: Vec<u8>) -> Option<Self> {
+        (grises.len() == Self::LADO * Self::LADO).then_some(Self(grises))
+    }
+
+    /// Gris de un punto. Fuera del icono, negro.
+    pub fn punto(&self, x: usize, y: usize) -> u8 {
+        let dentro = x < Self::LADO && y < Self::LADO;
+        let punto = dentro.then(|| self.0.get(y * Self::LADO + x)).flatten();
+        punto.copied().unwrap_or_default()
+    }
+}
+
+impl std::fmt::Debug for Icono {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Icono(..)")
+    }
+}
+
+/// Días desde el parche a partir de los que se dice que es antiguo. Es una propuesta sin medir: ver S08.
+const PARCHE_ANTIGUO: i64 = 365;
+
+impl ObservacionDispositivo {
+    /// Señales recolectadas más la antigüedad del parche.
+    pub fn senales_completas(&self, hoy: Fecha) -> Senales {
+        let antiguo = match &self.parche_seguridad {
+            Lectura::Presente(parche) => match hoy.dias_desde(*parche) {
+                // El reloj está atrasado: no se sabe.
+                ..0 => Lectura::NoComprobable(Motivo::ErrorLectura),
+                dias if dias > PARCHE_ANTIGUO => Lectura::Presente(()),
+                _ => Lectura::Ausente,
+            },
+            Lectura::Ausente => Lectura::NoComprobable(Motivo::ErrorLectura),
+            Lectura::NoComprobable(motivo) => Lectura::NoComprobable(*motivo),
+        };
+        let mut senales = self.senales.clone();
+        senales.fijar(
+            IdSenal::Dispositivo(SenalDispositivo::ParcheAntiguo),
+            antiguo,
+        );
         senales
     }
 }
@@ -232,6 +327,7 @@ mod tests {
             senales,
             detalle: DetalleAccesos::default(),
             instalacion: crate::InstalacionApp::default(),
+            visible: Default::default(),
         }
     }
 

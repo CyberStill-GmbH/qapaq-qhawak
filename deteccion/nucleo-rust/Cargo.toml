@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/dominio", "crates/reglas", "crates/firmas", "crates/analisis-apk", "crates/correlacion", "crates/aplicacion", "crates/motor", "crates/cli"]
+members = ["crates/dominio", "crates/reglas", "crates/firmas", "crates/analisis-apk", "crates/correlacion", "crates/similitud", "crates/aplicacion", "crates/motor", "crates/cli"]
 exclude = ["fuzz"]
 
 [workspace.package]
@@ -15,6 +15,7 @@ aplicacion = { package = "deteccion-aplicacion", path = "crates/aplicacion", ver
 reglas = { path = "crates/reglas", version = "0.1.0", default-features = false }
 motor = { path = "crates/motor", version = "0.1.0" }
 analisis-apk = { path = "crates/analisis-apk", version = "0.1.0" }
+similitud = { path = "crates/similitud", version = "0.1.0" }
 correlacion = { path = "crates/correlacion", version = "0.1.0" }
 firmas = { path = "crates/firmas", version = "0.1.0", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }
@@ -23,6 +24,8 @@ serde-saphyr = { version = "=3.1.0", default-features = false, features = ["dese
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast"] }
 sha2 = { version = "0.11.3", default-features = false }
 miniz_oxide = { version = "0.9.1", default-features = false, features = ["with-alloc"] }
+unicode-normalization = { version = "0.1.26", default-features = false }
+unicode-security = "0.1.4"
 proptest = "1.12.0"
 
 [workspace.lints.rust]

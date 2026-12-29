@@ -9,7 +9,7 @@ etapas:
   - etapa: engano
   - etapa: control
     obligatoria: true
-    exige: [[regla.NFC-01]]
+    exige: [[regla.NFC-01, regla.NFC-02]]
     citas:
       - { pista: app.emula_tarjeta_nfc, tecnica: T1644 }
   - etapa: robo_de_codigos

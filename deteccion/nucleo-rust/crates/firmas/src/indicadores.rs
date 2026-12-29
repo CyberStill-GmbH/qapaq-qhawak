@@ -289,6 +289,7 @@ impl CatalogoIndicadores for Indicadores {
             firma_distinta_no_espia,
             solo_certificado_doble_uso: solo_certificado(&self.certificados_de_doble_uso),
             tienda_verificada: self.verificar_tienda(app),
+            apariencia: dominio::Apariencia::SIN_LISTA,
         }
     }
 }

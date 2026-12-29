@@ -107,6 +107,7 @@ pub(crate) fn app(nombre: &str, presentes: &[&str]) -> ObservacionApp {
             actualizada: Lectura::Presente(mediodia(1)),
             habilitada: Lectura::Presente(true),
         },
+        visible: Visible::default(),
     };
     app.senales.fijar(senal("app.iniciador_del_sistema"), SI);
     con(app, presentes)
@@ -220,6 +221,7 @@ impl CatalogoIndicadores for Indicadores {
             firma_distinta_no_espia: NO,
             solo_paquete_no_espia: NO,
             tienda_verificada: NO,
+            apariencia: Apariencia::SIN_LISTA,
         }
     }
     fn es_certificado_publico(&self, _: &HuellaSha256) -> bool {

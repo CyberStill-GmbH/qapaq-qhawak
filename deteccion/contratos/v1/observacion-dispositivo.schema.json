@@ -44,7 +44,7 @@
         "properties": {
           "senal": {
             "type": "string",
-            "pattern": "^dispositivo\\.(depuracion_usb|depuracion_inalambrica|opciones_desarrollador|sin_bloqueo_pantalla|vpn_en_red_activa|indicios_root)$"
+            "pattern": "^dispositivo\\.(depuracion_usb|depuracion_inalambrica|opciones_desarrollador|sin_bloqueo_pantalla|vpn_en_red_activa|indicios_root|certificados_anadidos|con_administracion)$"
           },
           "estado": { "enum": ["presente", "ausente", "no_comprobable"] },
           "motivo": { "$ref": "#/$defs/motivo" }

@@ -155,6 +155,8 @@ pub const fn peso(id: IdSenal) -> Option<Peso> {
             Rasgo::SinIconoVisible => (Raiz::Apariencia, Apoyo, TODAS),
             Rasgo::EmulaTarjetaNfc => (Raiz::Nfc, Apoyo, &[ReleNfc]),
             Rasgo::CambioCertificado => (Raiz::Certificado, Apoyo, TODAS),
+            // Ser la elegida para pagar es otra cara de emular una tarjeta: la misma raíz, no una evidencia más.
+            Rasgo::PagoPredeterminado => (Raiz::Nfc, Apoyo, &[ReleNfc]),
             Rasgo::InstaladorFueraDePlay
             | Rasgo::OrigenPlay
             | Rasgo::OrigenSinConfirmar
@@ -164,7 +166,10 @@ pub const fn peso(id: IdSenal) -> Option<Peso> {
             | Rasgo::ExentaDeBateria
             | Rasgo::ServicioEnPrimerPlano
             | Rasgo::CambioPermisosDeclarados
-            | Rasgo::CambioPermisosConcedidos => (Raiz::Senal(id), Contexto, TODAS),
+            | Rasgo::CambioPermisosConcedidos
+            | Rasgo::NombreParecido
+            | Rasgo::IconoParecido
+            | Rasgo::PaqueteDeProtegida => (Raiz::Senal(id), Contexto, TODAS),
         },
         IdSenal::Identidad(i) => match i {
             Identidad::EspionajeConfirmado => (Raiz::Identidad, Determinante, &[Espionaje]),

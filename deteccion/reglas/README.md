@@ -5,9 +5,9 @@ Una regla por archivo, con el nombre de su identificador: `ESP-01.yaml`. Cada un
 | Campo | Contenido |
 | --- | --- |
 | `id`, `version` | Tres mayúsculas, guion y dos o tres dígitos. Versión desde 1. |
-| `estado` | `experimental` o `activa`. Las experimentales no entran en el paquete de publicación. |
+| `estado` | `experimental`, `activa` o `inactiva`. Las experimentales no entran en el paquete de publicación. Las inactivas, en ninguno: les falta algo, como una lista aprobada, y constan siempre como sin activar. |
 | `titulo`, `explicacion` | Español, sin caracteres invisibles ni de dirección. |
-| `clasificacion`, `guia` | Deben ser compatibles: `software_espia` y `app_de_supervision` solo admiten pedir ayuda antes de desinstalar; `troyano_bancario`, cortar la conexión y llamar al banco; `vigilancia_o_control_remoto`, la guía prudente; `doble_uso`, confirmar si la reconoce. |
+| `clasificacion`, `guia` | Deben ser compatibles: `software_espia` y `app_de_supervision` solo admiten pedir ayuda antes de desinstalar; `troyano_bancario`, cortar la conexión y llamar al banco; `vigilancia_o_control_remoto`, la guía prudente; `doble_uso`, confirmar si la reconoce; `suplantacion`, la prudente. |
 | `gravedad`, `confianza` | `informativa` a `critica`; `baja` a `alta`. |
 | `tecnicas` | MITRE ATT&CK Mobile. Obligatorio en amenazas. El compilador comprueba el formato, no que la técnica exista. |
 | `falsos_positivos` | Al menos uno. |

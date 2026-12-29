@@ -93,6 +93,8 @@ pub enum Estado {
     Experimental,
     /// Aprobada para publicarse.
     Activa,
+    /// Le falta algo que todavía no existe, como una lista aprobada. Se prueba y no entra en ningún canal.
+    Inactiva,
 }
 
 impl Estado {
@@ -101,12 +103,13 @@ impl Estado {
         match self {
             Self::Experimental => "experimental",
             Self::Activa => "activa",
+            Self::Inactiva => "inactiva",
         }
     }
 
     /// Busca por nombre exacto.
     pub fn desde_nombre(nombre: &str) -> Option<Self> {
-        [Self::Experimental, Self::Activa]
+        [Self::Experimental, Self::Activa, Self::Inactiva]
             .into_iter()
             .find(|e| e.nombre() == nombre)
     }

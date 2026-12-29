@@ -999,7 +999,9 @@ proptest! {
     fn s04_r25_todo_hallazgo_sigue_en_el_informe(apps in cualquiera()) {
         let con_cadenas = una_vez(apps.clone());
         let mut t = Telefono::nuevo();
-        t.reglas = ConjuntoReglas::nuevo(1, Canal::Laboratorio, t.reglas.reglas().to_vec()).unwrap();
+        let sin_activar = t.reglas.sin_activar().to_vec();
+        t.reglas = ConjuntoReglas::nuevo(1, Canal::Laboratorio, t.reglas.reglas().to_vec()).unwrap()
+            .declarar_sin_activar(sin_activar).unwrap();
         prop_assert_eq!(sin_historias(&con_cadenas), t.dia(20, apps));
     }
 

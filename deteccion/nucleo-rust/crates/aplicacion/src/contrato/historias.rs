@@ -69,6 +69,15 @@ struct CadenaSalida<'a> {
     instalador: Option<InstaladorSalida<'a>>,
     etapas: Vec<EtapaSalida<'a>>,
     orden: Vec<OrdenSalida>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    contexto: Vec<ContextoSalida>,
+}
+
+/// Dato del teléfono que tiene que ver con la cadena. No es una etapa.
+#[derive(Serialize)]
+struct ContextoSalida {
+    dato: &'static str,
+    texto: &'static str,
 }
 
 #[derive(Serialize)]
@@ -209,6 +218,12 @@ fn cadena(c: &CadenaReconocida) -> CadenaSalida<'_> {
                 despues: despues.nombre(),
                 orden: orden.nombre(),
                 texto: texto_orden(antes, despues, orden, c.limpia_entre_medias),
+            })
+            .collect(),
+        contexto: (c.contexto.iter())
+            .map(|d| ContextoSalida {
+                dato: d.nombre(),
+                texto: d.descripcion(),
             })
             .collect(),
     }

@@ -1,0 +1,19 @@
+[package]
+name = "similitud"
+description = "Reconoce una app que imita el nombre y el icono de otra protegida."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+aplicacion.workspace = true
+dominio.workspace = true
+unicode-normalization.workspace = true
+unicode-security.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

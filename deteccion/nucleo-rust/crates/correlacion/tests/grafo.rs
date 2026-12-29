@@ -53,6 +53,7 @@ fn app(nombre: &str, certificado: &str) -> ObservacionApp {
         senales,
         detalle: DetalleAccesos::default(),
         instalacion: InstalacionApp::default(),
+        visible: Default::default(),
     }
 }
 

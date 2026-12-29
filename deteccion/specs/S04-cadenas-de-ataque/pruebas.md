@@ -57,6 +57,7 @@
 | R26 | `s04_r26_apagada_en_publicacion` | Paquete de publicación | Sin cadenas. Informe idéntico al actual, byte a byte |
 | R26 | `s04_r26_validador` | Cadena que declara gravedad; cadena sin regla obligatoria | Rechazadas |
 | R27 | `s04_r27_orden_indiferente` | Propiedad: apps en cualquier orden | Bytes idénticos |
+| R30 | `s04_r30_el_contexto_va_aparte` | CAD-03 instalada por ADB, con y sin todos los datos del teléfono | El mismo grupo, salvo `contexto` |
 
 ## Por cadena
 

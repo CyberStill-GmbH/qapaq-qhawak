@@ -899,9 +899,11 @@ fn lo_que_no_se_activa_viaja_en_el_paquete_y_se_valida() {
     ] {
         assert_eq!(base(Canal::Publicacion).declarar_sin_activar(lista), mal);
     }
-    assert_eq!(
-        base(Canal::Laboratorio).declarar_sin_activar(vec![buena]),
-        mal
+    // En laboratorio también: hay reglas a las que les falta algo para funcionar.
+    assert!(
+        base(Canal::Laboratorio)
+            .declarar_sin_activar(vec![buena])
+            .is_ok()
     );
 }
 

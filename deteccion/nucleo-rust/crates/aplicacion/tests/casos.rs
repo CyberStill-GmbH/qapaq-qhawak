@@ -121,6 +121,7 @@ fn app(nombre: &str, certificado: char) -> ObservacionApp {
         }
     }
     ObservacionApp {
+        visible: Default::default(),
         paquete: paquete(nombre),
         version_codigo: Lectura::Presente(7),
         etiqueta: Lectura::Presente("Nombre privado".to_owned()),

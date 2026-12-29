@@ -13,4 +13,5 @@
 | 7 | CAD-01, CAD-02, CAD-03 y CAD-05, experimentales | R01 a R29 | Hecha |
 | 8 | Regla NFC-01 y CAD-04, experimentales | R04 | Hecha |
 | 9 | `docs/cadenas-de-ataque.md` generado desde los YAML | R04, R05 | Hecha |
-| 10 | Medir falsos positivos en teléfonos reales | R26 | Bloqueada: falta un teléfono |
+| 10 | Contexto del teléfono, aparte de las etapas | R30 | Hecha |
+| 11 | Medir falsos positivos en teléfonos reales | R26 | Bloqueada: falta un teléfono |

@@ -17,6 +17,7 @@ dominio.workspace = true
 motor.workspace = true
 firmas = { workspace = true, features = ["compilador"] }
 reglas = { workspace = true, features = ["compilador"] }
+similitud.workspace = true
 
 [dev-dependencies]
 jsonschema = { version = "0.67.0", default-features = false }

@@ -38,6 +38,26 @@ impl Origen {
     }
 }
 
+/// En qué se parece a una app protegida. Por separado no significan nada.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Apariencia {
+    /// Nombre visible.
+    pub nombre: Valor,
+    /// Icono.
+    pub icono: Valor,
+    /// Usa su paquete, con otra firma.
+    pub paquete: Valor,
+}
+
+impl Apariencia {
+    /// No hay con qué comparar.
+    pub const SIN_LISTA: Self = Self {
+        nombre: Lectura::NoComprobable(Motivo::NoInformada),
+        icono: Lectura::NoComprobable(Motivo::NoInformada),
+        paquete: Lectura::NoComprobable(Motivo::NoInformada),
+    };
+}
+
 /// Resultado de comparar una app con los indicadores. Lo calcula el motor; el recolector no puede enviarlo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Coincidencias {
@@ -59,6 +79,8 @@ pub struct Coincidencias {
     pub solo_certificado_doble_uso: Valor,
     /// La instaló una tienda conocida cuya identidad se comprobó.
     pub tienda_verificada: Valor,
+    /// Parecido con una app protegida.
+    pub apariencia: Apariencia,
 }
 
 impl Coincidencias {
@@ -74,6 +96,7 @@ impl Coincidencias {
             firma_distinta_no_espia: Lectura::NoComprobable(motivo),
             solo_certificado_doble_uso: Lectura::NoComprobable(motivo),
             tienda_verificada: Lectura::NoComprobable(motivo),
+            apariencia: Apariencia::SIN_LISTA,
         }
     }
 }

@@ -60,7 +60,7 @@ impl ConjuntoReglas {
         }
         for regla in &mut reglas {
             regla.validar()?;
-            if canal == Canal::Publicacion && regla.estado == Estado::Experimental {
+            if canal == Canal::Publicacion && regla.estado != Estado::Activa {
                 return Err(ErrorRegla::ExperimentalEnPublicacion);
             }
             regla.tecnicas.sort();
@@ -84,7 +84,7 @@ impl ConjuntoReglas {
         })
     }
 
-    /// Declara las detecciones que se dejaron fuera. Solo tiene sentido en publicación y para reglas que no están.
+    /// Declara las detecciones que se dejaron fuera. Solo para reglas que no están.
     pub fn declarar_sin_activar(
         mut self,
         mut sin_activar: Vec<DeteccionSinActivar>,
@@ -97,8 +97,7 @@ impl ConjuntoReglas {
                 || !titulo_valido(&d.titulo)
                 || self.reglas.iter().any(|r| r.id == d.regla.id)
         };
-        if self.canal != Canal::Publicacion && !sin_activar.is_empty()
-            || sin_activar.len() > limites::REGLAS
+        if sin_activar.len() > limites::REGLAS
             || sin_activar.windows(2).any(repetida)
             || sin_activar.iter().any(invalida)
         {

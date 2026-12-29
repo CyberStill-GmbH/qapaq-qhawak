@@ -190,13 +190,19 @@ impl PasoConcreto {
                     SenalDispositivo::DepuracionUsb
                     | SenalDispositivo::DepuracionInalambrica
                     | SenalDispositivo::OpcionesDesarrollador => A::Desarrollador,
-                    SenalDispositivo::SinBloqueoPantalla => A::Seguridad,
+                    SenalDispositivo::SinBloqueoPantalla
+                    | SenalDispositivo::CertificadosAnadidos => A::Seguridad,
                     SenalDispositivo::VpnEnRedActiva => A::Vpn,
                     // No hay un ajuste que quite el acceso root.
                     SenalDispositivo::IndiciosRoot => A::Indicaciones,
+                    SenalDispositivo::ConAdministracion => A::Administradores,
+                    // Cada fabricante pone la actualización en un sitio.
+                    SenalDispositivo::ParcheAntiguo => A::Ajustes,
                 };
                 let alternativa = match senal {
-                    SenalDispositivo::IndiciosRoot => A::Indicaciones,
+                    SenalDispositivo::IndiciosRoot | SenalDispositivo::ParcheAntiguo => {
+                        A::Indicaciones
+                    }
                     _ => A::Ajustes,
                 };
                 let como = Observada(IdSenal::Dispositivo(senal));

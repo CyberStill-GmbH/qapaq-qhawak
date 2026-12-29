@@ -4,9 +4,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use dominio::{
-    Ambito, AnalisisApk, CambiosApp, Correlacion, DeteccionSinActivar, Evidencias, Fecha, Instante,
-    LecturaAnalisis, LineaBase, Momento, Motivo, ObservacionApp, ObservacionDispositivo, Origen,
-    OrigenVisto, Paquete, Perfil, RegistroApp, Respaldo, ResultadoReglas, Senales,
+    Ambito, AnalisisApk, CambiosApp, Correlacion, DatoDelTelefono, DeteccionSinActivar, Evidencias,
+    Fecha, Instante, LecturaAnalisis, LineaBase, Momento, Motivo, ObservacionApp,
+    ObservacionDispositivo, Origen, OrigenVisto, Paquete, Perfil, RegistroApp, Respaldo,
+    ResultadoReglas, Senales, estado_del_telefono,
 };
 
 use crate::MAXIMO_APPS;
@@ -95,6 +96,8 @@ pub struct InformeApp {
     pub respaldo: Vec<Respaldo>,
     /// Tenía icono y ya no. El último día en que se vio con él.
     pub icono_retirado: Option<Fecha>,
+    /// Entidad protegida a la que se parece en al menos dos cosas.
+    pub parecida: Option<String>,
 }
 
 /// Resultado de una revisión.
@@ -118,18 +121,19 @@ pub struct InformeRevision {
     pub apps: Vec<InformeApp>,
     /// Resultado del dispositivo, si se observó.
     pub dispositivo: Option<ResultadoReglas>,
+    /// Cómo está el teléfono, dato por dato. Vacío si no se observó.
+    pub telefono: Vec<DatoDelTelefono>,
     /// Lo que se relaciona con algún hallazgo.
     pub correlacion: Correlacion,
 }
 
 impl InformeRevision {
-    /// Alguna regla no pudo comprobarse por falta de datos. Cada resultado indica cuáles.
+    /// Alguna regla sobre una app no pudo comprobarse por falta de datos. Cada resultado indica cuáles.
+    ///
+    /// Las del teléfono no cuentan: Android nunca deja leer algunos de sus datos, y toda revisión saldría incompleta. Lo que
+    /// falta de él consta en [`InformeRevision::telefono`].
     pub fn incompleta(&self) -> bool {
-        self.apps
-            .iter()
-            .map(|a| &a.resultado)
-            .chain(&self.dispositivo)
-            .any(ResultadoReglas::incompleto)
+        self.apps.iter().any(|a| a.resultado.incompleto())
     }
 }
 
@@ -163,6 +167,7 @@ pub struct RevisionRapida {
     /// Lo que se sabía de las apps que esta revisión ya no encontró. Se olvida al terminar.
     retiradas: BTreeMap<Paquete, RegistroApp>,
     momento: Momento,
+    telefono: Option<Senales>,
 }
 
 impl RevisionRapida {
@@ -240,6 +245,7 @@ impl RevisionRapida {
             linea_base: &self.base,
             momento: self.momento,
             cadenas: evaluador.cadenas(),
+            dispositivo: self.telefono.as_ref(),
             es_certificado_publico: &|h| indicadores.es_certificado_publico(h),
         });
         self.informe.correlacion = correlacion.minima();
@@ -361,6 +367,7 @@ pub fn revisar_senales(
         let leido = analisis.as_ref().and_then(|a| a.dato());
         let (perfil, respaldo) = describir(&app, &senales, &resultado, leido);
         let analizado = leido.map(|_| hoy);
+        let parecida = indicadores.parecida(&app);
         observadas.push((app, senales));
         informes.push(InformeApp {
             paquete,
@@ -377,6 +384,7 @@ pub fn revisar_senales(
             analizado,
             respaldo,
             icono_retirado,
+            parecida,
         });
     }
 
@@ -392,6 +400,7 @@ pub fn revisar_senales(
         && base.apps.len() <= MAXIMO_APPS
         && almacen.guardar(&base).is_ok();
 
+    let telefono = dispositivo.map(|d| d.senales_completas(hoy));
     let informe = InformeRevision {
         fecha: hoy,
         instante,
@@ -402,7 +411,8 @@ pub fn revisar_senales(
         sin_activar: evaluador.sin_activar().to_vec(),
         apps: informes,
         correlacion: Correlacion::default(),
-        dispositivo: dispositivo.map(|d| evaluador.evaluar(Ambito::Dispositivo, &d.senales)),
+        dispositivo: (telefono.as_ref()).map(|s| evaluador.evaluar(Ambito::Dispositivo, s)),
+        telefono: (telefono.as_ref()).map_or_else(Vec::new, estado_del_telefono),
     };
     let mut rapida = RevisionRapida {
         informe,
@@ -411,6 +421,7 @@ pub fn revisar_senales(
         inventario,
         retiradas,
         momento,
+        telefono,
     };
     rapida.correlacionar(evaluador, indicadores, correlador);
     Ok(rapida)

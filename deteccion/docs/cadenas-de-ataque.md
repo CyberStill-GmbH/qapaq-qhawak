@@ -126,7 +126,7 @@ flowchart LR
     accDescr: Una app de fuera de Google Play puede hacer de tarjeta y pagar con datos ajenos.
     E0["Entrada<br/>No consta que venga de Google Play"]
     E1["Engaño<br/>Android no permite verlo"]
-    E2["● Control<br/>NFC-01"]
+    E2["● Control<br/>NFC-01, o NFC-02"]
     E3["Robo de códigos<br/>Puede ver mensajes, avisos o pantallas donde llegan códigos, o puede leer los SMS"]
     E0 --> E1 --> E2 --> E3
 ```
@@ -137,7 +137,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | Entrada | No | No consta que venga de Google Play | T1476 |
 | Engaño | No | Android no permite verlo | — |
-| Control | Sí | NFC-01 | T1644 |
+| Control | Sí | NFC-01, o NFC-02 | T1644 |
 | Robo de códigos | No | Puede ver mensajes, avisos o pantallas donde llegan códigos, o puede leer los SMS | T1453, T1517, T1636.004 |
 
 **Se corta así:** apagar el NFC y llamar al banco que emitió la tarjeta.

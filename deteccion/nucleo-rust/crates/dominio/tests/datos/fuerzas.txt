@@ -52,6 +52,10 @@ app.tienda_verificada origen contexto cualquiera
 app.cambio_certificado certificado apoyo cualquiera
 app.cambio_permisos_declarados app.cambio_permisos_declarados contexto cualquiera
 app.cambio_permisos_concedidos app.cambio_permisos_concedidos contexto cualquiera
+app.pago_predeterminado nfc apoyo rele_nfc
+app.nombre_parecido app.nombre_parecido contexto cualquiera
+app.icono_parecido app.icono_parecido contexto cualquiera
+app.paquete_de_protegida app.paquete_de_protegida contexto cualquiera
 identidad.espionaje_confirmado identidad determinante espionaje
 identidad.supervision_confirmada identidad determinante supervision
 identidad.doble_uso_confirmado identidad determinante doble_uso
@@ -66,3 +70,6 @@ dispositivo.opciones_desarrollador dispositivo.opciones_desarrollador contexto c
 dispositivo.sin_bloqueo_pantalla dispositivo.sin_bloqueo_pantalla contexto cualquiera
 dispositivo.vpn_en_red_activa dispositivo.vpn_en_red_activa contexto cualquiera
 dispositivo.indicios_root dispositivo.indicios_root contexto cualquiera
+dispositivo.certificados_anadidos dispositivo.certificados_anadidos contexto cualquiera
+dispositivo.con_administracion dispositivo.con_administracion contexto cualquiera
+dispositivo.parche_antiguo dispositivo.parche_antiguo contexto cualquiera

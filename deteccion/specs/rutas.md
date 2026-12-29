@@ -33,6 +33,11 @@ Los archivos que reúnen varias capacidades, como `casos.rs`, `LectorDeApp.kt` o
 | `nucleo-rust/crates/aplicacion/src/respuesta.rs` | S10 |
 | `nucleo-rust/crates/aplicacion/src/contrato/casos.rs` | S10 |
 | `recolector-android/android/src/main/kotlin/pe/qapaq/qhawak/deteccion/recolector/android/AjustesAndroid.kt` | S10 |
+| `nucleo-rust/crates/similitud/src/` | S05 |
+| `familias/` | S06 |
+| `nucleo-rust/crates/reglas/src/familias.rs` | S06 |
+| `nucleo-rust/crates/dominio/src/estado.rs` | S08 |
+| `nucleo-rust/crates/aplicacion/src/soc.rs` | S12 |
 | `nucleo-rust/crates/dominio/src/comprobacion.rs` | S11 |
 | `nucleo-rust/crates/aplicacion/src/comprobacion.rs` | S11 |
 | `recolector-android/android/src/main/kotlin/pe/qapaq/qhawak/deteccion/recolector/android/RetiradaAndroid.kt` | S11 |

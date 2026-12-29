@@ -30,7 +30,7 @@ stateDiagram-v2
 | Estado del encargo | En el código que existe | Cambio |
 | --- | --- | --- |
 | Clasificar | `clasificar`, `Ruta` | Ninguno. ACC-01 sigue en `Reconocer`, aunque su guía sea revisar en Ajustes |
-| Ajustar | — | `ajustes_de_riesgo`, sin caso: no hay una app a la que seguir. La revisión siguiente dice si cambió. Hoy ninguna regla lo usa |
+| Ajustar | — | `ajustes_de_riesgo`, sin caso: no hay una app a la que seguir. La revisión siguiente dice si cambió. Lo usan las reglas DIS de [S08](../S08-estado-del-dispositivo/diseno.md), con un aviso de que el cambio puede notarse |
 | PedirAyuda | `Paso::PedirAyuda` | Ninguno |
 | Proteger | `CortarConexion`, `LlamarAlBanco`, `UsarOtroTelefono` | Ninguno |
 | Confirmar y Reconocida | `Reconocer`, `Cierre::Conservada` | Segunda pregunta, `quien_la_pidio`, antes de conservar (R32) |
@@ -130,6 +130,8 @@ flowchart TB
 *Qué mirar: la que instala sale antes, para que no vuelva a poner la otra.*
 
 ## Lo que se decidió al implementar
+
+Aprobado el 2026-12-29 en el [ADR 0016](../../docs/decisiones/0016-ajustes-al-plan-de-remediacion.md).
 
 | Punto | Decisión |
 | --- | --- |

@@ -107,6 +107,7 @@ fn app(paquete: &str, presentes: &[&str]) -> ObservacionApp {
     }
     let play = Lectura::Presente(Paquete::nuevo(PLAY).unwrap());
     ObservacionApp {
+        visible: Default::default(),
         paquete: Paquete::nuevo(paquete).unwrap(),
         version_codigo: Lectura::Presente(1),
         etiqueta: Lectura::Ausente,
@@ -532,8 +533,9 @@ fn en_publicacion_no_hay_reglas_experimentales() {
     assert_eq!(
         de(Canal::Laboratorio),
         [
-            "ACC-01", "ACC-02", "ACC-03", "DOB-01", "ESP-01", "ESP-02", "ESP-03", "ESP-04",
-            "ESP-06", "ESP-07", "ESP-08", "NFC-01", "TRO-01", "TRO-02"
+            "ACC-01", "ACC-02", "ACC-03", "DIS-01", "DIS-02", "DIS-03", "DIS-04", "DOB-01",
+            "ESP-01", "ESP-02", "ESP-03", "ESP-04", "ESP-06", "ESP-07", "ESP-08", "NFC-01",
+            "NFC-02", "TRO-01", "TRO-02"
         ]
     );
     assert_eq!(
@@ -569,7 +571,8 @@ fn publicacion_declara_las_detecciones_que_no_aplica() {
     assert_eq!(
         declaradas,
         [
-            "ACC-01", "ACC-02", "ACC-03", "ESP-02", "ESP-08", "NFC-01", "TRO-01", "TRO-02"
+            "ACC-01", "ACC-02", "ACC-03", "DIS-01", "DIS-02", "DIS-03", "DIS-04", "ESP-02",
+            "ESP-08", "NFC-01", "NFC-02", "SUP-01", "TRO-01", "TRO-02"
         ]
     );
     // Esta app daría TRO-01 y ESP-02 en laboratorio.
@@ -577,7 +580,10 @@ fn publicacion_declara_las_detecciones_que_no_aplica() {
     let texto = String::from_utf8(aplicacion::contrato::escribir_informe(&r).unwrap()).unwrap();
     assert!(texto.contains("detecciones_sin_activar"));
     assert!(texto.contains("Posible troyano bancario"));
-    assert!(revisar_con(Canal::Laboratorio).sin_activar.is_empty());
+    // En laboratorio solo falta la que espera una lista aprobada.
+    let r = revisar_con(Canal::Laboratorio);
+    let declaradas: Vec<_> = r.sin_activar.iter().map(|d| d.regla.id.texto()).collect();
+    assert_eq!(declaradas, ["SUP-01"]);
 }
 
 #[test]

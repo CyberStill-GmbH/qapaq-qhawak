@@ -6,14 +6,21 @@ use std::collections::{BTreeMap, BTreeSet};
 use aplicacion::AppCorrelada;
 use dominio::{
     AccesoVisto, Acompanante, Cadena, CadenaReconocida, Capacidad, CapacidadReal, ClaseInstalador,
-    Cronologia, EstadoCadena, EstadoEtapa, EstadoInstalador, EtapaCadena, Grupo, Hecho, Hipotesis,
-    Historias, IdSenal, Instante, Intervalo, Lectura, Miembro, Motivo, Nivel, NivelReal, Nota,
-    Orden, Origen, OrigenVisto, Paquete, PasoGuia, Pista, Portadora, Rasgo, Valor,
+    ContextoDeCadena, Cronologia, EstadoCadena, EstadoEtapa, EstadoInstalador, EtapaCadena, Grupo,
+    Hecho, Hipotesis, Historias, IdCadena, IdSenal, Instante, Intervalo, Lectura, Miembro, Motivo,
+    Nivel, NivelReal, Nota, Orden, Origen, OrigenVisto, Paquete, PasoGuia, Pista, Portadora, Rasgo,
+    SenalDispositivo, Valor,
 };
 
 use crate::{Instalacion, Revision, con_hallazgos};
 
 const SI: Valor = Lectura::Presente(());
+
+/// Consta como instalador de lo que se instala con un computador o por la red.
+const INSTALADOR_ADB: &str = "com.android.shell";
+
+/// La única en la que importa que cualquiera pueda usar el teléfono.
+const VIGILANTE_OCULTA: &str = "CAD-03";
 
 pub(crate) fn historias(revision: &Revision<'_>) -> Option<Historias> {
     let cadenas = revision.entrada.cadenas;
@@ -131,7 +138,31 @@ impl<'a> Mirada<'a> {
             etapas,
             orden,
             limpia_entre_medias: self.limpia_entre_medias(),
+            contexto: self.contexto(&cadena.id),
         })
+    }
+
+    /// Lo del teléfono que tiene que ver con esta cadena. Tabla cerrada: ver S08.
+    fn contexto(&self, cadena: &IdCadena) -> Vec<ContextoDeCadena> {
+        let esta = |dato| {
+            let valor =
+                (self.revision.entrada.dispositivo).map(|s| s.valor(IdSenal::Dispositivo(dato)));
+            valor == Some(SI)
+        };
+        let o = self.app.observacion;
+        let por_adb = [&o.iniciador, &o.instalador]
+            .into_iter()
+            .any(|q| q.dato().is_some_and(|p| p.texto() == INSTALADOR_ADB));
+        let depura =
+            esta(SenalDispositivo::DepuracionUsb) || esta(SenalDispositivo::DepuracionInalambrica);
+        let mut contexto = Vec::new();
+        if por_adb && depura {
+            contexto.push(ContextoDeCadena::DepuracionActivada);
+        }
+        if cadena.texto() == VIGILANTE_OCULTA && esta(SenalDispositivo::SinBloqueoPantalla) {
+            contexto.push(ContextoDeCadena::SinBloqueo);
+        }
+        contexto
     }
 
     /// Hubo una revisión sin avisos después del cambio de versión: la actualización puede no tener nada que ver.

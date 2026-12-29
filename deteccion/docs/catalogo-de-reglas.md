@@ -91,6 +91,94 @@ Cómo se puede burlar. El compilador ejecuta cada caso:
 | impide que la quiten con accesibilidad, sin ser administradora | **No se detecta** | Ninguna | Razonamiento, sin comprobar | Límite conocido. Con accesibilidad se puede pulsar «Atrás» cuando alguien abre su ficha en Ajustes. |
 | Android no registra quién la instaló | Queda sin comprobar, y se dice | ACC-02, solo en laboratorio | Documentación de Android | Android no guarda quién la instaló, por ejemplo al instalarla por ADB. La regla queda sin comprobar y el informe lo dice. |
 
+## DIS-01 · Depuración activada
+
+Este teléfono tiene activada la depuración, por USB o por la red. Con ella, desde un computador autorizado se pueden instalar apps y leer datos. Es información, no un ataque.
+
+| Campo | Valor |
+| --- | --- |
+| Versión | 1 |
+| Estado | experimental |
+| Clasificación | Configuración de riesgo |
+| Gravedad | Informativa |
+| Confianza | Alta |
+| Primer paso | Comprobar en Ajustes si se reconoce y se autorizó |
+| MITRE ATT&CK Mobile | ninguna |
+| Condición | (`dispositivo.depuracion_usb` o `dispositivo.depuracion_inalambrica`) |
+| Salvo | ninguna |
+| Sustituye a | ninguna |
+
+Falsos positivos conocidos:
+
+- La persona programa, o alguien le reparó el teléfono y la dejó activada.
+- La empresa la usa para configurar sus teléfonos.
+
+## DIS-02 · Sin bloqueo de pantalla
+
+Este teléfono no tiene PIN, patrón ni contraseña. Quien lo tenga en la mano puede usarlo entero, también para instalar una app. Es información, no un ataque.
+
+| Campo | Valor |
+| --- | --- |
+| Versión | 1 |
+| Estado | experimental |
+| Clasificación | Configuración de riesgo |
+| Gravedad | Informativa |
+| Confianza | Alta |
+| Primer paso | Comprobar en Ajustes si se reconoce y se autorizó |
+| MITRE ATT&CK Mobile | ninguna |
+| Condición | `dispositivo.sin_bloqueo_pantalla` |
+| Salvo | ninguna |
+| Sustituye a | ninguna |
+
+Falsos positivos conocidos:
+
+- La persona prefiere no tenerlo, por ejemplo porque le cuesta usarlo.
+- Un teléfono compartido en casa o en un mostrador.
+
+## DIS-03 · Certificado raíz añadido
+
+Alguien añadió un certificado raíz a este perfil. Su dueño podría leer parte de la conexión, sobre todo en el navegador. Es normal en teléfonos del trabajo. Es información, no un ataque.
+
+| Campo | Valor |
+| --- | --- |
+| Versión | 1 |
+| Estado | experimental |
+| Clasificación | Configuración de riesgo |
+| Gravedad | Informativa |
+| Confianza | Alta |
+| Primer paso | Comprobar en Ajustes si se reconoce y se autorizó |
+| MITRE ATT&CK Mobile | ninguna |
+| Condición | `dispositivo.certificados_anadidos` |
+| Salvo | ninguna |
+| Sustituye a | ninguna |
+
+Falsos positivos conocidos:
+
+- Lo puso la empresa o el centro de estudios para su red.
+- Un bloqueador de anuncios que la persona instaló.
+
+## DIS-04 · Parche de seguridad antiguo
+
+El parche de seguridad de este teléfono tiene más de un año. Puede tener fallos ya corregidos. Muchos teléfonos dejan de recibir parches. Es información, no un ataque.
+
+| Campo | Valor |
+| --- | --- |
+| Versión | 1 |
+| Estado | experimental |
+| Clasificación | Configuración de riesgo |
+| Gravedad | Informativa |
+| Confianza | Alta |
+| Primer paso | Comprobar en Ajustes si se reconoce y se autorizó |
+| MITRE ATT&CK Mobile | ninguna |
+| Condición | `dispositivo.parche_antiguo` |
+| Salvo | ninguna |
+| Sustituye a | ninguna |
+
+Falsos positivos conocidos:
+
+- Un teléfono que su fabricante ya no actualiza. Sigue sirviendo, con más cuidado.
+- Un fabricante que actualiza el sistema sin cambiar esa fecha.
+
 ## DOB-01 · App que puede compartir tu ubicación o actividad
 
 Esta app puede compartir tu ubicación o actividad. ¿La reconoces? Si no la instalaste tú, pide ayuda a Seguridad desde otro teléfono antes de quitarla.
@@ -359,6 +447,65 @@ Cómo se puede burlar. El compilador ejecuta cada caso:
 | lee la tarjeta de la víctima en vez de hacer de tarjeta | **No se detecta** | Ninguna | Documentación de Android | Límite conocido. Leer no exige declarar un servicio, así que Android no lo muestra igual. El análisis del archivo puede ver que usa el lector. |
 | se publica en Google Play | **No se detecta** | Ninguna | Razonamiento, sin comprobar | Límite conocido. Avisar de toda cartera de Google Play no ayudaría a nadie. |
 | Android no registra quién la instaló | Queda sin comprobar, y se dice | Ninguna | Documentación de Android | Android no guarda quién la instaló, por ejemplo al instalarla por ADB. La regla queda sin comprobar y el informe lo dice. |
+
+## NFC-02 · App de fuera de Google Play elegida para pagar sin contacto
+
+Esta app no consta como instalada desde Google Play y es la que usa el teléfono para pagar sin contacto. Puede ser tu cartera de otra tienda. También hay estafas en las que piden instalar una app así y acercar el teléfono a un cajero: el dinero que se ingresa va a otra cuenta. Si alguien te pidió hacerlo, no lo hagas y llama a tu banco. ¿La reconoces?
+
+| Campo | Valor |
+| --- | --- |
+| Versión | 1 |
+| Estado | experimental |
+| Clasificación | App por revisar |
+| Gravedad | Alta |
+| Confianza | Baja |
+| Primer paso | Confirmar si la reconoces. Si no la instalaste, pedir ayuda a Seguridad desde otro teléfono antes de desinstalar |
+| MITRE ATT&CK Mobile | T1644 |
+| Condición | (`app.emula_tarjeta_nfc` y `app.pago_predeterminado` y `app.instalador_fuera_de_play`) |
+| Salvo | `app.app_del_sistema`, `app.gestionada_por_mdm` |
+| Sustituye a | NFC-01 |
+
+Falsos positivos conocidos:
+
+- Una cartera instalada desde la tienda del fabricante o de la empresa.
+- Una app de transporte o de un banco instalada desde su propia página.
+
+Cómo se puede burlar. El compilador ejecuta cada caso:
+
+| Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
+| --- | --- | --- | --- | --- |
+| no pide ser la elegida, y la víctima la abre al pagar | **No se detecta** | NFC-01, solo en laboratorio | Razonamiento, sin comprobar | NFC-01 sigue preguntando por ella, con menos gravedad. |
+| lee la tarjeta de la víctima en vez de hacer de tarjeta | **No se detecta** | Ninguna | Documentación de Android | Límite conocido. Leer una tarjeta solo exige un permiso muy común, y Android no dice qué app está leyendo. |
+| teléfono con Android 15 o posterior | Queda sin comprobar, y se dice | NFC-01, solo en laboratorio | Documentación de Android | Desde Android 15 solo cada app sabe si es la cartera elegida. NFC-01 sigue preguntando por ella. |
+
+## SUP-01 · Posible imitación de la app de una entidad conocida
+
+Esta app se parece a la de una entidad conocida, pero no lleva su firma. Puede ser una imitación hecha para quedarse con tus claves, o una app legítima con un nombre y un icono parecidos. No escribas claves en ella. Llama a la entidad desde otro teléfono, al número de tu tarjeta.
+
+| Campo | Valor |
+| --- | --- |
+| Versión | 1 |
+| Estado | inactiva |
+| Clasificación | Posible suplantación |
+| Gravedad | Alta |
+| Confianza | Media |
+| Primer paso | No usar el banco en este teléfono, revisar las cuentas y pedir ayuda a Seguridad desde otro teléfono, y no desinstalar todavía |
+| MITRE ATT&CK Mobile | T1655.001 |
+| Condición | al menos 2 de (`app.nombre_parecido`, `app.icono_parecido`, `app.paquete_de_protegida`) |
+| Salvo | `app.app_del_sistema` |
+| Sustituye a | ninguna |
+
+Falsos positivos conocidos:
+
+- Una app antigua o de otro país de la misma entidad, firmada con otra clave.
+- Una app de terceros que usa el nombre y el logotipo de la entidad para algo legítimo, como cupones.
+
+Cómo se puede burlar. El compilador ejecuta cada caso:
+
+| Manera | Qué ocurre | Otra regla que la ve | De dónde sale | Nota |
+| --- | --- | --- | --- | --- |
+| cambia bastante el icono | **No se detecta** | Ninguna | Razonamiento, sin comprobar | Límite conocido. Un nombre parecido, solo, señalaría a muchas apps legítimas. |
+| nombre e icono propios, y pantallas falsas sobre la app del banco | **No se detecta** | Ninguna | Razonamiento, sin comprobar | No imita nada a la vista. Lo miran las reglas de comportamiento, como TRO-01. |
 
 ## TRO-01 · Posible troyano bancario
 

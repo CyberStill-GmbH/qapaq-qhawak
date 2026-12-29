@@ -65,6 +65,7 @@ fn evidencias(
         certificados_sha1: Lectura::NoComprobable(Motivo::ErrorLectura),
         senales: senales.clone(),
         instalacion: dominio::InstalacionApp::default(),
+        visible: Default::default(),
         detalle: DetalleAccesos {
             accesibilidad: servicios.map_or(
                 Lectura::NoComprobable(Motivo::ErrorLectura),

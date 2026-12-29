@@ -29,6 +29,10 @@ pub trait CatalogoIndicadores {
     fn comparar(&self, app: &ObservacionApp) -> Coincidencias;
     /// Cualquiera puede firmar con ese certificado: compartirlo no relaciona a dos apps.
     fn es_certificado_publico(&self, huella: &HuellaSha256) -> bool;
+    /// Entidad protegida a la que se parece, si hay una lista con la que comparar.
+    fn parecida(&self, _: &ObservacionApp) -> Option<String> {
+        None
+    }
 }
 
 /// App revisada, con sus reglas ya evaluadas.
@@ -67,6 +71,8 @@ pub struct EntradaCorrelacion<'a> {
     pub momento: Momento,
     /// Cadenas por reconocer.
     pub cadenas: &'a [Cadena],
+    /// Cómo está el teléfono, si se observó.
+    pub dispositivo: Option<&'a Senales>,
     /// Certificados con los que puede firmar cualquiera.
     pub es_certificado_publico: &'a dyn Fn(&HuellaSha256) -> bool,
 }

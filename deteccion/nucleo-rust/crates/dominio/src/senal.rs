@@ -52,6 +52,10 @@ enumeracion! {
         CambioCertificado => "cambio_certificado", "Cambió el certificado que la firma";
         CambioPermisosDeclarados => "cambio_permisos_declarados", "Pide accesos sensibles que antes no pedía";
         CambioPermisosConcedidos => "cambio_permisos_concedidos", "Tiene accesos sensibles que antes no tenía";
+        PagoPredeterminado => "pago_predeterminado", "Es la app elegida para pagar sin contacto";
+        NombreParecido => "nombre_parecido", "Su nombre se parece al de una app protegida";
+        IconoParecido => "icono_parecido", "Su icono se parece al de una app protegida";
+        PaqueteDeProtegida => "paquete_de_protegida", "Usa el identificador de una app protegida, con otra firma";
     }
 }
 
@@ -78,6 +82,9 @@ enumeracion! {
         SinBloqueoPantalla => "sin_bloqueo_pantalla", "Sin PIN, patrón ni contraseña";
         VpnEnRedActiva => "vpn_en_red_activa", "La red activa pasa por una VPN";
         IndiciosRoot => "indicios_root", "Hay indicios de acceso root";
+        CertificadosAnadidos => "certificados_anadidos", "Hay algún certificado raíz añadido";
+        ConAdministracion => "con_administracion", "Alguien administra el teléfono o este perfil";
+        ParcheAntiguo => "parche_antiguo", "Su parche de seguridad tiene más de un año";
     }
 }
 
@@ -167,6 +174,7 @@ impl IdSenal {
         matches!(
             self,
             Self::Identidad(_)
+                | Self::Dispositivo(SenalDispositivo::ParcheAntiguo)
                 | Self::Rasgo(
                     Rasgo::InstaladorFueraDePlay
                         | Rasgo::OrigenPlay
@@ -175,6 +183,10 @@ impl IdSenal {
                         | Rasgo::CambioCertificado
                         | Rasgo::CambioPermisosDeclarados
                         | Rasgo::CambioPermisosConcedidos
+                        | Rasgo::PagoPredeterminado
+                        | Rasgo::NombreParecido
+                        | Rasgo::IconoParecido
+                        | Rasgo::PaqueteDeProtegida
                 )
         )
     }
