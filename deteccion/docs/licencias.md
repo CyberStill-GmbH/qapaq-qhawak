@@ -13,6 +13,8 @@
 | `sha2` | 0.11.3 | MIT o Apache-2.0 | Huella del paquete, de las claves y de la identidad de una app | Sí |
 | `ed25519-dalek` | 3.0.0 | BSD-3-Clause | Comprobar la firma del paquete. Firma solo en pruebas | Sí |
 | `miniz_oxide` | 0.9.1 | MIT, Zlib o Apache-2.0 | Descomprimir APK | Sí, cuando se integre el análisis |
+| `unicode-security` | 0.1.4 | MIT o Apache-2.0 | Caracteres que se confunden, según UTS 39 | No: `similitud` no está enlazado con `motor` |
+| `unicode-normalization` | 0.1.26 | (MIT o Apache-2.0) y Unicode-3.0 | Normalizar nombres | No, igual |
 | `serde-saphyr` | 3.1.0 | MIT o Apache-2.0 | Leer reglas e indicadores YAML al compilar | No |
 | `proptest` | 1.12.0 | MIT o Apache-2.0 | Pruebas | No |
 | `jsonschema` | 0.67.0 | MIT | Pruebas | No |

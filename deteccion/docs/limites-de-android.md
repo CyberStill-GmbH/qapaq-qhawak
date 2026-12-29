@@ -80,6 +80,20 @@ Se prueba en emulador con la imagen `android-37.0`, **con la interfaz del sistem
 | Accesibilidad ajena | Servicios en marcha y Ajustes | No dice si la app la usa contra Qhawak. Aparece también un lector de pantalla | Las mismas lecturas, en emulador |
 | Ventana tapada | Marcas del toque. En parte, desde Android 10 | No ve las ventanas de una app con accesibilidad, ni una pulsación hecha con ella | Documentación y código de Android 14 |
 
+## Estado del teléfono
+
+| Dato | De dónde sale | Límite | Comprobado |
+| --- | --- | --- | --- |
+| Certificado raíz añadido | Almacén `AndroidCAStore`: los añadidos empiezan por `user:` | Solo este perfil. Con otro, no encontrar ninguno queda sin comprobar | Código de AOSP y emulador |
+| Administración | Hay dueño del dispositivo o del perfil | Lo mismo. No dice si es de una empresa | Emulador |
+| Parche | `Build.VERSION.SECURITY_PATCH` y la fecha del teléfono | La declara el fabricante. Un reloj atrasado puede esconder que es antiguo | Documentación |
+
+## Cómo se ve una app
+
+| Dato | De dónde sale | Límite | Comprobado |
+| --- | --- | --- | --- |
+| Nombre e icono del lanzador | Su primera actividad con `CATEGORY_LAUNCHER` | Puede tener varias. El fabricante puede cambiar forma y color. Solo se lee si se pide | Emulador |
+
 ## Retirar una app
 
 Fuentes en [S10](../specs/S10-remediacion/spec.md#límites-de-android) y [S11](../specs/S11-comprobacion-posterior/spec.md#límites-de-android).

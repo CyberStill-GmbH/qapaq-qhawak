@@ -1,6 +1,6 @@
 # Reutilización de código abierto
 
-**En breve.** Qué existe ya, con qué licencia y qué hacemos con ello. Se añade una sola dependencia, `miniz_oxide`. De AndroDR se aprenden ideas sin copiar nada. YARA-X espera a medirse en un arm64 real. Consultado el 2026-12-28.
+**En breve.** Qué existe ya, con qué licencia y qué hacemos con ello. Llega al teléfono una sola dependencia nueva, `miniz_oxide`; S05 añade `unicode-security`, que aún no llega. De AndroDR se aprenden ideas sin copiar nada. YARA-X espera a medirse en un arm64 real. Consultado el 2026-12-28.
 
 ## Decisiones
 
@@ -16,6 +16,8 @@
 | [`dex-parser` de androguard](https://github.com/androguard/dex-parser) | Commit `30bde726dd30a0d8c442ea7006666da2ef72b9bd` | Apache-2.0 | **Descartar**: lee mucho más de lo necesario y no está pensado para anotar deformaciones |
 | [`smali`](https://crates.io/crates/smali) | 0.7.0 | **GPL-3.0** | **Descartar** por licencia |
 | [`petgraph`](https://crates.io/crates/petgraph) | 0.8.3 | MIT o Apache-2.0 | **Descartar**: bastan dos mapas ordenados |
+| [`unicode-security`](https://crates.io/crates/unicode-security) | 0.1.4, con datos de Unicode 18 | MIT o Apache-2.0 | **Usar como dependencia** en S05. Trae `unicode-normalization` y `unicode-script` |
+| [STIX 2.1](https://docs.oasis-open.org/cti/stix/v2.1/os/stix-v2.1-os.html) | OASIS Standard, 2021-06-10 | Términos de OASIS | **No se usa.** [ADR 0017](decisiones/0017-informe-para-el-soc.md) |
 | [ATT&CK Mobile](https://github.com/mitre-attack/attack-stix-data) | 20.2, del 2026-12-23 | Términos de MITRE, con atribución | **Usar** solo identificadores y nombres |
 
 No se copió código de ningún proyecto. No se evaluó MVT: su licencia está excluida.

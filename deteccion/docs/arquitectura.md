@@ -129,7 +129,7 @@ La fecha es un dato de entrada: el núcleo no consulta el reloj, la red ni el si
 
 ## Arquitectura objetivo
 
-De esta sección existen S01, S02, S03, S04, S07, S09, S10 y S11. El detalle está en las [especificaciones](../specs/README.md).
+De esta sección existen todas menos S13. El detalle está en las [especificaciones](../specs/README.md).
 
 ### Del teléfono al hallazgo
 
@@ -187,7 +187,7 @@ flowchart TB
 
 *Qué mirar: ningún crate nuevo depende de otro nuevo, y `dominio` sigue sin depender de nada.*
 
-`similitud` se decide en S05. `respuesta` no se crea: ya vive en `dominio`. Los motivos, en el [ADR 0014](decisiones/0014-crates-nuevos.md).
+`similitud` existe desde S05 y no está enlazado con `motor`: no hay nada que comparar. `respuesta` no se crea: ya vive en `dominio`. Los motivos, en el [ADR 0014](decisiones/0014-crates-nuevos.md).
 
 ### Modelo de confianza
 
@@ -219,5 +219,7 @@ Cada evidencia tiene una raíz y una fuerza: determinante, fuerte, apoyo o conte
 - [0013 · Lector de APK propio](decisiones/0013-lector-de-apk-propio.md)
 - [0014 · Crates nuevos](decisiones/0014-crates-nuevos.md)
 - [0015 · Plan de remediación](decisiones/0015-plan-de-remediacion.md)
+- [0016 · Ajustes al plan de remediación](decisiones/0016-ajustes-al-plan-de-remediacion.md)
+- [0017 · Formato del informe para el SOC](decisiones/0017-informe-para-el-soc.md)
 
 Qué se reutiliza de otros proyectos: [reutilización](reutilizacion.md).

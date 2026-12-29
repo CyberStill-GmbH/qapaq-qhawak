@@ -18,6 +18,9 @@
 | Control amplio y difícil de retirar: accesibilidad y administración fuera de Play | ACC-03 · revisar | Experimental | `acc_03_pregunta_por_el_control_amplio_sin_acusar`, `acc_03_queda_como_evidencia_de_las_mas_graves` | No acusa. Avisa también de apps legítimas de la empresa |
 | Accesos potentes en una app de Play | ACC-01 · informativa | Experimental | `una_app_de_play_con_accesos_potentes_solo_se_informa` | No es una alarma |
 | Emula una tarjeta y viene de fuera de Play | NFC-01 · revisar | Experimental | Los tres casos de su YAML y `cad_04_rele_nfc` | Pregunta. Una cartera legítima se ve igual |
+| Elegida para pagar y de fuera de Play: relé inverso | NFC-02 · revisar | Experimental | `s06_r09_pago_predeterminado` | Solo hasta Android 14. Una cartera de otra tienda se ve igual |
+| Imita a una entidad protegida | SUP-01 | **Inactiva** | `cli/tests/suplantacion.rs`, con una entidad inventada | Sin lista no compara nada |
+| Ajustes que facilitan un ataque | DIS-01 a DIS-04 · informativas | Experimentales | `cli/tests/dispositivo.rs` | No señalan a ninguna app |
 | Varios avisos de una misma historia | [CAD-01 a CAD-05](cadenas-de-ataque.md) | Experimentales | `cli/tests/cadenas.rs` | No detectan: explican reglas ya cumplidas |
 | Acceso suelto u origen | Ninguna, por diseño | | `software_espia_exige_dos_accesos_distintos` | Lo impone el validador |
 
@@ -27,22 +30,23 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 
 | Hueco | Por qué | Qué falta |
 | --- | --- | --- |
-| **Fraude con NFC por lectura** | La señal actual solo ve apps que emulan una tarjeta. El permiso para leer es demasiado común | Investigar una combinación fiable |
+| **Fraude con NFC por lectura** | NFC-01 y NFC-02 solo ven apps que hacen de tarjeta. El permiso para leer es demasiado común | Investigar una combinación fiable |
 | **41 familias de espionaje sin paquete o sin certificado** | 22 publican solo el paquete, 2 solo el certificado y 17 ninguno. No pueden abrir P11. Si el paquete está instalado, se avisa con ESP-06 y ESP-01 queda sin comprobar | Certificados de la fuente u otra fuente aprobada |
 | **Falsos positivos de ESP-01 con apps de doble uso** | Las familias dudosas siguen como espionaje | Resolver las dudas de la [revisión](reclasificacion-doble-uso.md) |
 | **Asistencia remota desde Google Play** | Es la vía habitual de esa estafa, y ninguna regla la señala para no acusar a apps legítimas | Lista aprobada de apps de asistencia, para preguntar |
 | **Evasiones conocidas de cada regla** | Cada una tiene al menos una que la burla del todo | Están en el [catálogo](catalogo-de-reglas.md) |
-| **Suplantación** | Hay 25 [candidatas](propuesta-apps-protegidas.md), sin certificados oficiales | Obtener cada certificado de dos fuentes |
+| **Suplantación** | Está construida y apagada. Hay 25 [candidatas](propuesta-apps-protegidas.md), sin certificados oficiales | Obtener cada certificado de dos fuentes y probar iconos hostiles |
+| **Accesibilidad sola, de fuera de Play** | Varias [familias](familias.md) empiezan así. Avisar de toda app con accesibilidad señalaría a lectores de pantalla y gestores de claves | Medir en teléfonos reales qué más las separa |
 | Supervisión conocida solo por el paquete | 14 de 27 familias no publican certificado. Se avisa con ESP-07, sin confirmarla | Certificados de una fuente aprobada |
 | **ESP-08 no se publica todavía.** Mientras tanto, ESP-06 pregunta si se reconoce la app, con gravedad informativa | Contrastado con Exodus Privacy el 2026-12-26: de los paquetes de supervisión con certificado, coinciden 13, difiere `com.wisemo.wsmguest.v18` y no hay dato de `com.life360.android.safetymapd`, `org.findmykids.app` ni otros tres | Leer las firmas vigentes en un teléfono |
-| Dispositivo: USB, root, VPN, bloqueo, parche | Las señales existen, las reglas no | Aprobar reglas |
+| Teléfono con root oculto | Android no permite descartarlo | Sin solución desde una app |
 | Cambios tras una actualización | La línea base los anota, ninguna regla los usa | Aprobar reglas |
 | Apps instaladas por ADB en Android 11 a 13 | El sistema no guarda el iniciador. ESP-02, TRO-01 y TRO-02 quedan pendientes; ACC-02 avisa «por revisar» | Medir ACC-02 para publicarla |
 | Teléfonos administrados por la empresa | No se puede probar qué apps instaló la administración, así que las reglas de comportamiento pueden avisar de apps legítimas de la empresa | Aprobar y programar la [lista de la organización](decisiones/0008-apps-de-la-empresa.md) |
 | Origen en Android 10 o anterior | No existe el iniciador, así que Play nunca se confirma y las reglas que dependen de él quedan sin comprobar | Sin solución conocida desde una app |
 | Troyano que no declara la superposición | TRO-02 lo cubre fuera de Play. ACC-01 sigue sin ver una app de Play así | Medir TRO-02 |
 
-Las pruebas de S01, S02, S03, S04, S07 y S09, requisito a requisito, están en [trazabilidad](trazabilidad.md), y lo que encontraron dos revisores, en las revisiones de la [entrega 2](revision-entrega-2.md) la [entrega 3](revision-entrega-3.md) y la [entrega 4](revision-entrega-4.md).
+Las pruebas de cada capacidad, requisito a requisito, están en [trazabilidad](trazabilidad.md), y lo que encontraron dos revisores, en las revisiones de la [entrega 2](revision-entrega-2.md) la [entrega 3](revision-entrega-3.md) y la [entrega 4](revision-entrega-4.md).
 
 ## Garantías del motor
 

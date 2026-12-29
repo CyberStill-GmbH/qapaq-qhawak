@@ -1,6 +1,6 @@
 # Modelo de amenazas del motor y del paquete de reglas
 
-Alcance: lo que existe hasta la entrega 4 del motor avanzado, sin la fase D. Las filas marcadas *planeado* no protegen todavía.
+Alcance: lo que existe hasta la entrega 5 del motor avanzado, sin la fase D. Las filas marcadas *planeado* no protegen todavía.
 
 ## Qué se protege
 
@@ -18,7 +18,7 @@ El resultado de la revisión, el inventario de apps, la línea base, los casos d
 
 | Amenaza | Ejemplo | Control | Estado |
 | --- | --- | --- | --- |
-| Suplantación | Una app usa el nombre de paquete de otra | Una app de espionaje solo se confirma con paquete y certificado de la misma familia | Existe. Suplantar apps protegidas: *pospuesto* |
+| Suplantación | Una app usa el nombre de paquete de otra | Una app de espionaje solo se confirma con paquete y certificado de la misma familia | Existe. Imitar a una entidad: construido y apagado, falta la lista |
 | Suplantación | Una app dice venir de Google Play o de una tienda | El iniciador debe confirmarlo. La tienda, además, por certificado o por el sistema | Existe desde Android 11 |
 | Suplantación | Un paquete de reglas falso | Solo se acepta el incluido en la app, por su SHA-256, o uno firmado con Ed25519 por una clave conocida. Hoy no hay ninguna, así que se rechaza todo lo de fuera | Existe |
 | Manipulación | Reglas alteradas para ocultar un hallazgo | La firma se comprueba antes de analizar. Además se rechazan reglas inválidas, ciclos de sustitución y formas no canónicas. **La app debe abrir las reglas siempre con `motor::abrir`** | Existe en el motor. App: *pendiente* |
@@ -35,6 +35,9 @@ El resultado de la revisión, el inventario de apps, la línea base, los casos d
 | Denegación | Una versión demasiado alta firmada por error bloquea las siguientes | La herramienta exige la siguiente o dos aprobaciones firmadas. Se recupera con una actualización de la app | Existe. Sin aprobadores nombrados: no hay excepciones |
 | Repudio | No se sabe qué regla causó un aviso | Cada hallazgo incluye regla, versión, versión del conjunto y señales | Existe |
 | Divulgación | Nombres de apps en registros | Los errores indican campo y posición, nunca el valor. El núcleo no escribe registros ni usa la red | Existe |
+| Divulgación | El archivo para Seguridad cuenta de más | Una sola app, sin respuestas de la persona ni nada que las delate. Se ve entero antes de existir y no se guarda | Motor: existe. Interfaz: *pendiente* |
+| Suplantación | Un falso soporte pide a la persona ese archivo | No se ofrece sin un canal de Seguridad comprobado, y el aviso dice que nadie debería pedirlo. No se puede impedir | Parcial |
+| Denegación | Un icono enorme agota la memoria al leerlo | La lectura falla y consta. No se lee si no hay lista. *Sin probar con uno hostil* | Parcial |
 | Divulgación | Copia de seguridad con la línea base | Se guarda en `noBackupFilesDir`, que Android excluye de copias y transferencias | Existe |
 | Divulgación | La exportación de mediciones sale del laboratorio | App aparte, `testOnly`, por ADB, a su almacenamiento privado, sin el inventario y con un máximo de apps. El CI comprueba que la biblioteca no la incluye | Existe |
 | Denegación | Una app hace fallar la lectura de todas | Cada dato se lee por separado y su fallo, incluida la falta de memoria, queda `no_comprobable`. La etiqueta se lee al final. El CI lo prueba con APK sin código. Si aun así una etiqueta cerrara el proceso, la app debe repetir la revisión sin etiquetas | Recolector: existe. App: *pendiente*. En emulador, una etiqueta de 120 millones de letras no cerró el proceso: queda recortada o sin leer. Desde Android 15 el sistema ya no la instala |
