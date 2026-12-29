@@ -9,6 +9,6 @@ enumeracion! {
         Reglas => "reglas", "Ahora hay otras reglas de detección";
         Indicadores => "indicadores", "Ahora hay otra lista de apps conocidas";
         Motor => "motor", "Qhawak analiza ahora los archivos de otra forma";
-        Apps => "apps", "Se instaló, actualizó o quitó alguna app";
+        Apps => "apps", "Alguna app se instaló, cambió o se quitó, o no se pudo comprobar";
     }
 }

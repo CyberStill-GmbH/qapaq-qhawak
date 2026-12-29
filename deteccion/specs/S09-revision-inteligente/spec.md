@@ -25,9 +25,9 @@ Abrir el archivo de todas las apps tarda, y la persona necesita ver antes lo urg
 
 **S09-R02.** La profunda DEBE incluir una app si tiene un hallazgo, si tiene una regla sin comprobar de gravedad media o mayor, si es nueva, si cambió o no se sabe, o si no tiene un análisis vigente. «Nueva» y «cambió» se miden contra su último análisis terminado, no contra la última revisión: cancelar no puede sacarla de la lista.
 
-**S09-R03.** Una app que no pase a la profunda DEBE constar como «archivo sin analizar» o llevar su análisis guardado, si sigue vigente. NO DEBE constar como analizada sin hallazgos.
+**S09-R03.** Un análisis cortado o recortado DEBE constar como «analizado solo en parte». Una app que no pase a la profunda DEBE constar como «archivo sin analizar» o llevar su análisis guardado, si sigue vigente. NO DEBE constar como analizada sin hallazgos.
 
-**S09-R04.** La profunda DEBE ordenarse por: gravedad de los hallazgos, gravedad de lo no comprobado, nueva, modificada, sin análisis vigente y paquete. La rápida DEBE leer primero las que quedaron pendientes y las que tienen un acceso delicado en marcha. Las mismas entradas DEBEN dar el mismo orden.
+**S09-R04.** La profunda DEBE ordenarse por: gravedad de los hallazgos, gravedad de lo no comprobado, si gastó su tiempo la última vez, nueva, modificada, sin análisis vigente y paquete. Las que lo gastaron van detrás de las demás del mismo riesgo. La rápida DEBE leer primero las que quedaron pendientes y las que tienen un acceso delicado en marcha. Las mismas entradas DEBEN dar el mismo orden.
 
 **S09-R05.** La profunda NO DEBE quitar ni rebajar ningún hallazgo de la rápida.
 
@@ -35,7 +35,7 @@ Abrir el archivo de todas las apps tarda, y la persona necesita ver antes lo urg
 
 **S09-R06.** Un análisis guardado DEBE usarse solo si coinciden la identidad de la app, los límites con que se hizo, la versión de las reglas, la de los indicadores y la del motor. La identidad es paquete, versión, instante de actualización, certificados, rutas y tamaño de sus archivos.
 
-**S09-R07.** CUANDO falte cualquier parte de la identidad, el análisis NO DEBE guardarse ni reutilizarse. Un tamaño que Android no deja ver cuenta como parte que falta.
+**S09-R07.** CUANDO falte cualquier parte de la identidad, el análisis NO DEBE guardarse ni reutilizarse. Un tamaño que Android no deja ver cuenta como parte que falta. La app se analiza igual si se sabe que es la misma instalación.
 
 **S09-R08.** Un análisis cancelado, sin tiempo o ilegible NO DEBE guardarse. Uno parcial por un límite de tamaño SÍ, con su motivo.
 
@@ -53,7 +53,7 @@ Abrir el archivo de todas las apps tarda, y la persona necesita ver antes lo urg
 
 **S09-R14.** CUANDO la persona cancele o se agote el tiempo, la revisión DEBE parar antes del siguiente bloque de lectura. DEBE distinguir las apps cuyas señales no se leyeron de las que solo quedaron con el archivo sin analizar.
 
-**S09-R15.** Una revisión sin terminar NO DEBE reemplazar al último resultado válido ni presentarse como completa. Lo que alcanzó a encontrar SÍ DEBE mostrarse.
+**S09-R15.** Una revisión sin terminar, con la lista de apps incompleta o con alguna app instalada sin leer NO DEBE reemplazar al último resultado válido ni presentarse como completa. Lo que alcanzó a encontrar SÍ DEBE mostrarse.
 
 **S09-R16.** El último resultado válido DEBE llevar el instante en que se hizo. NO DEBE llamarse nunca «actual»: DEBE decir que los accesos pueden haber cambiado desde entonces. CUANDO haya otras reglas, indicadores o motor, o alguna app distinta, DEBE decir además cuál de esas cosas cambió.
 
@@ -65,7 +65,7 @@ Abrir el archivo de todas las apps tarda, y la persona necesita ver antes lo urg
 | --- | --- |
 | Actualizarse sin cambiar el número de versión, para seguir con el análisis bueno | Cambian el instante de actualización y el tamaño. R06. También la ruta, que lleva una parte al azar en Android 14; en los demás **no está comprobado**. Las señales se leen igual en cada revisión |
 | Instalar muchas apps para que la mala quede al final | Se ordena por riesgo, no por llegada. R04 |
-| Hacer eterno el análisis de una para que no lleguen las demás | Límite por app, además del total. R14 |
+| Hacer eterno el análisis de una para que no lleguen las demás | Límite por app, además del total, y turno detrás de las de igual riesgo. R04, R14 |
 | Editar la caché para esconder lo encontrado en un archivo | Una edición coherente **no se detecta**. Las reglas no dependen del análisis. R05 |
 | Hacer que siempre se cancele | No reemplaza el último resultado, se dice qué faltó y la app sigue en la lista. R02, R15 |
 

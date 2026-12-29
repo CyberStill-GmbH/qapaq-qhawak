@@ -1,6 +1,10 @@
 //! Grupos de hallazgos y cadenas en el informe.
 
-use dominio::{CadenaReconocida, EstadoEtapa, Grupo, Hecho, Historias, Nota, Orden, Pista};
+use std::collections::BTreeSet;
+
+use dominio::{
+    CadenaReconocida, EstadoEtapa, Grupo, Hecho, Historias, Nota, Orden, PasoGuia, Pista,
+};
 use serde::Serialize;
 
 /// Miembros de un grupo que se enseñan primero. Propuesta: la interfaz puede enseñar más.
@@ -24,6 +28,7 @@ struct GrupoSalida<'a> {
     pasos: Vec<PasoSalida>,
     miembros: Vec<MiembroSalida<'a>>,
     ocultos: usize,
+    apps_ocultas: usize,
     sin_hallazgos: Vec<AcompananteSalida<'a>>,
     cadenas: Vec<CadenaSalida<'a>>,
 }
@@ -77,6 +82,7 @@ struct InstaladorSalida<'a> {
 #[derive(Serialize)]
 struct EtapaSalida<'a> {
     etapa: &'static str,
+    texto: &'static str,
     estado: &'static str,
     frases: Vec<&'static str>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -118,6 +124,11 @@ fn nota(n: &Nota) -> NotaSalida<'_> {
 
 fn grupo(g: &Grupo) -> GrupoSalida<'_> {
     let visibles = g.visibles(MIEMBROS_VISIBLES);
+    let apps: BTreeSet<_> = g.miembros.iter().map(|m| &m.paquete).collect();
+    let a_la_vista: BTreeSet<_> = (g.miembros.iter().zip(&visibles))
+        .filter_map(|(m, visible)| visible.then_some(&m.paquete))
+        .collect();
+    let varias = apps.len() > 1;
     GrupoSalida {
         titulo: &g.titulo,
         gravedad: g.gravedad.nombre(),
@@ -127,9 +138,15 @@ fn grupo(g: &Grupo) -> GrupoSalida<'_> {
         pasos: (g.pasos.iter())
             .map(|p| PasoSalida {
                 paso: p.nombre(),
-                texto: p.descripcion(),
+                texto: match p {
+                    PasoGuia::NoDesinstalar if varias => {
+                        "No desinstales todavía ninguna de estas apps"
+                    }
+                    _ => p.descripcion(),
+                },
             })
             .collect(),
+        apps_ocultas: apps.len() - a_la_vista.len(),
         ocultos: visibles.iter().filter(|v| !**v).count(),
         miembros: (g.miembros.iter().zip(visibles))
             .map(|(m, visible)| MiembroSalida {
@@ -178,6 +195,7 @@ fn cadena(c: &CadenaReconocida) -> CadenaSalida<'_> {
                 };
                 EtapaSalida {
                     etapa: etapa.nombre(),
+                    texto: etapa.descripcion(),
                     estado: estado.nombre(),
                     frases: estado.frases(),
                     pistas,
@@ -190,18 +208,28 @@ fn cadena(c: &CadenaReconocida) -> CadenaSalida<'_> {
                 antes: antes.nombre(),
                 despues: despues.nombre(),
                 orden: orden.nombre(),
-                texto: texto_orden(antes, despues, orden),
+                texto: texto_orden(antes, despues, orden, c.limpia_entre_medias),
             })
             .collect(),
     }
 }
 
 /// Solo un orden seguro se cuenta como un hecho.
-fn texto_orden(antes: Hecho, despues: Hecho, orden: Orden) -> String {
+fn texto_orden(antes: Hecho, despues: Hecho, orden: Orden, limpia_entre_medias: bool) -> String {
     let (a, b) = (antes.descripcion(), despues.descripcion());
-    if orden == Orden::Seguro {
-        format!("Primero {a}; después {b}")
-    } else {
-        format!("Posiblemente primero {a} y después {b}: no se sabe con certeza")
+    let mut texto = match orden {
+        Orden::Seguro => format!("Primero {a}; después {b}"),
+        // Decir que «posiblemente» se instaló antes de tener accesos sonaría a sospecha.
+        _ if antes == Hecho::Instalacion => {
+            "No se sabe cuánto tiempo pasó entre que se instaló y que tuvo sus accesos".to_owned()
+        }
+        Orden::Posible => format!("Posiblemente primero {a} y después {b}: no se sabe con certeza"),
+        _ => format!("No se sabe si primero {a} o {b}"),
+    };
+    if limpia_entre_medias && antes == Hecho::Actualizacion {
+        texto.push_str(
+            ". Entre las dos cosas hubo una revisión sin avisos: pueden no tener relación",
+        );
     }
+    texto
 }

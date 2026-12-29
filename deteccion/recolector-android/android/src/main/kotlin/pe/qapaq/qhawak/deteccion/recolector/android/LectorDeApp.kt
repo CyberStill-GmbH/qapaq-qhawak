@@ -55,7 +55,8 @@ internal class LectorDeApp(
     fun leer(paquete: String): ObservacionApp? {
         var ultima: ObservacionApp? = null
         repeat(2) {
-            val leida = leerUnaVez(paquete) ?: return null
+            // Si desaparece a mitad, puede que solo se esté reemplazando: lo que se vio no se pierde.
+            val leida = leerUnaVez(paquete) ?: return ultima?.deDosMomentos()
             if (leida.sello == leer { paquetes.getPackageInfo(paquete, 0) }.transformar(::sello)) return leida.app
             ultima = leida.app
         }

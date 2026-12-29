@@ -98,6 +98,9 @@ struct ArchivoSalida {
 fn archivo(app: &InformeApp) -> ArchivoSalida {
     let (estado, texto) = match &app.analisis {
         None => ("sin_analizar", "Archivo sin analizar"),
+        Some(Lectura::Presente(a)) if !a.cobertura.completa() => {
+            ("analizado_en_parte", "Archivo analizado solo en parte")
+        }
         Some(Lectura::Presente(_)) => ("analizado", "Archivo analizado"),
         Some(_) => ("no_comprobable", "No se pudo analizar el archivo"),
     };

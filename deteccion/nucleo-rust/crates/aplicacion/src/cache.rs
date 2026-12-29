@@ -42,8 +42,9 @@ pub(crate) fn misma_app(app: &ObservacionApp, archivos: &ArchivosDeApp) -> Misma
     let version = app.version_codigo.dato().map(|v| *v == archivos.version);
     let actualizada = (app.instalacion.actualizada.dato()).map(|a| *a == archivos.actualizada);
     match (version, actualizada) {
-        (Some(true), Some(true)) => MismaApp::Si,
         (Some(false), _) | (_, Some(false)) => MismaApp::No,
+        // Basta la fecha, que cambia con cada instalación. Una versión ilegible no puede librar a nadie del análisis.
+        (_, Some(true)) => MismaApp::Si,
         _ => MismaApp::NoSeSabe,
     }
 }
@@ -66,6 +67,7 @@ impl IdentidadApp {
     pub fn nueva(app: &ObservacionApp, archivos: &ArchivosDeApp) -> Option<Self> {
         let certificados = app.certificados_sha256.dato()?.clone();
         if misma_app(app, archivos) != MismaApp::Si
+            || app.version_codigo.dato().is_none()
             || certificados.is_empty()
             || archivos.archivos.is_empty()
         {
@@ -131,6 +133,9 @@ impl AnalisisGuardado {
 pub struct CacheAnalisis {
     /// Por paquete.
     pub apps: BTreeMap<Paquete, AnalisisGuardado>,
+    /// Las que gastaron su tiempo sin terminar la última vez. A igual riesgo van detrás, para que unas pocas no
+    /// dejen siempre sin turno a las demás.
+    pub agotadas: BTreeSet<Paquete>,
 }
 
 /// Lo que se cortó por falta de tiempo se vuelve a intentar. Lo que no cabe, no cabrá mañana.

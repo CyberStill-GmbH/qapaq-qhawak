@@ -16,6 +16,7 @@
 | R08 | `s07_r08_datos_enormes` | Cada campo por encima de su límite; 2001 apps | Error que lo dice, sin pánico |
 | R09 | `s07_r09_reloj_movido` | La misma app con el reloj adelantado y atrasado | Mismos hallazgos, gravedad y guía |
 | R10 | `s07_r10_cambio_durante_la_lectura` | Se actualiza dos veces mientras se analiza; se actualiza entre las señales y el archivo | `cambio_durante_la_lectura` |
+| R07 | `s07_r07_icono_tras_cambiar_el_certificado` | Cambio de clave sin aceptar, y después sin icono | Lo dice, con el último día |
 | R10 | `s07_r10 de dos momentos solo queda lo que se vio`, en Kotlin | Se actualiza dos veces mientras se leen sus señales | Lo visto sigue; lo ausente y lo que tranquiliza queda en duda |
 | R10 | `s07_r10_senales_y_archivo_de_dos_momentos` | Versión de las señales distinta de la del archivo | No se abre |
 | R11 | `s07_r11_lo_ilegible_no_es_ausente` | Todas las combinaciones de presente, ausente e ilegible | Presente si alguna; ausente solo si todas |

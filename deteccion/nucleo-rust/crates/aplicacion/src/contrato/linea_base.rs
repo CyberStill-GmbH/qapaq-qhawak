@@ -103,6 +103,14 @@ struct CronologiaJson {
     instalacion_falsa: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     con_icono: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    vista: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    instalada: Option<i64>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    dudosa: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    certificados_sha256: Option<Vec<String>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -218,6 +226,10 @@ fn cronologia_a_json(c: &Cronologia) -> Option<CronologiaJson> {
         }),
         instalacion_falsa: segundos(c.instalacion_falsa),
         con_icono: c.con_icono.map(|f| f.to_string()),
+        vista: segundos(c.vista),
+        instalada: segundos(c.instalada),
+        dudosa: c.dudosa,
+        certificados_sha256: certificados_a_json(c.certificados.as_ref()),
     })
 }
 
@@ -257,6 +269,10 @@ fn cronologia_de_json(json: CronologiaJson) -> Result<Cronologia, ErrorContrato>
         sin_avisos: json.sin_avisos.map(sin_avisos).transpose()?,
         instalacion_falsa: instante(json.instalacion_falsa)?,
         con_icono: json.con_icono.map(|f| Fecha::desde_texto(&f)).transpose()?,
+        vista: instante(json.vista)?,
+        instalada: instante(json.instalada)?,
+        dudosa: json.dudosa,
+        certificados: certificados_de_json(json.certificados_sha256)?,
     })
 }
 

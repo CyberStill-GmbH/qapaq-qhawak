@@ -481,7 +481,8 @@ impl Fuentes {
              la trajo. No detecta nada por sí sola: solo explica reglas que ya se cumplieron. Todas son experimentales y \
              están apagadas en publicación.\n\nEn los diagramas, «●» marca lo que tiene que verse para reconocer la \
              cadena. Lo demás se cuenta si se ve, y si no, se dice que falta. Citar una técnica de MITRE ATT&CK significa \
-             «compatible con», no que haya ocurrido.\n",
+             «compatible con», no que haya ocurrido. Las flechas \
+             ordenan las etapas para leerlas: no indican qué pasó antes.\n",
         );
         for cadena in self.completo.cadenas() {
             if let Some(documento) = self.documentos.get(&cadena.id) {

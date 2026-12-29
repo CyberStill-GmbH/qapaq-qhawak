@@ -76,7 +76,7 @@ Se prueba en emulador con la imagen `android-37.0`, **con la interfaz del sistem
 | Aviso | De dónde sale | Límite | Comprobado |
 | --- | --- | --- | --- |
 | Firma distinta | Sus certificados, contra la huella oficial | **Hoy siempre sin comprobar:** no existe la clave de publicación. Quien altere la app también puede quitar el aviso | Documentación |
-| Depuración | `FLAG_DEBUGGABLE` y `Debug.isDebuggerConnected` | Con root se puede falsear | Documentación |
+| Depuración | `FLAG_DEBUGGABLE` y `Debug.isDebuggerConnected` | Con root se puede falsear. Un depurador nativo puede no verse | Documentación |
 | Accesibilidad ajena | Servicios en marcha y Ajustes | No dice si la app la usa contra Qhawak. Aparece también un lector de pantalla | Las mismas lecturas, en emulador |
 | Ventana tapada | Marcas del toque. En parte, desde Android 10 | No ve las ventanas de una app con accesibilidad, ni una pulsación hecha con ella | Documentación y código de Android 14 |
 

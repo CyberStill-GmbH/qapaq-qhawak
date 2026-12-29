@@ -79,8 +79,16 @@ pub fn planificar(
             .or(duda.map(MotivoProfunda::SinComprobar))
             .or(cambio);
         if let Some(motivo) = motivo {
-            // Entre dos con el mismo riesgo va antes la que no tiene un análisis vigente.
-            let clave = (Reverse(hallazgo), Reverse(duda), cambio.is_none(), cambio);
+            // Entre dos con el mismo riesgo va antes la que no tiene un análisis vigente, y la última la que ya gastó su
+            // tiempo.
+            let agotada = cache.agotadas.contains(&app.paquete);
+            let clave = (
+                Reverse(hallazgo),
+                Reverse(duda),
+                agotada,
+                cambio.is_none(),
+                cambio,
+            );
             orden.push((clave, app.paquete.clone(), motivo));
         }
     }
@@ -132,7 +140,8 @@ pub struct Recursos<'a, E, I, C, A, P> {
 /// Cómo terminó.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FinRevision {
-    /// Se hizo todo lo previsto.
+    /// Se leyeron todas las apps y se intentó con todos los archivos. Los que no se pudieron terminar están en
+    /// `sin_archivo`.
     Completa,
     /// La persona la canceló.
     Cancelada,
@@ -140,6 +149,8 @@ pub enum FinRevision {
     SinTiempo,
     /// Se analizaron los archivos, pero faltaron las señales de alguna app.
     FaltanSenales,
+    /// No se sabe si se vieron todas las apps instaladas.
+    ListaIncompleta,
 }
 
 /// Resultado de las dos fases.
@@ -151,7 +162,7 @@ pub struct Revision {
     pub fin: FinRevision,
     /// Apps de las que no se leyó nada. Nunca cuentan como revisadas.
     pub sin_senales: BTreeSet<Paquete>,
-    /// Apps con las señales revisadas y el archivo pendiente.
+    /// Apps con las señales revisadas y el archivo sin analizar del todo.
     pub sin_archivo: BTreeSet<Paquete>,
     /// Con qué se hizo.
     pub versiones: Versiones,
@@ -175,10 +186,10 @@ impl Control for Ambos<'_> {
 
 /// Analiza los archivos que lo merecen y completa el informe. Nunca quita ni rebaja un hallazgo.
 ///
-/// `sin_senales` son las apps que la revisión rápida no llegó a leer. Cada `avance` llega al terminar una app.
+/// `sin_senales` son las apps que la revisión rápida no llegó a leer. Se suman las del inventario que falten. Cada `avance` llega al terminar una app.
 pub fn profundizar<E, I, C, A, P>(
     mut rapida: RevisionRapida,
-    sin_senales: BTreeSet<Paquete>,
+    mut sin_senales: BTreeSet<Paquete>,
     recursos: &Recursos<'_, E, I, C, A, P>,
     almacen: &mut impl AlmacenCache,
     avance: &mut dyn FnMut(Avance),
@@ -201,18 +212,21 @@ where
         Ok(EstadoCache::Disponible(cache)) => cache,
         _ => CacheAnalisis::default(),
     };
+    let lista_completa = rapida.inventario().is_some();
     if let Some(instaladas) = rapida.inventario() {
         cache.apps.retain(|paquete, _| instaladas.contains(paquete));
+        cache
+            .agotadas
+            .retain(|paquete| instaladas.contains(paquete));
+        let leidas: BTreeSet<_> = rapida.observadas().map(|a| &a.paquete).collect();
+        sin_senales.extend(instaladas.iter().filter(|p| !leidas.contains(p)).cloned());
     }
 
     let mut esperadas = BTreeMap::new();
     let mut identidades = BTreeMap::new();
     let mut vistas = AppsVistas::new();
     for app in rapida.observadas() {
-        let visto = (
-            app.version_codigo,
-            app.instalacion.actualizada,
-        );
+        let visto = (app.version_codigo, app.instalacion.actualizada);
         vistas.insert(app.paquete.clone(), visto);
         if recursos.control.continuar() != Continuar::Si {
             continue;
@@ -260,9 +274,9 @@ where
                 )
             }
         };
-        let motivo = cortada(&lectura)
-            .then(|| parada(recursos.control))
-            .flatten();
+        let a_medias = cortada(&lectura);
+        let leida = matches!(lectura, Lectura::Presente(_));
+        let motivo = a_medias.then(|| parada(recursos.control)).flatten();
         if let (Some(analisis), Some(identidad)) = (terminado(&lectura), identidades.get(paquete)) {
             let guardado = AnalisisGuardado {
                 identidad: identidad.clone(),
@@ -279,7 +293,14 @@ where
             fin = motivo;
             break;
         }
-        sin_archivo.remove(paquete);
+        if a_medias {
+            cache.agotadas.insert(paquete.clone());
+        } else {
+            cache.agotadas.remove(paquete);
+            if leida {
+                sin_archivo.remove(paquete);
+            }
+        }
         avance(Avance {
             terminadas: hechas + 1,
             total,
@@ -294,8 +315,12 @@ where
             recursos.correlador,
         );
     }
-    if fin == FinRevision::Completa && !sin_senales.is_empty() {
-        fin = FinRevision::FaltanSenales;
+    if fin == FinRevision::Completa {
+        if !sin_senales.is_empty() {
+            fin = FinRevision::FaltanSenales;
+        } else if !lista_completa {
+            fin = FinRevision::ListaIncompleta;
+        }
     }
     Revision {
         informe: rapida.en_informe(),

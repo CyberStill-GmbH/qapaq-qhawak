@@ -190,6 +190,8 @@ struct Escena {
     avances: Vec<Avance>,
     inventario_completo: bool,
     sin_leer: BTreeSet<Paquete>,
+    /// Están instaladas y no llegan entre las observadas.
+    sin_leidas_en_inventario: BTreeSet<Paquete>,
 }
 
 impl Escena {
@@ -200,6 +202,7 @@ impl Escena {
             avances: Vec::new(),
             inventario_completo: true,
             sin_leer: BTreeSet::new(),
+            sin_leidas_en_inventario: BTreeSet::new(),
         }
     }
 
@@ -208,6 +211,9 @@ impl Escena {
         let mut solicitud = solicitud(&format!("2026-12-{dia:02}"), Some(mediodia(dia)), apps);
         if !self.inventario_completo {
             solicitud.inventario = None;
+        }
+        if let Some(inventario) = &mut solicitud.inventario {
+            inventario.extend(self.sin_leidas_en_inventario.iter().cloned());
         }
         let reglas = self.telefono.reglas.clone();
         let rapida = revisar_senales(
@@ -782,6 +788,78 @@ fn s09_r17_el_informe_lleva_fecha() {
     let texto = informe.to_string().to_lowercase();
     for promesa in ["tiempo real", "protegid", "vigilamos", "siempre activ"] {
         assert!(!texto.contains(promesa), "{promesa}");
+    }
+}
+
+// ---- Lo que encontró la revisión independiente ----------------------------------------------------------------------
+
+#[test]
+fn s09_r15_lista_cortada_no_reemplaza() {
+    let mut e = Escena::nueva();
+    let mut ultimo = UltimoValido::default();
+    let apps = vec![app("a.a", &[]), troyano("a.mala", "a.trae")];
+    assert!(ultimo.registrar(&e.revisar(1, &mundo(&apps), apps)));
+    let apps = vec![app("a.a", &[])];
+    // Android no dio la lista entera.
+    e.inventario_completo = false;
+    let revision = e.revisar(2, &mundo(&apps), apps.clone());
+    assert_eq!(revision.fin, FinRevision::ListaIncompleta);
+    assert!(!ultimo.registrar(&revision));
+    // La dio, pero falta leer una y nadie lo dijo.
+    e.inventario_completo = true;
+    e.sin_leidas_en_inventario = BTreeSet::from([paquete("a.mala")]);
+    let revision = e.revisar(3, &mundo(&apps), apps);
+    assert_eq!(revision.fin, FinRevision::FaltanSenales);
+    assert_eq!(revision.sin_senales, BTreeSet::from([paquete("a.mala")]));
+    assert!(!ultimo.registrar(&revision));
+    assert_eq!(ultimo.informe().unwrap().apps.len(), 2);
+}
+
+#[test]
+fn s09_r14_unas_lentas_no_dejan_a_otra_sin_turno() {
+    let nombres = ["nombre.a1", "nombre.a2", "nombre.a3", "nombre.z"];
+    let apps = || nombres.map(|n| app(n, &[])).to_vec();
+    let mut e = Escena::nueva();
+    let mut dia = |n| {
+        // Alcanza para tres. Todas gastan su límite.
+        let m = Mundo {
+            por_app: Some(2),
+            aguanta: Some(4 + 3 * 5),
+            corte: Some(Continuar::SinTiempo),
+            ..mundo(&apps())
+        };
+        let revision = e.revisar(n, &m, apps());
+        assert_eq!(revision.fin, FinRevision::SinTiempo);
+        assert!(revision.sin_archivo.contains(&paquete("nombre.a1")));
+        abiertas(&m)
+    };
+    assert!(!dia(1).contains(&"nombre.z".to_owned()));
+    assert_eq!(dia(2)[0], "nombre.z");
+}
+
+#[test]
+fn s09_r02_version_ilegible_se_abre_sin_guardar() {
+    let mut mala = troyano("a.mala", "a.trae");
+    let m = mundo(std::slice::from_ref(&mala));
+    mala.version_codigo = Lectura::NoComprobable(Motivo::ErrorLectura);
+    let mut e = Escena::nueva();
+    let revision = e.revisar(1, &m, vec![mala]);
+    assert_eq!(abiertas(&m), ["a.mala"]);
+    assert!(revision.sin_archivo.is_empty());
+    assert!(e.cache.nombres().is_empty());
+}
+
+#[test]
+fn s09_r03_a_medias_no_es_analizado() {
+    let apps = vec![app("a.a", &[])];
+    for motivo in MotivoParcial::TODOS {
+        let mut m = mundo(&apps);
+        let mut analisis = AnalisisApk::default();
+        analisis.cobertura.motivos.insert(*motivo);
+        m.resultados.insert(paquete("a.a"), analisis);
+        let revision = Escena::nueva().revisar(1, &m, apps.clone());
+        let archivo = &salida(&revision)["apps"][0]["archivo"];
+        assert_eq!(archivo["estado"], "analizado_en_parte", "{motivo:?}");
     }
 }
 

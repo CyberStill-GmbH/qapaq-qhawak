@@ -59,9 +59,9 @@ stateDiagram-v2
     accDescr: De la rápida se pasa a la profunda. Solo si termina todo se reemplaza el último resultado válido.
     [*] --> Rapida
     Rapida --> Profunda: primer informe
-    Profunda --> Completa: no queda nada pendiente
+    Profunda --> Completa: se leyeron todas y se intentó con todos los archivos
     Rapida --> SinTerminar: cancelada o sin tiempo
-    Profunda --> SinTerminar: cancelada, sin tiempo o faltan señales
+    Profunda --> SinTerminar: cancelada, sin tiempo, lista incompleta o faltan señales
     Completa --> UltimoValido: lo reemplaza
     SinTerminar --> [*]: se muestra lo hallado, sin reemplazar
     UltimoValido --> [*]
@@ -79,6 +79,8 @@ stateDiagram-v2
 | 4 | Cambió desde su último análisis, o no se sabe |
 | 5 | No cambió, pero su análisis se hizo con otras reglas, límites o motor |
 
+A igual riesgo, las que gastaron su tiempo sin terminar la última vez van al final.
+
 Las demás llevan el análisis guardado, con su día. **La primera vez se abren todas**, incluidas las del teléfono, porque ninguna tiene análisis.
 
 ## Qué se puede decir de cada resultado
@@ -87,7 +89,7 @@ Las demás llevan el análisis guardado, con su día. **La primera vez se abren 
 | --- | --- |
 | No se abrió su archivo | «Archivo sin analizar» |
 | Se reutilizó un análisis | El día en que se hizo |
-| Se cortó a mitad | Lo que alcanzó a ver, y que faltó |
+| Se cortó a mitad | «Archivo analizado solo en parte» |
 | Es el último resultado completo | Cuándo se hizo y que los accesos pueden haber cambiado. Si cambió algo más, qué |
 
 ## Qué debe hacer la app
@@ -95,6 +97,7 @@ Las demás llevan el análisis guardado, con su día. **La primera vez se abren 
 - Llamar al motor fuera del hilo principal y pasar un límite de tiempo por app y otro total.
 - Mostrar el primer informe en cuanto llega, sin esperar a la profunda.
 - Guardar las pendientes en memoria y pasarlas en la siguiente revisión.
+- Mostrar `sin_archivo` aunque termine: son los archivos que no se pudieron analizar del todo.
 - No decir nunca «protegido», «en tiempo real» ni «actual».
 
 Los tiempos por app y total **no están fijados**: faltan medidas en un teléfono. Los requisitos están en [S09](../specs/S09-revision-inteligente/spec.md).

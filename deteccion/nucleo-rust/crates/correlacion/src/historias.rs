@@ -8,7 +8,7 @@ use dominio::{
     AccesoVisto, Acompanante, Cadena, CadenaReconocida, Capacidad, CapacidadReal, ClaseInstalador,
     Cronologia, EstadoCadena, EstadoEtapa, EstadoInstalador, EtapaCadena, Grupo, Hecho, Hipotesis,
     Historias, IdSenal, Instante, Intervalo, Lectura, Miembro, Motivo, Nivel, NivelReal, Nota,
-    Orden, OrigenVisto, Paquete, PasoGuia, Pista, Portadora, Rasgo, Valor,
+    Orden, Origen, OrigenVisto, Paquete, PasoGuia, Pista, Portadora, Rasgo, Valor,
 };
 
 use crate::{Instalacion, Revision, con_hallazgos};
@@ -130,6 +130,15 @@ impl<'a> Mirada<'a> {
             },
             etapas,
             orden,
+            limpia_entre_medias: self.limpia_entre_medias(),
+        })
+    }
+
+    /// Hubo una revisión sin avisos después del cambio de versión: la actualización puede no tener nada que ver.
+    fn limpia_entre_medias(&self) -> bool {
+        self.cronologia.is_some_and(|c| {
+            let cambio = c.version.and_then(|v| v.no_despues);
+            cambio.is_some() && cambio < c.sin_avisos.as_ref().map(|s| s.revision)
         })
     }
 
@@ -143,8 +152,11 @@ impl<'a> Mirada<'a> {
                 EstadoInstalador::Retirado => Some(false),
                 EstadoInstalador::SinConfirmar => None,
             },
-            // Sin ninguna actualización, quien consta solo puede ser quien la instaló.
-            la_instalo: fechas.instalada.dato().is_some() && fechas.instalada == fechas.actualizada,
+            // Sin ninguna actualización, quien consta solo puede ser quien la instaló, salvo que se viera antes de
+            // que la persona la quitara y la volviera a instalar.
+            la_instalo: fechas.instalada == fechas.actualizada
+                && (fechas.instalada.dato())
+                    .is_some_and(|hora| Some(*hora) <= Intervalo::del_dia(i.fecha).no_despues),
         }
     }
 
@@ -217,8 +229,9 @@ impl<'a> Mirada<'a> {
                     .senales
                     .valor(IdSenal::Rasgo(Rasgo::InstaladorFueraDePlay)),
                 EnQuien::Recordada(origen) => match origen {
-                    Some(_) => SI,
-                    None => Lectura::NoComprobable(Motivo::NoInformada),
+                    Some(visto) if visto.origen == Origen::Otro => SI,
+                    // Que entonces viniera de Google Play no tranquiliza hoy, pero tampoco se puede decir lo contrario.
+                    _ => Lectura::NoComprobable(Motivo::NoInformada),
                 },
             }),
             Pista::InstaladorSinIcono => self.de_portadora(|p| match p {
@@ -300,6 +313,9 @@ impl<'a> Mirada<'a> {
         if self.revision.entrada.momento.ahora.is_none() {
             return Lectura::NoComprobable(Motivo::NoInformada);
         }
+        if self.cronologia.is_some_and(|c| c.dudosa) {
+            return Lectura::NoComprobable(Motivo::NoInformada);
+        }
         match self.app.cambios.certificado {
             Lectura::NoComprobable(
                 m @ (Motivo::RegistroDanado | Motivo::PrimeraRevision | Motivo::RegistroAusente),
@@ -360,11 +376,17 @@ fn peor(a: Valor, b: Valor) -> Valor {
     }
 }
 
-/// Muchas apps del sistema no tienen icono, y no por eso se esconden.
+/// Muchas apps del sistema no tienen icono, y a una desactivada se lo quitó la persona: ninguna se esconde.
 fn sin_icono(app: &AppCorrelada<'_>) -> Valor {
-    match app.senales.valor(IdSenal::Rasgo(Rasgo::AppDelSistema)) {
-        Lectura::Presente(()) => Lectura::Ausente,
-        _ => app.senales.valor(IdSenal::Rasgo(Rasgo::SinIconoVisible)),
+    let valor = |rasgo| app.senales.valor(IdSenal::Rasgo(rasgo));
+    let sin = valor(Rasgo::SinIconoVisible);
+    match (
+        valor(Rasgo::AppDelSistema),
+        app.observacion.instalacion.habilitada,
+    ) {
+        (Lectura::Presente(()), _) | (_, Lectura::Presente(false)) => Lectura::Ausente,
+        (_, Lectura::NoComprobable(motivo)) if sin == SI => Lectura::NoComprobable(motivo),
+        _ => sin,
     }
 }
 
@@ -546,8 +568,10 @@ fn grupo(revision: &Revision<'_>, mut cadenas: Vec<CadenaReconocida>) -> Grupo {
         guia = guia.combinar(otra);
         pasos.extend(otra.proteccion());
     }
+    // Si se pide no desinstalar, es porque alguien podría notarlo, aunque ninguna regla se atreva a decirlo.
     let alguien = |m: &Miembro| m.clasificacion.puede_haber_alguien();
-    if !pasos.is_empty() && miembros.iter().any(alguien) {
+    let puede_notarse = pasos.contains(&PasoGuia::NoDesinstalar) || miembros.iter().any(alguien);
+    if !pasos.is_empty() && puede_notarse {
         pasos.insert(PasoGuia::AvisoDeVigilancia);
     }
     let gravedad = (miembros.iter().map(|m| m.gravedad)).max();

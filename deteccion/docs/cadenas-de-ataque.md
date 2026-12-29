@@ -4,7 +4,7 @@
 
 **En breve.** Una cadena cuenta como una sola historia varios avisos de la misma app, o de la app y de quien la trajo. No detecta nada por sí sola: solo explica reglas que ya se cumplieron. Todas son experimentales y están apagadas en publicación.
 
-En los diagramas, «●» marca lo que tiene que verse para reconocer la cadena. Lo demás se cuenta si se ve, y si no, se dice que falta. Citar una técnica de MITRE ATT&CK significa «compatible con», no que haya ocurrido.
+En los diagramas, «●» marca lo que tiene que verse para reconocer la cadena. Lo demás se cuenta si se ve, y si no, se dice que falta. Citar una técnica de MITRE ATT&CK significa «compatible con», no que haya ocurrido. Las flechas ordenan las etapas para leerlas: no indican qué pasó antes.
 
 ## CAD-01 · Instalador que trae un troyano
 
@@ -14,7 +14,7 @@ Una app instala otra, y la segunda consigue accesos peligrosos.
 flowchart LR
     accTitle: Instalador que trae un troyano
     accDescr: Una app instala otra, y la segunda consigue accesos peligrosos.
-    E0["Entrada<br/>La app que la trajo no llegó desde Google Play"]
+    E0["Entrada<br/>No consta que la app que la trajo venga de Google Play"]
     E1["Engaño<br/>Android no permite verlo"]
     E2["● Instalación de otra app<br/>La instaló o actualizó otra app"]
     E3["● Accesos<br/>TRO-01, o TRO-02, o ACC-02, o ACC-03"]
@@ -28,7 +28,7 @@ flowchart LR
 
 | Etapa | Hace falta | Qué mira | Técnicas |
 | --- | --- | --- | --- |
-| Entrada | No | La app que la trajo no llegó desde Google Play | T1476 |
+| Entrada | No | No consta que la app que la trajo venga de Google Play | T1476 |
 | Engaño | No | Android no permite verlo | — |
 | Instalación de otra app | Sí | La instaló o actualizó otra app | — |
 | Accesos | Sí | TRO-01, o TRO-02, o ACC-02, o ACC-03 | T1453 |
@@ -90,7 +90,7 @@ Una app que puede vigilar a la persona no muestra ningún icono.
 flowchart LR
     accTitle: App vigilante oculta
     accDescr: Una app que puede vigilar a la persona no muestra ningún icono.
-    E0["Entrada<br/>No llegó desde Google Play"]
+    E0["Entrada<br/>No consta que venga de Google Play"]
     E1["● Accesos<br/>ESP-01, o ESP-02, o ESP-03, o ESP-04"]
     E2["Control<br/>Es administradora del teléfono, o ACC-03"]
     E3["● Ocultamiento<br/>No muestra un icono"]
@@ -102,7 +102,7 @@ flowchart LR
 
 | Etapa | Hace falta | Qué mira | Técnicas |
 | --- | --- | --- | --- |
-| Entrada | No | No llegó desde Google Play | T1476 |
+| Entrada | No | No consta que venga de Google Play | T1476 |
 | Accesos | Sí | ESP-01, o ESP-02, o ESP-03, o ESP-04 | T1429, T1430, T1512 |
 | Control | No | Es administradora del teléfono, o ACC-03 | T1626.001, T1629.001 |
 | Ocultamiento | Sí | No muestra un icono | T1628.001 |
@@ -124,7 +124,7 @@ Una app de fuera de Google Play puede hacer de tarjeta y pagar con datos ajenos.
 flowchart LR
     accTitle: Relé NFC
     accDescr: Una app de fuera de Google Play puede hacer de tarjeta y pagar con datos ajenos.
-    E0["Entrada<br/>No llegó desde Google Play"]
+    E0["Entrada<br/>No consta que venga de Google Play"]
     E1["Engaño<br/>Android no permite verlo"]
     E2["● Control<br/>NFC-01"]
     E3["Robo de códigos<br/>Puede ver mensajes, avisos o pantallas donde llegan códigos, o puede leer los SMS"]
@@ -135,7 +135,7 @@ flowchart LR
 
 | Etapa | Hace falta | Qué mira | Técnicas |
 | --- | --- | --- | --- |
-| Entrada | No | No llegó desde Google Play | T1476 |
+| Entrada | No | No consta que venga de Google Play | T1476 |
 | Engaño | No | Android no permite verlo | — |
 | Control | Sí | NFC-01 | T1644 |
 | Robo de códigos | No | Puede ver mensajes, avisos o pantallas donde llegan códigos, o puede leer los SMS | T1453, T1517, T1636.004 |

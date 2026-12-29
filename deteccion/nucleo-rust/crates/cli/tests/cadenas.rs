@@ -1012,3 +1012,140 @@ proptest! {
         prop_assert_eq!(escribir_informe(&a).unwrap(), escribir_informe(&b).unwrap());
     }
 }
+
+// ---- Lo que encontró la revisión independiente ----------------------------------------------------------------------
+
+/// Lector de pantalla con lo mismo que un troyano.
+fn lector(de: &str) -> ObservacionApp {
+    con(troyano("a.lector", de), &[])
+}
+
+fn etapa_de(informe: &InformeRevision, cual: &str, etapa: Etapa) -> EstadoEtapa {
+    cadena(informe, cual).unwrap().etapas[&etapa].clone()
+}
+
+#[test]
+fn s04_r29_no_atribuye_origen_a_quien_vino_de_play() {
+    let mut t = Telefono::nuevo();
+    t.dia(1, vec![app("a.navegador", &[])]);
+    // Hoy no se llegó a leer el navegador.
+    let mut s = solicitud("2026-12-05", Some(mediodia(5)), vec![lector("a.navegador")]);
+    s.inventario = Some([paquete("a.navegador"), paquete("a.lector")].into());
+    let reglas = t.reglas.clone();
+    let informe = revisar(&reglas, &Indicadores, &mut t, &motor::GRAFO, s).unwrap();
+    let entrada = etapa_de(&informe, "CAD-01", Etapa::Entrada);
+    assert!(
+        matches!(entrada, EstadoEtapa::NoComprobable(_)),
+        "{entrada:?}"
+    );
+}
+
+#[test]
+fn s04_r07_reinstalar_empieza_de_nuevo() {
+    let mut t = Telefono::nuevo();
+    let trae = || app("a.trae", &[]);
+    t.dia(1, vec![por(app("a.lector", &[]), "a.trae"), trae()]);
+    assert!(cadena(&t.dia(5, vec![lector("a.trae"), trae()]), "CAD-01").is_some());
+    // La quitó y la volvió a instalar el 8: los accesos del 5 eran de la instalación anterior.
+    let otra = || app("a.otra", &[]);
+    let informe = t.dia(9, vec![instalada(lector("a.otra"), 8), trae(), otra()]);
+    let vista = cadena(&informe, "CAD-01").unwrap();
+    assert!(!historias(&informe).reloj_no_fiable);
+    // Quien se vio el 5 no es quien la instaló el 8.
+    assert!(!vista.portadora.as_ref().unwrap().la_instalo);
+}
+
+#[test]
+fn s04_r09_una_revision_cortada_no_es_un_reloj_movido() {
+    let mut t = Telefono::nuevo();
+    let otra = || app("a.otra", &[]);
+    t.dia(1, vec![por(app("a.lector", &[]), "a.trae"), otra()]);
+    let mut cortada = solicitud("2026-12-05", Some(mediodia(5)), vec![otra()]);
+    cortada.inventario = None;
+    let reglas = t.reglas.clone();
+    revisar(&reglas, &Indicadores, &mut t, &motor::GRAFO, cortada).unwrap();
+    let informe = t.dia(6, vec![version(lector("a.trae"), 2, 4), otra()]);
+    assert!(!historias(&informe).reloj_no_fiable);
+    assert!(cadena(&informe, "CAD-05").is_some());
+}
+
+#[test]
+fn s04_r09_cambio_de_certificado_sin_aceptar() {
+    let mut t = Telefono::nuevo();
+    let nueva = |mut a: ObservacionApp| {
+        a.certificados_sha256 = Lectura::Presente(certificado("otra"));
+        a.instalacion.instalada = Lectura::Presente(mediodia(2));
+        a
+    };
+    let base = || por(app("a.lector", &[]), "a.trae");
+    t.dia(1, vec![base()]);
+    for dia in [3, 4] {
+        t.dia(dia, vec![nueva(instalada(base(), 2))]);
+    }
+    let informe = t.dia(6, vec![nueva(version(lector("a.trae"), 2, 5))]);
+    assert!(cadena(&informe, "CAD-05").is_some());
+    assert!(!historias(&informe).reloj_no_fiable);
+}
+
+#[test]
+fn s04_r12_revision_anterior_con_dudas() {
+    let mut t = Telefono::nuevo();
+    let limpia = por(app("a.b", &["accesibilidad.activo"]), "a.trae");
+    t.dia(1, vec![duda(limpia, "sms.concedido")]);
+    let informe = t.dia(6, vec![version(troyano("a.b", "a.trae"), 2, 5)]);
+    assert!(cadena(&informe, "CAD-05").is_none());
+    assert!(
+        historias(&informe).notas[0]
+            .faltan
+            .contains(&Pista::SinAvisosAntes)
+    );
+}
+
+#[test]
+fn s04_r05_desactivada_no_se_oculta() {
+    let mut tienda = app("a.trae", &["app.sin_icono_visible"]);
+    tienda.instalacion.habilitada = Lectura::Presente(false);
+    let informe = una_vez(vec![lector("a.trae"), tienda]);
+    let oculta = etapa_de(&informe, "CAD-01", Etapa::Ocultamiento);
+    assert!(matches!(oculta, EstadoEtapa::NoVista(_)), "{oculta:?}");
+}
+
+#[test]
+fn s04_r21_no_desinstalar_lleva_el_aviso() {
+    for mala in [
+        duda(troyano("a.b", "a.trae"), "app.sin_icono_visible"),
+        app("familia.x", &["app.sin_icono_visible"]),
+    ] {
+        let informe = una_vez(vec![mala]);
+        let pasos = &historias(&informe).grupos[0].pasos;
+        assert!(pasos.contains(&PasoGuia::NoDesinstalar));
+        assert_eq!(pasos[0], PasoGuia::AvisoDeVigilancia);
+    }
+}
+
+#[test]
+fn s04_r05_actualizacion_vieja_y_acceso_reciente() {
+    let mut t = Telefono::nuevo();
+    let limpia = || version(por(app("a.b", &[]), "a.trae"), 2, 2);
+    t.dia(1, vec![por(app("a.b", &[]), "a.trae")]);
+    t.dia(3, vec![limpia()]);
+    t.dia(20, vec![limpia()]);
+    let informe = t.dia(25, vec![version(troyano("a.b", "a.trae"), 2, 2)]);
+    let salida = String::from_utf8(escribir_informe(&informe).unwrap()).unwrap();
+    assert!(salida.contains("hubo una revisión sin avisos: pueden no tener relación"));
+}
+
+#[test]
+fn s04_r24_quien_instalo_a_las_demas_se_ve() {
+    let mut apps: Vec<_> = (0..7)
+        .map(|n| acc_03(&format!("a.app{n}"), "a.mdm"))
+        .collect();
+    apps.push(acc_03("a.mdm", "a.web"));
+    let informe = una_vez(apps);
+    let grupo = &historias(&informe).grupos[0];
+    let mdm = (grupo.miembros.iter()).position(|m| m.paquete.texto() == "a.mdm");
+    assert!(grupo.visibles(5)[mdm.unwrap()]);
+    let salida: serde_json::Value =
+        serde_json::from_slice(&escribir_informe(&informe).unwrap()).unwrap();
+    assert_eq!(salida["historias"]["grupos"][0]["apps_ocultas"], 2);
+}

@@ -13,7 +13,7 @@ enumeracion! {
         Depuracion => "depuracion", "Qhawak se puede depurar: otro programa podría leer o cambiar lo que muestra";
         AccesibilidadAjena => "accesibilidad_ajena", "Otra app usa la accesibilidad y puede leer esta pantalla o pulsar en ella. Un lector de pantalla también aparece aquí. Si no la reconoces, no la quites todavía: pide ayuda a Seguridad desde otro teléfono";
         DatosDanados => "datos_danados", "Lo que Qhawak guardaba está dañado y se volverá a crear. Puede faltar lo que se sabía de antes";
-        VentanaTapada => "ventana_tapada", "Otra ventana tapaba Qhawak al tocarla. Ciérrala antes de seguir";
+        VentanaTapada => "ventana_tapada", "Algo se mostraba encima de Qhawak: puede ser un filtro de luz, una burbuja de chat u otra app. Ciérralo o ponlo en pausa y vuelve a tocar. Pedir ayuda funciona igual";
     }
 }
 

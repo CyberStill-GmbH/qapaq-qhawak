@@ -23,6 +23,8 @@ struct CacheJson {
     contrato: u64,
     tipo: String,
     apps: Vec<AppJson>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    agotadas: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -246,6 +248,9 @@ pub fn escribir_cache(cache: &CacheAnalisis) -> Result<Vec<u8>, ErrorContrato> {
         contrato: VERSION,
         tipo: TIPO.to_owned(),
         apps,
+        agotadas: (cache.agotadas.iter())
+            .map(|p| p.texto().to_owned())
+            .collect(),
     })?;
     if bytes.len() > limites::CACHE_BYTES {
         return Err(ErrorContrato::DemasiadoGrande(limites::CACHE_BYTES));
@@ -256,7 +261,7 @@ pub fn escribir_cache(cache: &CacheAnalisis) -> Result<Vec<u8>, ErrorContrato> {
 /// Lee los análisis guardados. Con cualquier error hay que descartarlos todos: solo cuesta repetirlos.
 pub fn leer_cache(bytes: &[u8]) -> Result<CacheAnalisis, ErrorContrato> {
     let json: CacheJson = leer_documento(bytes, TIPO, limites::CACHE_BYTES)?;
-    if json.apps.len() > MAXIMO_APPS {
+    if json.apps.len() > MAXIMO_APPS || json.agotadas.len() > MAXIMO_APPS {
         return Err(ErrorContrato::FueraDeLimite("apps"));
     }
     let mut cache = CacheAnalisis::default();
@@ -280,6 +285,9 @@ pub fn leer_cache(bytes: &[u8]) -> Result<CacheAnalisis, ErrorContrato> {
             analisis: analisis_de_json(app.analisis)?,
         };
         cache.apps.insert(Paquete::nuevo(&app.paquete)?, guardado);
+    }
+    for paquete in &json.agotadas {
+        cache.agotadas.insert(Paquete::nuevo(paquete)?);
     }
     if escribir_cache(&cache)? != bytes {
         return Err(ErrorContrato::NoCanonico);

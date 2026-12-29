@@ -227,3 +227,20 @@ proptest! {
         prop_assert!(despues.1.is_superset(&antes.1), "{antes:?} {despues:?}");
     }
 }
+
+#[test]
+fn s07_r07_icono_tras_cambiar_el_certificado() {
+    let mut t = Telefono::nuevo();
+    let otra = |mut a: ObservacionApp| {
+        a.certificados_sha256 = Lectura::Presente(certificado("otra"));
+        a
+    };
+    t.dia(1, vec![app("a.b", &[])]);
+    // La persona no llega a aceptar el cambio.
+    for dia in [3, 4] {
+        t.dia(dia, vec![otra(app("a.b", &[]))]);
+    }
+    let informe = t.dia(5, vec![otra(app("a.b", &["app.sin_icono_visible"]))]);
+    let visto = informe.apps[0].icono_retirado.map(|f| f.to_string());
+    assert_eq!(visto.as_deref(), Some("2026-12-04"));
+}

@@ -66,6 +66,8 @@ flowchart TB
 6. **DEX.** Cabecera y tablas `string_ids`, `type_ids` y `method_ids`. No se lee el código. En DEX 041 se recorre cada archivo lógico.
 7. **Incrustados.** Se miran los primeros bytes de cada entrada ya descomprimida: `PK\x03\x04`, `dex\n` y `\x7fELF`. El SHA-256 se calcula al vuelo. El índice de un APK está al final, así que saber si es un APK y su paquete exige tenerlo entero: solo se hace si cabe en `max_incrustado`. Si no cabe, se anota como «ZIP incrustado» y el resultado es parcial.
 
+**Desde la entrega 3**, para [S09](../S09-revision-inteligente/diseno.md): `AnalizadorApk::version` cambia cuando los mismos bytes puedan dar otro resultado, y `analizar_app` recibe la instalación esperada. Si la app ya es otra, no la abre.
+
 ## Bytes explicados
 
 Lista cerrada: entradas con su cabecera local y su descriptor de datos, directorio central, registro final, bloque de firma y relleno de ceros. También cuentan como relleno las cabeceras locales sin nombre ni contenido y con el extra a cero, que es como rellena los huecos [`zipflinger`](https://android.googlesource.com/platform/tools/base/+/refs/heads/mirror-goog-studio-main/zipflinger/src/com/android/zipflinger/LocalFileHeader.java), de Android. Comprobado con los APK de laboratorio, compilados y firmados: ninguna anomalía falsa. *Falta medirlo con apps de tienda.*

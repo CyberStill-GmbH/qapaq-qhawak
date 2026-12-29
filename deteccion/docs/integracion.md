@@ -187,7 +187,9 @@ Hasta entonces los dos están en el código, pero cada compilación muestra solo
 - Seguir el [flujo de revisión](flujo-de-revision.md): primero el informe rápido, después el profundo, y no reemplazar el último completo por uno a medias.
 - Si hay `historias`, mostrar un aviso por grupo con sus miembros. No llamar troyano ni espía a quien solo consta en `sin_hallazgos`, ni mostrar el nombre interno de la cadena.
 - **Avisos sobre la propia Qhawak**, de `observarQhawak`: mostrarlos aparte y no como hallazgos. No bloquean nada, porque una persona puede necesitar un lector de pantalla. Nombrar las apps de accesibilidad que haya.
-- **Toque tapado:** en los botones sensibles, pasar el toque a `ventanaTapada`. Si es «presente», no ejecutar la acción y pedir que se repita tras cerrar lo que tapa la pantalla. Si no se sabe, seguir.
+- **Toque tapado:** solo en tres acciones: aceptar cambios, descartar un caso y borrar los datos. Llamar otra vez a `observarQhawak` con el toque. Si la ventana estaba tapada, no ejecutar y mostrar el texto del aviso. Sin toque, como con un lector de pantalla, o si no se sabe, pedir una segunda confirmación. **Pedir ayuda, leer la guía y cancelar no se rechazan nunca.** Ver S07-R15.
+- En un grupo, decir «y N apps más» con `apps_ocultas` y dejar verlas. Mostrar `texto` de cada etapa, no su identificador: «robo de códigos: observada» no es lo que significa.
+- Si el reloj marca un año anterior al 2000, decir que hay que corregirlo. El motor no puede hacer la revisión.
 
 ## Cambios en documentos del repositorio
 

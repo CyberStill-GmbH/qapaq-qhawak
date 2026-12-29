@@ -206,13 +206,13 @@ impl Pista {
             },
             Self::Senal(_) | Self::Puede(_) => return None,
             Self::FueraDePlay => [
-                "No llegó desde Google Play",
-                "No consta que llegara desde fuera de Google Play",
+                "No consta que venga de Google Play",
+                "No consta que venga de fuera de Google Play",
                 "No se sabe quién la instaló o actualizó",
             ],
             Self::InstaladorFueraDePlay => [
-                "La app que la trajo no llegó desde Google Play",
-                "No consta que la app que la trajo llegara desde fuera de Google Play",
+                "No consta que la app que la trajo venga de Google Play",
+                "No consta que la app que la trajo venga de fuera de Google Play",
                 "No se sabe de dónde salió la app que la trajo",
             ],
             Self::SinIcono => [
@@ -413,6 +413,8 @@ pub struct CadenaReconocida {
     pub etapas: BTreeMap<Etapa, EstadoEtapa>,
     /// Qué fue antes.
     pub orden: Vec<(Hecho, Hecho, Orden)>,
+    /// Después de cambiar de versión hubo una revisión sin avisos.
+    pub limpia_entre_medias: bool,
 }
 
 /// Hallazgo que forma parte de un grupo.
@@ -445,9 +447,9 @@ impl Acompanante {
     /// Lo que se puede decir de ella, y nada más.
     pub const fn frase(&self) -> &'static str {
         if self.revisada {
-            "No se encontró nada en ella por sí misma. Que instalara otra app no significa que sea mala"
+            "No se encontró nada en ella por sí misma. Que instalara o actualizara otra app no significa que sea mala"
         } else {
-            "No se pudo comprobar del todo. Que instalara otra app no significa que sea mala"
+            "No se pudo comprobar del todo. Que instalara o actualizara otra app no significa que sea mala"
         }
     }
 }
@@ -476,15 +478,19 @@ pub struct Grupo {
 }
 
 impl Grupo {
-    /// Qué miembros enseñar primero: los `tope` más graves y, siempre, uno de cada clasificación y de cada guía. Solo es
-    /// presentación: el resto sigue en la lista y hay que decir cuántos son.
+    /// Qué miembros enseñar primero: los `tope` más graves y, siempre, uno de cada clasificación, de cada guía y
+    /// de quien instaló a las demás. Solo es presentación: el resto sigue en la lista y hay que decir cuántos son.
     pub fn visibles(&self, tope: usize) -> Vec<bool> {
         let mut clases = BTreeSet::new();
         let mut guias = BTreeSet::new();
+        let mut portadoras: BTreeSet<_> = (self.cadenas.iter())
+            .filter_map(|c| c.portadora.as_ref().map(|p| &p.paquete))
+            .collect();
         (self.miembros.iter().enumerate())
             .map(|(i, m)| {
                 let nueva = clases.insert(m.clasificacion);
-                guias.insert(m.guia) || nueva || i < tope
+                let trajo = portadoras.remove(&m.paquete);
+                guias.insert(m.guia) || nueva || trajo || i < tope
             })
             .collect()
     }
@@ -501,10 +507,13 @@ impl Grupo {
             .to_owned();
         }
         let mayor = miembros.iter().map(|m| m.gravedad).max();
-        let clases: BTreeSet<_> = (miembros.iter())
+        let mut clases: BTreeSet<_> = (miembros.iter())
             .filter(|m| Some(m.gravedad) == mayor)
             .map(|m| m.clasificacion)
             .collect();
+        if clases.len() > 1 {
+            clases.remove(&Clasificacion::Revisar);
+        }
         let nombres: Vec<_> = clases.into_iter().map(Clasificacion::en_titulo).collect();
         let texto = match nombres.split_last() {
             Some((ultima, otras)) if !otras.is_empty() => {

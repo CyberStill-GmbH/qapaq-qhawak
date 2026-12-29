@@ -44,6 +44,15 @@
 | R28 | `s04_r28_confianza_del_titulo` | CAD-01 solo con ACC-03; CAD-03 con ESP-04 | Confianza de `ControlAmplio` y de `Supervision`, nombradas así |
 | R25 | `s04_r25_todo_hallazgo_sigue_en_el_informe` | Propiedad: con y sin cadenas | El mismo informe, salvo las historias |
 | R05 | `s04_r05_el_informe_cumple_su_esquema` | Informes con cadenas, notas y reloj movido | Cumplen el esquema JSON |
+| R05 | `s04_r05_desactivada_no_se_oculta` | Tienda desactivada en Ajustes | No cuenta como oculta |
+| R05 | `s04_r05_actualizacion_vieja_y_acceso_reciente` | Actualizada, dos revisiones limpias y accesos después | CAD-05, y dice que pueden no tener relación |
+| R07 | `s04_r07_reinstalar_empieza_de_nuevo` | Desinstalada y vuelta a instalar desde otra app | CAD-01, sin aviso de reloj ni «la instaló» |
+| R09 | `s04_r09_una_revision_cortada_no_es_un_reloj_movido` | Se actualiza antes de una revisión que no llega a leerla | Sin aviso de reloj |
+| R09 | `s04_r09_cambio_de_certificado_sin_aceptar` | Otra clave, sin aceptar, y accesos después | CAD-05, sin aviso de reloj |
+| R12 | `s04_r12_revision_anterior_con_dudas` | La revisión anterior dejó una regla pendiente | Sin CAD-05 y con nota |
+| R21 | `s04_r21_no_desinstalar_lleva_el_aviso` | TRO-01 con el icono ilegible; ESP-03 sin icono | El aviso de vigilancia, primero |
+| R24 | `s04_r24_quien_instalo_a_las_demas_se_ve` | Administradora que instaló siete apps | Se ve. Cuenta las apps plegadas |
+| R29 | `s04_r29_no_atribuye_origen_a_quien_vino_de_play` | Instalador recordado de Play y no leído hoy | Entrada sin comprobar |
 | R29 | `s04_r29_quien_instala_no_se_acusa` | Tienda sin hallazgo que instaló a B con TRO-01 | La tienda, sin gravedad ni clasificación. Lo dice |
 | R26 | `s04_r26_apagada_en_publicacion` | Paquete de publicación | Sin cadenas. Informe idéntico al actual, byte a byte |
 | R26 | `s04_r26_validador` | Cadena que declara gravedad; cadena sin regla obligatoria | Rechazadas |

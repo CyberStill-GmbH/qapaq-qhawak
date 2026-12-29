@@ -134,6 +134,14 @@ pub struct Cronologia {
     pub instalacion_falsa: Option<Instante>,
     /// Último día en que se vio con icono.
     pub con_icono: Option<Fecha>,
+    /// Última revisión que leyó esta app. La general no vale: pudo cortarse antes de llegar a ella.
+    pub vista: Option<Instante>,
+    /// Hora de instalación que dio Android entonces. Si cambia, se desinstaló y se volvió a instalar.
+    pub instalada: Option<Instante>,
+    /// Sin hallazgos, pero con alguna regla sin comprobar, y nunca vista sin ninguna de las dos cosas.
+    pub dudosa: bool,
+    /// Certificados que tenía entonces, si no son los de referencia. La persona puede tardar en aceptar el cambio.
+    pub certificados: Option<BTreeSet<HuellaSha256>>,
 }
 
 /// Cuándo se hacen esta revisión y las anteriores.
@@ -225,6 +233,13 @@ impl CambiosApp {
 
 impl Cronologia {
     fn anotar_accesos(&mut self, app: &ObservacionApp, ahora: Instante) {
+        // Android retira los accesos al desinstalar: los de antes no son de esta instalación.
+        if let Some(&hora) = app.instalacion.instalada.dato() {
+            if self.instalada.is_some_and(|antes| antes != hora) {
+                self.accesos.clear();
+            }
+            self.instalada = Some(hora);
+        }
         for &capacidad in Capacidad::TODOS {
             let id = IdSenal::Capacidad(capacidad, Nivel::Concedido);
             match app.senales.valor(id) {
@@ -266,14 +281,15 @@ impl Cronologia {
         if antes == hoy || self.version.is_some() && !sigue_limpia {
             return;
         }
+        let vista = self.vista.or(momento.anterior);
         let entre = Intervalo {
-            no_antes: momento.anterior,
+            no_antes: vista,
             no_despues: Some(ahora),
         };
         self.version = Some(match app.instalacion.actualizada.dato() {
             _ if momento.retrocede() => Intervalo::ABIERTO,
             // La hora de Android vale si cae entre las dos revisiones. Si no, el reloj cambió.
-            Some(&hora) if Some(hora) < momento.anterior || hora > ahora => Intervalo::ABIERTO,
+            Some(&hora) if Some(hora) < vista || hora > ahora => Intervalo::ABIERTO,
             Some(&hora) => Intervalo::en(hora),
             None => entre,
         });
@@ -302,9 +318,12 @@ impl Cronologia {
                     .filter(|&c| !sin_el(c))
                     .collect(),
             });
+            self.dudosa = false;
         } else if let Some(antes) = &mut self.sin_avisos {
             let cambiaron = antes.version_reglas != r.version_reglas;
             antes.cambiaron_las_reglas.get_or_insert(cambiaron);
+        } else if r.hallazgos.is_empty() {
+            self.dudosa = true;
         }
     }
 }
@@ -402,7 +421,7 @@ impl RegistroApp {
         anterior: Option<&Self>,
         resultado: &ResultadoReglas,
     ) {
-        let anterior = anterior.filter(|r| misma_app(r.certificados.as_ref(), app));
+        let anterior = anterior.filter(|r| misma_app(r.vistos(), app));
         let mut c = anterior.map_or_else(Cronologia::default, |r| r.cronologia.clone());
         let valor = |rasgo| app.senales.valor(IdSenal::Rasgo(rasgo));
         if valor(Rasgo::SinIconoVisible) == Lectura::Ausente {
@@ -413,6 +432,10 @@ impl RegistroApp {
             c.anotar_version(app, momento, ahora, anterior);
             c.anotar_instalacion(app, momento, anterior.is_none());
             c.anotar_avisos(app, ahora, resultado);
+            c.vista = Some(ahora);
+        }
+        if let Some(hoy) = app.certificados_sha256.dato() {
+            c.certificados = (self.certificados.as_ref() != Some(hoy)).then(|| hoy.clone());
         }
         self.cronologia = c;
     }
@@ -423,7 +446,7 @@ impl RegistroApp {
         let hoy_no = valor(Rasgo::SinIconoVisible) == Lectura::Presente(())
             && valor(Rasgo::AppDelSistema) == Lectura::Ausente
             && app.instalacion.habilitada == Lectura::Presente(true);
-        (self.cronologia.con_icono).filter(|_| hoy_no && misma_app(self.certificados.as_ref(), app))
+        (self.cronologia.con_icono).filter(|_| hoy_no && misma_app(self.vistos(), app))
     }
 
     /// Registro que reemplaza a uno dañado. Lo que podría ser un cambio perdido queda sin referencia, y por
@@ -440,6 +463,11 @@ impl RegistroApp {
             cronologia: Cronologia::default(),
         };
         vacio.actualizar(app, hoy)
+    }
+
+    /// Certificados de la última revisión, los haya aceptado la persona o no.
+    fn vistos(&self) -> Option<&BTreeSet<HuellaSha256>> {
+        (self.cronologia.certificados.as_ref()).or(self.certificados.as_ref())
     }
 
     fn permiso(&self, capacidad: Capacidad) -> PermisoGuardado {

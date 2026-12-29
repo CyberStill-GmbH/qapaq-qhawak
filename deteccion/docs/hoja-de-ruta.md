@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | 1 | [Especificaciones](../specs/README.md) de S01 a S04 y S10, [reutilización](reutilizacion.md) y [arquitectura](arquitectura.md#arquitectura-objetivo) | Aprobada el 2026-12-28 |
 | 2 | S01, S02 y S03, y el control de [trazabilidad](trazabilidad.md) en el CI | Implementada en Rust y Kotlin, sin conectar. Faltan medidas en un teléfono |
-| 3 | S04, S07 y S09: [cadenas](cadenas-de-ataque.md), evasiones y [revisión en dos fases](flujo-de-revision.md) | Implementada en Rust y Kotlin, sin conectar. Cadenas y NFC-01, experimentales. Faltan medidas en un teléfono |
+| 3 | S04, S07 y S09: [cadenas](cadenas-de-ataque.md), evasiones y [revisión en dos fases](flujo-de-revision.md) | Implementada en Rust y Kotlin, sin conectar. Cadenas y NFC-01, experimentales. Ver la [revisión](revision-entrega-3.md). Faltan medidas en un teléfono |
 | 4 | S10 y S11. Se detiene para revisar las guías con el SOC | Sin empezar |
 | 5 | S05, S06, S08 y S12 | Sin empezar. S05 necesita la lista de apps protegidas |
 | 6 | S13, documentación final y revisión adversaria | Bloqueada hasta que los PR 1 y 3 estén en `main` |

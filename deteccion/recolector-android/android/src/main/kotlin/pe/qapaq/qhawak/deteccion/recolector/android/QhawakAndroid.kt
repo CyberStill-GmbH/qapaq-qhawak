@@ -1,5 +1,6 @@
 package pe.qapaq.qhawak.deteccion.recolector.android
 
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.ApplicationInfo
@@ -41,6 +42,7 @@ public fun observarQhawak(context: Context, toque: MotionEvent?): ObservacionPro
  * Basta con que estuviera tapada en parte: el engaño suele dejar a la vista solo el botón. Android no lo dice hasta la
  * versión 10. Las ventanas de una app con accesibilidad nunca cuentan, y el motor lo tiene en cuenta.
  */
+@SuppressLint("InlinedApi") // Es una constante, y solo se usa desde la versión que la tiene.
 internal fun ventanaTapada(marcas: Int, api: Int): Valor {
     val enParte = api >= Build.VERSION_CODES.Q
     val tapada = MotionEvent.FLAG_WINDOW_IS_OBSCURED or if (enParte) MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED else 0

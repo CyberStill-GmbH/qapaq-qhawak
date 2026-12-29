@@ -44,6 +44,8 @@ pub enum Orden { Seguro, Posible, Contrario, Desconocido }
 | `instante` de la última revisión y del último inventario completo | R07 y R09 |
 | Por acceso, última vez sin él y primera vez con él | R07 |
 | Último cambio de versión, como intervalo | CAD-05 |
+| Última lectura de cada app, su hora de instalación y los certificados vistos, si no se aceptaron | R07 y R09: distinguir una revisión cortada, una reinstalación y un reloj movido |
+| Si las revisiones anteriores dejaron alguna regla sin comprobar | R12 en CAD-05 |
 | Última revisión en la que la app no cumplía ninguna regla, y si la siguiente usó otra versión de las reglas | CAD-05. No cambia en las revisiones posteriores, así que la cadena no se deshace |
 
 Si cambió la versión de las reglas, «antes no se cumplía» es `no_comprobable`: pudo cambiar la regla y no la app.
@@ -62,7 +64,7 @@ flowchart LR
     C -->|"El otro"| N["Contrario"]
 ```
 
-*Qué mirar: solo un orden contrario impide la cadena.* Ningún orden suma confianza: el texto dice «primero… después» si es seguro y «posiblemente» en los demás casos.
+*Qué mirar: solo un orden contrario impide la cadena.* Ningún orden suma confianza: el texto dice «primero… después» si es seguro «posiblemente» si es posible y «no se sabe» si es desconocido. Entre instalar y tener accesos solo se afirma lo seguro. Si hubo una revisión sin avisos entre el cambio de versión y los accesos nuevos, se dice que pueden no tener relación.
 
 ## Las cinco cadenas
 
@@ -157,7 +159,7 @@ Citar una técnica significa «compatible con», no que haya ocurrido.
 
 En este orden, sin repetir y solo los que pida algún miembro:
 
-1. Aviso de que quien vigila podría notar los pasos siguientes, si hay espionaje, vigilancia, supervisión o doble uso.
+1. Aviso de que quien vigila podría notar los pasos siguientes, si hay espionaje, vigilancia, supervisión o doble uso, o si se pide no desinstalar.
 2. Pedir ayuda desde otro teléfono.
 3. Cortar la conexión.
 4. Llamar al banco desde otro teléfono.
@@ -204,4 +206,4 @@ Un YAML por cadena en `deteccion/reglas/cadenas/`, junto a las reglas porque se 
 ## Qué no se sabe
 
 - **De dónde vino un instalador que ya no está.** Esa etapa no es obligatoria: queda sin comprobar.
-- **Si la trajo o solo la actualizó.** El texto dice «la instaló» únicamente si la app no se ha actualizado desde que se instaló.
+- **Si la trajo o solo la actualizó.** El texto dice «la instaló» únicamente si la app no se ha actualizado desde que se instaló y a esa otra se la vio después.

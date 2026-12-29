@@ -7,6 +7,10 @@
 | R02 | `s09_r02_cancelar_no_la_saca_de_la_lista` | Cancelar y repetir; cambiar las reglas y repetir; caché dañada | Vuelve a estar en el plan |
 | R03 | `s09_r03_sin_analizar_no_es_limpia` | App que no pasa a la profunda, con y sin análisis guardado | Guardado con fecha, o «sin analizar» |
 | R04 | `s09_r04_primero_lo_urgente` | Propiedad: apps en cualquier orden | El mismo orden, por riesgo |
+| R02 | `s09_r02_version_ilegible_se_abre_sin_guardar` | Versión ilegible y fecha legible | Se abre. No se guarda |
+| R03 | `s09_r03_a_medias_no_es_analizado` | Cada motivo de análisis parcial | «Analizado solo en parte» |
+| R14 | `s09_r14_unas_lentas_no_dejan_a_otra_sin_turno` | Tres apps que agotan su tiempo y tiempo total para tres | La cuarta va primero la vez siguiente |
+| R15 | `s09_r15_lista_cortada_no_reemplaza` | Sin inventario; e inventario con una app sin leer | No reemplaza |
 | R04 | `s09_r04 primero lo pendiente y lo delicado`, en Kotlin | Apps pendientes y con accesibilidad | Se leen antes |
 | R05 | `s09_r05_la_profunda_no_rebaja` | Propiedad: análisis al azar | Mismos hallazgos, gravedad y guía |
 | R06 | `s09_r06_cualquier_cambio_invalida` | Cambiar una a una las diez partes de la llave | No se reutiliza nunca |

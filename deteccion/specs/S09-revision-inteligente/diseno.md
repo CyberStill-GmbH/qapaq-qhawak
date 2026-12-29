@@ -52,6 +52,10 @@ La caché guarda rutas y tamaños como una sola huella SHA-256, y vive donde And
 | Tamaño de la caché | 8 MiB. Propuesta. Ver [rendimiento](../../docs/rendimiento.md). Si no cabe, no se guarda y solo se tarda más |
 | Tiempo por app y total | *Por medir* en un teléfono. Los fija quien llama |
 
+`CacheAnalisis.agotadas` recuerda los paquetes que gastaron su tiempo sin terminar. No guarda ningún resultado suyo.
+
+`Completa` significa que se leyeron todas las apps y se intentó con todos los archivos. Los que no se terminaron siguen en `sin_archivo`.
+
 `Versiones.motor` es `AnalizadorApk::version()`. **Hay que subirlo cada vez que los mismos bytes puedan dar otro análisis.** Ninguna prueba lo detecta si se olvida.
 
 ## Alternativas descartadas

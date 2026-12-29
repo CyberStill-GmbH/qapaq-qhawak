@@ -35,7 +35,7 @@ Un troyano puede disparar varias reglas en dos apps. La persona recibe avisos su
 
 **S04-R06.** Todo hecho DEBE tener un intervalo «no antes de / no después de», y cada extremo puede faltar.
 
-**S04-R07.** La hora de concesión de un acceso DEBE quedar entre la última revisión en la que consta sin él y la primera en la que consta con él, aunque después haya otras. CUANDO nunca constara sin él, el extremo inicial DEBE ser la fecha de instalación, si se conoce.
+**S04-R07.** La hora de concesión de un acceso DEBE quedar entre la última revisión en la que consta sin él y la primera en la que consta con él, aunque después haya otras. CUANDO la app se haya desinstalado y vuelto a instalar, NO DEBEN contar los accesos de la instalación anterior. CUANDO nunca constara sin él, el extremo inicial DEBE ser la fecha de instalación, si se conoce.
 
 **S04-R08.** Un acceso `no_comprobable` en una revisión NO DEBE contar como «sin él».
 
@@ -67,7 +67,7 @@ Un troyano puede disparar varias reglas en dos apps. La persona recibe avisos su
 
 **S04-R20.** La gravedad del grupo DEBE ser la mayor de sus miembros. NO DEBE superarla.
 
-**S04-R21.** El grupo DEBE entregar la guía de cada miembro y la **unión de los pasos de protección** de todos, contando las reglas sin comprobar de esas apps, en el [orden fijado](diseno.md#unión-de-pasos). CUANDO algún miembro pida cortar la conexión y llamar al banco, los dos pasos DEBEN estar en la unión, aunque la guía combinada sea la prudente. Los pasos de reconocer o conservar NO DEBEN entrar en la unión: van junto a su app.
+**S04-R21.** El grupo DEBE entregar la guía de cada miembro y la **unión de los pasos de protección** de todos, contando las reglas sin comprobar de los miembros, en el [orden fijado](diseno.md#unión-de-pasos). CUANDO algún miembro pida cortar la conexión y llamar al banco, los dos pasos DEBEN estar en la unión, aunque la guía combinada sea la prudente. CUANDO la unión pida no desinstalar, DEBE llevar el aviso de que quien vigila podría notarlo. Lo pendiente de quien instaló y no tiene hallazgos queda en su propia ficha. Los pasos de reconocer o conservar NO DEBEN entrar en la unión: van junto a su app.
 
 **S04-R22.** Agrupar NO DEBE abrir la pantalla P11. Solo la abre un miembro clasificado como `software_espia`.
 

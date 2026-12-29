@@ -32,6 +32,8 @@ Solo se calcula el respaldo de las hipótesis que tienen un hallazgo. Una app si
 
 **Fechas.** `fecha` es el día de la revisión en que se vio. El contrato no trae cuándo se instaló ni se actualizó una app, así que el grafo no lo afirma. Los intervalos llegan con [S04](../S04-cadenas-de-ataque/diseno.md#tiempo).
 
+**Desde la entrega 3**, el registro lleva además una `cronologia` opcional, para [S04](../S04-cadenas-de-ataque/diseno.md) y [S07](../S07-resistencia-a-la-evasion/diseno.md). El grafo no la usa y sus resultados no cambian.
+
 ## Puerto
 
 ```rust
