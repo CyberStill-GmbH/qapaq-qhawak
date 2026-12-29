@@ -80,6 +80,17 @@ Se prueba en emulador con la imagen `android-37.0`, **con la interfaz del sistem
 | Accesibilidad ajena | Servicios en marcha y Ajustes | No dice si la app la usa contra Qhawak. Aparece también un lector de pantalla | Las mismas lecturas, en emulador |
 | Ventana tapada | Marcas del toque. En parte, desde Android 10 | No ve las ventanas de una app con accesibilidad, ni una pulsación hecha con ella | Documentación y código de Android 14 |
 
+## Retirar una app
+
+Fuentes en [S10](../specs/S10-remediacion/spec.md#límites-de-android) y [S11](../specs/S11-comprobacion-posterior/spec.md#límites-de-android).
+
+| Hecho | Consecuencia |
+| --- | --- |
+| Ninguna app corriente puede quitar accesos ni desinstalar otra sin que la persona lo confirme | Qhawak solo abre la pantalla |
+| No hay acción pública para la lista de administradores | Se abre la de AOSP por su nombre. Si el fabricante la quitó, se explica por escrito |
+| Desde Android 15 una app puede quedar archivada y no sale en la lista | Se pregunta por ella aparte |
+| Si una app pide a Android que instale otra, consta Android | Se avisa de que pudo pasar. No se puede saber |
+
 ## Lo que no se ve
 
 - Otros perfiles: trabajo, espacio privado, usuarios y apps clonadas.

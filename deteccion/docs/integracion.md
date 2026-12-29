@@ -83,7 +83,7 @@ Con los dos tipos asociados, `MotorDeteccionActual` implementa el mismo puerto s
 | `nucleo/crates/aplicacion/src/motor.rs` | El puerto con sus dos tipos. `MotorDeteccionActual` los fija en los de hoy |
 | `nucleo/crates/aplicacion/src/lib.rs` | `ejecutar_revision` no cambia. Una función nueva, `ejecutar_deteccion`, usa **solo** el motor nuevo. Nunca une ni guarda juntos los hallazgos de los dos |
 | `nucleo/crates/puente-ffi/src/lib.rs` | El adaptador `MotorQhawak`: abre las reglas con `motor::abrir`, lee cada observación con `contrato::leer_observacion_app`, llama a `revisar` y traduce. Contiene los pánicos con `catch_unwind` y no permite dos revisiones a la vez |
-| `nucleo/crates/puente-ffi/src/lib.rs`, funciones nuevas | `ejecutar_deteccion_ffi` junto a `ejecutar_revision_ffi`; `aceptar_cambios`, `borrar_datos` y los casos de respuesta: `actualizar_casos` una vez después de **cada** revisión, con el plazo que apruebe Seguridad, `abrir_caso`, `avanzar_caso`, `retomar_caso` y `borrar_caso`. Siempre de uno en uno: dos a la vez se pisan |
+| `nucleo/crates/puente-ffi/src/lib.rs`, funciones nuevas | `ejecutar_deteccion_ffi` junto a `ejecutar_revision_ffi`; `aceptar_cambios`, `borrar_datos` y los casos de respuesta: `actualizar_casos` una vez después de **cada** revisión, con el plazo que apruebe Seguridad, `abrir_caso`, `caso_sin_guardar`, `guardar_evidencia`, `avanzar_caso`, `avanzar_grupo`, `plan_de_grupo`, `retomar_caso` y `borrar_caso`. Siempre de uno en uno: dos a la vez se pisan |
 | `nucleo/crates/puente-ffi/src/conversion.rs` | La traducción del paso 4, que va en la misma confirmación |
 | `android/core/puente-nucleo/…/PuenteNucleo.kt` y `ModelosPuente.kt` | Los tipos nuevos y las interfaces de los almacenes. Sin depender de `:deteccion:android` |
 | `android/adaptadores/sistema-android/…/AlmacenesDeteccion.kt`, nuevo | Implementa esas interfaces, con `almacenLineaBaseAndroid(contexto)` para la línea base. Un `null` es `NoCreada`; una `IOException`, error de lectura o escritura |
@@ -161,7 +161,7 @@ Hasta entonces los dos están en el código, pero cada compilación muestra solo
 - **`<queries>`** o el permiso equivalente para ver Google Play y las tiendas. Si no se ven, Android devuelve un iniciador nulo. Incluir también `com.android.shell`, para reconocer las instalaciones por ADB.
 - **Las fechas de instalación y actualización**, y si la app está habilitada. Sin ellas no se ordenan hechos ni se reutiliza un análisis.
 - **La versión y la fecha deben ser de la misma lectura.** `LectorDeApp` ya lo cuida: si la app cambia a mitad, repite.
-- **Para S10, planeado:** la app deberá declarar `REQUEST_DELETE_PACKAGES`, para abrir la desinstalación, y `HIDE_OVERLAY_WINDOWS`, para ocultar ventanas ajenas desde Android 12. El recolector no los necesita.
+- **Para S10:** la app deberá declarar `REQUEST_DELETE_PACKAGES`, para abrir la desinstalación, y `HIDE_OVERLAY_WINDOWS`, para ocultar ventanas ajenas desde Android 12. El recolector no los necesita.
 - **`app.iniciador_del_sistema`**, necesario para confirmar Google Play y las tiendas.
 - **`superposicion.declarado`** es lo que usan las reglas. `concedido` solo se puede leer desde Android 11.
 
@@ -170,6 +170,12 @@ Hasta entonces los dos están en el código, pero cada compilación muestra solo
 - Si `paquete.vigencia` no es `vigente`, `guardado_descartado` o `marca_sin_comprobar` son verdaderos o hay `version_perdida`, decirlo sin alarma: la revisión sigue valiendo.
 - **P11 se abre solo** con un hallazgo de clasificación `software_espia`. Ninguna otra la abre.
 - Mostrar `detecciones_sin_activar` junto al resultado: «Esta versión todavía no busca…». No es un error ni un pendiente de la persona.
+- **Planes de respuesta.** Crear `PlanesActivos::con_canales` con los canales que verifique Seguridad. Sin ninguno, no ofrecer planes: solo `guia_pasos`. **No usar nunca `de_laboratorio` en la app publicada**, y comprobarlo en el CI.
+- Si `abrir_caso` responde `FaltaAviso`, mostrar el texto `se_guarda_aqui` y dar dos botones iguales: guardarlo, o seguir sin guardar con `caso_sin_guardar`. Si el aviso sale en un caso ya guardado, ofrecer también borrarlo.
+- Mostrar `Plan::tambien` a la vez que el paso, no en otra pantalla, y sus `avisos` antes del botón. Preguntar si teme con el teléfono en la mano de la persona, sin guardar la pregunta en un registro.
+- Abrir cada pantalla con `AjustesAndroid`, después de que la persona confirme. Si responde que no hay, probar `ficha.abrir(1)` y después las indicaciones. Volver de Ajustes no significa que el paso esté hecho: mirar otra vez.
+- **Comprobar después de desinstalar.** Anotar la hora al cerrarse el diálogo, hacer una revisión de todas las apps, llamar a `observarRetirada` y pasar todo a `comprobar_retirada`. Dar su `presencia()` a la máquina. Si no se puede saber, ofrecer «la desinstalé», que es `DiceQueNoEsta`. Mostrar `texto()`, lo que faltó y los avisos.
+- Con muchos restos, una sola pregunta con la lista: no una alarma por cada uno.
 - En los casos de respuesta, ofrecer siempre «necesito ayuda», usar `FLAG_SECURE` y no mostrar avisos visibles. Si están dañados, decirlo y ofrecer borrarlos.
 - Mostrar títulos y explicaciones como texto plano, nunca como HTML.
 - Si hay `origen_anterior`, decir «Android ya no indica quién la instaló. El día … constaba que venía de fuera de Google Play».

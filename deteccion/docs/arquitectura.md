@@ -129,7 +129,7 @@ La fecha es un dato de entrada: el núcleo no consulta el reloj, la red ni el si
 
 ## Arquitectura objetivo
 
-De esta sección existen S01, S02, S03, S04, S07 y S09. **S10 y S11 están planeadas.** El detalle está en las [especificaciones](../specs/README.md).
+De esta sección existen S01, S02, S03, S04, S07, S09, S10 y S11. El detalle está en las [especificaciones](../specs/README.md).
 
 ### Del teléfono al hallazgo
 

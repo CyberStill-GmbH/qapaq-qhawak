@@ -1,6 +1,6 @@
 # Modelo de amenazas del motor y del paquete de reglas
 
-Alcance: lo que existe hasta la entrega 3 del motor avanzado, sin la fase D. Las filas marcadas *planeado* no protegen todavía.
+Alcance: lo que existe hasta la entrega 4 del motor avanzado, sin la fase D. Las filas marcadas *planeado* no protegen todavía.
 
 ## Qué se protege
 
@@ -27,7 +27,10 @@ El resultado de la revisión, el inventario de apps, la línea base, los casos d
 | Manipulación | Volver a un paquete antiguo | La versión solo crece y una marca aparte lo recuerda. Con root se puede volver a otro firmado, si es más nuevo que el incluido, borrando también la marca: riesgo aceptado | Existe en el motor. Almacén de Android: *pendiente* |
 | Manipulación | Robo de la clave que firma | Custodia fuera del repositorio y del CI, dos personas, rotación con la app. [Procedimiento](claves-de-reglas.md) | *Pendiente*: sin aprobar y sin clave |
 | Manipulación | Un caso guardado se edita para saltarse pasos | Solo se acepta la forma canónica y coherente. Una edición coherente no se detecta | Parcial |
-| Divulgación | Quien controla el teléfono ve que la persona pidió ayuda | El caso guarda lo mínimo y se puede borrar. La interfaz no debe mostrar avisos visibles | Núcleo: existe. Interfaz: *pendiente* |
+| Suplantación | Una app se ofrece como pantalla de Ajustes para recibir el paso | Solo se abre un componente que venía con el teléfono, por su nombre completo | Existe |
+| Manipulación | Una llamada falsa convence a la víctima de decir «la reconozco» | Se pregunta quién se la pidió. Si la siguen guiando y miente, no se puede saber | Parcial |
+| Manipulación | La app simula que se fue, o deja otra | La comprobación posterior mira la lista completa, los accesos a su nombre, la firma y quién instaló a quién. Si falta un dato, no dice «resuelto» | Existe en el motor |
+| Divulgación | Quien controla el teléfono ve que la persona pidió ayuda | Si puede haber alguien vigilando, no se guarda nada sin avisar antes. El caso guarda lo mínimo y se puede borrar. La interfaz no debe mostrar avisos visibles | Núcleo: existe. Interfaz: *pendiente* |
 | Manipulación | Línea base truncada o editada | Un archivo no canónico cuenta como dañado. Una edición canónica no se detecta | Parcial |
 | Denegación | Una versión demasiado alta firmada por error bloquea las siguientes | La herramienta exige la siguiente o dos aprobaciones firmadas. Se recupera con una actualización de la app | Existe. Sin aprobadores nombrados: no hay excepciones |
 | Repudio | No se sabe qué regla causó un aviso | Cada hallazgo incluye regla, versión, versión del conjunto y señales | Existe |
