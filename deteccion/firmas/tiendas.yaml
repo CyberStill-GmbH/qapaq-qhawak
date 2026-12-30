@@ -1,0 +1,8 @@
+# Tiendas de fabricantes reconocidas. Una tienda rebaja ESP-02 y TRO-01 a «por revisar», así que cada una necesita
+# su paquete de una fuente oficial y la aprobación de la financiera. La que no figure aquí cuenta como otro origen.
+#
+#   - paquete: <paquete de la tienda>
+#     certificados_sha256: [<huella en minúsculas>]
+#     admite_app_del_sistema: true   # basta con que el sistema confirme que viene preinstalada
+#     fuente: <enlace oficial>
+tiendas: []

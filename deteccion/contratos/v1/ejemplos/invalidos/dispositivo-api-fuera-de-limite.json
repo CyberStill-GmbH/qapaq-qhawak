@@ -1,0 +1,36 @@
+{
+  "contrato": 1,
+  "tipo": "observacion_dispositivo",
+  "nivel_api": 0,
+  "parche_seguridad": {
+    "estado": "presente",
+    "valor": "2026-10-05"
+  },
+  "senales": [
+    {
+      "senal": "dispositivo.depuracion_usb",
+      "estado": "presente"
+    },
+    {
+      "senal": "dispositivo.depuracion_inalambrica",
+      "estado": "no_comprobable",
+      "motivo": "restringido_por_sistema"
+    },
+    {
+      "senal": "dispositivo.opciones_desarrollador",
+      "estado": "presente"
+    },
+    {
+      "senal": "dispositivo.sin_bloqueo_pantalla",
+      "estado": "ausente"
+    },
+    {
+      "senal": "dispositivo.vpn_en_red_activa",
+      "estado": "ausente"
+    },
+    {
+      "senal": "dispositivo.indicios_root",
+      "estado": "ausente"
+    }
+  ]
+}

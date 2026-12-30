@@ -1,0 +1,40 @@
+id: reles-nfc
+nombre: Relés NFC
+resumen: "Varias familias, como NGate, SuperCard X, PhantomCard o RatOn, que llevan el pago de una tarjeta de un teléfono a otro. Hay dos maneras: leer la tarjeta de la víctima, o hacer que su teléfono presente la del estafador."
+consultado: 2026-12-29
+fuentes:
+  - { id: E1, titulo: NGate Android malware relays NFC traffic to steal cash, editor: ESET, fecha: 2024-08-22, leida: resumen, url: "https://www.eset.com/blog/en/research/ngate-android-malware-relays-nfc-traffic-to-steal-cash/" }
+  - { id: E2, titulo: New NGate variant hides in a trojanized NFC payment app, editor: ESET, fecha: 2026-04-21, leida: resumen, url: "https://www.eset.com/blog/en/research/new-ngate-variant-hides-in-a-trojanized-nfc-payment-app" }
+  - { id: TP, titulo: "PhantomCard: New NFC-driven Android malware emerging in Brazil", editor: ThreatFabric, fecha: 2025-08-14, leida: resumen, url: "https://www.threatfabric.com/blogs/phantomcard-new-nfc-driven-android-malware-emerging-in-brazil" }
+  - { id: CS, titulo: "SuperCard X: exposing a Chinese-speaker MaaS for NFC Relay fraud", editor: Cleafy, fecha: 2025-04-18, leida: resumen, url: "https://www.cleafy.com/cleafy-labs/supercardx-exposing-chinese-speaker-maas-for-nfc-relay-fraud-operation" }
+  - { id: KN, titulo: NFC skimming attacks, editor: Kaspersky, fecha: 2026-01-13, leida: resumen, url: "https://www.kaspersky.com/blog/nfc-gate-relay-attacks-2026/55116" }
+  - { id: TR, titulo: The Rise of RatOn, editor: ThreatFabric, fecha: 2025-09-09, leida: resumen, url: "https://www.threatfabric.com/blogs/the-rise-of-raton-from-nfc-heists-to-remote-control-and-ats" }
+  - { id: GI, titulo: WindRelay y SpyNote, editor: Group-IB, fecha: 2026-08-12, leida: resumen, url: "https://www.group-ib.com/blog/windrelay-nfc-spynote-rat-combo-fraud/" }
+etapas:
+  - { etapa: entrada, texto: "Se instala desde fuera de la tienda, a veces por otra app maliciosa que ya estaba.", fuentes: [E2, TP, GI] }
+  - { etapa: engano, texto: "Dice que protege o verifica la tarjeta. Suele haber una llamada o un mensaje del supuesto banco.", fuentes: [E2, TP, CS] }
+  - { etapa: accesos, texto: "Pide muy poco: casi siempre solo NFC. Una familia, RatOn, usa además la accesibilidad y la administración.", fuentes: [E2, TP, CS, TR] }
+  - { etapa: control, texto: "Directo: la víctima acerca su tarjeta y escribe el PIN, y otro teléfono paga con ella. Inverso: la app pide ser la elegida para pagar y el teléfono de la víctima presenta la tarjeta del estafador en un cajero.", fuentes: [E1, CS, KN] }
+  - { etapa: robo_de_codigos, texto: "El PIN se pide en la propia app o por teléfono.", fuentes: [E1, E2, CS] }
+visible: [app.emula_tarjeta_nfc, app.pago_predeterminado, app.instalador_fuera_de_play]
+no_visible:
+  - "En el modo directo, que la app lea una tarjeta: solo exige un permiso muy común."
+  - "El PIN que se escribe y el otro teléfono."
+  - "Desde Android 15, cuál es la app elegida para pagar."
+estable: ["Instalarse desde fuera de la tienda.", "El pretexto de proteger la tarjeta.", "Pedir pocos permisos.", "Juntar la tarjeta con su PIN."]
+caduca: ["El nombre, el icono y la marca.", "Sobre qué programa están hechas."]
+contradicciones:
+  - "Ser la app elegida para pagar es imprescindible en el modo inverso y no hace falta en el directo."
+  - "Una fuente describe cómo hacen de tarjeta y en el resumen de otras no aparece."
+peru: { texto: "En el resumen leído de estas fuentes no aparece el Perú. Hay casos descritos en Brasil.", fuentes: [E1, E2, TP, CS, KN, TR, GI] }
+tecnicas: [T1644, T1417.002]
+comportamientos:
+  - nombre: "inverso: de fuera de Google Play y elegida para pagar"
+    senales: [app.emula_tarjeta_nfc, app.pago_predeterminado, app.instalador_fuera_de_play]
+    avisa: [NFC-02]
+  - nombre: puede hacer de tarjeta y no es la elegida
+    senales: [app.emula_tarjeta_nfc, app.instalador_fuera_de_play]
+    avisa: [NFC-01]
+  - nombre: "directo: solo lee la tarjeta de la víctima"
+    senales: [app.instalador_fuera_de_play]
+    avisa: []

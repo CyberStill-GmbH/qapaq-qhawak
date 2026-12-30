@@ -1,0 +1,45 @@
+id: CAD-01
+version: 1
+estado: experimental
+etapas:
+  - etapa: entrada
+    exige: [[instalador.fuera_de_play]]
+    citas:
+      - { pista: instalador.fuera_de_play, tecnica: T1476 }
+  - etapa: engano
+  - etapa: instalacion_de_otra
+    obligatoria: true
+    exige: [[instalador.otra_app]]
+  - etapa: accesos
+    obligatoria: true
+    exige: [[regla.TRO-01, regla.TRO-02, regla.ACC-02, regla.ACC-03]]
+    citas:
+      - { pista: accesibilidad.activo, tecnica: T1453 }
+  - etapa: control
+    exige: [[puede.tocar_por_la_persona, regla.ACC-03]]
+    citas:
+      - { pista: puede.tocar_por_la_persona, tecnica: T1516 }
+      - { pista: administrador.activo, tecnica: T1626.001 }
+  - etapa: ocultamiento
+    exige: [[apariencia.sin_icono, instalador.sin_icono]]
+    citas:
+      - { pista: apariencia.sin_icono, tecnica: T1628.001 }
+      - { pista: instalador.sin_icono, tecnica: T1628.001 }
+  - etapa: robo_de_codigos
+    exige: [[puede.interceptar_codigos, sms.concedido]]
+    citas:
+      - { pista: sms.concedido, tecnica: T1636.004 }
+      - { pista: notificaciones.activo, tecnica: T1517 }
+      - { pista: accesibilidad.activo, tecnica: T1453 }
+orden:
+  - [instalacion, accesos]
+documentacion:
+  nombre: Instalador que trae un troyano
+  resumen: Una app instala otra, y la segunda consigue accesos peligrosos.
+  se_corta: quitar los accesos de la segunda app y revisar después la primera.
+  no_ve:
+    - "Desde qué web o mensaje llegó la primera app."
+    - "Si la segunda venía dentro de la primera o se descargó."
+    - "Quién la instaló si Android nunca lo dijo, como ocurre hasta Android 10."
+    - "Un instalador que abre el archivo con el instalador de Android: entonces consta Android, no esa app."
+    - "Más de dos apps en fila."

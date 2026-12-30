@@ -1,0 +1,21 @@
+[package]
+name = "motor"
+description = "Entrada única de la app: abre las reglas de origen comprobado."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+aplicacion.workspace = true
+correlacion.workspace = true
+dominio.workspace = true
+firmas.workspace = true
+reglas.workspace = true
+
+[dev-dependencies]
+firmas = { workspace = true, features = ["compilador"] }
+reglas = { workspace = true, features = ["compilador"] }
+
+[lints]
+workspace = true

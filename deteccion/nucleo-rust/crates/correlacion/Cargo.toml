@@ -1,0 +1,17 @@
+[package]
+name = "correlacion"
+description = "Relaciona apps, instaladores, certificados, accesos y cambios de una revisión."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+aplicacion.workspace = true
+dominio.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

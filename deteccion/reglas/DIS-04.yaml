@@ -1,0 +1,29 @@
+id: DIS-04
+version: 1
+estado: experimental
+titulo: Parche de seguridad antiguo
+clasificacion: configuracion_de_riesgo
+gravedad: informativa
+confianza: alta
+guia: revisar_en_ajustes
+explicacion: >-
+  El parche de seguridad de este teléfono tiene más de un año. Puede tener fallos ya corregidos. Muchos teléfonos
+  dejan de recibir parches. Es información, no un ataque.
+falsos_positivos:
+  - Un teléfono que su fabricante ya no actualiza. Sigue sirviendo, con más cuidado.
+  - Un fabricante que actualiza el sistema sin cambiar esa fecha.
+condicion:
+  senal: dispositivo.parche_antiguo
+pruebas:
+  - nombre: el dato está presente
+    caso: detecta
+    senales:
+      - { senal: dispositivo.parche_antiguo, estado: presente }
+  - nombre: parche de hace un mes
+    caso: legitimo
+    senales:
+      - { senal: dispositivo.parche_antiguo, estado: ausente }
+  - nombre: Android no deja leerlo
+    caso: incompleto
+    senales:
+      - { senal: dispositivo.parche_antiguo, estado: no_comprobable }

@@ -1,0 +1,23 @@
+# Apps de ioc.yaml con un uso legítimo revisado: cuentan como «doble uso» y no abren P11. ioc.yaml no se edita.
+# Cada entrada rebaja un aviso, así que exige motivo, fuente, fecha y los paquetes y certificados
+# concretos. Lo demás de la familia sigue como espionaje. Criterio y proceso: docs/decisiones/0007-doble-uso.md.
+reclasificaciones:
+  - familia: Traccar
+    categoria: doble_uso
+    # Queda fuera org.traccar.client.hidden, la variante que quita su icono.
+    paquetes: [org.traccar.client]
+    # El del autor, Anton Tananaev, según los informes de Exodus sobre la app de Google Play. Los otros tres que publica
+    # la fuente siguen como espionaje.
+    certificados: [AA752803419B66BC6D5CFCD61A7C88935FFE5511]
+    motivo: >-
+      Cliente GPS de código abierto que envía la posición a un servidor propio. Tiene icono y muestra una notificación
+      mientras rastrea. El código que quita el icono solo se activa en la variante oculta, que usa otro paquete.
+    fuentes:
+      - https://play.google.com/store/apps/details?id=org.traccar.client
+      - https://raw.githubusercontent.com/traccar/traccar-client-android/v6.17/app/build.gradle
+      - https://raw.githubusercontent.com/traccar/traccar-client-android/v6.17/app/src/main/java/org/traccar/client/MainFragment.kt
+      - https://raw.githubusercontent.com/traccar/traccar-client-android/v6.17/app/src/main/java/org/traccar/client/TrackingService.kt
+      - https://reports.exodus-privacy.eu.org/en/reports/596025/
+      - https://reports.exodus-privacy.eu.org/en/reports/624302/
+    fecha: 2026-12-26
+    commit: 426156175adc84af7fbdd41486c046f9ecb40436

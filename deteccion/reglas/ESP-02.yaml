@@ -1,0 +1,117 @@
+id: ESP-02
+version: 3
+estado: experimental
+titulo: Posible app de vigilancia o control remoto
+clasificacion: vigilancia_o_control_remoto
+gravedad: alta
+confianza: media
+guia: prudente
+tecnicas: [T1453, T1517, T1628.001]
+explicacion: >-
+  Esta app no muestra un icono, no consta que venga de Google Play y usa un servicio de accesibilidad junto con
+  otro acceso delicado. Esa combinación permite ver y controlar el teléfono. No demuestra que sea maliciosa.
+falsos_positivos:
+  - Una herramienta de accesibilidad o de asistencia instalada desde fuera de Google Play.
+  - Una app de empresa que se instaló a mano.
+condicion:
+  todas:
+    - senal: accesibilidad.activo
+    - senal: app.sin_icono_visible
+    - senal: app.instalador_fuera_de_play
+    - alguna:
+        - senal: notificaciones.activo
+        - senal: sms.concedido
+        - senal: administrador.activo
+salvo: [app.app_del_sistema, app.gestionada_por_mdm]
+sustituye: [TRO-02, ACC-03]
+tienda_verificada:
+  titulo: App sin icono con accesos delicados
+  gravedad: media
+  explicacion: >-
+    Esta app viene de la tienda del fabricante, no muestra un icono y usa un servicio de accesibilidad junto con
+    otro acceso delicado. Confirma que la reconoces antes de seguir usando el teléfono para el banco.
+pruebas:
+  - nombre: app oculta que lee notificaciones
+    caso: detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.sin_icono_visible, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: notificaciones.activo, estado: presente }
+  - nombre: no saber si es del sistema no la descarta
+    caso: detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.sin_icono_visible, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: administrador.activo, estado: presente }
+      - { senal: app.app_del_sistema, estado: no_comprobable }
+  - nombre: lector de pantalla con icono instalado desde Play
+    caso: legitimo
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: notificaciones.activo, estado: presente }
+  - nombre: agente que el MDM instaló
+    caso: legitimo
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.sin_icono_visible, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: administrador.activo, estado: presente }
+      - { senal: app.gestionada_por_mdm, estado: presente }
+  - nombre: Android no registra quién la instaló
+    caso: incompleto
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.sin_icono_visible, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: no_comprobable }
+      - { senal: notificaciones.activo, estado: presente }
+escenarios:
+  espia_y_troyano: detecta
+  tienda_fabricante: rebajada
+  supervision_con_accesos: detecta
+evasiones:
+  - nombre: muestra un icono con otro nombre
+    resultado: no_detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: notificaciones.activo, estado: presente }
+    la_ve: [TRO-02]
+    comprobada: razonada
+    nota: >-
+      Deja de estar oculta, pero conserva los accesos y la guía prudente.
+  - nombre: no usa accesibilidad y se queda con ubicación y micrófono
+    resultado: no_detecta
+    senales:
+      - { senal: app.sin_icono_visible, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: ubicacion.concedido, estado: presente }
+      - { senal: microfono.concedido, estado: presente }
+    comprobada: razonada
+    nota: >-
+      Límite conocido. Muchas apps legítimas tienen esos permisos. El perfil y la lista de accesos sí los muestran.
+  - nombre: Android no registra quién la instaló
+    resultado: incompleto
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.sin_icono_visible, estado: presente }
+      - { senal: notificaciones.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: no_comprobable }
+      - { senal: app.origen_play, estado: no_comprobable }
+      - { senal: app.origen_sin_confirmar, estado: presente }
+    la_ve: [ACC-02]
+    comprobada: documentacion
+    nota: >-
+      Android no guarda quién la instaló, por ejemplo al instalarla por ADB. La regla queda sin comprobar y el informe lo dice.
+  - nombre: viene instalada con el sistema del teléfono
+    resultado: no_detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.sin_icono_visible, estado: presente }
+      - { senal: notificaciones.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: app.app_del_sistema, estado: presente }
+    comprobada: razonada
+    nota: >-
+      Límite conocido. Exige modificar el sistema o que venga de fábrica. La regla figura como excluida, no como limpia.

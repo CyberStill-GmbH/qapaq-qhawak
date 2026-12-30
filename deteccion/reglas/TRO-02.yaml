@@ -1,0 +1,95 @@
+id: TRO-02
+version: 2
+estado: experimental
+titulo: Posible app de control remoto
+clasificacion: vigilancia_o_control_remoto
+gravedad: alta
+confianza: media
+guia: prudente
+tecnicas: [T1453, T1517, T1636.004]
+explicacion: >-
+  Esta app no consta como instalada desde Google Play, usa un servicio de accesibilidad y puede leer los códigos que
+  llegan por SMS o notificación. Esa combinación permite manejar el teléfono a distancia. No demuestra que lo haga ni
+  que sea maliciosa.
+falsos_positivos:
+  - Una herramienta de accesibilidad, de automatización o de asistencia instalada desde fuera de Google Play.
+  - Un bloqueador de llamadas o de SMS de otra tienda.
+condicion:
+  todas:
+    - senal: accesibilidad.activo
+    - senal: app.instalador_fuera_de_play
+    - alguna:
+        - senal: sms.concedido
+        - senal: notificaciones.activo
+# Con la superposición declarada se cumple TRO-01, que pide lo mismo y es más grave.
+salvo: [superposicion.declarado, app.app_del_sistema, app.gestionada_por_mdm]
+sustituye: [ACC-03]
+tienda_verificada:
+  titulo: App con accesos delicados de la tienda del fabricante
+  gravedad: media
+  explicacion: >-
+    Esta app viene de la tienda del fabricante, usa un servicio de accesibilidad y puede leer códigos. Confirma que la
+    reconoces antes de seguir usando el teléfono para el banco.
+pruebas:
+  - nombre: accesibilidad y SMS sin declarar superposición
+    caso: detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+  - nombre: accesibilidad y lectura de notificaciones sin declarar superposición
+    caso: detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: notificaciones.activo, estado: presente }
+  - nombre: no saber si declara superposición no la descarta
+    caso: detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+      - { senal: superposicion.declarado, estado: no_comprobable }
+  - nombre: si declara superposición le corresponde TRO-01
+    caso: legitimo
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+      - { senal: superposicion.declarado, estado: presente }
+  - nombre: lector de pantalla que no lee códigos
+    caso: legitimo
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+  - nombre: no se pudo leer si las notificaciones están activas
+    caso: incompleto
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: notificaciones.activo, estado: no_comprobable }
+escenarios:
+  espia_y_troyano: no_aplica
+  tienda_fabricante: no_aplica
+  supervision_con_accesos: no_aplica
+evasiones:
+  - nombre: lee los códigos en la pantalla, sin SMS ni notificaciones
+    resultado: no_detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+    comprobada: razonada
+    nota: >-
+      Límite conocido. Se ven igual que muchas ayudas de accesibilidad. El perfil sí dice que puede leer códigos.
+  - nombre: Android no registra quién la instaló
+    resultado: incompleto
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: no_comprobable }
+      - { senal: app.origen_play, estado: no_comprobable }
+      - { senal: app.origen_sin_confirmar, estado: presente }
+    la_ve: [ACC-02]
+    comprobada: documentacion
+    nota: >-
+      Android no guarda quién la instaló, por ejemplo al instalarla por ADB. La regla queda sin comprobar y el informe lo dice.

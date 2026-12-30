@@ -1,0 +1,50 @@
+id: DOB-01
+version: 1
+estado: activa
+titulo: App que puede compartir tu ubicación o actividad
+clasificacion: doble_uso
+gravedad: media
+confianza: alta
+guia: confirmar_si_la_reconoces
+explicacion: >-
+  Esta app puede compartir tu ubicación o actividad. ¿La reconoces? Si no la instalaste tú, pide ayuda a
+  Seguridad desde otro teléfono antes de quitarla.
+falsos_positivos:
+  - Un localizador o un antirrobo que la persona instaló para sí misma.
+  - Un reenvío o un seguimiento acordado con la familia o con el trabajo.
+condicion:
+  senal: identidad.doble_uso_confirmado
+pruebas:
+  - nombre: paquete y certificado de una app de doble uso revisada
+    caso: detecta
+    senales:
+      - { senal: identidad.doble_uso_confirmado, estado: presente }
+  - nombre: app sin relación con la lista
+    caso: legitimo
+    senales:
+      - { senal: identidad.doble_uso_confirmado, estado: ausente }
+  - nombre: el paquete coincide y el certificado no se pudo leer
+    caso: incompleto
+    senales:
+      - { senal: identidad.doble_uso_confirmado, estado: no_comprobable }
+escenarios:
+  espia_y_troyano: no_aplica
+  tienda_fabricante: no_aplica
+  supervision_con_accesos: no_aplica
+evasiones:
+  - nombre: se firma con otra clave
+    resultado: no_detecta
+    senales:
+      - { senal: identidad.firma_distinta_no_espia, estado: presente }
+    la_ve: [ESP-06, ESP-08]
+    comprobada: documentacion
+    nota: >-
+      Una copia con otra firma no recibe el trato de la app conocida.
+  - nombre: cambia el nombre y conserva la clave
+    resultado: no_detecta
+    senales:
+      - { senal: identidad.solo_certificado_doble_uso, estado: presente }
+    la_ve: [ESP-07]
+    comprobada: documentacion
+    nota: >-
+      El certificado sigue siendo el conocido.

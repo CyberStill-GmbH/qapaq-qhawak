@@ -1,0 +1,312 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InformeSoc v1",
+  "description": "Un solo hallazgo, para Seguridad. La persona lo ve entero antes de compartirlo. No lleva otras apps, salvo quien la instaló si ella lo acepta, ni datos del teléfono o suyos.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contrato",
+    "tipo",
+    "aviso",
+    "fecha",
+    "version_reglas",
+    "version_indicadores",
+    "app",
+    "ya_no_instalada",
+    "cambio_de_firma",
+    "hallazgos",
+    "cobertura"
+  ],
+  "properties": {
+    "contrato": {
+      "const": 1
+    },
+    "tipo": {
+      "const": "informe_soc"
+    },
+    "aviso": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fecha": {
+      "$ref": "#/$defs/fecha"
+    },
+    "version_reglas": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "version_indicadores": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "app": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "paquete"
+      ],
+      "properties": {
+        "paquete": {
+          "$ref": "#/$defs/paquete"
+        },
+        "vista": {
+          "description": "Día en que se vio así.",
+          "$ref": "#/$defs/fecha"
+        },
+        "version_codigo": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "certificados_sha256": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "origen": {
+          "enum": [
+            "play",
+            "tienda_fabricante",
+            "otro",
+            "desconocido",
+            "no_comprobable"
+          ]
+        },
+        "instalador": {
+          "description": "Solo si la persona aceptó incluirlo.",
+          "$ref": "#/$defs/paquete"
+        },
+        "accesos_concedidos": {
+          "$ref": "#/$defs/accesos"
+        },
+        "accesos_sin_comprobar": {
+          "$ref": "#/$defs/accesos"
+        },
+        "primer_aviso": {
+          "description": "Solo si ya no está o no se vio hoy. La versión y la firma son las últimas que se supieron, y pueden ser posteriores.",
+          "$ref": "#/$defs/fecha"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "vista"
+          ]
+        },
+        {
+          "required": [
+            "primer_aviso"
+          ]
+        }
+      ]
+    },
+    "ya_no_instalada": {
+      "description": "Se comprobó que falta en una lista completa. Falso también si no se pudo comprobar.",
+      "type": "boolean"
+    },
+    "cambio_de_firma": {
+      "description": "Tuvo otra firma con el caso abierto. Puede ser otra app con el mismo identificador: las reglas anteriores pueden no ser suyas.",
+      "type": "boolean"
+    },
+    "hallazgos": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "regla",
+          "clasificacion",
+          "gravedad",
+          "confianza",
+          "experimental",
+          "causas"
+        ],
+        "properties": {
+          "regla": {
+            "$ref": "#/$defs/regla"
+          },
+          "clasificacion": {
+            "type": "string",
+            "pattern": "^[a-z_]+$"
+          },
+          "gravedad": {
+            "$ref": "#/$defs/gravedad"
+          },
+          "confianza": {
+            "enum": [
+              "baja",
+              "media",
+              "alta"
+            ]
+          },
+          "experimental": {
+            "type": "boolean"
+          },
+          "tecnicas_mitre": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^T[0-9]{4}(\\.[0-9]{3})?$"
+            }
+          },
+          "causas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/senal"
+            }
+          },
+          "sin_comprobar": {
+            "$ref": "#/$defs/faltan"
+          }
+        }
+      }
+    },
+    "reglas_sin_comprobar": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "regla",
+          "gravedad",
+          "faltan"
+        ],
+        "properties": {
+          "regla": {
+            "$ref": "#/$defs/regla"
+          },
+          "gravedad": {
+            "$ref": "#/$defs/gravedad"
+          },
+          "faltan": {
+            "$ref": "#/$defs/faltan"
+          }
+        }
+      }
+    },
+    "reglas_anteriores": {
+      "description": "La señalaron antes y hoy no.",
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/regla"
+      }
+    },
+    "cobertura": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "linea_base",
+        "detecciones_sin_activar",
+        "recortado"
+      ],
+      "properties": {
+        "archivo": {
+          "enum": [
+            "analizado",
+            "analizado_en_parte",
+            "sin_analizar",
+            "no_comprobable"
+          ]
+        },
+        "linea_base": {
+          "enum": [
+            "disponible",
+            "no_creada",
+            "danada",
+            "ilegible"
+          ]
+        },
+        "detecciones_sin_activar": {
+          "description": "Solo el código. Se ve igual para cualquier app.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "recortado": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "fecha": {
+      "type": "string",
+      "pattern": "^2[0-9]{3}-[0-9]{2}-[0-9]{2}$"
+    },
+    "paquete": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}-[0-9]{2,3}$"
+    },
+    "regla": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "gravedad": {
+      "enum": [
+        "informativa",
+        "baja",
+        "media",
+        "alta",
+        "critica"
+      ]
+    },
+    "senal": {
+      "type": "string",
+      "pattern": "^[a-z_]+\\.[a-z_]+$"
+    },
+    "accesos": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z_]+$"
+      }
+    },
+    "faltan": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "senal",
+          "motivo"
+        ],
+        "properties": {
+          "senal": {
+            "$ref": "#/$defs/senal"
+          },
+          "motivo": {
+            "type": "string",
+            "pattern": "^[a-z_]+$"
+          }
+        }
+      }
+    }
+  }
+}

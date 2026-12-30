@@ -1,0 +1,77 @@
+id: NFC-02
+version: 1
+estado: experimental
+titulo: App de fuera de Google Play elegida para pagar sin contacto
+clasificacion: revisar
+gravedad: alta
+confianza: baja
+guia: confirmar_si_la_reconoces
+tecnicas: [T1644]
+explicacion: >-
+  Esta app no consta como instalada desde Google Play y es la que usa el teléfono para pagar sin contacto. Puede ser tu
+  cartera de otra tienda. También hay estafas en las que piden instalar una app así y acercar el teléfono a un cajero: el
+  dinero que se ingresa va a otra cuenta. Si alguien te pidió hacerlo, no lo hagas y llama a tu banco. ¿La reconoces?
+falsos_positivos:
+  - Una cartera instalada desde la tienda del fabricante o de la empresa.
+  - Una app de transporte o de un banco instalada desde su propia página.
+condicion:
+  todas:
+    - senal: app.emula_tarjeta_nfc
+    - senal: app.pago_predeterminado
+    - senal: app.instalador_fuera_de_play
+salvo: [app.app_del_sistema, app.gestionada_por_mdm]
+sustituye: [NFC-01]
+pruebas:
+  - nombre: es la elegida para pagar y vino de fuera de Play
+    caso: detecta
+    senales:
+      - { senal: app.emula_tarjeta_nfc, estado: presente }
+      - { senal: app.pago_predeterminado, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+  - nombre: puede hacer de tarjeta, pero no es la elegida
+    caso: legitimo
+    senales:
+      - { senal: app.emula_tarjeta_nfc, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+  - nombre: cartera de Google Play elegida para pagar
+    caso: legitimo
+    senales:
+      - { senal: app.emula_tarjeta_nfc, estado: presente }
+      - { senal: app.pago_predeterminado, estado: presente }
+  - nombre: Android 15 no dice cuál es la elegida
+    caso: incompleto
+    senales:
+      - { senal: app.emula_tarjeta_nfc, estado: presente }
+      - { senal: app.pago_predeterminado, estado: no_comprobable }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+escenarios:
+  espia_y_troyano: no_aplica
+  tienda_fabricante: no_aplica
+  supervision_con_accesos: no_aplica
+evasiones:
+  - nombre: no pide ser la elegida, y la víctima la abre al pagar
+    resultado: no_detecta
+    senales:
+      - { senal: app.emula_tarjeta_nfc, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+    la_ve: [NFC-01]
+    comprobada: razonada
+    nota: >-
+      NFC-01 sigue preguntando por ella, con menos gravedad.
+  - nombre: lee la tarjeta de la víctima en vez de hacer de tarjeta
+    resultado: no_detecta
+    senales:
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+    comprobada: documentacion
+    nota: >-
+      Límite conocido. Leer una tarjeta solo exige un permiso muy común, y Android no dice qué app está leyendo.
+  - nombre: teléfono con Android 15 o posterior
+    resultado: incompleto
+    senales:
+      - { senal: app.emula_tarjeta_nfc, estado: presente }
+      - { senal: app.pago_predeterminado, estado: no_comprobable }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+    la_ve: [NFC-01]
+    comprobada: documentacion
+    nota: >-
+      Desde Android 15 solo cada app sabe si es la cartera elegida. NFC-01 sigue preguntando por ella.

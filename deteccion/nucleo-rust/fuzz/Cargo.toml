@@ -1,0 +1,96 @@
+[package]
+name = "fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+analisis-apk = { path = "../crates/analisis-apk" }
+aplicacion = { package = "deteccion-aplicacion", path = "../crates/aplicacion" }
+dominio = { package = "deteccion-dominio", path = "../crates/dominio" }
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast"] }
+firmas = { path = "../crates/firmas", features = ["compilador"] }
+libfuzzer-sys = "=0.4.13"
+reglas = { path = "../crates/reglas", features = ["compilador"] }
+
+[[bin]]
+name = "observaciones"
+path = "fuzz_targets/observaciones.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "linea_base"
+path = "fuzz_targets/linea_base.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "paquete_reglas"
+path = "fuzz_targets/paquete_reglas.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "reglas_yaml"
+path = "fuzz_targets/reglas_yaml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "indicadores"
+path = "fuzz_targets/indicadores.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "indicadores_yaml"
+path = "fuzz_targets/indicadores_yaml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "paquete_firmado"
+path = "fuzz_targets/paquete_firmado.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "casos"
+path = "fuzz_targets/casos.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cache"
+path = "fuzz_targets/cache.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "apk"
+path = "fuzz_targets/apk.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "apk_dentro"
+path = "fuzz_targets/apk_dentro.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

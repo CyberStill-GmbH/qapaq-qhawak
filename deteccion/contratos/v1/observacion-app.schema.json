@@ -1,0 +1,484 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ObservacionApp v1",
+  "description": "Lo que el recolector vio de una app instalada. Máximo 65536 bytes. El motor rechaza además señales y huellas repetidas, que JSON Schema solo cubre en parte.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contrato", "tipo", "paquete", "version_codigo", "etiqueta", "instalador", "certificados_sha256", "certificados_sha1", "senales"],
+  "properties": {
+    "contrato": { "const": 1 },
+    "tipo": { "const": "observacion_app" },
+    "paquete": { "$ref": "#/$defs/paquete" },
+    "version_codigo": {
+      "description": "longVersionCode",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 }
+          }
+        },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "etiqueta": {
+      "description": "Nombre visible. Texto hostil: el recolector lo recorta a 200 caracteres y la interfaz lo sanea antes de mostrarlo.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": { "type": "string", "maxLength": 200 }
+          }
+        },
+        { "$ref": "#/$defs/ausente" },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "instalador": {
+      "description": "Instalador registrado. «ausente» significa que Android respondió que no hay ninguno.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": { "$ref": "#/$defs/paquete" }
+          }
+        },
+        { "$ref": "#/$defs/ausente" },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "iniciador": {
+      "description": "Opcional. App que pidió la instalación según el sistema (initiatingPackageName, API 30). Permite detectar un instalador falseado.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": { "$ref": "#/$defs/paquete" }
+          }
+        },
+        { "$ref": "#/$defs/ausente" },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "iniciador_certificados_sha256": {
+      "description": "Opcional. SHA-256 de los certificados del iniciador, según el sistema.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            }
+          }
+        },
+        { "$ref": "#/$defs/ausente" },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "certificados_anteriores_sha256": {
+      "description": "Opcional. SHA-256 de los certificados que tuvo antes y autorizaron el cambio de firma, según Android. Sin los vigentes.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            }
+          }
+        },
+        { "$ref": "#/$defs/ausente" },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "certificados_sha256": {
+      "description": "SHA-256 de cada certificado de firma vigente, en hexadecimal minúsculo.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            }
+          }
+        },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "certificados_sha1": {
+      "description": "Los mismos certificados en SHA-1. Solo para comparar con indicadores externos.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+            }
+          }
+        },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "instalada": {
+      "description": "Opcional. Primera instalación (firstInstallTime), en segundos desde 1970. Usa el reloj del teléfono.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": { "type": "integer", "minimum": 0, "exclusiveMaximum": 32503680000 }
+          }
+        },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "actualizada": {
+      "description": "Opcional. Última instalación o actualización (lastUpdateTime), en segundos desde 1970.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": { "type": "integer", "minimum": 0, "exclusiveMaximum": 32503680000 }
+          }
+        },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "habilitada": {
+      "description": "Opcional. «false» si está desactivada en Ajustes.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": { "type": "boolean" }
+          }
+        },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "accesibilidad_servicios": {
+      "description": "Opcional. Qué puede hacer cada servicio de accesibilidad. Describe: ninguna regla lo usa.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["servicios", "omitidos"],
+              "properties": {
+                "servicios": {
+                  "type": "array",
+                  "maxItems": 32,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["autorizado", "manifiesto", "enlazada"],
+                    "properties": {
+                      "autorizado": { "$ref": "#/$defs/valor" },
+                      "manifiesto": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["estado", "valor"],
+                            "properties": {
+                              "estado": { "const": "presente" },
+                              "valor": { "$ref": "#/$defs/configuracion_servicio" }
+                            }
+                          },
+                          { "$ref": "#/$defs/no_comprobable" }
+                        ]
+                      },
+                      "enlazada": {
+                        "description": "Lo que usa ahora. «ausente»: no está en marcha.",
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["estado", "valor"],
+                            "properties": {
+                              "estado": { "const": "presente" },
+                              "valor": { "$ref": "#/$defs/configuracion_servicio" }
+                            }
+                          },
+                          { "$ref": "#/$defs/ausente" },
+                          { "$ref": "#/$defs/no_comprobable" }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "omitidos": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4294967295,
+                  "description": "Servicios sin autorizar que no cupieron."
+                }
+              }
+            }
+          }
+        },
+        { "$ref": "#/$defs/ausente" },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "nombre_en_lanzador": {
+      "description": "Opcional. Nombre de su actividad en el lanzador, que puede no ser el de la app. «ausente»: no tiene. Solo se envía si hay apps protegidas con las que comparar.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": { "type": "string", "maxLength": 200 }
+          }
+        },
+        { "$ref": "#/$defs/ausente" },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "icono": {
+      "description": "Opcional. Icono de 32 × 32 en grises, por filas, con dos cifras hexadecimales por punto. Sin la forma del lanzador. «ausente»: no tiene uno propio.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado", "valor"],
+          "properties": {
+            "estado": { "const": "presente" },
+            "valor": { "type": "string", "pattern": "^[0-9a-f]{2048}$" }
+          }
+        },
+        { "$ref": "#/$defs/ausente" },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "nfc_detalle": {
+      "description": "Opcional. Para qué usa NFC. De «elegida_para_pagar» sale la señal app.pago_predeterminado.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["permiso", "categorias", "elegida_para_pagar"],
+      "properties": {
+        "permiso": { "$ref": "#/$defs/valor" },
+        "categorias": {
+          "description": "«ausente»: no emula tarjetas.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["estado", "valor"],
+              "properties": {
+                "estado": { "const": "presente" },
+                "valor": { "type": "array", "uniqueItems": true, "items": {"enum": ["pago", "otros"]} }
+              }
+            },
+            { "$ref": "#/$defs/ausente" },
+            { "$ref": "#/$defs/no_comprobable" }
+          ]
+        },
+        "elegida_para_pagar": { "$ref": "#/$defs/valor" }
+      }
+    },
+    "senales": {
+      "description": "Una señal que falta se interpreta como no comprobable, nunca como ausente.",
+      "type": "array",
+      "maxItems": 128,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["senal", "estado"],
+        "properties": {
+          "senal": {
+            "type": "string",
+            "pattern": "^((accesibilidad|superposicion|notificaciones|sms|administrador|ubicacion|microfono|camara|llamadas|contactos|instalar_apps|uso_de_apps|vpn)\\.(declarado|concedido|activo)|app\\.(sin_icono_visible|app_del_sistema|gestionada_por_mdm|emula_tarjeta_nfc|arranque_automatico|exenta_de_bateria|servicio_en_primer_plano|iniciador_del_sistema))$"
+          },
+          "estado": { "enum": ["presente", "ausente", "no_comprobable"] },
+          "motivo": { "$ref": "#/$defs/motivo" }
+        },
+        "if": { "properties": { "estado": { "const": "no_comprobable" } } },
+        "then": { "required": ["motivo"] },
+        "else": { "properties": { "motivo": false } }
+      }
+    }
+  },
+  "$defs": {
+    "paquete": {
+      "type": "string",
+      "maxLength": 255,
+      "description": "Todo nombre que Android pueda instalar, aunque sea raro, como «a..b».",
+      "pattern": "^[0-9_.]*[A-Za-z][A-Za-z0-9_.]*$"
+    },
+    "motivo": {
+      "enum": ["version_android", "restringido_por_sistema", "permiso_faltante", "error_lectura", "tiempo_agotado", "cancelado"]
+    },
+    "ausente": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["estado"],
+      "properties": { "estado": { "const": "ausente" } }
+    },
+    "no_comprobable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["estado", "motivo"],
+      "properties": {
+        "estado": { "const": "no_comprobable" },
+        "motivo": { "$ref": "#/$defs/motivo" }
+      }
+    },
+    "valor": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["estado"],
+          "properties": { "estado": {"const": "presente"} }
+        },
+        { "$ref": "#/$defs/ausente" },
+        { "$ref": "#/$defs/no_comprobable" }
+      ]
+    },
+    "configuracion_servicio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capacidades", "eventos", "objetivo", "herramienta"],
+      "properties": {
+        "capacidades": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": ["leer_ventana", "gestos", "captura", "teclas", "exploracion_tactil", "ampliacion", "huella"]
+          }
+        },
+        "eventos": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["texto", "escritura", "notificacion", "ventana", "otros"] }
+        },
+        "objetivo": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["estado", "valor"],
+              "properties": {
+                "estado": { "const": "presente" },
+                "valor": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["tipo"],
+                      "properties": { "tipo": {"const": "todas"} }
+                    },
+                    {
+                      "description": "«total»: cuántas nombra. «paquetes» es «no_comprobable» si no caben.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["tipo", "total", "instaladas", "paquetes"],
+                      "properties": {
+                        "tipo": { "const": "concretas" },
+                        "total": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+                        "instaladas": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": ["estado", "valor"],
+                              "properties": {
+                                "estado": { "const": "presente" },
+                                "valor": { "type": "integer", "minimum": 0, "maximum": 4294967295 }
+                              }
+                            },
+                            { "$ref": "#/$defs/no_comprobable" }
+                          ]
+                        },
+                        "paquetes": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": ["estado", "valor"],
+                              "properties": {
+                                "estado": { "const": "presente" },
+                                "valor": {
+                                  "type": "array",
+                                  "maxItems": 200,
+                                  "uniqueItems": true,
+                                  "items": { "$ref": "#/$defs/paquete" }
+                                }
+                              }
+                            },
+                            { "$ref": "#/$defs/no_comprobable" }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            { "$ref": "#/$defs/no_comprobable" }
+          ]
+        },
+        "herramienta": {
+          "description": "isAccessibilityTool. Lo dice la propia app: no baja ninguna gravedad.",
+          "$ref": "#/$defs/valor"
+        }
+      }
+    }
+  }
+}

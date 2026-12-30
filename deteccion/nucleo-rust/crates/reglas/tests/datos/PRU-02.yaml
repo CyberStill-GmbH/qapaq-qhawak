@@ -1,0 +1,41 @@
+# Regla sintética para probar el motor. No es una regla de detección y no se distribuye.
+id: PRU-02
+version: 1
+estado: activa
+titulo: Servicio de accesibilidad activo
+clasificacion: revisar
+gravedad: media
+confianza: baja
+guia: revisar_en_ajustes
+explicacion: Regla sintética más general que PRU-01.
+falsos_positivos:
+  - Un lector de pantalla o un gestor de contraseñas.
+condicion:
+  senal: accesibilidad.activo
+pruebas:
+  - nombre: servicio activo
+    caso: detecta
+    senales: [{ senal: accesibilidad.activo, estado: presente }]
+  - nombre: servicio declarado pero apagado
+    caso: legitimo
+    senales: [{ senal: accesibilidad.activo, estado: ausente }]
+  - nombre: lectura fallida
+    caso: incompleto
+    senales: [{ senal: accesibilidad.activo, estado: no_comprobable }]
+escenarios:
+  espia_y_troyano: detecta
+  tienda_fabricante: detecta
+  supervision_con_accesos: detecta
+evasiones:
+  - nombre: una evasión que la burla
+    resultado: no_detecta
+    senales: []
+    comprobada: razonada
+    nota: >-
+      Sintética.
+  - nombre: otra que tampoco se ve
+    resultado: no_detecta
+    senales: []
+    comprobada: razonada
+    nota: >-
+      Sintética.

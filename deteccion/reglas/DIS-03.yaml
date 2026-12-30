@@ -1,0 +1,29 @@
+id: DIS-03
+version: 1
+estado: experimental
+titulo: Certificado raíz añadido
+clasificacion: configuracion_de_riesgo
+gravedad: informativa
+confianza: alta
+guia: revisar_en_ajustes
+explicacion: >-
+  Alguien añadió un certificado raíz a este perfil. Sirven para decidir en qué sitios confía el teléfono. Quien lo creó
+  podría leer parte de la conexión, sobre todo en el navegador. Es normal en teléfonos del trabajo. Es información, no un ataque.
+falsos_positivos:
+  - Lo puso la empresa o el centro de estudios para su red.
+  - Un bloqueador de anuncios que la persona instaló.
+condicion:
+  senal: dispositivo.certificados_anadidos
+pruebas:
+  - nombre: el dato está presente
+    caso: detecta
+    senales:
+      - { senal: dispositivo.certificados_anadidos, estado: presente }
+  - nombre: teléfono sin certificados añadidos
+    caso: legitimo
+    senales:
+      - { senal: dispositivo.certificados_anadidos, estado: ausente }
+  - nombre: Android no deja leerlo
+    caso: incompleto
+    senales:
+      - { senal: dispositivo.certificados_anadidos, estado: no_comprobable }

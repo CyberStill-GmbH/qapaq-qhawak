@@ -1,0 +1,33 @@
+# Regla sintética para probar el motor. No es una regla de detección y no se distribuye.
+id: PRU-03
+version: 1
+estado: activa
+titulo: Depuración disponible
+clasificacion: configuracion_de_riesgo
+gravedad: media
+confianza: alta
+guia: revisar_en_ajustes
+explicacion: Regla sintética sobre el dispositivo.
+falsos_positivos:
+  - Una persona que desarrolla aplicaciones.
+condicion:
+  al_menos:
+    cantidad: 2
+    de:
+      - senal: dispositivo.depuracion_usb
+      - senal: dispositivo.depuracion_inalambrica
+      - senal: dispositivo.opciones_desarrollador
+pruebas:
+  - nombre: dos de tres
+    caso: detecta
+    senales:
+      - { senal: dispositivo.depuracion_usb, estado: presente }
+      - { senal: dispositivo.opciones_desarrollador, estado: presente }
+  - nombre: solo las opciones de desarrollador
+    caso: legitimo
+    senales: [{ senal: dispositivo.opciones_desarrollador, estado: presente }]
+  - nombre: Android oculta la depuración inalámbrica
+    caso: incompleto
+    senales:
+      - { senal: dispositivo.depuracion_usb, estado: presente }
+      - { senal: dispositivo.depuracion_inalambrica, estado: no_comprobable }

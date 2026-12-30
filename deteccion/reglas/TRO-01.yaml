@@ -1,0 +1,115 @@
+id: TRO-01
+version: 2
+estado: experimental
+titulo: Posible troyano bancario
+clasificacion: troyano_bancario
+gravedad: critica
+confianza: media
+guia: cortar_conexion_y_llamar_al_banco
+tecnicas: [T1417.002, T1453, T1517, T1636.004]
+explicacion: >-
+  Esta app no consta como instalada desde Google Play, pide mostrarse sobre otras apps, usa un servicio de
+  accesibilidad y puede leer los códigos que llegan por SMS o notificación. Los troyanos bancarios usan esa
+  combinación. No demuestra que sea uno ni que haya ocurrido algo.
+falsos_positivos:
+  - Una app de automatización, un gestor de contraseñas o un bloqueador de llamadas instalado desde fuera de Google Play.
+  - Una herramienta de asistencia remota que la persona autorizó.
+condicion:
+  todas:
+    - senal: accesibilidad.activo
+    - senal: superposicion.declarado
+    - senal: app.instalador_fuera_de_play
+    - alguna:
+        - senal: sms.concedido
+        - senal: notificaciones.activo
+salvo: [app.app_del_sistema, app.gestionada_por_mdm]
+sustituye: [ACC-03]
+tienda_verificada:
+  titulo: App con accesos potentes de la tienda del fabricante
+  gravedad: media
+  explicacion: >-
+    Esta app viene de la tienda del fabricante y reúne accesos que permiten ver la pantalla y leer códigos. Confirma
+    que la reconoces antes de seguir usando el teléfono para el banco.
+pruebas:
+  - nombre: accesibilidad, superposición y SMS concedido
+    caso: detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: superposicion.declarado, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+  - nombre: accesibilidad, superposición y lectura de notificaciones activa
+    caso: detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: superposicion.declarado, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: notificaciones.activo, estado: presente }
+  - nombre: gestor de contraseñas que no lee códigos
+    caso: legitimo
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: superposicion.declarado, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+  - nombre: app que el MDM instaló
+    caso: legitimo
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: superposicion.declarado, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+      - { senal: app.gestionada_por_mdm, estado: presente }
+  - nombre: no se pudo leer si tiene los SMS concedidos
+    caso: incompleto
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: superposicion.declarado, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: sms.concedido, estado: no_comprobable }
+escenarios:
+  espia_y_troyano: detecta
+  tienda_fabricante: rebajada
+  supervision_con_accesos: detecta
+evasiones:
+  - nombre: no declara que se muestra sobre otras apps
+    resultado: no_detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+    la_ve: [TRO-02]
+    comprobada: documentacion
+    nota: >-
+      Un servicio de accesibilidad puede dibujar encima sin ese permiso. Pasa a ser una posible app de vigilancia o control remoto, con guía prudente.
+  - nombre: Android no registra quién la instaló
+    resultado: incompleto
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: superposicion.declarado, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: no_comprobable }
+      - { senal: app.origen_play, estado: no_comprobable }
+      - { senal: app.origen_sin_confirmar, estado: presente }
+    la_ve: [ACC-02]
+    comprobada: documentacion
+    nota: >-
+      Android no guarda quién la instaló, por ejemplo al instalarla por ADB. La regla queda sin comprobar y el informe lo dice.
+  - nombre: lee los códigos en la pantalla o los reparte con otra app
+    resultado: no_detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: superposicion.declarado, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+    comprobada: razonada
+    nota: >-
+      Límite conocido. Con accesibilidad se puede leer un código en pantalla sin SMS ni notificaciones. El motor no suma los accesos de dos apps. El perfil sí dice que puede leer códigos.
+  - nombre: usa un nombre de paquete parecido al del sistema
+    resultado: detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: superposicion.declarado, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: sms.concedido, estado: presente }
+    comprobada: razonada
+    nota: >-
+      El nombre no es una señal: solo cuenta si Android dice que venía con el teléfono.

@@ -1,0 +1,23 @@
+Lector de pantalla
+  Puede ver lo que muestran otras apps en la pantalla. Lo necesitan los lectores de pantalla y la asistencia remota.
+  Puede tocar la pantalla por ti. Lo necesitan las ayudas de accesibilidad y la asistencia remota.
+  Puede ver mensajes o avisos donde llegan códigos del banco. Lo necesitan las apps de mensajes, los relojes y los lectores de pantalla.
+  Puede mostrarse encima de otras apps. Lo necesitan los globos de chat y los filtros de pantalla.
+  Puede dificultar que la quites. También ocurre con las apps de empresa y las ayudas de accesibilidad.
+Gestor de contraseñas
+  Puede ver lo que muestran otras apps en la pantalla. Lo necesitan los lectores de pantalla y la asistencia remota.
+  Puede tocar la pantalla por ti. Lo necesitan las ayudas de accesibilidad y la asistencia remota.
+  Puede ver mensajes o avisos donde llegan códigos del banco. Lo necesitan las apps de mensajes, los relojes y los lectores de pantalla.
+  Puede mostrarse encima de otras apps. Lo necesitan los globos de chat y los filtros de pantalla.
+  Puede dificultar que la quites. También ocurre con las apps de empresa y las ayudas de accesibilidad.
+Asistencia remota
+  Puede ver lo que muestran otras apps en la pantalla. Lo necesitan los lectores de pantalla y la asistencia remota.
+  Puede tocar la pantalla por ti. Lo necesitan las ayudas de accesibilidad y la asistencia remota.
+  Puede ver mensajes o avisos donde llegan códigos del banco. Lo necesitan las apps de mensajes, los relojes y los lectores de pantalla.
+  Puede mostrarse encima de otras apps. Lo necesitan los globos de chat y los filtros de pantalla.
+  Puede dificultar que la quites. También ocurre con las apps de empresa y las ayudas de accesibilidad.
+Gestión de la empresa
+  Puede dificultar que la quites. También ocurre con las apps de empresa y las ayudas de accesibilidad.
+  Puede pasar desapercibida, porque no muestra un icono. También ocurre con los complementos de otras apps y los teclados.
+Bloqueador de llamadas
+  Puede mostrarse encima de otras apps. Lo necesitan los globos de chat y los filtros de pantalla.
