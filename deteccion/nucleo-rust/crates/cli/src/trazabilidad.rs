@@ -100,6 +100,8 @@ fn prueba(linea: &str) -> Option<(Id, String)> {
         resto.split('(').next()?
     } else if let Some(resto) = linea.strip_prefix("fun `") {
         resto.split('`').next()?
+    } else if let Some(resto) = linea.strip_prefix("fun ") {
+        resto.split('(').next()?
     } else {
         linea.strip_prefix("espera 's")?;
         linea.split('\'').nth(1)?
@@ -137,7 +139,13 @@ impl Especificaciones {
                 &std::fs::read_to_string(carpeta.join("tareas.md"))?,
             );
         }
-        for carpeta in ["nucleo-rust/crates", "recolector-android"] {
+        // Las dos últimas son de la app: ahí se prueba la integración.
+        for carpeta in [
+            "nucleo-rust/crates",
+            "recolector-android",
+            "../nucleo/crates",
+            "../android",
+        ] {
             e.recorrer(&raiz.join(carpeta))?;
         }
         e.comprobar();
@@ -313,7 +321,11 @@ fn commits(registro: &str, rutas: &[(String, String)]) -> Vec<String> {
         }
         let archivos: Vec<_> = archivos
             .lines()
-            .filter_map(|a| a.strip_prefix("deteccion/"))
+            // Como en la tabla: relativas a `deteccion/`.
+            .map(|a| match a.strip_prefix("deteccion/") {
+                Some(dentro) => dentro.to_owned(),
+                None => format!("../{a}"),
+            })
             .collect();
         let tocadas: BTreeSet<_> = rutas
             .iter()
@@ -388,6 +400,10 @@ mod pruebas {
         }
         assert_eq!(
             con(spec, HECHA, "    @Test\n    fun `s01_r01 algo`() {").len(),
+            0
+        );
+        assert_eq!(
+            con(spec, HECHA, "    @Test\n    fun s01_r01_algo() {").len(),
             0
         );
         assert_eq!(con(spec, HECHA, "espera 's01_r01 algo' \"$x\" 1").len(), 0);

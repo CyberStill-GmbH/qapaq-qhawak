@@ -8,14 +8,14 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /**
- * Guarda la línea base en un archivo de [carpeta], que debe ser privada de la app y quedar fuera de las copias.
+ * Guarda la línea base, o lo que diga [nombre], en un archivo de [carpeta], que debe ser privada de la app y quedar fuera de las copias.
  *
  * Escribe en un archivo aparte y lo renombra. Si el teléfono se apaga a mitad, queda la versión anterior entera. Se puede
  * usar desde varios hilos, pero solo desde un proceso.
  */
-public class AlmacenEnArchivo(private val carpeta: File) : AlmacenLineaBase {
-    private val archivo = File(carpeta, "linea-base.json")
-    private val nuevo = File(carpeta, "linea-base.json.nuevo")
+public class AlmacenEnArchivo(private val carpeta: File, nombre: String = "linea-base.json") : AlmacenLineaBase {
+    private val archivo = File(carpeta, nombre)
+    private val nuevo = File(carpeta, "$nombre.nuevo")
 
     override fun leer(): ByteArray? = synchronized(CERROJO) {
         val entrada = try {
@@ -39,7 +39,7 @@ public class AlmacenEnArchivo(private val carpeta: File) : AlmacenLineaBase {
     }
 
     override fun guardar(contenido: ByteArray) {
-        if (contenido.size > MAXIMO_BYTES) throw IOException("la línea base supera el máximo")
+        if (contenido.size > MAXIMO_BYTES) throw IOException("el archivo supera el máximo")
         synchronized(CERROJO) {
             try {
                 FileOutputStream(nuevo).use {

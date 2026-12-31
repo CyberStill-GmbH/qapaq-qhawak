@@ -8,7 +8,8 @@ android {
     namespace = "pe.qapaq.qhawak.sintetica"
     compileSdk = 35
     defaultConfig {
-        applicationId = "pe.qapaq.qhawak.sintetica"
+        // La prueba completa de la app la instala con el nombre de una app conocida, sin nada más de ella.
+        applicationId = providers.gradleProperty("paqueteSintetico").getOrElse("pe.qapaq.qhawak.sintetica")
         minSdk = 26
         targetSdk = 35
         versionCode = 7

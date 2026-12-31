@@ -28,7 +28,8 @@ android {
 kotlin { explicitApi() }
 
 dependencies {
-    api(project(":nucleo"))
+    // La app incluye estos módulos dentro de «:deteccion».
+    api(project("${checkNotNull(parent).path.removeSuffix(":")}:nucleo"))
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
