@@ -4,7 +4,7 @@ Ficha del código actual de la pestaña Inicio. Describe lo que la pantalla hace
 
 ## Propósito y tarea del usuario
 
-La persona abre Qapaq Qhawak y llega a Inicio. Ahí ve si ya hubo una revisión en este teléfono, el recuento de hallazgos urgentes, la fecha de la última revisión y tres métricas. Puede pulsar «Revisar ahora» para recolectar el perfil actual, evaluar en el núcleo y guardar el resultado. También puede abrir destinos desde la campana, la tarjeta urgente y las métricas.
+Tras la bienvenida, la persona abre Qapaq Qhawak y llega a Inicio. Ahí ve si ya hubo una revisión en este teléfono, el recuento de hallazgos urgentes, la fecha de la última revisión y tres métricas. Puede pulsar «Revisar ahora» para recolectar el perfil actual, evaluar en el núcleo y guardar el resultado. También puede abrir destinos desde la campana, la tarjeta urgente y las métricas.
 
 Inicio no afirma que el teléfono sea seguro. El texto de «Sin hallazgos urgentes» añade «Según lo que se pudo revisar.» El de revisión incompleta dice que el resultado «no es un cero ni un teléfono seguro.»
 
@@ -30,7 +30,10 @@ Orden vertical en `InicioPantalla` (`android/funcionalidades/inicio/src/main/jav
 2. `LogoFinancieraDecorativo` a 26 dp de alto (`MedidaQhawak.logoFinancieraAlto`), `contentDescription = null`.
 3. Cuerpo de estado: tarjeta de error, de nunca revisado, de revisión en curso, urgente, incompleta y/o sin urgentes, y la tarjeta «Última revisión» cuando hay resumen.
 4. Tres `TarjetaMetrica`.
-5. `BotonPrincipal` «Revisar ahora» o «Revisando este teléfono…».
+5. Mientras se revisa y ya hay un resumen, el texto de la etapa en curso (`textoEtapa`).
+6. `BotonPrincipal` «Revisar ahora» o «Revisando este teléfono…».
+
+En la primera revisión, cuando aún no hay resumen, `MainActivity` muestra `PrimeraRevisionPantalla` en lugar de `InicioPantalla`: escudo, «Primera revisión», la etapa en curso y «Cancelar y seguir usando la app». La barra inferior sigue visible. Las etapas son «Leyendo las apps de este teléfono», «Revisando lo que se pudo leer» y «Guardando el resultado en este teléfono». Esta pantalla no tiene captura Paparazzi.
 
 La barra inferior no forma parte de `InicioPantalla`. La pinta `MainActivity` con `BarraNavegacion` mientras la ruta es una de las cuatro pestañas.
 
@@ -58,11 +61,12 @@ La fecha sale de `FechaRevision.kt`: hora `HH:mm`, día `d MMM yyyy`, prefijo «
 ```mermaid
 stateDiagram-v2
     [*] --> NuncaRevisado: sin resumen en DataStore
-    NuncaRevisado --> Revisando: Revisar ahora
+    NuncaRevisado --> Revisando: Revisar ahora, abre Primera revisión
+    Revisando --> NuncaRevisado: Cancelar en la primera revisión
     Revisando --> Urgente: resumen con urgentes y revisión completa
     Revisando --> SinUrgentes: cero urgentes y revisión completa
     Revisando --> Incompleta: resumen.incompleta
-    Revisando --> Error: falla recolección, núcleo o guardado
+    Revisando --> Error: falla la recolección o el núcleo
     Urgente --> Revisando: Revisar ahora
     SinUrgentes --> Revisando: Revisar ahora
     Incompleta --> Revisando: Revisar ahora
@@ -72,29 +76,30 @@ stateDiagram-v2
     Incompleta --> Error: falla una revisión posterior
 ```
 
-Al abrir Inicio, `InicioViewModel` llama a `restaurar()` y lee DataStore. No lanza una revisión sola. Si hay resumen guardado, `presentacion()` pasa a urgente, sin urgentes o incompleta según ese resumen.
+Al abrir Inicio, y cada vez que se vuelve a él, `InicioViewModel` llama a `restaurar()`. `SecuenciaRevision.restaurar` pasa lo guardado en DataStore al núcleo y devuelve lo que este tiene. No lanza una revisión sola. Si hay resumen, `presentacion()` pasa a urgente, sin urgentes o incompleta según ese resumen.
 
-Mientras `cargando` es verdadero y ya hay resumen, el botón dice «Revisando este teléfono…» y queda deshabilitado. El cuerpo sigue mostrando el resumen anterior. `presentacion()` no devuelve `Revisando` en ese caso: `Revisando` solo aplica cuando `cargando && resumen == null`.
+Mientras `cargando` es verdadero y ya hay resumen, el botón dice «Revisando este teléfono…» y queda deshabilitado. El cuerpo sigue mostrando el resumen anterior y, encima del botón, la etapa. `presentacion()` no devuelve `Revisando` en ese caso: `Revisando` solo aplica cuando `cargando && resumen == null`, y en la app ese caso lo ocupa `PrimeraRevisionPantalla`.
 
 ## Interacciones
 
 | Acción | Respuesta | Destino | Error |
 | --- | --- | --- | --- |
-| Abrir la app | Restaura el resumen y los hallazgos de DataStore, si existen. | Sigue en `inicio`. | Si no hay archivo útil, queda en nunca revisado. |
-| Pulsar «Revisar ahora» | `revisar()` pone `cargando`, recolecta, ejecuta el núcleo, lista hallazgos y guarda. Un segundo toque se ignora (`enCurso`) y el botón está deshabilitado. | Sigue en Inicio. Se puede cambiar de pestaña. | Cualquier `Exception` guarda `error.message` o el literal «No se pudo completar la revisión.» El resumen anterior permanece en el estado y la pantalla lo sigue pintando. |
+| Abrir la app o volver a Inicio | Restaura el resumen y los hallazgos, si existen. | Sigue en `inicio`. | Si no hay una revisión que se entienda, queda en nunca revisado. |
+| Pulsar «Revisar ahora» | `revisar()` pone `cargando`, recolecta, ejecuta el núcleo, guarda y lista hallazgos. Un segundo toque se ignora (`enCurso`) y el botón está deshabilitado. Al terminar bien, hay una vibración breve, salvo con movimiento reducido, y se recarga Hallazgos. | Sigue en `inicio`; la primera vez se ve `PrimeraRevisionPantalla`. Se puede cambiar de pestaña. | La tarjeta dice siempre «No se pudo completar la revisión.» El `ViewModel` guarda además `error.message`, que no se muestra. El resumen anterior sigue a la vista. Si solo falla la escritura en DataStore (`IOException`), no hay error: el resultado queda en la memoria del núcleo y se muestra. |
+| Pulsar «Cancelar y seguir usando la app» | `cancelar()` detiene la primera revisión y vuelve a `InicioPantalla` sin resultado. | Sigue en `inicio`. | Si el núcleo ya había empezado a evaluar, esa parte termina y se guarda (`NonCancellable`). El resultado aparece la próxima vez que se abre Inicio. |
 | Pulsar la tarjeta de error | Vuelve a llamar a `revisar()`. | Sigue en Inicio. | Igual que «Revisar ahora». |
-| Pulsar la tarjeta urgente | Si `unSoloUrgente()` es verdadero, navega al provisional de detalle. Si no, abre la pestaña Hallazgos. | `provisional/Detalle del hallazgo` o `hallazgos`. | P09 y P06 no están implementadas: se ve `PantallaProvisional` o `HallazgosProvisionalPantalla`. |
-| Pulsar «Apps con accesos sensibles» | Navega a la pestaña Apps y accesos con el mismo `popUpTo` de las pestañas. | `accesos` | P07 no está implementada. |
-| Pulsar «Hallazgos por revisar» | Navega a una ruta provisional. | `provisional/Hallazgos por revisar` | No abre P06 ni aplica el filtro «Por revisar». |
-| Pulsar «Reconocidos» | Navega a una ruta provisional. | `provisional/Reconocidos` | No abre P06 ni aplica el filtro «Reconocidos». |
-| Pulsar la campana | Navega a una ruta provisional. | `provisional/Avisos` | No hay centro de avisos. La campana no muestra punto de no leídos. |
+| Pulsar la tarjeta urgente | Si `unSoloUrgente()` es verdadero y ese hallazgo está en la lista, abre su detalle. Si no, abre Hallazgos con el filtro «Por revisar». | `detalle/{id}` (P09) o `hallazgos` (P06). | — |
+| Pulsar «Apps con accesos sensibles» | Navega a la pestaña Apps y accesos con el mismo `popUpTo` de las pestañas. | `accesos` (P07) | — |
+| Pulsar «Hallazgos por revisar» | Aplica el filtro «Por revisar» y navega a la pestaña Hallazgos. | `hallazgos` (P06) | — |
+| Pulsar «Reconocidos» | Aplica el filtro «Reconocidos» y navega a la pestaña Hallazgos. | `hallazgos` (P06) | — |
+| Pulsar la campana | Abre `AvisosPantalla`. | `avisos` | La lista llega siempre vacía (`emptyList()`): todavía no hay avisos reales. La campana no muestra punto de no leídos. |
 | Pulsar una pestaña | `navigate` con `saveState`, `launchSingleTop` y `restoreState`. | La pestaña elegida. | — |
 | Pulsar «Última revisión», la tarjeta de nunca revisado, incompleta o sin urgentes | Nada: esas tarjetas no reciben `alPulsar`. | — | — |
-| Atrás en una pantalla provisional | `nav.popBackStack()`. | Vuelve a Inicio. | — |
+| Atrás en Avisos o en el detalle | `nav.popBackStack()`. | Vuelve a la pantalla anterior. | — |
 
-`unSoloUrgente()` es verdadero cuando `hallazgosUrgentes == 1` y hay como máximo un hallazgo con gravedad `alta` y estado `por_revisar`. Si la lista de hallazgos está vacía y el resumen dice 1 urgente, la cuenta es 0 y la condición se cumple.
+`unSoloUrgente()` es verdadero cuando `hallazgosUrgentes == 1` y hay como máximo un hallazgo con gravedad `alta` y estado `por_revisar`. Si la lista de hallazgos está vacía y el resumen dice 1 urgente, la cuenta es 0 y la condición se cumple, pero `MainActivity` no encuentra el hallazgo y abre Hallazgos.
 
-La tarjeta urgente solo existe si hay resumen, no hay que interpretar el error como ocultación del resumen, y `hallazgosUrgentes > 0`.
+La tarjeta urgente existe si hay resumen y `hallazgosUrgentes > 0`, también cuando encima hay una tarjeta de error.
 
 ## Datos y casos de uso
 
@@ -102,31 +107,35 @@ La tarjeta urgente solo existe si hay resumen, no hay que interpretar el error c
 flowchart LR
     ui["InicioPantalla"]
     vm["InicioViewModel"]
-    rec["RecolectorObservacion"]
+    rec["Recoleccion"]
+    sec["SecuenciaRevision"]
     puente["PuenteNucleo"]
     nucleo["ejecutar_revision / listar_hallazgos"]
     ds["RepositorioRevisionLocal"]
     ui --> vm
     vm --> rec
-    vm --> puente
+    vm --> sec
+    vm -->|"lista y etapa"| puente
+    sec --> puente
     puente --> nucleo
-    vm --> ds
-    ds --> vm
+    sec --> ds
 ```
+
+`recoleccionDeEstaCompilacion` elige el recolector y, con él, el motor que evalúa: las compilaciones de desarrollo usan `RecolectorDeteccion` y el motor nuevo; la publicada usa `RecolectorObservacion` y el anterior. Los números pueden diferir entre ambas. Ver el [ADR 0012](../../arquitectura/decisiones/0012-motor-de-deteccion.md).
 
 | Dato en pantalla | Origen |
 | --- | --- |
 | Hallazgos urgentes | `ResumenPuente.hallazgosUrgentes`, calculado en `construir_resumen` (`nucleo/crates/dominio/src/resumen.rs`): hallazgos `por_revisar` con gravedad alta. |
 | Hallazgos por revisar | `hallazgosPorRevisar` del mismo resumen. |
-| Reconocidos | `reconocidos` del mismo resumen. Hoy el núcleo no expone `ReconocerHallazgo`; el valor llega en 0 salvo que un hallazgo ya venga en ese estado. |
-| Apps con accesos sensibles | `appsConAccesosSensibles`. Cuenta paquetes únicos de hallazgos `tipo == acceso` cuyo estado no es `correcto`. `categoriasAccesosComprobadas` dice qué categorías se comprobaron. Hoy son `accesibilidad` y `administracion`, así que la métrica muestra «Conteo parcial». |
+| Reconocidos | `reconocidos` del mismo resumen. Sube cuando la persona reconoce un hallazgo en P09 (`reconocer_hallazgo`). Una revisión nueva lo conserva si el hallazgo sigue igual. |
+| Apps con accesos sensibles | `appsConAccesosSensibles`. Cuenta paquetes únicos de hallazgos `tipo == acceso` cuyo estado no es `correcto`. `categoriasAccesosComprobadas` dice qué categorías se comprobaron. Hoy son, como mucho, `accesibilidad` y `administracion`, así que la métrica muestra «Conteo parcial». |
 | Última revisión | `instanteEpochMs` del resumen. |
-| Incompleta | `resumen.incompleta`. `construir_resumen` la marca si el parámetro es verdadero o si hay no comprobables. `ejecutar_revision` llama con `incompleta = false`, así que en la práctica depende de los no comprobables. |
-| Lista para `unSoloUrgente` | `InicioEstado.hallazgos`, restaurada o leída tras `listarHallazgos`. |
+| Incompleta | `resumen.incompleta`. `construir_resumen` la marca si el parámetro es verdadero o si hay no comprobables. `aplicacion` llama con `incompleta = false`, así que en la práctica depende de los no comprobables. |
+| Lista para `unSoloUrgente` | `InicioEstado.hallazgos`, restaurada o leída con `listarHallazgos`. |
 
-Casos de uso que Inicio dispara: `EjecutarRevision` y `ListarHallazgos`. `ObtenerResumen` existe en el puente; Inicio no lo llama. Lee DataStore.
+Casos de uso que Inicio dispara: `EjecutarRevision` y `ListarHallazgos`. `ObtenerResumen` existe en el puente; Inicio no lo llama: toma el resumen de `SecuenciaRevision`.
 
-Qué entra hoy en «apps con accesos sensibles»: hallazgos de accesibilidad y de administración del dispositivo (`nucleo/crates/dominio/src/lib.rs`). Un servicio de accesibilidad conocido queda `informativo` y sí cuenta. Los hallazgos vacíos `accesibilidad-vacia` y `admin-vacio` están en `correcto` y no cuentan. FN-11 (acceso a notificaciones) y el resto de categorías de P07 no se observan. El núcleo informa esas dos categorías en `categorias_accesos_comprobadas`. Inicio compara esa lista con las siete categorías de P07 y, mientras falte alguna, pinta «Conteo parcial» bajo la métrica y lo incluye en la descripción de TalkBack.
+Qué entra hoy en «apps con accesos sensibles»: hallazgos de accesibilidad y de administración del dispositivo. En el motor de la app publicada (`nucleo/crates/dominio/src/lib.rs`), un servicio de accesibilidad conocido queda `informativo` y sí cuenta. Los hallazgos vacíos `accesibilidad-vacia` y `admin-vacio` están en `correcto` y no cuentan. FN-11 (acceso a notificaciones) y el resto de categorías de P07 no se observan. El núcleo informa esas dos categorías en `categorias_accesos_comprobadas` y quita la que no pudo comprobar. Inicio compara esa lista con las siete categorías de P07 y, mientras falte alguna, pinta «Conteo parcial» bajo la métrica y lo incluye en la descripción de TalkBack.
 
 Si no hay resumen, las tres métricas muestran «No comprobable». Si hay resumen incompleto y el número de esa métrica es 0, también muestran «No comprobable». Un número distinto de 0 se muestra aunque la revisión esté incompleta.
 
@@ -154,17 +163,19 @@ Redactados sobre el comportamiento del código, en Dado / Cuando / Entonces.
 
 **Nunca revisado**
 
-- Dado un teléfono sin revisión en DataStore, cuando se abre Inicio, entonces se lee «Aún no has revisado este teléfono» y las tres métricas dicen «No comprobable».
+- Dado un teléfono sin revisión guardada, cuando se abre Inicio, entonces se lee «Aún no has revisado este teléfono» y las tres métricas dicen «No comprobable».
 
 **Revisión**
 
-- Dado Inicio en cualquier estado estable, cuando se pulsa «Revisar ahora», entonces el botón pasa a «Revisando este teléfono…», queda deshabilitado y un segundo toque no inicia otra revisión.
+- Dado un teléfono sin revisión, cuando se pulsa «Revisar ahora», entonces se ve «Primera revisión» con la etapa en curso y la opción de cancelar.
+- Dada la primera revisión en curso, cuando se cancela, entonces Inicio vuelve sin inventar un resultado.
+- Dado Inicio con un resumen, cuando se pulsa «Revisar ahora», entonces el botón pasa a «Revisando este teléfono…», queda deshabilitado y un segundo toque no inicia otra revisión.
 - Dado que la revisión termina bien, cuando el `ViewModel` recibe el resumen, entonces Inicio muestra la tarjeta de estado, «Última revisión» y los números del núcleo, y guarda resumen y hallazgos en DataStore.
 
 **Urgentes**
 
-- Dado un resumen con un urgente y como máximo un hallazgo alto por revisar, cuando se pulsa la tarjeta urgente, entonces se abre la pantalla provisional «Detalle del hallazgo».
-- Dado un resumen con más de un urgente, cuando se pulsa la tarjeta urgente, entonces se abre la pestaña Hallazgos provisional.
+- Dado un resumen con un urgente y ese hallazgo en la lista, cuando se pulsa la tarjeta urgente, entonces se abre su detalle (P09).
+- Dado un resumen con más de un urgente, cuando se pulsa la tarjeta urgente, entonces se abre Hallazgos con el filtro «Por revisar».
 
 **Sin urgentes e incompleta**
 
@@ -181,7 +192,7 @@ Redactados sobre el comportamiento del código, en Dado / Cuando / Entonces.
 - Dado un resumen con números, cuando la fuente está por debajo de 1,5, entonces las métricas van en una fila y las tres tarjetas tienen la misma altura.
 - Dado el mismo resumen, cuando `fontScale >= 1.5`, entonces las métricas se apilan a ancho completo.
 - Dado un resumen cuyas categorías comprobadas no cubren P07, cuando se muestra la métrica de apps, entonces se lee «Conteo parcial».
-- Dado Inicio, cuando se pulsa cada métrica, entonces apps abre `accesos`, por revisar abre el provisional «Hallazgos por revisar» y reconocidos abre el provisional «Reconocidos».
+- Dado Inicio, cuando se pulsa cada métrica, entonces apps abre `accesos`, por revisar abre `hallazgos` con el filtro «Por revisar» y reconocidos abre `hallazgos` con el filtro «Reconocidos».
 
 **Tono**
 
@@ -192,22 +203,24 @@ Redactados sobre el comportamiento del código, en Dado / Cuando / Entonces.
 | Archivo | Papel |
 | --- | --- |
 | `android/funcionalidades/inicio/src/main/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioPantalla.kt` | Composición, métricas y umbral de fuente. |
-| `android/funcionalidades/inicio/src/main/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioViewModel.kt` | Estado, revisión única, restauración y error. |
-| `android/funcionalidades/inicio/src/main/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioEstado.kt` | Estado, `presentacion()` y `unSoloUrgente()`. |
+| `android/funcionalidades/inicio/src/main/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioViewModel.kt` | Estado, revisión única, etapa, cancelación, restauración y error. |
+| `android/funcionalidades/inicio/src/main/java/pe/qapaq/qhawak/funcionalidades/inicio/PrimeraRevisionPantalla.kt` | Primera revisión, etapas y cancelar. |
+| `android/funcionalidades/inicio/src/main/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioEstado.kt` | Estado, etapas, `presentacion()` y `unSoloUrgente()`. |
 | `android/funcionalidades/inicio/src/main/java/pe/qapaq/qhawak/funcionalidades/inicio/FechaRevision.kt` | Formato de la última revisión. |
 | `android/funcionalidades/inicio/src/main/res/values/strings.xml` | Textos y plural de urgentes. |
-| `android/app/src/main/java/pe/qapaq/qhawak/MainActivity.kt` | Ruta, acciones de navegación y `PantallaProvisional`. |
-| `android/app/src/main/java/pe/qapaq/qhawak/InicioFactory.kt` | Recolector, puente y DataStore. |
-| `android/app/src/main/res/values/strings.xml` | Pestañas y títulos de destinos provisionales. |
-| `android/core/navegacion/src/main/java/pe/qapaq/qhawak/core/navegacion/Rutas.kt` | `inicio` y `provisional/{titulo}`. |
+| `android/app/src/main/java/pe/qapaq/qhawak/MainActivity.kt` | Ruta, primera revisión y acciones de navegación. |
+| `android/app/src/main/java/pe/qapaq/qhawak/InicioFactory.kt` | Une el `ViewModel` con el recolector, `SecuenciaRevision` y el puente. |
+| `android/app/src/main/java/pe/qapaq/qhawak/MotorDeEstaCompilacion.kt` | Motor de cada compilación; guardar y restaurar. |
+| `android/app/src/main/res/values/strings.xml` | Etiquetas de las pestañas. |
+| `android/core/navegacion/src/main/java/pe/qapaq/qhawak/core/navegacion/Rutas.kt` | `inicio`, `hallazgos`, `detalle/{id}`, `accesos` y `avisos`. |
 | `android/core/diseno/src/main/java/pe/qapaq/qhawak/core/diseno/Tarjetas.kt` | `TarjetaEstado`, `TarjetaMetrica`, logo. |
 | `android/core/diseno/src/main/java/pe/qapaq/qhawak/core/diseno/IconosQhawak.kt` | Iconos de línea dibujados en `Canvas`. |
-| `android/core/diseno/src/main/java/pe/qapaq/qhawak/core/diseno/ComponentesRestantes.kt` | `BarraNavegacion` y `PantallaProvisional`. |
+| `android/core/diseno/src/main/java/pe/qapaq/qhawak/core/diseno/ComponentesRestantes.kt` | `BarraNavegacion`. |
 | `android/core/puente-nucleo/src/main/java/pe/qapaq/qhawak/core/puente/ModelosPuente.kt` | `ResumenPuente.appsConAccesosSensibles` y `categoriasAccesosComprobadas`. |
 | `nucleo/crates/dominio/src/resumen.rs` | Conteos, incompleta, apps únicas y categorías comprobadas. |
 | `android/adaptadores/almacenamiento/src/main/java/pe/qapaq/qhawak/adaptadores/almacenamiento/RevisionTipada.kt` | Persistencia del resumen, incluidas las categorías. |
 | `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioEstadoTest.kt` | Presentación, conteo parcial y un solo urgente. |
-| `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioViewModelTest.kt` | Restauración, doble toque, error y guardado. |
+| `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioViewModelTest.kt` | Restauración, doble toque, cancelación, error y guardado. |
 | `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/FechaRevisionTest.kt` | Prefijo «Hoy,», cambio de día, zona horaria y hora. |
 | `android/funcionalidades/inicio/src/test/java/pe/qapaq/qhawak/funcionalidades/inicio/InicioCapturaTest.kt` | Paparazzi 360, 412 y fuente 200 %. |
 | `android/app/src/androidTest/java/pe/qapaq/qhawak/InicioP05InstrumentadaTest.kt` | TalkBack, fuente 200 %, rotación y cierre de actividad. |
