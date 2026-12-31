@@ -73,7 +73,10 @@ class DeteccionInstrumentadaTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.esperarHasta { compose.onAllNodesWithText("Revisar ahora").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Revisar ahora").performScrollTo().performClick()
-            compose.esperarHasta(60_000) { runBlocking { revision.leer().hallazgos.any { h -> h.id == ESPIA } } }
+            // Como la app: leer el archivo sin el cerrojo, mientras se crea por primera vez, puede fallar.
+            compose.esperarHasta(60_000) {
+                runBlocking { SecuenciaRevision.restaurar(revision)?.second.orEmpty().any { it.id == ESPIA } }
+            }
             compose.esperarHasta(15_000) {
                 compose.onAllNodesWithContentDescription("Hallazgos").fetchSemanticsNodes().isNotEmpty()
             }
