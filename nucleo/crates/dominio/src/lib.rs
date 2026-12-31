@@ -12,8 +12,8 @@ pub use catalogo::{
 };
 pub use error::ErrorDominio;
 pub use explicacion::{explicar, guia, ExplicacionHallazgo, GuiaHallazgo};
-pub use hallazgo::{EstadoHallazgo, Gravedad, Hallazgo, TipoHallazgo};
-pub use resumen::{construir_resumen, ResumenRevision};
+pub use hallazgo::{Consejo, EstadoHallazgo, Gravedad, Hallazgo, TipoHallazgo};
+pub use resumen::{construir_resumen, ResumenRevision, SIN_COMPROBAR_ACCESOS};
 pub use texto::{sanitizar_etiqueta, MAX_ETIQUETA, MAX_PAQUETE};
 
 /// Evalúa las observaciones ya sanitizadas y produce hallazgos.

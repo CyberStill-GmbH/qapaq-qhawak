@@ -21,6 +21,18 @@ pub enum Gravedad {
     Informativa,
 }
 
+/// Lo que el motor aconseja ante un hallazgo. Sin él valen los textos generales de `explicar` y `guia`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Consejo {
+    pub por_que_importa: String,
+    pub que_hacer: String,
+    pub pasos: Vec<String>,
+    /// La persona puede marcarlo como reconocido. Lo grave no: quien la guía podría pedírselo.
+    pub reconocible: bool,
+    /// La guía puede abrir la ficha de la app, donde está el botón de desinstalar.
+    pub abre_ficha: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hallazgo {
     pub id: String,
@@ -31,8 +43,9 @@ pub struct Hallazgo {
     pub detalle: String,
     pub paquete: Option<String>,
     pub nombre_app: Option<String>,
-    /// P11 no se abre en esta fase. El control remoto nunca activa esta marca.
+    /// Solo la activa un software espía confirmado. El control remoto, nunca.
     pub abre_alerta_espia: bool,
+    pub consejo: Option<Consejo>,
 }
 
 impl Hallazgo {
@@ -57,6 +70,7 @@ impl Hallazgo {
             paquete,
             nombre_app,
             abre_alerta_espia: false,
+            consejo: None,
         }
     }
 }

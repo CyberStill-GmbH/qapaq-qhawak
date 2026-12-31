@@ -19,7 +19,7 @@ def main() -> int:
     }
     errores = []
     for build in RAIZ.glob("android/**/build.gradle.kts"):
-        modulo = ":" + str(build.parent.relative_to(RAIZ)).replace("/", ":")
+        modulo = ":" + build.parent.relative_to(RAIZ).as_posix().replace("/", ":")
         for dep in deps(build):
             if modulo.startswith(":android:funcionalidades:"):
                 if not dep.startswith(":android:core:"):
@@ -27,6 +27,8 @@ def main() -> int:
             if modulo.startswith(":android:adaptadores:"):
                 if dep.startswith(":android:funcionalidades:") or dep.startswith(":android:adaptadores:"):
                     errores.append(f"{modulo} no puede depender de {dep}")
+            if dep.startswith(":deteccion:") and modulo != ":android:adaptadores:sistema-android":
+                errores.append(f"{modulo} no puede depender de {dep}: el recolector solo se usa desde su adaptador")
             if modulo.startswith(":android:core:") and dep.startswith(":android:funcionalidades:"):
                 errores.append(f"{modulo} no puede depender de {dep}")
             if modulo.startswith(":android:core:") and dep.startswith(":android:adaptadores:"):

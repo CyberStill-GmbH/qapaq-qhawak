@@ -4,10 +4,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import uniffi.qhawak.AdminFfi
 import uniffi.qhawak.AppFfi
+import uniffi.qhawak.ErrorPuente
 import uniffi.qhawak.LecturaFfi
 import uniffi.qhawak.ObservacionFfi
+import uniffi.qhawak.RecoleccionFfi
 import uniffi.qhawak.ServicioFfi
 import uniffi.qhawak.clasificarPaquete
+import uniffi.qhawak.ejecutarDeteccionFfi
 import uniffi.qhawak.ejecutarRevisionFfi
 import uniffi.qhawak.etapaRevisionFfi
 import uniffi.qhawak.hallazgoSiguePresenteFfi
@@ -17,33 +20,43 @@ import uniffi.qhawak.obtenerGuiaFfi
 import uniffi.qhawak.obtenerResumenFfi
 import uniffi.qhawak.reconocerHallazgoFfi
 import uniffi.qhawak.restaurarRevisionFfi
+import uniffi.qhawak.revisionActualFfi
 import uniffi.qhawak.volverARevisarFfi
 
 object PuenteNucleo {
-    suspend fun ejecutarRevision(observacion: ObservacionPuente): ResumenPuente = withContext(Dispatchers.Default) {
-        ejecutarRevisionFfi(observacion.aFfi()).aPuente()
+    suspend fun ejecutarRevision(observacion: ObservacionPuente): ResumenPuente = enNucleo {
+        when (observacion) {
+            is ObservacionActual -> ejecutarRevisionFfi(observacion.aFfi())
+            is ObservacionDeteccion -> ejecutarDeteccionFfi(observacion.aFfi(), observacion.almacen)
+        }.aPuente()
     }
 
-    suspend fun obtenerResumen(): ResumenPuente = withContext(Dispatchers.Default) {
+    /** Resumen y hallazgos del mismo momento, para guardarlos juntos. */
+    suspend fun revisionActual(): Pair<ResumenPuente, List<HallazgoPuente>> = enNucleo {
+        val revision = revisionActualFfi()
+        revision.resumen.aPuente() to revision.hallazgos.map { it.aHallazgoPuente() }
+    }
+
+    suspend fun obtenerResumen(): ResumenPuente = enNucleo {
         obtenerResumenFfi().aPuente()
     }
 
-    suspend fun listarHallazgos(): List<HallazgoPuente> = withContext(Dispatchers.Default) {
+    suspend fun listarHallazgos(): List<HallazgoPuente> = enNucleo {
         listarHallazgosFfi().map { it.aHallazgoPuente() }
     }
 
-    suspend fun clasificar(paquete: String): UByte = withContext(Dispatchers.Default) {
+    suspend fun clasificar(paquete: String): UByte = enNucleo {
         clasificarPaquete(paquete)
     }
 
     /** Etapa real del núcleo: 0 inactiva, 1 evaluando, 2 guardando, 3 terminada. */
     fun etapaRevision(): UByte = etapaRevisionFfi()
 
-    suspend fun restaurar(instanteEpochMs: Long, hallazgos: List<HallazgoPuente>) = withContext(Dispatchers.Default) {
+    suspend fun restaurar(instanteEpochMs: Long, hallazgos: List<HallazgoPuente>) = enNucleo {
         restaurarRevisionFfi(instanteEpochMs, hallazgos.map { it.aHallazgoFfi() })
     }
 
-    suspend fun obtenerDetalle(id: String): DetallePuente = withContext(Dispatchers.Default) {
+    suspend fun obtenerDetalle(id: String): DetallePuente = enNucleo {
         val detalle = obtenerDetalleFfi(id)
         DetallePuente(
             hallazgo = detalle.hallazgo.aHallazgoPuente(),
@@ -53,25 +66,48 @@ object PuenteNucleo {
         )
     }
 
-    suspend fun obtenerGuia(id: String, fabricante: String): GuiaPuente = withContext(Dispatchers.Default) {
+    suspend fun obtenerGuia(id: String, fabricante: String): GuiaPuente = enNucleo {
         val guia = obtenerGuiaFfi(id, fabricante)
         GuiaPuente(guia.titulo, guia.pasos, guia.fabricanteSinVerificar, guia.paquete)
     }
 
-    suspend fun siguePresente(id: String): Boolean = withContext(Dispatchers.Default) {
+    suspend fun siguePresente(id: String): Boolean = enNucleo {
         hallazgoSiguePresenteFfi(id)
     }
 
-    suspend fun reconocer(id: String): ResumenPuente = withContext(Dispatchers.Default) {
+    suspend fun reconocer(id: String): ResumenPuente = enNucleo {
         reconocerHallazgoFfi(id).aPuente()
     }
 
-    suspend fun volverARevisar(id: String): ResumenPuente = withContext(Dispatchers.Default) {
+    suspend fun volverARevisar(id: String): ResumenPuente = enNucleo {
         volverARevisarFfi(id).aPuente()
     }
 }
 
-private fun ObservacionPuente.aFfi() = ObservacionFfi(
+/** Fuera del hilo principal y con el mensaje del núcleo tal cual, porque la pantalla lo enseña. */
+internal suspend fun <T> enNucleo(accion: () -> T): T = withContext(Dispatchers.Default) {
+    try {
+        accion()
+    } catch (error: ErrorPuente.Fallo) {
+        throw FalloNucleo(error.mensaje)
+    }
+}
+
+/** El núcleo no pudo hacer lo que se le pidió. El mensaje es para la persona. */
+class FalloNucleo(mensaje: String) : Exception(mensaje)
+
+private fun ObservacionDeteccion.aFfi() = RecoleccionFfi(
+    instanteEpochMs = instanteEpochMs,
+    hoy = hoy,
+    orden = orden.toULong(),
+    dispositivo = dispositivo,
+    apps = apps,
+    inventario = inventario,
+    pendientes = pendientes,
+    sinDescribir = sinDescribir.toUInt(),
+)
+
+private fun ObservacionActual.aFfi() = ObservacionFfi(
     instanteEpochMs = instanteEpochMs,
     paquetePropio = paquetePropio,
     certificadoPropioSha256 = certificadoPropioSha256,
@@ -103,4 +139,3 @@ private fun uniffi.qhawak.ResumenFfi.aPuente() = ResumenPuente(
     appsConAccesosSensibles = appsConAccesosSensibles,
     categoriasAccesosComprobadas = categoriasAccesosComprobadas,
 )
-

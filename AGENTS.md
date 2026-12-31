@@ -6,6 +6,8 @@ App Android de revisión de seguridad del teléfono. Dominio y casos de uso en R
 
 - `dominio` no depende de nada del proyecto. `aplicacion` depende de `dominio`. `puente-ffi` depende de ambos.
 - `funcionalidades/*` dependen solo de `core/*`.
+- `puente-ffi` también depende de `motor`, `deteccion-aplicacion` y `deteccion-dominio`, de `deteccion/nucleo-rust`. Los demás crates de `nucleo/`, no.
+- Solo `adaptadores/sistema-android` depende del recolector, `:deteccion:*`.
 - `adaptadores/*` implementan acceso a Android y almacenamiento. No dependen de la interfaz.
 - Solo `android/app` conecta los módulos.
 - El único módulo Kotlin que conoce UniFFI es `core/puente-nucleo`.
@@ -19,8 +21,9 @@ App Android de revisión de seguridad del teléfono. Dominio y casos de uso en R
 - Textos visibles en `strings.xml`.
 - Movimiento de 150 a 300 ms. Respetar quitar animaciones. Las alertas no parpadean.
 - P05 Inicio está en implementación. El resto de P01–P13 sigue provisional hasta su fase.
-- P11 no se abre hasta aprobar la tabla de señales.
-- No crear ni modificar `deteccion/` ni `.github/workflows/deteccion.yml`. El motor de detección se conecta por el puerto `MotorDeteccion`. No añadir reglas nuevas en esta rama.
+- P11 se abre solo con un hallazgo confirmado de clasificación `software_espia`.
+- No modificar `deteccion/` ni `.github/workflows/deteccion.yml` desde una rama de interfaz. El motor de detección se conecta por el puerto `MotorDeteccion`. Las reglas se escriben en `deteccion/reglas/` y nunca en `nucleo/`.
+- Cada compilación usa un solo motor: desarrollo, el nuevo; publicación, el anterior hasta que se apruebe el cambio. Se elige en `MotorDeEstaCompilacion.kt`.
 
 ## Seguridad
 

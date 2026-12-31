@@ -316,3 +316,30 @@
 | S12-R10 | Hecho | `s12_r10_mismos_bytes` |
 | S12-R11 | Hecho | `s12_r11_sin_afirmaciones` |
 | S12-R12 | Hecho | `s12_r12_no_guarda_nada` |
+
+## S13 · Integración con la app
+
+20 de 20 requisitos con prueba.
+
+| Requisito | Estado | Pruebas |
+| --- | --- | --- |
+| S13-R01 | Hecho | `s13_r01_nada_del_otro_motor` |
+| S13-R02 | Hecho | `s13_r02_paquete_incluido` |
+| S13-R03 | Hecho | `s13_r03_solo_software_espia_abre_la_alerta` |
+| S13-R04 | Hecho | `s13_r04_consejo_del_motor` |
+| S13-R05 | Hecho | `s13_r05_lo_grave_no_se_reconoce` |
+| S13-R06 | Hecho | `s13_r06_en_un_telefono_real_hay_un_solo_aviso_de_lo_no_comprobado`<br>`s13_r06_un_solo_aviso` |
+| S13-R07 | Hecho | `s13_r07_lo_que_ya_no_se_comprueba` |
+| S13-R08 | Hecho | `s13_r08_urgente_e_incompleta` |
+| S13-R09 | Hecho | `s13_r09_accesos`<br>`s13_r09_ninguna_categoria_comprobada` |
+| S13-R10 | Hecho | `s13_r10_nombres_hostiles` |
+| S13-R11 | Hecho | `s13_r11_no_se_cae`<br>`s13_r11_un_panico_deja_lo_anterior` |
+| S13-R12 | Hecho | `s13_r12_sin_lista` |
+| S13-R13 | Hecho | `s13_r13_tras_un_cierre` |
+| S13-R14 | Hecho | `s13_r14_sin_canal_no_hay_plan` |
+| S13-R15 | Hecho | `s13_r15_abrir_retomar_y_borrar` |
+| S13-R16 | Hecho | `s13_r16_lo_que_no_se_busca` |
+| S13-R17 | Hecho | `s13_r17_sin_registros` |
+| S13-R18 | Hecho | `s13_r18_desinstalar_y_comprobar`<br>`s13_r18_recorrido_completo` |
+| S13-R19 | Hecho | `s13_r19_no_dice_resuelto` |
+| S13-R20 | Hecho | `s13_r20_cada_recoleccion_lleva_su_orden`<br>`s13_r20_no_se_pisan` |

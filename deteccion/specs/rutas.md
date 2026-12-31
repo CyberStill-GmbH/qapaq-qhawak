@@ -47,3 +47,10 @@ Los archivos que reúnen varias capacidades, como `casos.rs`, `LectorDeApp.kt` o
 | `nucleo-rust/crates/aplicacion/src/profunda.rs` | S09 |
 | `nucleo-rust/crates/aplicacion/src/contrato/cache.rs` | S09 |
 | `nucleo-rust/crates/dominio/src/desfase.rs` | S09 |
+| `../nucleo/crates/puente-ffi/src/traduccion.rs` | S13 |
+| `../nucleo/crates/puente-ffi/src/deteccion_ffi.rs` | S13 |
+| `../nucleo/crates/puente-ffi/src/respuesta_ffi.rs` | S13 |
+| `../nucleo/crates/puente-ffi/src/almacenes.rs` | S13 |
+| `../android/adaptadores/sistema-android/src/main/java/pe/qapaq/qhawak/adaptadores/sistema/RecolectorDeteccion.kt` | S13 |
+| `../android/adaptadores/almacenamiento/src/main/java/pe/qapaq/qhawak/adaptadores/almacenamiento/FormatoRevision.kt` | S13 |
+| `../android/app/src/main/java/pe/qapaq/qhawak/MotorDeEstaCompilacion.kt` | S13 |

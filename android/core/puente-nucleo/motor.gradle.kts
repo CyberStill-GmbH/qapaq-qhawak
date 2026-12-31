@@ -1,6 +1,7 @@
 import java.util.Properties
 
 val nucleo = rootProject.file("nucleo")
+val deteccion = rootProject.file("deteccion/nucleo-rust")
 val jniDestino = layout.buildDirectory.dir("generated/rustJni")
 val uniffiDestino = layout.buildDirectory.dir("generated/uniffi")
 
@@ -18,6 +19,7 @@ val compilarMotor = tasks.register<Exec>("compilarMotor") {
     description = "Compila libqhawak.so con alineación de 16 KB"
     workingDir(nucleo)
     inputs.files(fileTree(nucleo) { include("Cargo.toml", "Cargo.lock", "crates/**") })
+    inputs.files(fileTree(deteccion) { include("Cargo.toml", "crates/**") })
     outputs.dir(jniDestino)
     val sdk = sdkDir()
     if (sdk != null) environment("ANDROID_NDK_HOME", File(sdk, "ndk/28.2.13676358"))
@@ -35,6 +37,7 @@ val generarUniffi = tasks.register<Exec>("generarUniffi") {
     workingDir(nucleo)
     dependsOn(compilarMotor)
     inputs.files(fileTree(nucleo) { include("Cargo.toml", "Cargo.lock", "crates/**") })
+    inputs.files(fileTree(deteccion) { include("Cargo.toml", "crates/**") })
     outputs.dir(uniffiDestino)
     commandLine(
         "cargo", "run", "--locked", "-p", "puente-ffi", "--bin", "uniffi-bindgen", "--",

@@ -16,6 +16,7 @@ android {
 
 dependencies {
     implementation(project(":android:core:puente-nucleo"))
+    implementation(project(":deteccion:android"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)

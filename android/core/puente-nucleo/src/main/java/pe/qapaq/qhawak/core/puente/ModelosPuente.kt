@@ -1,6 +1,10 @@
 package pe.qapaq.qhawak.core.puente
 
-data class ObservacionPuente(
+/** Lo que recogió Android. Cada motor tiene la suya, y las pantallas no distinguen cuál es. */
+sealed interface ObservacionPuente
+
+/** Para el motor anterior. */
+data class ObservacionActual(
     val instanteEpochMs: Long,
     val paquetePropio: String,
     val certificadoPropioSha256: String,
@@ -10,6 +14,38 @@ data class ObservacionPuente(
     val depuracionUsb: LecturaPuente,
     val depuracionInalambrica: LecturaPuente,
     val api: UInt,
+) : ObservacionPuente
+
+/** Para el motor nuevo. Los documentos JSON son los del contrato v1 de `deteccion/`. */
+data class ObservacionDeteccion(
+    val instanteEpochMs: Long,
+    /** Día en el teléfono, AAAA-MM-DD. */
+    val hoy: String,
+    /** Cuándo empezó, con un reloj que no retrocede. Una recolección más vieja no sustituye a otra más nueva. */
+    val orden: Long,
+    val dispositivo: String?,
+    val apps: List<String>,
+    /** `null` si Android no dio la lista completa. */
+    val inventario: List<String>?,
+    val pendientes: List<String>,
+    val sinDescribir: Int,
+    val almacen: AlmacenPuente,
+) : ObservacionPuente
+
+@Suppress("FunctionName", "LongParameterList")
+fun ObservacionPuente(
+    instanteEpochMs: Long,
+    paquetePropio: String,
+    certificadoPropioSha256: String,
+    apps: List<AppPuente>,
+    accesibilidad: List<ServicioPuente>,
+    administradores: List<AdminPuente>,
+    depuracionUsb: LecturaPuente,
+    depuracionInalambrica: LecturaPuente,
+    api: UInt,
+): ObservacionPuente = ObservacionActual(
+    instanteEpochMs, paquetePropio, certificadoPropioSha256, apps, accesibilidad, administradores, depuracionUsb,
+    depuracionInalambrica, api,
 )
 
 data class AppPuente(
@@ -47,6 +83,16 @@ data class HallazgoPuente(
     val paquete: String?,
     val nombreApp: String?,
     val abreAlertaEspia: Boolean,
+    /** Lo que aconseja el motor nuevo. Hay que guardarlo: sin él, el núcleo daría un consejo general. */
+    val consejo: ConsejoPuente? = null,
+)
+
+data class ConsejoPuente(
+    val porQueImporta: String,
+    val queHacer: String,
+    val pasos: List<String>,
+    val reconocible: Boolean,
+    val abreFicha: Boolean,
 )
 
 data class DetallePuente(

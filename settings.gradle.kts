@@ -31,3 +31,8 @@ include(":android:funcionalidades:accesos")
 include(":android:funcionalidades:ajustes")
 include(":android:funcionalidades:avisos")
 include(":android:funcionalidades:bienvenida")
+// El recolector del motor de detección tiene su propia compilación en deteccion/recolector-android.
+include(":deteccion:nucleo")
+include(":deteccion:android")
+project(":deteccion:nucleo").projectDir = file("deteccion/recolector-android/nucleo")
+project(":deteccion:android").projectDir = file("deteccion/recolector-android/android")

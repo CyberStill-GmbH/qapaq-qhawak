@@ -4,7 +4,10 @@ mod motor;
 
 pub use motor::{MotorDeteccion, MotorDeteccionActual};
 
-use dominio::{construir_resumen, ErrorDominio, Hallazgo, ObservacionDispositivo, ResumenRevision};
+use dominio::{
+    construir_resumen, ErrorDominio, EstadoHallazgo, Gravedad, Hallazgo, ObservacionDispositivo,
+    ResumenRevision,
+};
 
 pub trait RepositorioHallazgos {
     fn guardar(
@@ -24,6 +27,10 @@ pub enum ErrorAplicacion {
     Dominio(ErrorDominio),
     Almacenamiento,
     SinRevision,
+    /// Es grave, o no se pudo comprobar. Marcarlo lo ocultaría.
+    NoReconocible,
+    /// El motor falló. El mensaje no lleva datos del teléfono.
+    Motor(&'static str),
 }
 
 impl ErrorAplicacion {
@@ -32,6 +39,10 @@ impl ErrorAplicacion {
             Self::Dominio(error) => error.clone().mensaje().to_string(),
             Self::Almacenamiento => "No se pudo guardar la revisión en este teléfono.".into(),
             Self::SinRevision => "Aún no hay una revisión guardada.".into(),
+            Self::NoReconocible => {
+                "Este aviso no se puede marcar como reconocido. Sigue sus pasos.".into()
+            }
+            Self::Motor(mensaje) => (*mensaje).into(),
         }
     }
 }
@@ -86,16 +97,25 @@ pub fn ejecutar_revision<R: RepositorioHallazgos, C: Reloj>(
         observacion,
         repo,
         reloj,
-        &MotorDeteccionActual,
+        &mut MotorDeteccionActual,
         &SinObservador,
     )
 }
 
+/// Va delante del detalle de un hallazgo que esta vez no se pudo comprobar.
+pub const SIN_VOLVER_A_COMPROBAR: &str = "No se pudo volver a comprobar en la última revisión.\n";
+
+fn sin_marca(detalle: &str) -> &str {
+    detalle
+        .strip_prefix(SIN_VOLVER_A_COMPROBAR)
+        .unwrap_or(detalle)
+}
+
 pub fn ejecutar_revision_con<R, C, M, O>(
-    observacion: ObservacionDispositivo,
+    observacion: M::Observacion,
     repo: &mut R,
     reloj: &C,
-    motor: &M,
+    motor: &mut M,
     observador: &O,
 ) -> Result<ResultadoRevision, ErrorAplicacion>
 where
@@ -104,26 +124,28 @@ where
     M: MotorDeteccion,
     O: ObservadorEtapa,
 {
-    if observacion.instante_epoch_ms <= 0 {
+    let instante = M::instante_epoch_ms(&observacion);
+    if instante <= 0 {
         return Err(ErrorAplicacion::Dominio(ErrorDominio::RelojInvalido));
     }
     let _ = reloj.ahora_epoch_ms();
     observador.etapa(EtapaRevision::Evaluando);
-    let mut hallazgos = motor.evaluar(&observacion)?;
-    if let Some((_, previos)) = repo.ultimos()? {
-        for hallazgo in &mut hallazgos {
-            if previos.iter().any(|previo| {
+    let previos = repo.ultimos()?.map(|(_, h)| h).unwrap_or_default();
+    let mut hallazgos = motor.evaluar(&observacion, &previos)?;
+    for hallazgo in &mut hallazgos {
+        if es_reconocible(hallazgo)
+            && previos.iter().any(|previo| {
                 previo.id == hallazgo.id
-                    && previo.estado == dominio::EstadoHallazgo::Reconocido
-                    && previo.detalle == hallazgo.detalle
-            }) {
-                hallazgo.estado = dominio::EstadoHallazgo::Reconocido;
-            }
+                    && previo.estado == EstadoHallazgo::Reconocido
+                    && sin_marca(&previo.detalle) == sin_marca(&hallazgo.detalle)
+            })
+        {
+            hallazgo.estado = EstadoHallazgo::Reconocido;
         }
     }
     observador.etapa(EtapaRevision::Guardando);
-    repo.guardar(observacion.instante_epoch_ms, &hallazgos)?;
-    let resumen = construir_resumen(observacion.instante_epoch_ms, &hallazgos, false);
+    repo.guardar(instante, &hallazgos)?;
+    let resumen = construir_resumen(instante, &hallazgos, false);
     observador.etapa(EtapaRevision::Terminada);
     Ok(ResultadoRevision { hallazgos, resumen })
 }
@@ -151,6 +173,13 @@ pub fn restaurar_revision<R: RepositorioHallazgos>(
     instante_epoch_ms: i64,
     hallazgos: &[Hallazgo],
 ) -> Result<(), ErrorAplicacion> {
+    // Lo que ya está en memoria es igual o más nuevo: puede tener algo reconocido que aún no se guardó.
+    if repo
+        .ultimos()?
+        .is_some_and(|(actual, _)| actual >= instante_epoch_ms)
+    {
+        return Ok(());
+    }
     repo.guardar(instante_epoch_ms, hallazgos)
 }
 
@@ -171,7 +200,10 @@ pub fn obtener_guia<R: RepositorioHallazgos>(
     let hallazgo = buscar(repo, id)?;
     Ok((
         dominio::guia(&hallazgo, fabricante),
-        hallazgo.paquete.clone(),
+        hallazgo
+            .paquete
+            .clone()
+            .filter(|_| hallazgo.consejo.as_ref().is_none_or(|c| c.abre_ficha)),
     ))
 }
 
@@ -183,27 +215,52 @@ pub fn hallazgo_sigue_presente<R: RepositorioHallazgos>(
     let Some((_, hallazgos)) = repo.ultimos()? else {
         return Err(ErrorAplicacion::SinRevision);
     };
-    Ok(hallazgos.iter().any(|hallazgo| {
-        hallazgo.id == id
-            && matches!(
-                hallazgo.estado,
-                dominio::EstadoHallazgo::PorRevisar | dominio::EstadoHallazgo::NoComprobable
-            )
+    let pendiente = |h: &Hallazgo| {
+        matches!(
+            h.estado,
+            EstadoHallazgo::PorRevisar | EstadoHallazgo::NoComprobable
+        )
+    };
+    // Una regla más grave puede ocupar el lugar de otra: la app no quedó resuelta.
+    let app = id
+        .split_once(':')
+        .map(|(_, app)| app)
+        .filter(|app| !app.is_empty());
+    Ok(hallazgos.iter().any(|h| {
+        let mismo = h.id == id;
+        let informativo = h.consejo.is_some() && h.estado == EstadoHallazgo::Informativo;
+        let de_su_app = h.consejo.is_some() && app.is_some() && h.paquete.as_deref() == app;
+        (mismo && (pendiente(h) || informativo)) || (de_su_app && pendiente(h))
     }))
+}
+
+/// Solo los hallazgos con consejo propio pueden prohibirlo.
+fn es_reconocible(hallazgo: &Hallazgo) -> bool {
+    hallazgo.consejo.as_ref().is_none_or(|c| c.reconocible)
 }
 
 pub fn reconocer_hallazgo<R: RepositorioHallazgos>(
     repo: &mut R,
     id: &str,
 ) -> Result<ResumenRevision, ErrorAplicacion> {
-    cambiar_estado(repo, id, dominio::EstadoHallazgo::Reconocido)
+    if !es_reconocible(&buscar(repo, id)?) {
+        return Err(ErrorAplicacion::NoReconocible);
+    }
+    cambiar_estado(repo, id, EstadoHallazgo::Reconocido)
 }
 
 pub fn volver_a_revisar_hallazgo<R: RepositorioHallazgos>(
     repo: &mut R,
     id: &str,
 ) -> Result<ResumenRevision, ErrorAplicacion> {
-    cambiar_estado(repo, id, dominio::EstadoHallazgo::PorRevisar)
+    let hallazgo = buscar(repo, id)?;
+    let era_informativo = hallazgo.consejo.is_some() && hallazgo.gravedad == Gravedad::Informativa;
+    let estado = if era_informativo {
+        EstadoHallazgo::Informativo
+    } else {
+        EstadoHallazgo::PorRevisar
+    };
+    cambiar_estado(repo, id, estado)
 }
 
 fn buscar<R: RepositorioHallazgos>(repo: &R, id: &str) -> Result<Hallazgo, ErrorAplicacion> {
@@ -216,7 +273,7 @@ fn buscar<R: RepositorioHallazgos>(repo: &R, id: &str) -> Result<Hallazgo, Error
 fn cambiar_estado<R: RepositorioHallazgos>(
     repo: &mut R,
     id: &str,
-    estado: dominio::EstadoHallazgo,
+    estado: EstadoHallazgo,
 ) -> Result<ResumenRevision, ErrorAplicacion> {
     let Some((instante, mut hallazgos)) = repo.ultimos()? else {
         return Err(ErrorAplicacion::SinRevision);
@@ -306,7 +363,9 @@ mod tests {
     fn motor_actual_conserva_las_comprobaciones_vigentes() {
         let mut observacion = observacion();
         observacion.depuracion_usb = dominio::LecturaAjuste::Activada;
-        let actuales = MotorDeteccionActual.evaluar(&observacion).expect("motor");
+        let actuales = MotorDeteccionActual
+            .evaluar(&observacion, &[])
+            .expect("motor");
         let dominio = dominio::evaluar(&observacion).expect("dominio");
         assert_eq!(actuales, dominio);
         assert!(actuales.iter().any(|h| h.id == "depuracion-usb"));
@@ -327,7 +386,7 @@ mod tests {
             observacion(),
             &mut repo,
             &RelojFijo,
-            &MotorDeteccionActual,
+            &mut MotorDeteccionActual,
             &registro,
         )
         .expect("revision");

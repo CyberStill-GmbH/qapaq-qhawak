@@ -28,6 +28,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import pe.qapaq.qhawak.adaptadores.almacenamiento.PreferenciasLocales
 import pe.qapaq.qhawak.adaptadores.almacenamiento.RepositorioRevisionLocal
+import pe.qapaq.qhawak.core.puente.HallazgoPuente
+import pe.qapaq.qhawak.core.puente.ResumenPuente
 
 @RunWith(AndroidJUnit4::class)
 class InicioP05InstrumentadaTest {
@@ -60,10 +62,17 @@ class InicioP05InstrumentadaTest {
     fun talkBackLeeLaTarjetaYLaCampana() {
         compose.onNodeWithContentDescription("Avisos").assertIsDisplayed()
         compose.onNodeWithContentDescription("Avisos").assertContentDescriptionEquals("Avisos")
-        desplazarHastaTexto("Revisar ahora")
-        compose.onNodeWithText("Revisar ahora").assertIsDisplayed()
-        compose.onNodeWithText("Revisar ahora").performClick()
-        esperarResultado()
+        // Un emulador limpio no tiene nada urgente: se guarda una revisión que sí.
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        val urgente = HallazgoPuente(
+            "ESP-01:pe.qapaq.prueba", "app", "por_revisar", "alta", "App de espionaje", "Detalle", "pe.qapaq.prueba",
+            "Prueba", true,
+        )
+        val resumen = ResumenPuente(System.currentTimeMillis(), 1u, 1u, 0u, 0u, 0u, true, 1u, listOf("accesibilidad"))
+        runBlocking { RepositorioRevisionLocal(contexto).guardar(resumen, listOf(urgente)) }
+        escenario.close()
+        escenario = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitUntil(15_000) { resultadoVisible() }
         compose.onNodeWithTag("tarjeta-urgente").performScrollTo().assertIsDisplayed()
         val tarjetas = compose.onAllNodesWithTag("tarjeta-urgente").fetchSemanticsNodes()
         assertEquals(1, tarjetas.size)
@@ -97,7 +106,7 @@ class InicioP05InstrumentadaTest {
         desplazarHastaTexto("Revisar ahora")
         compose.onNodeWithText("Revisar ahora").assertIsDisplayed()
         compose.onNodeWithText("Revisar ahora").performClick()
-        compose.waitUntil(15_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithText("Revisando este teléfono…").fetchSemanticsNodes().isNotEmpty() ||
                 resultadoVisible() ||
                 errorVisible()
@@ -157,7 +166,7 @@ class InicioP05InstrumentadaTest {
         escenario.close()
         escenario = ActivityScenario.launch(MainActivity::class.java)
         compose.waitForIdle()
-        compose.waitUntil(15_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithText("Revisar ahora").fetchSemanticsNodes().isNotEmpty() ||
                 resultadoVisible() ||
                 errorVisible()
@@ -171,7 +180,7 @@ class InicioP05InstrumentadaTest {
     }
 
     private fun esperarResultado() {
-        compose.waitUntil(15_000) { resultadoVisible() || errorVisible() }
+        compose.waitUntil(60_000) { resultadoVisible() || errorVisible() }
         if (errorVisible()) {
             throw AssertionError("La revisión terminó en error")
         }

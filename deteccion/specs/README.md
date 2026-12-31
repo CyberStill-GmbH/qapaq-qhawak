@@ -16,6 +16,7 @@
 | [S10 · Remediación](S10-remediacion/spec.md) | ¿Qué hace la persona, paso a paso? | Implementada, sin conectar y con los textos sin aprobar |
 | [S11 · Comprobación posterior](S11-comprobacion-posterior/spec.md) | ¿Se fue de verdad, y dejó algo? | Implementada, sin conectar |
 | [S12 · Informe para el SOC](S12-informe-para-el-soc/spec.md) | ¿Qué se comparte con Seguridad? | Implementada, sin conectar. Falta el canal |
+| [S13 · Integración](S13-integracion/spec.md) | ¿Cómo llega todo esto a la app? | Conectada en desarrollo. La versión publicada no cambia |
 
 ## Archivos
 
