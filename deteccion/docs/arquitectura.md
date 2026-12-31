@@ -238,5 +238,6 @@ Cada evidencia tiene una raíz y una fuerza: determinante, fuerte, apoyo o conte
 - [0015 · Plan de remediación](decisiones/0015-plan-de-remediacion.md)
 - [0016 · Ajustes al plan de remediación](decisiones/0016-ajustes-al-plan-de-remediacion.md)
 - [0017 · Formato del informe para el SOC](decisiones/0017-informe-para-el-soc.md)
+- [0018 · La app de quien supervisa](decisiones/0018-app-de-quien-supervisa.md)
 
 Qué se reutiliza de otros proyectos: [reutilización](reutilizacion.md).

@@ -194,8 +194,12 @@ pub fn importar(version: u64, fuentes: Fuentes<'_>) -> Result<Indicadores, Error
 
     let de_supervision: BTreeSet<String> = supervision.iter().map(FamiliaLeida::clave).collect();
     let compartidos = validar_rarezas(&espionaje, &supervision, &de_supervision, &fuente)?;
-    let mut de_doble_uso =
-        leer_reclasificaciones(fuentes.reclasificacion, &espionaje, &fuente.commit)?;
+    let (mut de_doble_uso, de_quien_supervisa) = leer_reclasificaciones(
+        fuentes.reclasificacion,
+        &espionaje,
+        &supervision,
+        &fuente.commit,
+    )?;
 
     let mut familias = Vec::new();
     for mut familia in espionaje {
@@ -231,6 +235,7 @@ pub fn importar(version: u64, fuentes: Fuentes<'_>) -> Result<Indicadores, Error
         familia.con_tipo(Tipo::Supervision)
     }));
     familias.retain(|f| !f.paquetes.is_empty() || !f.certificados.is_empty());
+    familias.extend(de_quien_supervisa.into_values());
     let tiendas = leer_tiendas(fuentes.tiendas)?;
     Indicadores::nuevo(version, fuente.atribucion, familias, tiendas)
         .map_err(|error| fallo(FUENTE, error.to_string()))
@@ -516,24 +521,30 @@ fn validar_procedencia(fuente: &FuenteYaml) -> Result<(), ErrorImportacion> {
     }
 }
 
-/// Parte de doble uso de cada familia. Cada decisión debe explicarse, citar su fuente y decir contra qué commit se
+/// Lo revisado de cada familia, por su nombre.
+type Revisadas = BTreeMap<String, Familia>;
+
+/// Parte de doble uso, y parte de quien supervisa, de cada familia. Cada decisión debe explicarse, citar su fuente y decir contra qué commit se
 /// revisó: si la fuente se actualiza, hay que revisarla otra vez.
 fn leer_reclasificaciones(
     bytes: &[u8],
     espionaje: &[FamiliaLeida],
+    supervision: &[FamiliaLeida],
     commit: &str,
-) -> Result<BTreeMap<String, Familia>, ErrorImportacion> {
+) -> Result<(Revisadas, Revisadas), ErrorImportacion> {
     let yaml: ReclasificacionesYaml = leer_yaml(RECLASIFICACION, bytes)?;
-    let mut revisadas = BTreeMap::new();
+    let (mut de_doble_uso, mut de_quien_supervisa) = (Revisadas::new(), Revisadas::new());
     for r in yaml.reclasificaciones {
         let mal = |motivo: &str| fallo(RECLASIFICACION, format!("{}: {motivo}", r.familia));
-        let familia = espionaje
+        let (tipo, lista, revisadas) = match Tipo::desde_nombre(&r.categoria) {
+            Some(tipo @ Tipo::DobleUso) => (tipo, espionaje, &mut de_doble_uso),
+            Some(tipo @ Tipo::DeQuienSupervisa) => (tipo, supervision, &mut de_quien_supervisa),
+            _ => return Err(mal("categoría desconocida")),
+        };
+        let familia = lista
             .iter()
             .find(|f| f.nombre == r.familia)
-            .ok_or_else(|| mal("no figura en ioc.yaml"))?;
-        if r.categoria != Tipo::DobleUso.nombre() {
-            return Err(mal("categoría desconocida"));
-        }
+            .ok_or_else(|| mal("no figura en la lista de su categoría"))?;
         if r.motivo.trim() != r.motivo || r.motivo.split_whitespace().count() < 5 {
             return Err(mal("falta el motivo"));
         }
@@ -565,7 +576,7 @@ fn leer_reclasificaciones(
             return Err(mal("los certificados deben ser de esa familia"));
         }
         let revisada = Familia {
-            tipo: Tipo::DobleUso,
+            tipo,
             paquetes,
             certificados,
         };
@@ -573,7 +584,7 @@ fn leer_reclasificaciones(
             return Err(mal("familia repetida"));
         }
     }
-    Ok(revisadas)
+    Ok((de_doble_uso, de_quien_supervisa))
 }
 
 /// Enlace https a un dominio, no a una dirección IP.

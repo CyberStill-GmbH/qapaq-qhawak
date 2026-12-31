@@ -62,6 +62,8 @@ Los identificadores de técnica de las reglas y las cadenas, y la lista de técn
 
 El certificado de Traccar en `firmas/reclasificacion.yaml` ya figuraba en la fuente anterior. Se contrastó con los informes públicos de [Exodus Privacy](https://reports.exodus-privacy.eu.org/en/reports/624302/) el 2026-12-26. No se copió código ni se descargó ningún APK.
 
+Para separar la app de quien supervisa se leyeron el 2026-12-31 las fichas de Google Play y las páginas de ayuda de cada autor. Solo se citan. Están en la [decisión 0018](decisiones/0018-app-de-quien-supervisa.md).
+
 ### Certificados públicos de AOSP
 
 Huellas SHA-1 y SHA-256 de nueve certificados de prueba, en `crates/firmas/src/publicos.rs`. Son datos calculados, no se copió código. Salen de `target/product/security` en [platform/build](https://android.googlesource.com/platform/build/+/045a3d6a3e359633a14853a5a5e1e4f2a11cbdae/target/product/security/), commit `045a3d6a3e359633a14853a5a5e1e4f2a11cbdae`: todos los que publican también su clave privada. La clave de depuración de Android Studio no figura, porque cada equipo genera la suya.

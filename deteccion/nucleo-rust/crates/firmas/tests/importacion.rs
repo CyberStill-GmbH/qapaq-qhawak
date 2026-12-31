@@ -86,6 +86,7 @@ fn los_indicadores_reales_se_importan_enteros() {
     // 149 menos las 17 sin datos y las 2 que cuentan como supervisión. La de doble uso es una parte de `Traccar`.
     assert_eq!(de(Tipo::Espionaje).count(), 130);
     assert_eq!(de(Tipo::DobleUso).count(), 1);
+    assert_eq!(de(Tipo::DeQuienSupervisa).count(), 1);
     let confirmables = de(Tipo::Espionaje)
         .filter(|f| !f.paquetes.is_empty() && !f.certificados.is_empty())
         .count();
@@ -94,7 +95,7 @@ fn los_indicadores_reales_se_importan_enteros() {
     let paquetes: BTreeSet<&Paquete> = indicadores
         .familias()
         .iter()
-        .filter(|f| f.tipo != Tipo::Supervision)
+        .filter(|f| matches!(f.tipo, Tipo::Espionaje | Tipo::DobleUso))
         .flat_map(|f| &f.paquetes)
         .collect();
     assert_eq!(paquetes.len(), 611);
@@ -287,7 +288,7 @@ fn el_telefono_repite_las_exclusiones() {
     ] {
         assert_eq!(
             nuevo(vec![espia.clone(), ajena]),
-            Err(ErrorIndicador::DobleUsoSuelto)
+            Err(ErrorIndicador::RevisadaSuelta)
         );
     }
     assert_eq!(
@@ -442,6 +443,47 @@ fn una_reclasificacion_incompleta_se_rechaza() {
         "CFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCF",
     );
     assert!(leer(&doble).unwrap_err().motivo.contains("supervisión"));
+}
+
+/// Solo el paquete exacto con su certificado deja de contar como supervisión, y solo si es de esa familia.
+#[test]
+fn la_app_de_quien_supervisa_es_parte_de_su_familia() {
+    let leer = |watchware: &str, cambio: (&str, &str)| {
+        let revisada = RECLASIFICACION
+            .replace("familia: Localizador", "familia: Parental")
+            .replace("doble_uso", "de_quien_supervisa")
+            .replace("pe.ejemplo.localizador", "pe.ejemplo.padres")
+            .replace("C5", "C4")
+            .replace(cambio.0, cambio.1);
+        let fuentes = Fuentes {
+            reclasificacion: revisada.as_bytes(),
+            ..fuentes(IOC, watchware, FUENTE, TIENDAS)
+        };
+        importar(1, fuentes)
+    };
+    let watchware = cambiar(
+        WATCHWARE,
+        "[pe.ejemplo.parental]",
+        "[pe.ejemplo.parental, pe.ejemplo.padres]",
+    );
+    let familias = leer(&watchware, ("", "")).unwrap().familias().to_vec();
+    let de = |tipo, paquete: &str| {
+        (familias.iter())
+            .filter(|f| f.tipo == tipo && f.paquetes.iter().any(|p| p.texto() == paquete))
+            .count()
+    };
+    assert_eq!(de(Tipo::DeQuienSupervisa, "pe.ejemplo.padres"), 1);
+    assert_eq!(de(Tipo::DeQuienSupervisa, "pe.ejemplo.parental"), 0);
+    assert_eq!(de(Tipo::Supervision, "pe.ejemplo.padres"), 1);
+
+    for (lista, cambio) in [
+        (WATCHWARE, ("", "")),
+        (watchware.as_str(), ("C4C4", "C5C5")),
+        (watchware.as_str(), ("familia: Parental", "familia: Espia")),
+    ] {
+        let error = leer(lista, cambio).unwrap_err();
+        assert_eq!(error.archivo, "reclasificacion.yaml", "{cambio:?}");
+    }
 }
 
 /// La semilla de fuzzing con reclasificación debe llegar hasta el final, o no serviría.

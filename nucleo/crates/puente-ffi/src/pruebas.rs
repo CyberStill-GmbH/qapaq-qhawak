@@ -460,6 +460,20 @@ fn s13_r06_una_supervision_que_nadie_puede_confirmar() {
 }
 
 #[test]
+fn s13_r02_la_app_de_quien_supervisa_no_da_aviso() {
+    const FIRMA: &str = "842933609e604063b55c04bbb47763ac7c0fc327";
+    for (paquete, avisa) in [
+        ("com.mmguardian.parentapp", false),
+        ("com.mmguardian.childapp", true),
+    ] {
+        let hallazgos = Telefono::nuevo().apps(&[app(paquete, Some(FIRMA), "MMGuardian", &[])]);
+        assert_eq!(hay(&hallazgos, &id("ESP-04", paquete)), avisa, "{paquete}");
+        assert_eq!(hallazgos.iter().any(|h| h.paquete.is_some()), avisa);
+        assert!(!hay(&hallazgos, "sin-comprobar"));
+    }
+}
+
+#[test]
 fn s13_r06_lo_que_falta_se_ve_en_la_lista() {
     let mut r = recoleccion(&["{".into()]);
     r.inventario = Some(vec!["pe.rota".into()]);

@@ -8,7 +8,7 @@
 | --- | --- | --- | --- | --- |
 | App de espionaje conocida | ESP-01 · **abre P11** | Activa | `cada_familia_de_espionaje_confirmada_abre_p11_venga_de_donde_venga` | 106 de 149 familias. En Traccar, todo salvo la app de su autor |
 | Coincidencia parcial | ESP-03, ESP-06 · revisar | Activa | `una_coincidencia_parcial_no_abre_p11` | Un paquete se puede imitar |
-| App de supervisión | ESP-04 | Activa | `la_supervision_solo_anula_el_espionaje_confirmado` | 13 de 27 familias |
+| App de supervisión | ESP-04 | Activa | `la_supervision_solo_anula_el_espionaje_confirmado`, `la_app_de_quien_supervisa_no_es_un_aviso_y_la_del_supervisado_si` | 13 de 27 familias. No distingue el papel del teléfono, salvo en MMGuardian |
 | App de doble uso | DOB-01 | Activa | `traccar_del_autor_es_doble_uso_y_solo_anula_esp_01`, `el_resto_de_traccar_sigue_como_espionaje`, `no_hay_mas_reclasificaciones_que_las_probadas` | Solo la [revisada](../firmas/reclasificacion.yaml) |
 | Coincidencia parcial con una de supervisión o de doble uso | ESP-07 y ESP-06 activas, ESP-08 experimental · revisar | Ver regla | `una_supervision_sin_certificado_publicado_se_muestra_por_revisar`, `una_firma_desconocida_no_queda_en_silencio_en_publicacion`, `otra_app_del_autor_de_una_de_doble_uso_se_muestra_por_revisar` | Un paquete se puede imitar |
 | Vigilancia o control remoto | ESP-02 | Experimental | `espionaje_y_troyano_a_la_vez_dan_la_guia_prudente` | Exige que no haya icono |

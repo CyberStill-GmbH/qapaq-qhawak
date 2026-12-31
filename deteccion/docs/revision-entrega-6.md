@@ -1,6 +1,6 @@
 # Revisión independiente de la entrega 6
 
-**En breve.** El 2026-12-31, dos revisores que no escribieron el código atacaron la conexión con la app: uno buscó cómo ocultar un aviso y otro simuló 22 teléfonos normales. **Lo alto y lo medio está corregido con su prueba, salvo dos puntos que necesitan una decisión o cambiar pantallas.** Un teléfono sano sin app de supervisión da cero avisos en Android 8, 10, 13, 14 y 15, simulados.
+**En breve.** El 2026-12-31, dos revisores que no escribieron el código atacaron la conexión con la app: uno buscó cómo ocultar un aviso y otro simuló 22 teléfonos normales. **Lo alto y lo medio está corregido con su prueba, salvo lo que exige cambiar pantallas y el aviso de Life360 y similares en el teléfono de quien supervisa.** Un teléfono sano sin app de supervisión da cero avisos en Android 8, 10, 13, 14 y 15, simulados.
 
 ## Ocultar un aviso
 
@@ -22,16 +22,16 @@
 | --- | --- | --- |
 | Alta | Con Qustodio, Family Safety y otras, la revisión quedaba incompleta para siempre, y un aviso preguntaba si la reconocía sin dejar decir que sí | Si nadie publica su certificado y ya hay un aviso, no se cuenta como duda. Con las de espionaje no cambia |
 | Alta | «Tiene bloqueo de pantalla» se explicaba con «quien tenga el teléfono puede usarlo entero» | Un ajuste correcto dice que no hay que hacer nada |
-| Alta | Quien instala Life360 o la app de control para padres en **su propio** teléfono ve un aviso urgente que no puede quitar | **Sin cambiar: hay que decidirlo.** Ver abajo |
+| Alta | Quien instala Life360 o la app de control para padres en **su propio** teléfono ve un aviso urgente que no puede quitar | Corregido solo en MMGuardian, la única que se puede separar con fuentes. Ver abajo |
 | Media | A quien usa TalkBack de fábrica se le decía que no lo desinstalara y que pidiera ayuda | Dice que venía con el teléfono |
 | Media | Lo que faltó por comprobar quedaba escondido en la lista | Es lo que se ve |
 | Media | Los contadores de Inicio y Hallazgos no cuadran cuando algo no se comprobó | **Sin cambiar: es de las pantallas** |
 | Media | Un lector de pantalla con la firma ilegible recibe el consejo de no usar el banco | **Sin cambiar.** Es raro, y un dato que falta no debe dar un consejo menos prudente |
 | Baja | Frases mal construidas en los ajustes y en «Qué busca esta versión» | Corregidas |
 
-## Decisión pendiente
+## El teléfono de quien supervisa
 
-**El teléfono del padre o la madre.** La fuente junta la app de quien supervisa y la de quien es supervisado. El motor no las distingue y avisa igual en las dos. Las opciones son separar las apps de quien supervisa, con una fuente que lo confirme, o dejar que se reconozca respondiendo antes quién la instaló. La segunda abre una puerta a quien vigila con el teléfono en la mano.
+La fuente junta la app de quien supervisa y la de quien es supervisado. Se decidió separarlas solo cuando el autor las distingue. **De las 13 que daban el aviso urgente, solo cumple la de MMGuardian para padres.** Life360 y similares usan la misma app en los dos teléfonos, y siguen avisando: el motor no puede saber qué papel tiene cada uno. El motivo de cada una está en la [decisión 0018](decisiones/0018-app-de-quien-supervisa.md).
 
 ## Lo que resistió
 

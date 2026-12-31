@@ -11,7 +11,7 @@
 - Primero la especificación, después una prueba que falla y después el código. Ver `specs/README.md`. Un número de requisito nunca se reutiliza.
 - Una regla nueva nace `experimental`. Pasarla a `activa` exige medir falsos positivos y aprobación. Ver `docs/medicion-de-falsos-positivos.md`.
 - `firmas/tiendas.yaml` rebaja avisos: no añadas ninguna tienda sin fuente oficial y aprobación.
-- `firmas/reclasificacion.yaml` también rebaja avisos: cada entrada exige motivo, fuente, fecha, paquetes y certificados concretos, y su prueba. Ante la duda, sigue como espionaje. Ver `docs/decisiones/0007-doble-uso.md`.
+- `firmas/reclasificacion.yaml` también rebaja avisos: cada entrada exige motivo, fuente, fecha, paquetes y certificados concretos, y su prueba. Ante la duda, sigue avisando. Ver `docs/decisiones/0007-doble-uso.md` y `0018-app-de-quien-supervisa.md`.
 - No edites `ioc.yaml` ni `watchware.yaml`. Para actualizarlos se cambia el commit, `SHA256SUMS`, `fuente.yaml` y los totales de `crates/firmas/tests/importacion.rs`, tras revisar las diferencias.
 - `app.gestionada_por_mdm` excluye reglas: el recolector nunca la afirma. La lista de la empresa es solo una propuesta (0008).
 - YAML solo al compilar (función `compilador` de `reglas` y `firmas`). El teléfono valida los paquetes compilados otra vez.

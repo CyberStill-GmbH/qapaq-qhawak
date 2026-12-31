@@ -324,7 +324,7 @@
 | Requisito | Estado | Pruebas |
 | --- | --- | --- |
 | S13-R01 | Hecho | `s13_r01_nada_del_otro_motor` |
-| S13-R02 | Hecho | `s13_r02_paquete_incluido` |
+| S13-R02 | Hecho | `s13_r02_la_app_de_quien_supervisa_no_da_aviso`<br>`s13_r02_paquete_incluido` |
 | S13-R03 | Hecho | `s13_r03_solo_software_espia_abre_la_alerta` |
 | S13-R04 | Hecho | `s13_r04_consejo_del_motor`<br>`s13_r04_las_filas_de_antes_siguen_el_consejo_de_hoy`<br>`s13_r04_lo_que_venia_con_el_telefono` |
 | S13-R05 | Hecho | `s13_r05_lo_grave_no_se_reconoce` |

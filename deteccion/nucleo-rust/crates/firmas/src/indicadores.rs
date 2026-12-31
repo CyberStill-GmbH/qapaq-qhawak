@@ -21,6 +21,8 @@ pub enum Tipo {
     DobleUso,
     /// Supervisión.
     Supervision,
+    /// La app con la que alguien supervisa a otros. Está en su propio teléfono, y ahí no supervisa a nadie.
+    DeQuienSupervisa,
 }
 
 impl Tipo {
@@ -30,14 +32,20 @@ impl Tipo {
             Self::Espionaje => "espionaje",
             Self::DobleUso => "doble_uso",
             Self::Supervision => "supervision",
+            Self::DeQuienSupervisa => "de_quien_supervisa",
         }
     }
 
     /// Busca por nombre exacto.
     pub fn desde_nombre(nombre: &str) -> Option<Self> {
-        [Self::Espionaje, Self::DobleUso, Self::Supervision]
-            .into_iter()
-            .find(|t| t.nombre() == nombre)
+        [
+            Self::Espionaje,
+            Self::DobleUso,
+            Self::Supervision,
+            Self::DeQuienSupervisa,
+        ]
+        .into_iter()
+        .find(|t| t.nombre() == nombre)
     }
 }
 
@@ -251,14 +259,19 @@ impl CatalogoIndicadores for Indicadores {
 
     fn comparar(&self, app: &ObservacionApp) -> Coincidencias {
         const SI: Valor = Lectura::Presente(());
-        let supervision = self.confirmar(app, Tipo::Supervision);
+        // La de quien supervisa sigue en su familia, igual que la de doble uso en la suya.
+        let de_quien_supervisa = self.confirmar(app, Tipo::DeQuienSupervisa);
+        let supervision = match de_quien_supervisa {
+            Lectura::Presente(()) => Lectura::Ausente,
+            _ => self.confirmar(app, Tipo::Supervision),
+        };
         let doble_uso = self.confirmar(app, Tipo::DobleUso);
         // La app revisada sigue en su familia de espionaje: solo su paquete exacto con su certificado la anula.
         let espionaje = match doble_uso {
             Lectura::Presente(()) => Lectura::Ausente,
             _ => self.confirmar(app, Tipo::Espionaje),
         };
-        let confirmada = [espionaje, supervision, doble_uso].contains(&SI);
+        let confirmada = [espionaje, supervision, doble_uso, de_quien_supervisa].contains(&SI);
         // Si el certificado no coincide o no se pudo leer, el paquete coincide igualmente y se informa.
         let (solo_paquete_no_espia, firma_distinta_no_espia) = if confirmada {
             (Lectura::Ausente, Lectura::Ausente)
@@ -313,10 +326,15 @@ fn validar_familias(familias: &[Familia]) -> Result<(), ErrorIndicador> {
         if familia.certificados.iter().any(es_publico) {
             return Err(ErrorIndicador::CertificadoPublico);
         }
-        // Una app de doble uso es una parte revisada de una familia de espionaje. Así no puede anular a otra.
-        if familia.tipo == Tipo::DobleUso {
+        // Lo revisado es una parte de una familia de espionaje o de supervisión. Así no puede anular a otra.
+        let entera = match familia.tipo {
+            Tipo::DobleUso => Some(Tipo::Espionaje),
+            Tipo::DeQuienSupervisa => Some(Tipo::Supervision),
+            Tipo::Espionaje | Tipo::Supervision => None,
+        };
+        if let Some(entera) = entera {
             let es_parte = |f: &Familia| {
-                f.tipo == Tipo::Espionaje
+                f.tipo == entera
                     && familia.paquetes.is_subset(&f.paquetes)
                     && familia.certificados.is_subset(&f.certificados)
             };
@@ -324,7 +342,7 @@ fn validar_familias(familias: &[Familia]) -> Result<(), ErrorIndicador> {
                 || familia.certificados.is_empty()
                 || !familias.iter().any(es_parte)
             {
-                return Err(ErrorIndicador::DobleUsoSuelto);
+                return Err(ErrorIndicador::RevisadaSuelta);
             }
             continue;
         }

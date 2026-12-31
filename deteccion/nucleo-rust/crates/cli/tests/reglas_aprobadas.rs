@@ -702,6 +702,58 @@ fn no_hay_mas_reclasificaciones_que_las_probadas() {
     assert_eq!(certificados, [DEL_AUTOR]);
 }
 
+/// Certificado de MMGuardian. Ver `firmas/reclasificacion.yaml`.
+const MMGUARDIAN: &str = "842933609e604063b55c04bbb47763ac7c0fc327";
+
+/// En el teléfono del padre o la madre no hay nada que avisar. En el del hijo, sí.
+#[test]
+fn la_app_de_quien_supervisa_no_es_un_aviso_y_la_del_supervisado_si() {
+    let de_quien = familias(Tipo::DeQuienSupervisa);
+    let [mmguardian] = de_quien.as_slice() else {
+        panic!("falta la prueba de una reclasificación");
+    };
+    let paquetes: Vec<_> = mmguardian.paquetes.iter().map(|p| p.texto()).collect();
+    assert_eq!(paquetes, ["com.mmguardian.parentapp"]);
+
+    let del_padre = con_certificado("com.mmguardian.parentapp", MMGUARDIAN);
+    let r = evaluar(del_padre.clone());
+    assert!(ids(&r).is_empty(), "{:?}", ids(&r));
+    assert!(!r.resultado.incompleto());
+    for paquete in ["com.mmguardian.childapp", "com.mmguardian.tabletsecurity"] {
+        assert_eq!(
+            ids(&evaluar(con_certificado(paquete, MMGUARDIAN))),
+            ["ESP-04"]
+        );
+    }
+    // Sirven para los dos papeles, o no consta que no: siguen avisando.
+    for paquete in ["com.life360.android.safetymapd", "com.wondershare.famisafe"] {
+        let certificado = familias(Tipo::Supervision)
+            .iter()
+            .find(|f| f.paquetes.iter().any(|p| p.texto() == paquete))
+            .and_then(|f| f.certificados.first().map(ToString::to_string))
+            .unwrap();
+        assert_eq!(
+            ids(&evaluar(con_certificado(paquete, &certificado))),
+            ["ESP-04"]
+        );
+    }
+
+    // No tapa lo que haga, ni vale con otra firma o sin poder leerla.
+    let mut peligrosa = instalada_por(del_padre.clone(), ADB, ADB);
+    for senal in PELIGROSOS {
+        fijar(&mut peligrosa, senal, SI);
+    }
+    assert_eq!(ids(&evaluar(peligrosa)), ["TRO-01", "ESP-02"]);
+    let mut ajena = del_padre.clone();
+    ajena.certificados_sha1 = Lectura::Presente(BTreeSet::from([huella("e3")]));
+    assert_eq!(ids(&evaluar(ajena)), ["ESP-08"]);
+    let mut ilegible = del_padre;
+    ilegible.certificados_sha1 = Lectura::NoComprobable(Motivo::ErrorLectura);
+    let r = evaluar(ilegible);
+    assert_eq!(ids(&r), ["ESP-07"]);
+    assert!(pendientes(&r).contains(&"ESP-04"));
+}
+
 /// Ante la duda, siguen como espionaje.
 #[test]
 fn las_dudosas_siguen_abriendo_p11() {

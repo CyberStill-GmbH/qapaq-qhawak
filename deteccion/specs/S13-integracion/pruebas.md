@@ -6,6 +6,7 @@
 | --- | --- | --- | --- |
 | R01 | `s13_r01_nada_del_otro_motor` | Revisión guardada del motor anterior | No queda ningún hallazgo suyo |
 | R02 | `s13_r02_paquete_incluido` | El archivo y otro alterado | Se abre con las reglas activas; se rechaza |
+| R02 | `s13_r02_la_app_de_quien_supervisa_no_da_aviso` | La app de MMGuardian para padres y la del hijo, con su certificado | Solo avisa la del hijo |
 | R03 | `s13_r03_solo_software_espia_abre_la_alerta` | Todas las clasificaciones, y una sin comprobar | Solo una |
 | R04 | `s13_r04_consejo_del_motor` | App espía con accesibilidad | Los mismos pasos en sus dos filas, sin paquete en la guía, y también tras restaurar |
 | R05 | `s13_r05_lo_grave_no_se_reconoce` | Reconocer cada tipo de guía, y una que empeora | Error en las graves y en lo no comprobado. Deja de estar reconocido |
