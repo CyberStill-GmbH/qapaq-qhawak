@@ -34,9 +34,9 @@ import pe.qapaq.qhawak.adaptadores.sistema.RecolectorDeteccion
 import pe.qapaq.qhawak.adaptadores.sistema.mirarRetirada
 import pe.qapaq.qhawak.core.puente.CanalPuente
 import pe.qapaq.qhawak.core.puente.CasosNucleo
-import pe.qapaq.qhawak.core.puente.EventoPuente
 import pe.qapaq.qhawak.core.puente.FalloNucleo
 import pe.qapaq.qhawak.core.puente.PuenteNucleo
+import uniffi.qhawak.EventoFfi
 
 /** El motor nuevo, de principio a fin, con una app inofensiva instalada de verdad. */
 @RunWith(AndroidJUnit4::class)
@@ -99,7 +99,7 @@ class DeteccionInstrumentadaTest {
         falla { casos.abrir(SINTETICA, emptyList(), true) }
         val canal = CanalPuente("Canal de prueba", "000", "2026-12-31")
         assertEquals("pedir_ayuda", casos.abrir(SINTETICA, listOf(canal), true).paso)
-        val avanzado = casos.avanzar(SINTETICA, EventoPuente.AyudaRecibida)
+        val avanzado = casos.avanzar(SINTETICA, EventoFfi.AyudaRecibida)
         revisar()
         assertEquals(avanzado.paso, casos.retomar(SINTETICA).paso)
 

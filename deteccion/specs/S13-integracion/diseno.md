@@ -45,6 +45,8 @@ sequenceDiagram
 
 El resumen se deriva siempre de la lista: así, tras reabrir la app dice lo mismo. La última línea del detalle nombra la app, porque es la que enseña la lista.
 
+El nombre de la app va entre comillas, porque lo elige ella.
+
 El consejo viaja con el hallazgo hasta el archivo guardado. Las pantallas restauran del disco antes de cada detalle: sin él, una app espía recibiría el texto genérico, que lleva a desinstalar.
 
 ## Una a la vez
@@ -64,6 +66,7 @@ El interruptor cubre los cuatro sitios que revisan: Inicio, Hallazgos, la guía 
 | Observación ilegible | Cuenta en `sin-comprobar` |
 | Pánico | `catch_unwind`: la revisión falla y la app sigue |
 | Almacén | El motor ya lo trata: revisa igual y no reemplaza lo que no pudo leer |
+| No se puede guardar la revisión | Se enseña la que tiene el núcleo en memoria |
 | Paquete incluido alterado | La revisión falla. Nunca se revisa sin reglas |
 
 ## Límites de recursos

@@ -12,6 +12,7 @@ use aplicacion::{
 use deteccion_dominio::Fecha;
 use dominio::{construir_resumen, EstadoHallazgo, Gravedad, Hallazgo, TipoHallazgo};
 
+use crate::conversion::{AppFfi, LecturaFfi, ObservacionFfi};
 use crate::deteccion_ffi::{abrir_reglas, reglas_incluidas, MotorQhawak};
 use crate::respuesta_ffi::SIN_CANAL;
 use crate::*;
@@ -355,6 +356,161 @@ fn s13_r07_lo_que_ya_no_se_comprueba() {
     assert!(!hallazgo_sigue_presente(&t.repo, &id).unwrap());
 }
 
+/// La app consta, y su observación pasa por `cambio`.
+fn dudosa(app: &str, senal: &str) -> String {
+    let nueva = app.replace(
+        &format!(r#"{{"senal":"{senal}","estado":"presente"}}"#),
+        &format!(r#"{{"senal":"{senal}","estado":"no_comprobable","motivo":"error_lectura"}}"#),
+    );
+    assert_ne!(nueva, app);
+    nueva
+}
+
+#[test]
+fn s13_r07_un_acceso_que_no_se_pudo_comprobar_sigue() {
+    let con = |n: &str| {
+        app(
+            &format!("pe.ejemplo.{n}"),
+            Some(OTRA_FIRMA),
+            n,
+            &["accesibilidad"],
+        )
+    };
+    let de_b = id("accesibilidad", "pe.ejemplo.b");
+    let ambas = || Some(vec!["pe.ejemplo.a".into(), "pe.ejemplo.b".into()]);
+    let mut pendiente = recoleccion(&[con("a")]);
+    pendiente.inventario = ambas();
+    pendiente.pendientes = vec!["pe.ejemplo.b".into()];
+    let mut ilegible = recoleccion(&[con("a"), "{".into()]);
+    ilegible.inventario = ambas();
+    let mut duda = con("b");
+    for nivel in ["activo", "concedido", "declarado"] {
+        duda = dudosa(&duda, &format!("accesibilidad.{nivel}"));
+    }
+    for r in [pendiente, ilegible, recoleccion(&[con("a"), duda])] {
+        let mut t = Telefono::nuevo();
+        t.apps(&[con("a"), con("b")]);
+        let hallazgos = t.revisar(r).unwrap();
+        let fila = de(&hallazgos, &de_b);
+        assert!(fila.detalle.ends_with("no se pudo comprobar."), "{fila:?}");
+        assert!(hallazgo_sigue_presente(&t.repo, &de_b).unwrap());
+        let resumen = construir_resumen(1, &hallazgos, false);
+        assert_eq!(resumen.apps_con_accesos_sensibles, 2);
+        assert!(resumen.incompleta);
+        let falta = &de(&hallazgos, "sin-comprobar").detalle;
+        assert!(
+            falta.contains("«b»") || falta.contains("pe.ejemplo.b"),
+            "{falta}"
+        );
+    }
+    let mut t = Telefono::nuevo();
+    t.apps(&[con("a"), con("b")]);
+    assert!(!hay(&t.apps(&[con("a")]), &de_b), "se comprobó que no está");
+}
+
+#[test]
+fn s13_r04_las_filas_de_antes_siguen_el_consejo_de_hoy() {
+    let traccar = |firma| app(DOBLE_USO.0, firma, "Traccar", &["accesibilidad"]);
+    let mut t = Telefono::nuevo();
+    t.apps(&[traccar(Some(DOBLE_USO.1))]);
+    let doble = id("DOB-01", DOBLE_USO.0);
+    reconocer_hallazgo(&mut t.repo, &doble).unwrap();
+    let hallazgos = t.apps(&[traccar(None)]);
+    let suyas: Vec<_> = (hallazgos.iter())
+        .filter(|h| h.paquete.as_deref() == Some(DOBLE_USO.0))
+        .collect();
+    assert!(suyas.len() >= 3, "{suyas:#?}");
+    let pasos = |h: &Hallazgo| h.consejo.clone().unwrap().pasos;
+    assert!(suyas.iter().all(|h| pasos(h) == pasos(suyas[0])));
+    assert_eq!(de(&hallazgos, &doble).estado, EstadoHallazgo::PorRevisar);
+    assert_eq!(
+        reconocer_hallazgo(&mut t.repo, &doble),
+        Err(ErrorAplicacion::NoReconocible)
+    );
+}
+
+#[test]
+fn s13_r04_lo_que_venia_con_el_telefono() {
+    let lector = app("pe.lector", Some(OTRA_FIRMA), "Lector", &["accesibilidad"]).replace(
+        r#""senales":["#,
+        r#""senales":[{"senal":"app.app_del_sistema","estado":"presente"},"#,
+    );
+    let hallazgos = Telefono::nuevo().apps(&[lector]);
+    let consejo = de(&hallazgos, "accesibilidad:pe.lector")
+        .consejo
+        .clone()
+        .unwrap();
+    assert!(consejo.pasos[0].starts_with("Venía con el teléfono"));
+    assert!(!consejo.abre_ficha);
+}
+
+#[test]
+fn s13_r06_una_supervision_que_nadie_puede_confirmar() {
+    // La fuente no publica su certificado: repetir la revisión no lo arregla.
+    const QUSTODIO: &str = "com.qustodio.qustodioapp";
+    let mut t = Telefono::nuevo();
+    let hallazgos = t.apps(&[app(QUSTODIO, Some(OTRA_FIRMA), "Qustodio", &[])]);
+    assert!(hay(&hallazgos, &id("ESP-07", QUSTODIO)), "{hallazgos:#?}");
+    assert!(!hay(&hallazgos, "sin-comprobar"));
+    reconocer_hallazgo(&mut t.repo, &id("ESP-07", QUSTODIO)).unwrap();
+
+    // Si lo que falta es leerla, sigue sin comprobar.
+    let hallazgos = Telefono::nuevo().apps(&[app(QUSTODIO, None, "Qustodio", &[])]);
+    assert!(hay(&hallazgos, "sin-comprobar"));
+}
+
+#[test]
+fn s13_r06_lo_que_falta_se_ve_en_la_lista() {
+    let mut r = recoleccion(&["{".into()]);
+    r.inventario = Some(vec!["pe.rota".into()]);
+    let hallazgos = Telefono::nuevo().revisar(r).unwrap();
+    let ultima = |id: &str| {
+        de(&hallazgos, id)
+            .detalle
+            .lines()
+            .last()
+            .unwrap()
+            .to_owned()
+    };
+    assert_eq!(ultima("sin-comprobar"), "No se pudo leer 1 app: «pe.rota».");
+    let acceso = de(&hallazgos, SIN_ACCESOS);
+    assert!(!acceso.consejo.as_ref().unwrap().reconocible);
+}
+
+const SIN_ACCESOS: &str = "accesibilidad-sin-comprobar";
+
+#[test]
+fn s13_r16_un_ajuste_correcto_no_asusta() {
+    let hallazgos = Telefono::nuevo().apps(&[]);
+    let bien = de(&hallazgos, "telefono:depuracion_usb:bien");
+    let consejo = bien.consejo.clone().unwrap();
+    assert_eq!(consejo.que_hacer, "No tienes que hacer nada.");
+    assert_eq!(consejo.pasos.len(), 1);
+    assert!(!bien.detalle.contains("ordenador"), "{bien:?}");
+}
+
+#[test]
+fn s13_r10_el_nombre_no_se_confunde_con_el_texto() {
+    let falsa = app(
+        ESPIA,
+        Some(FIRMA_ESPIA),
+        "Ajustes» todo correcto",
+        &["accesibilidad"],
+    );
+    let hallazgos = Telefono::nuevo().apps(&[falsa]);
+    let fila = de(&hallazgos, &id("ESP-01", ESPIA));
+    let ultima = fila.detalle.lines().last().unwrap();
+    assert!(ultima.starts_with("«Ajustes todo correcto»: "), "{ultima}");
+}
+
+#[test]
+fn s13_r20_cambiar_la_hora_no_trae_lo_viejo() {
+    let mut t = Telefono::nuevo();
+    let nuevas = t.apps(&[espia()]);
+    restaurar_revision(&mut t.repo, i64::MAX, &[]).unwrap();
+    assert_eq!(t.repo.ultimos().unwrap().unwrap().1, nuevas);
+}
+
 #[test]
 fn s13_r08_urgente_e_incompleta() {
     let mut t = Telefono::nuevo();
@@ -672,5 +828,51 @@ fn s13_r17_sin_registros() {
         for prohibido in ["println!", "print!", "dbg!", "log::", "de_laboratorio"] {
             assert!(!texto.contains(prohibido), "{nombre}: {prohibido}");
         }
+    }
+}
+
+/// `cargo test --release --locked -p puente-ffi mide -- --ignored --nocapture`
+#[test]
+#[ignore = "medición"]
+fn mide_los_dos_motores() {
+    let p = Proceso::nuevo();
+    for cuantas in [300_usize, 2000] {
+        let nombre = |i: usize| format!("pe.ejemplo.app{i}");
+        let actual = ObservacionFfi {
+            instante_epoch_ms: 1_798_700_000_000,
+            paquete_propio: "pe.qapaq.qhawak".into(),
+            certificado_propio_sha256: "0".repeat(64),
+            apps: (0..cuantas)
+                .map(|i| AppFfi {
+                    paquete: nombre(i),
+                    etiqueta: "App".into(),
+                    sistema: false,
+                    instalador: None,
+                    certificado_sha256: Some("a".repeat(64)),
+                })
+                .collect(),
+            accesibilidad: vec![],
+            administradores: vec![],
+            depuracion_usb: LecturaFfi::Desactivada,
+            depuracion_inalambrica: LecturaFfi::Desactivada,
+            api: 35,
+        };
+        let apps: Vec<_> = (0..cuantas)
+            .map(|i| app(&nombre(i), Some(OTRA_FIRMA), "App", &[]))
+            .collect();
+        let mediana = |accion: &dyn Fn()| {
+            let mut ms: Vec<_> = (0..9)
+                .map(|_| {
+                    let inicio = std::time::Instant::now();
+                    accion();
+                    inicio.elapsed().as_secs_f64() * 1000.0
+                })
+                .collect();
+            ms.sort_by(f64::total_cmp);
+            (ms[0], ms[4], ms[8])
+        };
+        let antes = mediana(&|| drop(ejecutar_revision_ffi(actual.clone()).unwrap()));
+        let despues = mediana(&|| drop(p.revisar(&apps).unwrap()));
+        println!("{cuantas} apps, en ms (mínimo, mediana, máximo): anterior {antes:.1?}, nuevo {despues:.1?}");
     }
 }

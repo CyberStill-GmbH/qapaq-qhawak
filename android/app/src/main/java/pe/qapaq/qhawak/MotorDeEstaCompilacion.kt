@@ -2,6 +2,7 @@ package pe.qapaq.qhawak
 
 import android.content.Context
 import android.os.SystemClock
+import java.io.IOException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import pe.qapaq.qhawak.adaptadores.almacenamiento.RepositorioRevisionLocal
@@ -10,6 +11,7 @@ import pe.qapaq.qhawak.adaptadores.sistema.Recoleccion
 import pe.qapaq.qhawak.adaptadores.sistema.RecolectorDeteccion
 import pe.qapaq.qhawak.adaptadores.sistema.RecolectorObservacion
 import pe.qapaq.qhawak.core.puente.CasosNucleo
+import pe.qapaq.qhawak.core.puente.FalloNucleo
 import pe.qapaq.qhawak.core.puente.HallazgoPuente
 import pe.qapaq.qhawak.core.puente.PuenteNucleo
 import pe.qapaq.qhawak.core.puente.ResumenPuente
@@ -28,23 +30,44 @@ fun recoleccionDeEstaCompilacion(contexto: Context): Recoleccion =
 object SecuenciaRevision {
     private val cerrojo = Mutex()
 
+    /**
+     * Si el teléfono no deja escribir, por ejemplo por falta de espacio, no falla: lo encontrado tiene que verse igual. Una
+     * app podría llenar el almacenamiento para que no se vea.
+     */
     suspend fun guardarActual(revision: RepositorioRevisionLocal) = cerrojo.withLock {
         val (resumen, hallazgos) = PuenteNucleo.revisionActual()
-        revision.guardar(resumen, hallazgos)
+        try {
+            revision.guardar(resumen, hallazgos)
+        } catch (_: IOException) {
+            // Sigue en la memoria del núcleo, y de ahí la toma `restaurar`.
+        }
     }
 
-    /** El núcleo no lo acepta si ya tiene algo igual de nuevo. */
+    /**
+     * Lo que tiene el núcleo. Lo guardado solo se usa si está vacío, porque nada más lo escribe. `null` si no hay ninguna
+     * revisión, o la guardada no se entiende.
+     */
     suspend fun restaurar(revision: RepositorioRevisionLocal): Pair<ResumenPuente, List<HallazgoPuente>>? =
         cerrojo.withLock {
-            val guardada = revision.leer()
-            val resumen = guardada.resumen ?: return null
-            PuenteNucleo.restaurar(resumen.instanteEpochMs, guardada.hallazgos)
-            resumen to guardada.hallazgos
+            try {
+                val guardada = revision.leer()
+                guardada.resumen?.let { PuenteNucleo.restaurar(it.instanteEpochMs, guardada.hallazgos) }
+            } catch (_: IOException) {
+                // Puede haber una en memoria.
+            } catch (_: FalloNucleo) {
+                // La escribió otra versión de la app.
+            }
+            try {
+                PuenteNucleo.revisionActual()
+            } catch (_: FalloNucleo) {
+                null
+            }
         }
 
     /** Todo lo que Qhawak sabe del teléfono. Las preferencias no cambian. */
     suspend fun borrarDatos(contexto: Context, revision: RepositorioRevisionLocal) = cerrojo.withLock {
         CasosNucleo(AlmacenesDeteccion(contexto)).borrarTodo(SystemClock.elapsedRealtimeNanos())
+        RecolectorDeteccion.olvidarPendientes()
         revision.borrar()
     }
 }

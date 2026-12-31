@@ -69,7 +69,12 @@ class InicioP05InstrumentadaTest {
             "Prueba", true,
         )
         val resumen = ResumenPuente(System.currentTimeMillis(), 1u, 1u, 0u, 0u, 0u, true, 1u, listOf("accesibilidad"))
-        runBlocking { RepositorioRevisionLocal(contexto).guardar(resumen, listOf(urgente)) }
+        runBlocking {
+            // Lo guardado solo se usa si el núcleo no tiene nada en memoria.
+            val revision = RepositorioRevisionLocal(contexto)
+            SecuenciaRevision.borrarDatos(contexto, revision)
+            revision.guardar(resumen, listOf(urgente))
+        }
         escenario.close()
         escenario = ActivityScenario.launch(MainActivity::class.java)
         compose.waitUntil(15_000) { resultadoVisible() }

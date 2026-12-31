@@ -173,11 +173,8 @@ pub fn restaurar_revision<R: RepositorioHallazgos>(
     instante_epoch_ms: i64,
     hallazgos: &[Hallazgo],
 ) -> Result<(), ErrorAplicacion> {
-    // Lo que ya está en memoria es igual o más nuevo: puede tener algo reconocido que aún no se guardó.
-    if repo
-        .ultimos()?
-        .is_some_and(|(actual, _)| actual >= instante_epoch_ms)
-    {
+    // Lo que ya está en memoria es lo más nuevo, aunque alguien haya cambiado la hora del teléfono.
+    if repo.ultimos()?.is_some() {
         return Ok(());
     }
     repo.guardar(instante_epoch_ms, hallazgos)

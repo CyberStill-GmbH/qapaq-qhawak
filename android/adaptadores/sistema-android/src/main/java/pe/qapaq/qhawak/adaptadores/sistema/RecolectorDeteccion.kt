@@ -94,12 +94,15 @@ class RecolectorDeteccion internal constructor(
         }
     }
 
-    private companion object {
-        const val LIMITE_MS = 45_000L
-        val UNA_A_LA_VEZ = Mutex()
+    companion object {
+        private const val LIMITE_MS = 45_000L
+        private val UNA_A_LA_VEZ = Mutex()
 
         /** Las que no dio tiempo a leer. Van primero la próxima vez. Solo se usa con el cerrojo. */
-        var pendientes = emptySet<String>()
+        private var pendientes = emptySet<String>()
+
+        /** Son nombres de apps: se van con los demás datos. */
+        suspend fun olvidarPendientes() = UNA_A_LA_VEZ.withLock { pendientes = emptySet() }
     }
 }
 

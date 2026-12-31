@@ -6,8 +6,8 @@ use aplicacion::SIN_VOLVER_A_COMPROBAR;
 use deteccion::{InformeApp, InformeRevision, ReferenciaLineaBase, Vigencia};
 use deteccion_dominio::{
     AccesosVistos, Clasificacion, DatoDelTelefono, Gravedad as GravedadMotor, Guia,
-    Hallazgo as HallazgoMotor, Lectura, Paquete, SenalDispositivo, AVISO_AL_CAMBIAR,
-    PUEDE_SER_DEL_TRABAJO,
+    Hallazgo as HallazgoMotor, Lectura, Motivo, Paquete, ResultadoReglas, SenalDispositivo,
+    AVISO_AL_CAMBIAR, PUEDE_SER_DEL_TRABAJO,
 };
 use dominio::{
     sanitizar_etiqueta, Consejo, EstadoHallazgo, Gravedad, Hallazgo, TipoHallazgo,
@@ -38,7 +38,7 @@ pub(crate) fn traducir(c: &Contexto<'_>) -> Vec<Hallazgo> {
     let conservados = c.conservados(&salida);
     let hubo = !conservados.is_empty();
     salida.extend(conservados);
-    salida.extend(c.accesos_ilegibles());
+    salida.extend(c.accesos_ilegibles(&salida));
     salida.extend(c.telefono());
     salida.extend(c.sin_comprobar(hubo));
     salida.push(c.reglas());
@@ -61,6 +61,24 @@ fn consejo(guia: Guia, por_que: &str) -> Consejo {
         reconocible: matches!(guia, Guia::RevisarEnAjustes | Guia::ConfirmarSiLaReconoces),
         abre_ficha: guia == Guia::RevisarEnAjustes,
     }
+}
+
+/// Una app de supervisión cuyo certificado no publica ninguna fuente nunca se podrá confirmar. Si ya tiene un aviso que lo
+/// pregunta, contar además la duda dejaría toda revisión incompleta para siempre. Con las de espionaje no se hace.
+fn pendiente_de_verdad(r: &ResultadoReglas) -> ResultadoReglas {
+    let mut r = r.clone();
+    if !r.hallazgos.is_empty() {
+        r.sin_comprobar.retain(|s| {
+            s.clasificacion != Clasificacion::AppDeSupervision
+                || (s.faltan.iter()).any(|f| f.motivo != Motivo::CertificadoSinPublicar)
+        });
+    }
+    r
+}
+
+/// El nombre lo elige la app: entre comillas no se confunde con lo que dice Qhawak.
+fn citar(nombre: &str) -> String {
+    format!("«{}»", nombre.replace(['«', '»'], ""))
 }
 
 /// Fila que no trata de una app.
@@ -104,7 +122,7 @@ impl Contexto<'_> {
         let nombre = self.nombre(paquete);
         lineas.push(format!("Paquete: {paquete}", paquete = paquete.texto()));
         // La lista enseña solo la última línea.
-        lineas.push(format!("{nombre}: {resumen}"));
+        lineas.push(format!("{}: {resumen}", citar(&nombre)));
         Hallazgo::nuevo(
             &id,
             tipo,
@@ -119,7 +137,7 @@ impl Contexto<'_> {
 
     fn de_app(&self, app: &InformeApp) -> Vec<Hallazgo> {
         // La más prudente de todas las reglas, también de las que no se pudieron comprobar.
-        let guia = app.resultado.guia();
+        let guia = pendiente_de_verdad(&app.resultado).guia();
         let mut filas: Vec<_> = (app.resultado.hallazgos.iter())
             .map(|h| self.hallazgo(app, h, guia.unwrap_or(h.guia)))
             .collect();
@@ -156,10 +174,33 @@ impl Contexto<'_> {
             );
             fila.estado = EstadoHallazgo::Informativo;
             fila.gravedad = Gravedad::Informativa;
-            fila.consejo = Some(consejo(guia, puede));
+            fila.consejo = Some(self.consejo_de_acceso(app, guia, puede));
             filas.push(fila);
         }
         filas
+    }
+
+    /// Quien no instaló una app de fábrica o del trabajo no tiene por qué pedir ayuda.
+    fn consejo_de_acceso(&self, app: &InformeApp, guia: Guia, puede: &str) -> Consejo {
+        let mut c = consejo(guia, puede);
+        if guia == Guia::ConfirmarSiLaReconoces && app.resultado.hallazgos.is_empty() {
+            if app.del_sistema {
+                c.que_hacer = "Decidir si usas esta ayuda. Venía con el teléfono.".into();
+                c.pasos = vec![
+                    "Venía con el teléfono. Si la usas, déjala como está.".into(),
+                    "Si no la usas, puedes desactivarla en Ajustes.".into(),
+                ];
+            }
+            if self.administrado() {
+                c.pasos.push(format!("{PUEDE_SER_DEL_TRABAJO}."));
+            }
+        }
+        c
+    }
+
+    fn administrado(&self) -> bool {
+        (self.informe.telefono.iter())
+            .any(|d| d.dato == SenalDispositivo::ConAdministracion && d.valor != Lectura::Ausente)
     }
 
     fn hallazgo(&self, app: &InformeApp, h: &HallazgoMotor, guia: Guia) -> Hallazgo {
@@ -211,10 +252,17 @@ impl Contexto<'_> {
             else {
                 return false;
             };
-            if previo.tipo != TipoHallazgo::App {
-                return false;
-            }
             match observadas.get(paquete.as_str()) {
+                Some(app) if previo.tipo == TipoHallazgo::Acceso => {
+                    (self.accesos.get(&app.paquete)).is_none_or(|a| {
+                        let valor = if regla == "admin" {
+                            a.administrador
+                        } else {
+                            a.accesibilidad
+                        };
+                        matches!(valor, Lectura::NoComprobable(_))
+                    })
+                }
                 Some(app) => {
                     (app.resultado.sin_comprobar.iter()).any(|r| r.regla.id.to_string() == regla)
                 }
@@ -231,14 +279,40 @@ impl Contexto<'_> {
             .map(|mut p| {
                 if !p.detalle.starts_with(SIN_VOLVER_A_COMPROBAR) {
                     p.detalle.insert_str(0, SIN_VOLVER_A_COMPROBAR);
+                    // La lista enseña solo la última línea.
+                    p.detalle.push_str(NO_SE_PUDO);
                 }
+                self.actualizar_consejo(&mut p, &observadas);
                 p
             })
             .collect()
     }
 
+    /// Todas las filas de una app aconsejan lo mismo, también las que vienen de antes.
+    fn actualizar_consejo(&self, previo: &mut Hallazgo, apps: &BTreeMap<&str, &InformeApp>) {
+        let app = (previo.paquete.as_deref()).and_then(|p| apps.get(p));
+        let Some(guia) = app.and_then(|a| pendiente_de_verdad(&a.resultado).guia()) else {
+            return;
+        };
+        let guia = if previo.tipo == TipoHallazgo::Acceso {
+            guia.combinar(Guia::ConfirmarSiLaReconoces)
+        } else {
+            guia
+        };
+        let por_que = (previo.consejo.take()).map_or(String::new(), |c| c.por_que_importa);
+        let nuevo = consejo(guia, &por_que);
+        if !nuevo.reconocible && previo.estado == EstadoHallazgo::Reconocido {
+            previo.estado = if previo.gravedad == Gravedad::Informativa {
+                EstadoHallazgo::Informativo
+            } else {
+                EstadoHallazgo::PorRevisar
+            };
+        }
+        previo.consejo = Some(nuevo);
+    }
+
     /// Sin ninguna app con el acceso y con alguna duda, decir «ninguna» sería falso.
-    fn accesos_ilegibles(&self) -> Vec<Hallazgo> {
+    fn accesos_ilegibles(&self, filas: &[Hallazgo]) -> Vec<Hallazgo> {
         let falta_alguna =
             self.inventario.is_none() || !self.pendientes.is_empty() || self.ilegibles > 0;
         let lecturas: [fn(&AccesosVistos) -> Lectura<()>; 2] =
@@ -248,6 +322,12 @@ impl Contexto<'_> {
                 let valores = || self.accesos.values().map(leer);
                 !valores().any(|v| v == Lectura::Presente(()))
                     && (falta_alguna || valores().any(|v| v != Lectura::Ausente))
+            })
+            .filter(|(_, (_, id))| {
+                let prefijo = id.split('-').next().unwrap_or(id);
+                !filas
+                    .iter()
+                    .any(|f| (f.id.split_once(':')).is_some_and(|(p, _)| p == prefijo))
             })
             .map(|(_, (_, id))| {
                 let texto = "No se pudo saber qué apps tienen este acceso.";
@@ -262,23 +342,29 @@ impl Contexto<'_> {
                     consejo(Guia::RevisarEnAjustes, texto),
                 );
                 h.tipo = TipoHallazgo::Acceso;
+                if let Some(c) = &mut h.consejo {
+                    c.reconocible = false;
+                    c.que_hacer = QUE_HACER_SI_FALTA.into();
+                    c.pasos = pasos_si_falta();
+                    c.abre_ficha = false;
+                }
                 h
             })
             .collect()
     }
 
     fn telefono(&self) -> Vec<Hallazgo> {
-        let datos = &self.informe.telefono;
-        let administrado = (datos.iter())
-            .any(|d| d.dato == SenalDispositivo::ConAdministracion && d.valor != Lectura::Ausente);
-        datos.iter().map(|d| dato(d, administrado)).collect()
+        let administrado = self.administrado();
+        (self.informe.telefono.iter())
+            .map(|d| dato(d, administrado))
+            .collect()
     }
 
     fn sin_comprobar(&self, hubo_conservados: bool) -> Option<Hallazgo> {
         let informe = self.informe;
         let con_reglas: Vec<_> = (informe.apps.iter())
-            .filter(|a| a.resultado.incompleto())
-            .map(|a| self.nombre(&a.paquete))
+            .filter(|a| pendiente_de_verdad(&a.resultado).incompleto())
+            .map(|a| citar(&self.nombre(&a.paquete)))
             .collect();
         let pendientes: Vec<_> = (self.pendientes.iter())
             .map(|p| sanitizar_etiqueta(p, "una app"))
@@ -297,9 +383,29 @@ impl Contexto<'_> {
             !pendientes.is_empty(),
             format!("No dio tiempo a revisar {}.", contar(&pendientes)),
         );
+        let ilegibles = self.nombres_ilegibles();
         decir(
-            self.ilegibles > 0,
+            self.ilegibles > 0 && ilegibles.is_empty(),
             format!("Apps que no se pudieron leer: {}.", self.ilegibles),
+        );
+        decir(
+            self.ilegibles > 0 && !ilegibles.is_empty(),
+            format!("No se pudo leer {}.", contar(&ilegibles)),
+        );
+        let con_dudas: Vec<_> = (self.accesos.iter())
+            .filter(|(_, a)| {
+                [a.accesibilidad, a.administrador]
+                    .iter()
+                    .any(|v| matches!(v, Lectura::NoComprobable(_)))
+            })
+            .map(|(p, _)| citar(&self.nombre(p)))
+            .collect();
+        decir(
+            !con_dudas.is_empty(),
+            format!(
+                "No se pudo saber si tienen accesibilidad o administran el teléfono {}.",
+                contar(&con_dudas)
+            ),
         );
         decir(
             self.sin_describir > 0,
@@ -310,7 +416,7 @@ impl Contexto<'_> {
         );
         decir(
             self.inventario.is_none(),
-            "Android no dio la lista completa de apps.".into(),
+            "No se pudo leer la lista completa de apps.".into(),
         );
         decir(
             informe.telefono.is_empty(),
@@ -329,18 +435,16 @@ impl Contexto<'_> {
         }
         const RESUMEN: &str = "Lo que no se comprobó no cuenta como seguro.";
         lineas.push(RESUMEN.into());
+        // La lista enseña solo la última línea: que sea lo que faltó.
+        lineas.reverse();
         let mut h = general(
             "sin-comprobar".into(),
             "Parte de la revisión quedó sin comprobar",
             &lineas,
             Consejo {
                 por_que_importa: RESUMEN.into(),
-                que_hacer: "Vuelve a revisar. Si se repite, no des esas apps por limpias.".into(),
-                pasos: vec![
-                    "Vuelve a hacer la revisión con el teléfono desbloqueado.".into(),
-                    "Si se repite, no significa que haya algo malo, pero sigue sin saberse.".into(),
-                    "Si te preocupa alguna app, pide ayuda a Seguridad desde otro teléfono.".into(),
-                ],
+                que_hacer: QUE_HACER_SI_FALTA.into(),
+                pasos: pasos_si_falta(),
                 reconocible: false,
                 abre_ficha: false,
             },
@@ -348,6 +452,15 @@ impl Contexto<'_> {
         h.estado = EstadoHallazgo::NoComprobable;
         h.gravedad = Gravedad::Media;
         Some(h)
+    }
+
+    /// Constan en la lista y no llegaron, ni leídas ni como pendientes.
+    fn nombres_ilegibles(&self) -> Vec<String> {
+        let leidas: BTreeSet<_> = self.informe.apps.iter().map(|a| &a.paquete).collect();
+        (self.inventario.into_iter().flatten())
+            .filter(|p| !leidas.contains(p) && !self.pendientes.iter().any(|x| x == p.texto()))
+            .map(|p| citar(&self.nombre(p)))
+            .collect()
     }
 
     /// Qué reglas hay y cuáles no. Que no se busque algo no es un resultado limpio.
@@ -360,7 +473,10 @@ impl Contexto<'_> {
             .collect();
         let mut lineas = Vec::new();
         if !apagadas.is_empty() {
-            lineas.push(format!("Todavía no se aplica: {}.", apagadas.join("; ")));
+            lineas.push(format!(
+                "Esta versión todavía no busca: {}.",
+                apagadas.join("; ")
+            ));
         }
         lineas.push(
             "No avisa por sí solo de una app de control remoto ni de una instalada fuera de Google Play."
@@ -376,7 +492,7 @@ impl Contexto<'_> {
         let al_dia = (informe.paquete.as_ref()).is_some_and(|p| p.vigencia == Vigencia::Vigente);
         lineas.push(
             if al_dia {
-                "Esta versión todavía no busca todo. Toca para ver qué falta."
+                "Esta versión todavía no busca todo. La evidencia técnica dice qué falta."
             } else {
                 "Las reglas vencieron o la fecha del teléfono no es correcta. La revisión sigue valiendo, pero puede no conocer amenazas nuevas."
             }
@@ -393,6 +509,18 @@ impl Contexto<'_> {
 }
 
 const TELEFONO: &str = "telefono:";
+const NO_SE_PUDO: &str = " Esta vez no se pudo comprobar.";
+const QUE_HACER_SI_FALTA: &str = "Vuelve a revisar. Si se repite, no des por limpio lo que falta.";
+
+fn pasos_si_falta() -> Vec<String> {
+    [
+        "Vuelve a hacer la revisión con el teléfono desbloqueado.",
+        "Si se repite, no significa que haya algo malo, pero sigue sin saberse.",
+        "Si te preocupa alguna app, pide ayuda a Seguridad desde otro teléfono.",
+    ]
+    .map(str::to_owned)
+    .to_vec()
+}
 
 fn dato(d: &DatoDelTelefono, administrado: bool) -> Hallazgo {
     // Con otro identificador, la guía sabe que el ajuste cambió. Una duda no cuenta como corregida, y de root nunca se
@@ -403,15 +531,37 @@ fn dato(d: &DatoDelTelefono, administrado: bool) -> Hallazgo {
         d.dato.nombre(),
         if bien { ":bien" } else { "" }
     );
+    if bien {
+        let texto = "En la última revisión no hacía falta cambiar nada aquí.";
+        let mut consejo = consejo(Guia::RevisarEnAjustes, texto);
+        consejo.que_hacer = "No tienes que hacer nada.".into();
+        consejo.pasos = vec!["No tienes que hacer nada.".into()];
+        return general(id, d.frase(), &[texto.into()], consejo);
+    }
     let mut pasos = vec![format!("{AVISO_AL_CAMBIAR}.")];
     if administrado {
         pasos.push(format!("{PUEDE_SER_DEL_TRABAJO}."));
     }
-    pasos.push(format!("Es normal: {}.", d.cuando_es_normal()));
-    pasos.push("Míralo en Ajustes y decide si quieres cambiarlo.".into());
-    let mut consejo = consejo(Guia::RevisarEnAjustes, &format!("{}.", d.por_que()));
+    const DECIDE: &str = "Míralo en Ajustes y decide si quieres cambiarlo.";
+    pasos.push(DECIDE.into());
+    let por_que = format!("{}.", d.por_que());
+    let mut consejo = consejo(
+        Guia::RevisarEnAjustes,
+        &format!(
+            "{por_que} Cuándo es normal: {}.",
+            minuscula(d.cuando_es_normal())
+        ),
+    );
+    consejo.que_hacer = DECIDE.into();
     consejo.pasos = pasos;
-    general(id, d.frase(), &[format!("{}.", d.por_que())], consejo)
+    general(id, d.frase(), &[por_que], consejo)
+}
+
+fn minuscula(texto: &str) -> String {
+    let mut letras = texto.chars();
+    letras.next().map_or(String::new(), |primera| {
+        primera.to_lowercase().chain(letras).collect()
+    })
 }
 
 /// «3 apps: A, B, C», o las primeras y cuántas más hay.
