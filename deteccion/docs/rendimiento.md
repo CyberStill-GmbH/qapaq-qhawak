@@ -122,7 +122,9 @@ El 2026-12-31, en el mismo equipo y versión optimizada, con las funciones que l
 | Revisar 2000 apps | 18 ms (5 a 25) | 234 ms (172 a 295) |
 | Biblioteca, compilada para Windows | 0,3 MB | 3,1 MB |
 
-*Qué mirar: el nuevo cuesta más porque valida cada observación, guarda la línea base y mira cientos de indicadores. Lo que espera la persona es sobre todo leer Android, que tarda segundos.* El tamaño para Android de cada compilación está en el registro del CI. La biblioteca nueva va también en la app publicada, aunque no la use todavía.
+*Qué mirar: el nuevo cuesta más porque valida cada observación, guarda la línea base y mira cientos de indicadores. Lo que espera la persona es sobre todo leer Android, que tarda segundos.* La biblioteca nueva va también en la app publicada, aunque no la use todavía.
+
+Tamaño para Android, según el CI del 2026-12-31: 2,5 MB en arm64 y 1,7 MB en ARM de 32 bits. El APK personal sin firmar, con cuatro arquitecturas, ocupa 13,6 MB. No hay medida anterior del APK con la que comparar.
 
 ## Sin medir
 

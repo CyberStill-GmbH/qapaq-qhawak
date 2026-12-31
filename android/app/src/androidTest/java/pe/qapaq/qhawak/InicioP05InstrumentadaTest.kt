@@ -42,7 +42,8 @@ class InicioP05InstrumentadaTest {
     fun limpiarRevisionGuardada() {
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
         runBlocking {
-            RepositorioRevisionLocal(contexto).borrar()
+            // También la memoria del núcleo, que sobrevive de una prueba a otra.
+            SecuenciaRevision.borrarDatos(contexto, RepositorioRevisionLocal(contexto))
             PreferenciasLocales(contexto).marcarBienvenidaVista()
         }
         escenario = ActivityScenario.launch(MainActivity::class.java)
