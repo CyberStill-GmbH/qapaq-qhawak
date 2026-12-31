@@ -74,7 +74,7 @@ jobs:
           ANTES: ${{ github.event.before }}
         run: |
           # Lo anterior ya se comprobó al publicarlo en claude/motor-deteccion, con las rutas que había entonces.
-          inicio=522d8608
+          inicio=522d8603859fa2cbe729ca0cca4de5849fb4173a
           git cat-file -e "$ANTES^{commit}" 2> /dev/null || ANTES=$inicio
           git log --no-merges --format='%x01%h %s%n%b%x02' --name-only "$ANTES..HEAD" "^$inicio" \
             | cargo run --quiet --locked -p cli -- revisar-commits ..
