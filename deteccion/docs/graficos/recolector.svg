@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 382" role="img" aria-labelledby="t d">
+<title id="t">Leer todas las apps, según la versión de Android</title><desc id="d">Rango de cuatro repeticiones en nueve versiones de Android, en emulador. Entre 0,6 y 4,8 segundos. Las cifras están en la tabla de rendimiento.</desc>
+<style>text{font:13px system-ui,sans-serif;fill:#666}.t{font-size:16px;font-weight:600;fill:#191919}.v{fill:#191919}.f{fill:#fff}.l{stroke:#e7e7e7}.b{fill:#257de0}@media(prefers-color-scheme:dark){text{fill:#9c9c9c}.t,.v{fill:#efefef}.f{fill:#191919}.l{stroke:#303030}.b{fill:#338ced}}</style><rect class="f" width="720" height="382"/>
+<text class="t" x="16" y="28">Leer todas las apps, según la versión de Android</text>
+<text x="16" y="50">Segundos, de la repetición más rápida a la más lenta. Emulador x86_64, 2026-12-26</text>
+<line class="l" x1="190.0" y1="70" x2="190.0" y2="348"/>
+<text x="190.0" y="368" text-anchor="middle">0,0</text>
+<line class="l" x1="274.0" y1="70" x2="274.0" y2="348"/>
+<text x="274.0" y="368" text-anchor="middle">1,0</text>
+<line class="l" x1="358.0" y1="70" x2="358.0" y2="348"/>
+<text x="358.0" y="368" text-anchor="middle">2,0</text>
+<line class="l" x1="442.0" y1="70" x2="442.0" y2="348"/>
+<text x="442.0" y="368" text-anchor="middle">3,0</text>
+<line class="l" x1="526.0" y1="70" x2="526.0" y2="348"/>
+<text x="526.0" y="368" text-anchor="middle">4,0</text>
+<line class="l" x1="610.0" y1="70" x2="610.0" y2="348"/>
+<text x="610.0" y="368" text-anchor="middle">5,0</text>
+<text x="176" y="93.5" text-anchor="end">API 26 · 99 apps</text>
+<rect class="b" x="332.8" y="84.0" width="16.8" height="10" rx="4"/>
+<text class="v" x="357.6" y="93.5">1,7 a 1,9</text>
+<text x="176" y="123.5" text-anchor="end">API 28 · 111 apps</text>
+<rect class="b" x="265.6" y="114.0" width="10.0" height="10" rx="4"/>
+<text class="v" x="283.6" y="123.5">0,9</text>
+<text x="176" y="153.5" text-anchor="end">API 29 · 178 apps</text>
+<rect class="b" x="265.6" y="144.0" width="16.8" height="10" rx="4"/>
+<text class="v" x="290.4" y="153.5">0,9 a 1,1</text>
+<text x="176" y="183.5" text-anchor="end">API 30 · 202 apps</text>
+<rect class="b" x="240.4" y="174.0" width="16.8" height="10" rx="4"/>
+<text class="v" x="265.2" y="183.5">0,6 a 0,8</text>
+<text x="176" y="213.5" text-anchor="end">API 33 · 207 apps</text>
+<rect class="b" x="307.6" y="204.0" width="100.8" height="10" rx="4"/>
+<text class="v" x="416.4" y="213.5">1,4 a 2,6</text>
+<text x="176" y="243.5" text-anchor="end">API 34 · 225 apps</text>
+<rect class="b" x="332.8" y="234.0" width="243.6" height="10" rx="4"/>
+<text class="v" x="584.4" y="243.5">1,7 a 4,6</text>
+<text x="176" y="273.5" text-anchor="end">API 35 · 243 apps</text>
+<rect class="b" x="341.2" y="264.0" width="168.0" height="10" rx="4"/>
+<text class="v" x="517.2" y="273.5">1,8 a 3,8</text>
+<text x="176" y="303.5" text-anchor="end">API 36 · 250 apps</text>
+<rect class="b" x="282.4" y="294.0" width="310.8" height="10" rx="4"/>
+<text class="v" x="601.2" y="303.5">1,1 a 4,8</text>
+<text x="176" y="333.5" text-anchor="end">API 37 · 265 apps</text>
+<rect class="b" x="290.8" y="324.0" width="100.8" height="10" rx="4"/>
+<text class="v" x="399.6" y="333.5">1,2 a 2,4</text>
+</svg>

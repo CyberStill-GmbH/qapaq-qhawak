@@ -1,6 +1,6 @@
 # Modelo de amenazas del motor y del paquete de reglas
 
-Alcance: lo que existe hasta la entrega 5 del motor avanzado, sin la fase D. Las filas marcadas *planeado* no protegen todavía.
+**En breve.** Quién puede engañar al motor, cómo y qué lo impide. Incluye la conexión con la app de desarrollo. Las filas marcadas *pendiente* no protegen todavía.
 
 ## Qué se protege
 
@@ -14,6 +14,32 @@ El resultado de la revisión, el inventario de apps, la línea base, los casos d
 4. **Distribución → núcleo.** Los paquetes de reglas y de indicadores pueden llegar alterados.
 5. **Fuente pública → compilación.** Los indicadores los escriben terceros.
 
+```mermaid
+flowchart LR
+    accTitle: Flujo de datos y límites de confianza
+    accDescr: Las apps observadas y las fuentes públicas no son de confianza. Sus datos cruzan un límite antes de entrar en Kotlin y Rust. Lo guardado en el teléfono cruza otro al volver a leerse.
+    subgraph hostil["Sin confianza"]
+        A["Apps instaladas"]
+        F["Fuentes públicas"]
+    end
+    subgraph telefono["Qhawak, en el teléfono"]
+        K["Recolector"] -->|"2"| R["Núcleo Rust"]
+        R --> U["Pantallas"]
+    end
+    subgraph guardado["Almacenamiento privado"]
+        G["Línea base, casos<br/>y revisión"]
+    end
+    subgraph compilacion["Compilación"]
+        P["Paquete de reglas"]
+    end
+    A -->|"1"| K
+    G <-->|"3"| R
+    P -->|"4"| R
+    F -->|"5"| P
+```
+
+*Qué mirar: cada número es un límite de la lista anterior. Todo lo que lo cruza se comprueba al entrar.*
+
 ## STRIDE
 
 | Amenaza | Ejemplo | Control | Estado |
@@ -21,7 +47,7 @@ El resultado de la revisión, el inventario de apps, la línea base, los casos d
 | Suplantación | Una app usa el nombre de paquete de otra | Una app de espionaje solo se confirma con paquete y certificado de la misma familia | Existe. Imitar a una entidad: construido y apagado, falta la lista |
 | Suplantación | Una app dice venir de Google Play o de una tienda | El iniciador debe confirmarlo. La tienda, además, por certificado o por el sistema | Existe desde Android 11 |
 | Suplantación | Un paquete de reglas falso | Solo se acepta el incluido en la app, por su SHA-256, o uno firmado con Ed25519 por una clave conocida. Hoy no hay ninguna, así que se rechaza todo lo de fuera | Existe |
-| Manipulación | Reglas alteradas para ocultar un hallazgo | La firma se comprueba antes de analizar. Además se rechazan reglas inválidas, ciclos de sustitución y formas no canónicas. **La app debe abrir las reglas siempre con `motor::abrir`** | Existe en el motor. App: *pendiente* |
+| Manipulación | Reglas alteradas para ocultar un hallazgo | La firma se comprueba antes de analizar. Además se rechazan reglas inválidas, ciclos de sustitución y formas no canónicas. **La app debe abrir las reglas siempre con `motor::abrir`** | Existe. El CI comprueba que el paquete incluido sale del repositorio |
 | Manipulación | Un cambio en la fuente pública añade una app legítima | Commit y hash fijados, importación estricta. Actualizar exige revisar el cambio | Parcial: un dato erróneo bien formado se importa |
 | Manipulación | Una regla leve que oculta otra grave | El validador rechaza esa sustitución | Existe |
 | Manipulación | Volver a un paquete antiguo | La versión solo crece y una marca aparte lo recuerda. Con root se puede volver a otro firmado, si es más nuevo que el incluido, borrando también la marca: riesgo aceptado | Existe en el motor. Almacén de Android: *pendiente* |
@@ -41,10 +67,10 @@ El resultado de la revisión, el inventario de apps, la línea base, los casos d
 | Divulgación | La app señalada ve la pantalla mientras se exporta su informe | Aviso de hacerlo desde otro teléfono. No se puede impedir | Parcial |
 | Divulgación | Copia de seguridad con la línea base | Se guarda en `noBackupFilesDir`, que Android excluye de copias y transferencias | Existe |
 | Divulgación | La exportación de mediciones sale del laboratorio | App aparte, `testOnly`, por ADB, a su almacenamiento privado, sin el inventario y con un máximo de apps. El CI comprueba que la biblioteca no la incluye | Existe |
-| Denegación | Una app hace fallar la lectura de todas | Cada dato se lee por separado y su fallo, incluida la falta de memoria, queda `no_comprobable`. La etiqueta se lee al final. El CI lo prueba con APK sin código. Si aun así una etiqueta cerrara el proceso, la app debe repetir la revisión sin etiquetas | Recolector: existe. App: *pendiente*. En emulador, una etiqueta de 120 millones de letras no cerró el proceso: queda recortada o sin leer. Desde Android 15 el sistema ya no la instala |
+| Denegación | Una app hace fallar la lectura de todas | Cada dato se lee por separado y su fallo, incluida la falta de memoria, queda `no_comprobable`. La etiqueta se lee al final. El CI lo prueba con APK sin código. Si aun así una etiqueta cerrara el proceso, la app repite la revisión sin etiquetas | Existe. La lista de la app dibuja iconos por su cuenta y no está cubierta. En emulador, una etiqueta de 120 millones de letras no cerró el proceso: queda recortada o sin leer. Desde Android 15 el sistema ya no la instala |
 | Denegación | Una app hace que Android entregue cortada la lista de las demás | Se cruza con una segunda lista | Existe |
 | Denegación | JSON enorme, anidado o con miles de elementos | Límite de bytes antes de analizar, límites por lista, condiciones de profundidad 6 y 64 nodos | Existe |
-| Denegación | Una observación rechazada deja una app sin revisar | El error es explícito. La interfaz debe mostrarla como no comprobada | Núcleo: existe. Interfaz: *pendiente* |
+| Denegación | Una observación rechazada deja una app sin revisar | Las demás se revisan, y un aviso dice que falta una | Existe |
 | Manipulación | Otra app tapa Qhawak, usa accesibilidad o la depura durante una acción sensible | Se avisa. Con la ventana tapada, tres acciones no se ejecutan. Son avisos, no garantías. Un depurador nativo puede no verse | Motor y recolector: existe. App: *pendiente* |
 | Manipulación | Una copia de Qhawak firmada por otro | Se compara su certificado con el esperado. Quien modifica la app también puede quitar esa comprobación | Existe. Certificado de publicación: *pendiente* |
 | Manipulación | Reloj movido para falsear la historia | Se compara con las fechas de Android y con la última lectura de cada app. Si no cuadran, se avisa y no se afirma el orden | Existe |

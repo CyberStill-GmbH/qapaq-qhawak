@@ -1,0 +1,10 @@
+{
+  "name": "comprobar-docs",
+  "private": true,
+  "description": "Dibuja los diagramas de la documentación. No llega a la app",
+  "type": "module",
+  "devDependencies": {
+    "@mermaid-js/mermaid-cli": "12.2.0",
+    "puppeteer": "25.19.0"
+  }
+}

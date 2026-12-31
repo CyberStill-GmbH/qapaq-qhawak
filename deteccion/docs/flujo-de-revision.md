@@ -1,6 +1,6 @@
 # Flujo de una revisión
 
-**En breve.** Primero se leen las señales de todas las apps y ya hay un resultado. Después se abren los archivos de las que lo merecen, de la más urgente a la menos. Se puede cancelar en cualquier momento sin perder el último resultado completo. *Existe en Rust y Kotlin; falta la app que lo une.*
+**En breve.** Primero se leen las señales de todas las apps y ya hay un resultado. Después se abren los archivos de las que lo merecen, de la más urgente a la menos. Se puede cancelar en cualquier momento sin perder el último resultado completo. *La app de desarrollo hace la rápida. La profunda existe y no está conectada.*
 
 ## Revisión rápida
 

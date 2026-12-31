@@ -1,6 +1,21 @@
 # Arquitectura del motor de detección
 
-**En breve.** Un recolector en Kotlin lee Android y un núcleo en Rust decide. Hoy existen los indicadores, catorce reglas, cinco cadenas, los paquetes firmados, la respuesta guiada, el perfil de cada app, el grafo, el análisis de APK y la revisión en dos fases, sin conexión con la app. La primera parte describe lo que **existe**; «[Arquitectura objetivo](#arquitectura-objetivo)» separa lo **planeado**.
+**En breve.** Un recolector en Kotlin lee Android y un núcleo en Rust decide. La app de **desarrollo** ya los usa; la publicada, todavía el motor anterior. La primera parte describe cómo está hecho y «[Cómo se combinan las piezas](#cómo-se-combinan-las-piezas)», por qué. Qué está conectado, en [integración](integracion.md#qué-está-conectado).
+
+## C4 · Contexto
+
+```mermaid
+flowchart LR
+    accTitle: Qhawak y su entorno
+    accDescr: La persona usa Qhawak en su teléfono y llama a Seguridad desde otro. El equipo publica reglas dentro de la app. Qhawak no envía nada fuera.
+    P["Persona"] --> Q["Qapaq Qhawak"]
+    Q -->|"lee"| A["Android y las<br/>apps instaladas"]
+    E["Equipo de Qapaq"] -->|"reglas, dentro<br/>de cada versión"| Q
+    F["Fuentes públicas"] -->|"revisadas"| E
+    P -->|"llama desde<br/>otro teléfono"| S["Seguridad y banco"]
+```
+
+*Qué mirar: ninguna flecha sale de Qhawak hacia Seguridad ni hacia Internet.*
 
 ## C4 · Contenedores
 
@@ -10,24 +25,26 @@ flowchart LR
     accDescr: La interfaz pide una revisión al recolector, que consulta Android y entrega observaciones al núcleo. Las reglas llegan en un paquete del equipo de compilación.
     persona["Persona"]
     subgraph app["Qapaq Qhawak"]
-        ui["Interfaz · otra rama"]
-        rec["Recolector Kotlin<br/>EXISTE · sin enlazar"]
-        motor["Núcleo Rust<br/>EXISTE · sin enlazar"]
-        almacen[("Línea base, casos y paquete<br/>EXISTE · sin enlazar")]
+        ui["Pantallas"]
+        puente["puente-ffi<br/>UniFFI"]
+        rec["Recolector Kotlin"]
+        motor["Núcleo Rust"]
+        almacen[("Línea base<br/>y casos")]
     end
     subgraph compilacion["Equipo de compilación"]
         yaml["Reglas e indicadores YAML"]
-        lab["qhawak-lab<br/>EXISTE"]
+        lab["qhawak-lab"]
     end
     android["Servicios de Android"]
     persona --> ui
     ui --> rec
     rec -->|"consulta"| android
-    rec -->|"observaciones JSON v1"| motor
-    motor -->|"informe JSON v1"| ui
+    rec -->|"observaciones JSON v1"| puente
+    puente <--> motor
+    puente -->|"hallazgos"| ui
     motor <-->|"puertos de almacén"| almacen
     yaml --> lab
-    lab -->|"paquete incluido o firmado"| motor
+    lab -->|"paquete incluido"| puente
 ```
 
 ## C4 · Componentes
@@ -89,7 +106,7 @@ Los paquetes de Cargo de los dos primeros se llaman `deteccion-dominio` y `detec
 
 `Recolector.recolectar` entrega cada app en cuanto la lee. Entre una app y la siguiente comprueba la cancelación y el límite de tiempo. Lo que falta queda en `pendientes` y se puede pedir en otra llamada. Una llamada a Android que ya empezó no se puede interrumpir. No depende de corrutinas: la app lo envuelve como prefiera.
 
-En Android, los almacenes del paquete, de los casos y de los análisis **no existen todavía**, y tampoco la implementación de `AppsInstaladas`: hoy solo hay el de la línea base.
+En Android existen los almacenes de la línea base y de los casos. **No existen todavía** los del paquete y de los análisis, ni la implementación de `AppsInstaladas`.
 
 ## Flujo de una revisión
 
@@ -127,9 +144,9 @@ sequenceDiagram
 
 La fecha es un dato de entrada: el núcleo no consulta el reloj, la red ni el sistema de archivos. Las mismas entradas, en cualquier orden, producen los mismos bytes.
 
-## Arquitectura objetivo
+## Cómo se combinan las piezas
 
-De esta sección existen todas menos S13. El detalle está en las [especificaciones](../specs/README.md).
+Todas existen. El detalle está en las [especificaciones](../specs/README.md).
 
 ### Del teléfono al hallazgo
 
@@ -137,14 +154,14 @@ De esta sección existen todas menos S13. El detalle está en las [especificacio
 flowchart LR
     accTitle: Recorrido de los datos hasta el hallazgo
     accDescr: El recolector entrega señales. Si hace falta se analiza el APK. Con reglas y grafo se correlaciona y sale un hallazgo explicado.
-    A["Recolector Kotlin<br/>existe"] --> C["Señales<br/>existe"]
-    C --> G["Reglas<br/>existe"]
+    A["Recolector Kotlin"] --> C["Señales"]
+    C --> G["Reglas"]
     C --> D{"¿Análisis profundo?"}
-    D -->|"Sí"| E["Análisis del APK<br/>S01, existe"]
-    D -->|"No"| F["Grafo de evidencias<br/>S03, existe"]
+    D -->|"Sí"| E["Análisis del APK<br/>S01"]
+    D -->|"No"| F["Grafo de evidencias<br/>S03"]
     E --> F
-    C --> P["Perfil<br/>S02, existe"]
-    G --> H["Cadenas<br/>S04, existe"]
+    C --> P["Perfil<br/>S02"]
+    G --> H["Cadenas<br/>S04"]
     F --> H
     P --> F
     H --> I["Hallazgo explicado"]
@@ -160,9 +177,9 @@ El encargo dibuja las reglas después del grafo. Aquí van en paralelo y se junt
 flowchart LR
     accTitle: Recorrido del hallazgo hasta comprobar
     accDescr: El hallazgo produce un plan, la persona actúa y una revisión nueva lo comprueba.
-    I["Hallazgo explicado"] --> J["Plan de respuesta<br/>S10, amplía lo que existe"]
+    I["Hallazgo explicado"] --> J["Plan de respuesta<br/>S10"]
     J --> P["La persona actúa<br/>en Ajustes"]
-    P --> K["Comprobación<br/>S11, entrega 4"]
+    P --> K["Comprobación<br/>S11"]
     K -->|"revisión nueva"| A["Recolector"]
 ```
 
@@ -174,8 +191,8 @@ flowchart LR
 flowchart TB
     accTitle: Dependencias entre crates con los nuevos
     accDescr: Los crates nuevos analisis-apk y correlacion dependen de aplicacion y dominio, y motor los une. No dependen entre sí.
-    motor --> correlacion["correlacion<br/>EXISTE"]
-    motor -.->|"planeado"| apk["analisis-apk<br/>EXISTE"]
+    motor --> correlacion["correlacion"]
+    motor -.->|"cuando se conecte S01"| apk["analisis-apk"]
     motor --> reglas
     motor --> firmas
     correlacion --> aplicacion

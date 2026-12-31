@@ -33,7 +33,7 @@ Gradle comprueba el SHA-256 de cada pieza con `gradle/verification-metadata.xml`
 
 `fuzz/` es un workspace aparte y `cargo deny` no lo revisa. Además de `libfuzzer-sys` incluye `r-efi`, que ofrece MIT, Apache-2.0 o LGPL-2.1 a elección. Solo se ejecuta en el CI y no se distribuye.
 
-Herramientas: `cargo-deny` 0.22.3 y `cargo-fuzz` 0.13.2, ambas MIT o Apache-2.0. Acciones de CI, fijadas por hash: `actions/checkout` 7.0.1, `actions/upload-artifact` 7.0.2 y `actions/download-artifact` 8.0.2, las tres MIT.
+Herramientas: `cargo-deny` 0.22.3 y `cargo-fuzz` 0.13.2, ambas MIT o Apache-2.0. Para dibujar los diagramas, `@mermaid-js/mermaid-cli` 12.2.0, MIT, y `puppeteer` 25.19.0, Apache-2.0, con sus dependencias fijadas por suma en `comprobar-docs/package-lock.json`. De ellas, `elkjs` ofrece EPL-2.0 o GPL-3.0 a elección: se usa con la primera. Solo se ejecutan en el CI, no se copian y no llegan a la app. Acciones de CI, fijadas por hash: `actions/checkout` 7.0.1, `actions/upload-artifact` 7.0.2 y `actions/download-artifact` 8.0.2, las tres MIT.
 
 ## Fuentes de datos
 

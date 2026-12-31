@@ -73,12 +73,29 @@ jobs:
         env:
           ANTES: ${{ github.event.before }}
         run: |
-          inicio=$(git log --diff-filter=A --format=%H -- ../specs/rutas.md | tail -n 1)
+          # Lo anterior ya se comprobó al publicarlo en claude/motor-deteccion, con las rutas que había entonces.
+          inicio=522d8608
           git cat-file -e "$ANTES^{commit}" 2> /dev/null || ANTES=$inicio
           git log --no-merges --format='%x01%h %s%n%b%x02' --name-only "$ANTES..HEAD" "^$inicio" \
             | cargo run --quiet --locked -p cli -- revisar-commits ..
       - name: Mediciones
         run: cargo bench --locked -p reglas
+  documentacion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: deteccion/comprobar-docs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Los gráficos salen de sus datos
+        run: python3 ../docs/graficos/dibujar.py --comprobar
+      - name: No hay enlaces rotos y todos los diagramas se dibujan
+        run: |
+          npm ci --no-audit --no-fund
+          NAVEGADOR=$(command -v google-chrome) node comprobar.mjs
   dependencias:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

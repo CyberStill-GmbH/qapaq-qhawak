@@ -46,7 +46,7 @@ Las experimentales **no se incluyen en publicación**. Mientras tanto, una app p
 | Origen en Android 10 o anterior | No existe el iniciador, así que Play nunca se confirma y las reglas que dependen de él quedan sin comprobar | Sin solución conocida desde una app |
 | Troyano que no declara la superposición | TRO-02 lo cubre fuera de Play. ACC-01 sigue sin ver una app de Play así | Medir TRO-02 |
 
-Las pruebas de cada capacidad, requisito a requisito, están en [trazabilidad](trazabilidad.md), y lo que encontraron dos revisores, en las revisiones de la [entrega 2](revision-entrega-2.md) la [entrega 3](revision-entrega-3.md), la [entrega 4](revision-entrega-4.md) y la [entrega 5](revision-entrega-5.md).
+Las pruebas de cada capacidad, requisito a requisito, están en [trazabilidad](trazabilidad.md), y lo que encontraron dos revisores, en las revisiones de la [entrega 2](revision-entrega-2.md) la [entrega 3](revision-entrega-3.md), la [entrega 4](revision-entrega-4.md) la [entrega 5](revision-entrega-5.md) y la [entrega 6](revision-entrega-6.md).
 
 ## Garantías del motor
 

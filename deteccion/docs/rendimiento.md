@@ -1,5 +1,9 @@
 # Rendimiento
 
+**En breve.** Revisar 2000 apps tarda décimas de segundo en un equipo de desarrollo, y leerlas de Android, de uno a cinco segundos en emulador. **Nada se ha medido en un teléfono.** Los gráficos salen de [`datos.json`](graficos/datos.json) con [`dibujar.py`](graficos/dibujar.py).
+
+## Motor de reglas
+
 Mediciones del núcleo con `cargo bench -p reglas` el 2026-12-26. Las reglas son sintéticas, de seis señales cada una, y miden el motor, no la detección. Cada cifra es la mediana y el percentil 95 de 200 muestras.
 
 **Equipo:** AMD Ryzen 5 8645HS, 7,3 GB de RAM visibles, Windows 11, Rust 1.100.1. No es un teléfono: un arm64 de gama baja será más lento y no se debe extrapolar.
@@ -22,6 +26,10 @@ Para este mismo equipo, con margen de unas tres veces sobre lo medido con 100 re
 ## Recolector, en emulador
 
 **Emulador x86_64 en el CI, no un teléfono.** Ejecución [52011721349](https://github.com/CyberStill-GmbH/qapaq-qhawak/actions/runs/52011721349) del 2026-12-26, segunda medición de cada versión. «Siguientes» es el intervalo de cuatro repeticiones.
+
+![Rango del tiempo de lectura en nueve versiones de Android](graficos/recolector.svg)
+
+*Qué mirar: varía más entre repeticiones que entre versiones, porque las máquinas del CI son compartidas.*
 
 | API | Apps | Primera | Siguientes | Mediana por app | Memoria propia, antes y después |
 | --- | --- | --- | --- | --- | --- |
@@ -78,7 +86,11 @@ El 2026-12-29, en el mismo equipo y versión optimizada, sin contar la revisión
 
 ## Entrega 5, antes y después
 
-El 2026-12-29, en el mismo equipo y versión optimizada, alternando tres ejecuciones de cada versión. Con 2000 apps, la revisión rápida tardó 0,13 a 0,15 s antes y 0,13 a 0,14 s después; las dos fases, 0,33 a 0,54 s y 0,31 a 0,53 s. **Sin diferencia apreciable.** No incluye la comparación de nombres e iconos, que está apagada.
+El 2026-12-29, en el mismo equipo y versión optimizada, alternando tres ejecuciones de cada versión. Con 2000 apps, la revisión rápida tardó 0,13 a 0,15 s antes y 0,13 a 0,14 s después; las dos fases, 0,33 a 0,54 s y 0,31 a 0,53 s. **Sin diferencia apreciable.**
+
+![Tiempo de revisar 2000 apps antes y después de la entrega 5](graficos/entrega-5.svg)
+
+*Qué mirar: los rangos se solapan.* No incluye la comparación de nombres e iconos, que está apagada.
 
 ## Parecidos de S05
 
@@ -98,6 +110,20 @@ El umbral es 25. **El margen es estrecho:** la pareja distinta más cercana qued
 
 **Límites.** Son iconos de apps de emulador, no de bancos, que comparten colores y formas. El nombre que se ve en el teléfono puede no ser el de Google Play. **Antes de activar S05 hay que repetir las dos medidas con las apps de la lista aprobada.**
 
+## La app, antes y después
+
+El 2026-12-31, en el mismo equipo y versión optimizada, con las funciones que llama la app: `cargo test --release --locked -p puente-ffi mide -- --ignored --nocapture`, en `nucleo/`. Mediana y rango de nueve repeticiones, con apps sin nada que avisar. **No es un teléfono** y no incluye leer Android.
+
+![Tiempo de revisar con el motor anterior y con el nuevo](graficos/app.svg)
+
+| Medida | Motor anterior | Motor nuevo |
+| --- | --- | --- |
+| Revisar 300 apps | 1,0 ms (0,6 a 1,2) | 34 ms (26 a 40) |
+| Revisar 2000 apps | 18 ms (5 a 25) | 234 ms (172 a 295) |
+| Biblioteca, compilada para Windows | 0,3 MB | 3,1 MB |
+
+*Qué mirar: el nuevo cuesta más porque valida cada observación, guarda la línea base y mira cientos de indicadores. Lo que espera la persona es sobre todo leer Android, que tarda segundos.* El tamaño para Android de cada compilación está en el registro del CI. La biblioteca nueva va también en la app publicada, aunque no la use todavía.
+
 ## Sin medir
 
-Tiempo y memoria del recolector y del núcleo en un teléfono arm64, y tamaño de la biblioteca. Los presupuestos se propondrán con esas cifras.
+Tiempo y memoria del recolector y del núcleo en un teléfono arm64. Los presupuestos se propondrán con esas cifras.
