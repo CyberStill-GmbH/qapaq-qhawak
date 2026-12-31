@@ -2,6 +2,7 @@ package pe.qapaq.qhawak
 
 import android.app.UiAutomation
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -56,8 +57,7 @@ class DeteccionInstrumentadaTest {
             PreferenciasLocales(contexto).marcarBienvenidaVista()
         }
         assertTrue(shell("pm install -t -r /data/local/tmp/qhawak-sintetica.apk").contains("Success"))
-        shell("settings put secure enabled_accessibility_services $SINTETICA/pe.qapaq.qhawak.sintetica.Accesibilidad")
-        shell("settings put secure accessibility_enabled 1")
+        darAcceso()
     }
 
     @After
@@ -91,7 +91,9 @@ class DeteccionInstrumentadaTest {
         val espia = hallazgos.single { it.id == ESPIA }
         assertEquals("por_revisar", espia.estado)
         assertFalse("el nombre de paquete no basta para la alerta", espia.abreAlertaEspia)
-        assertEquals(espia.consejo?.pasos, hallazgos.single { it.id == "accesibilidad:$SINTETICA" }.consejo?.pasos)
+        val acceso = hallazgos.find { it.id == "accesibilidad:$SINTETICA" }
+        assertNotNull("Android tiene «${accesos()}» y la lista ${hallazgos.map { it.id }}", acceso)
+        assertEquals(espia.consejo?.pasos, acceso?.consejo?.pasos)
         val guia = PuenteNucleo.obtenerGuia(ESPIA, "android")
         assertEquals(espia.consejo?.pasos, guia.pasos)
         assertNull("llevaría a la ficha donde se desinstala", guia.paquete)
@@ -152,6 +154,25 @@ class DeteccionInstrumentadaTest {
         fail("Tenía que fallar")
     }
 
+    /** Al instalar o desinstalar, Android reescribe esta lista un poco después y puede quitar lo recién puesto. */
+    private fun darAcceso() {
+        val limite = SystemClock.elapsedRealtime() + 20_000
+        var seguidas = 0
+        while (seguidas < 10) {
+            assertTrue("Android no conserva el acceso", SystemClock.elapsedRealtime() < limite)
+            if (SINTETICA in accesos()) {
+                seguidas++
+            } else {
+                seguidas = 0
+                shell("settings put secure enabled_accessibility_services $SERVICIO")
+                shell("settings put secure accessibility_enabled 1")
+            }
+            SystemClock.sleep(200)
+        }
+    }
+
+    private fun accesos(): String = shell("settings get secure enabled_accessibility_services")
+
     private fun quitarAcceso() {
         shell("settings delete secure enabled_accessibility_services")
         shell("settings put secure accessibility_enabled 0")
@@ -167,6 +188,7 @@ class DeteccionInstrumentadaTest {
     private companion object {
         /** El nombre de paquete es el de una app de espionaje conocida. El APK no tiene nada de ella. */
         const val SINTETICA = "com.epasufob.kybavfgt"
+        const val SERVICIO = "$SINTETICA/pe.qapaq.qhawak.sintetica.Accesibilidad"
         const val ESPIA = "ESP-06:$SINTETICA"
     }
 }
