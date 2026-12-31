@@ -10,7 +10,6 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import pe.qapaq.qhawak.adaptadores.almacenamiento.RepositorioRevisionLocal
-import pe.qapaq.qhawak.core.puente.PuenteNucleo
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 
@@ -56,8 +55,7 @@ class RevisionPeriodicaWorker(
             val revision = RepositorioRevisionLocal(applicationContext)
             SecuenciaRevision.restaurar(revision)
             val recolector = recoleccionDeEstaCompilacion(applicationContext)
-            PuenteNucleo.ejecutarRevision(recolector.recolectar(System.currentTimeMillis()))
-            SecuenciaRevision.guardarActual(revision)
+            SecuenciaRevision.revisar(recolector.recolectar(System.currentTimeMillis()), revision)
             Result.success()
         } catch (cancelada: CancellationException) {
             throw cancelada

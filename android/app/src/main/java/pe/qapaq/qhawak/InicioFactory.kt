@@ -15,9 +15,9 @@ class InicioFactory(
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return InicioViewModel(
             recolectar = { recolector.recolectar(System.currentTimeMillis()) },
-            ejecutar = { observacion -> PuenteNucleo.ejecutarRevision(observacion) },
+            ejecutar = { observacion -> SecuenciaRevision.revisar(observacion, revision) },
             listar = { PuenteNucleo.listarHallazgos() },
-            guardar = { _, _ -> SecuenciaRevision.guardarActual(revision) },
+            guardar = { _, _ -> /* Ya se guardó al revisar. */ },
             leerGuardado = { SecuenciaRevision.restaurar(revision) },
             etapaNucleo = { PuenteNucleo.etapaRevision() },
         ) as T

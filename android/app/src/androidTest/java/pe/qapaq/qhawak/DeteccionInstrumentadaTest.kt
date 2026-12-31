@@ -50,9 +50,11 @@ class DeteccionInstrumentadaTest {
     private val casos = CasosNucleo(AlmacenesDeteccion(contexto))
 
     @Before
-    fun instalar() = runBlocking {
-        SecuenciaRevision.borrarDatos(contexto, revision)
-        PreferenciasLocales(contexto).marcarBienvenidaVista()
+    fun instalar() {
+        runBlocking {
+            SecuenciaRevision.borrarDatos(contexto, revision)
+            PreferenciasLocales(contexto).marcarBienvenidaVista()
+        }
         assertTrue(shell("pm install -t -r /data/local/tmp/qhawak-sintetica.apk").contains("Success"))
         shell("settings put secure enabled_accessibility_services $SINTETICA/pe.qapaq.qhawak.sintetica.Accesibilidad")
         shell("settings put secure accessibility_enabled 1")
@@ -138,8 +140,7 @@ class DeteccionInstrumentadaTest {
     }
 
     private suspend fun revisar() {
-        PuenteNucleo.ejecutarRevision(RecolectorDeteccion(contexto).recolectar(System.currentTimeMillis()))
-        SecuenciaRevision.guardarActual(revision)
+        SecuenciaRevision.revisar(RecolectorDeteccion(contexto).recolectar(System.currentTimeMillis()), revision)
     }
 
     private suspend fun falla(accion: suspend () -> Any) {

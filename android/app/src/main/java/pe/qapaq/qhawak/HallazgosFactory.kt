@@ -18,7 +18,7 @@ class HallazgosFactory(
         return HallazgosViewModel(
             leerGuardado = { SecuenciaRevision.restaurar(revision) },
             recolectar = { recolector.recolectar(System.currentTimeMillis()) },
-            ejecutar = { observacion -> PuenteNucleo.ejecutarRevision(observacion) },
+            ejecutar = { observacion -> SecuenciaRevision.revisar(observacion, revision) },
             listar = { PuenteNucleo.listarHallazgos() },
             guardar = { _, _ -> SecuenciaRevision.guardarActual(revision) },
             volverARevisar = { id -> PuenteNucleo.volverARevisar(id) },
@@ -58,7 +58,7 @@ class GuiaFactory(
             restaurarSiHaceFalta = { SecuenciaRevision.restaurar(revision) },
             obtenerGuia = { hallazgo, marca -> PuenteNucleo.obtenerGuia(hallazgo, marca) },
             recolectar = { recolector.recolectar(System.currentTimeMillis()) },
-            ejecutar = { observacion -> PuenteNucleo.ejecutarRevision(observacion) },
+            ejecutar = { observacion -> SecuenciaRevision.revisar(observacion, revision) },
             listar = { PuenteNucleo.listarHallazgos() },
             guardar = { _, _ -> SecuenciaRevision.guardarActual(revision) },
             siguePresente = { hallazgo -> PuenteNucleo.siguePresente(hallazgo) },
