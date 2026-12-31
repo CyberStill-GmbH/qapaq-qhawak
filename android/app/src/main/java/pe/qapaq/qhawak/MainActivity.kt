@@ -42,7 +42,6 @@ import androidx.navigation.navArgument
 import pe.qapaq.qhawak.adaptadores.almacenamiento.PreferenciasLocales
 import pe.qapaq.qhawak.adaptadores.almacenamiento.RepositorioRevisionLocal
 import pe.qapaq.qhawak.adaptadores.sistema.CacheIconosApp
-import pe.qapaq.qhawak.adaptadores.sistema.RecolectorObservacion
 import pe.qapaq.qhawak.adaptadores.sistema.intentDetalles
 import pe.qapaq.qhawak.adaptadores.sistema.intentarAbrir
 import pe.qapaq.qhawak.core.diseno.BarraNavegacion
@@ -95,7 +94,7 @@ class MainActivity : ComponentActivity() {
         splash.setKeepOnScreenCondition { !contenidoListo }
         window.aplicarVentanaSegura(PoliticaVentanaSegura.requiere(Rutas.INICIO))
         window.decorView.filterTouchesWhenObscured = true
-        val recolector = RecolectorObservacion(applicationContext)
+        val recolector = recoleccionDeEstaCompilacion(applicationContext)
         val revision = RepositorioRevisionLocal(applicationContext)
         val iconos = CacheIconosApp(applicationContext)
         val preferencias = PreferenciasLocales(applicationContext)

@@ -1,5 +1,5 @@
 use dominio::{
-    AdminObservado, AppObservada, EstadoHallazgo, Gravedad, Hallazgo, LecturaAjuste,
+    AdminObservado, AppObservada, Consejo, EstadoHallazgo, Gravedad, Hallazgo, LecturaAjuste,
     ObservacionDispositivo, ResumenRevision, ServicioObservado, TipoHallazgo,
 };
 
@@ -71,6 +71,23 @@ pub struct HallazgoFfi {
     pub paquete: Option<String>,
     pub nombre_app: Option<String>,
     pub abre_alerta_espia: bool,
+    pub consejo: Option<ConsejoFfi>,
+}
+
+/// Lo que el motor nuevo aconseja. Tiene que guardarse con el hallazgo: sin él, la app daría consejos generales.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ConsejoFfi {
+    pub por_que_importa: String,
+    pub que_hacer: String,
+    pub pasos: Vec<String>,
+    pub reconocible: bool,
+    pub abre_ficha: bool,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct RevisionFfi {
+    pub resumen: ResumenFfi,
+    pub hallazgos: Vec<HallazgoFfi>,
 }
 
 impl ObservacionFfi {
@@ -185,6 +202,13 @@ impl HallazgoFfi {
             paquete: self.paquete,
             nombre_app: self.nombre_app,
             abre_alerta_espia: self.abre_alerta_espia,
+            consejo: self.consejo.map(|c| Consejo {
+                por_que_importa: c.por_que_importa,
+                que_hacer: c.que_hacer,
+                pasos: c.pasos,
+                reconocible: c.reconocible,
+                abre_ficha: c.abre_ficha,
+            }),
         })
     }
 
@@ -216,6 +240,13 @@ impl HallazgoFfi {
             paquete: hallazgo.paquete.clone(),
             nombre_app: hallazgo.nombre_app.clone(),
             abre_alerta_espia: hallazgo.abre_alerta_espia,
+            consejo: hallazgo.consejo.as_ref().map(|c| ConsejoFfi {
+                por_que_importa: c.por_que_importa.clone(),
+                que_hacer: c.que_hacer.clone(),
+                pasos: c.pasos.clone(),
+                reconocible: c.reconocible,
+                abre_ficha: c.abre_ficha,
+            }),
         }
     }
 }

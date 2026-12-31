@@ -1,0 +1,49 @@
+{
+  "recolector": {
+    "titulo": "Leer todas las apps, según la versión de Android",
+    "subtitulo": "Segundos, de la repetición más rápida a la más lenta. Emulador x86_64, 2026-12-26",
+    "alternativo": "Rango de cuatro repeticiones en nueve versiones de Android, en emulador. Entre 0,6 y 4,8 segundos. Las cifras están en la tabla de rendimiento.",
+    "maximo": 5,
+    "marcas": 5,
+    "decimales": 1,
+    "filas": [
+      ["API 26 · 99 apps", 1.7, 1.9],
+      ["API 28 · 111 apps", 0.9, 0.9],
+      ["API 29 · 178 apps", 0.9, 1.1],
+      ["API 30 · 202 apps", 0.6, 0.8],
+      ["API 33 · 207 apps", 1.4, 2.6],
+      ["API 34 · 225 apps", 1.7, 4.6],
+      ["API 35 · 243 apps", 1.8, 3.8],
+      ["API 36 · 250 apps", 1.1, 4.8],
+      ["API 37 · 265 apps", 1.2, 2.4]
+    ]
+  },
+  "entrega-5": {
+    "titulo": "Revisar 2000 apps, antes y después de la entrega 5",
+    "subtitulo": "Segundos, rango de las ejecuciones. Equipo de desarrollo, no un teléfono, 2026-12-29",
+    "alternativo": "La revisión rápida tardó de 0,13 a 0,15 segundos antes y de 0,13 a 0,14 después. Las dos fases, de 0,33 a 0,54 antes y de 0,31 a 0,53 después.",
+    "maximo": 0.6,
+    "marcas": 3,
+    "decimales": 2,
+    "filas": [
+      ["Rápida · antes", 0.13, 0.15],
+      ["Rápida · después", 0.13, 0.14],
+      ["Dos fases · antes", 0.33, 0.54],
+      ["Dos fases · después", 0.31, 0.53]
+    ]
+  },
+  "app": {
+    "titulo": "Revisar en la app, motor anterior y nuevo",
+    "subtitulo": "Milisegundos, rango de nueve repeticiones. Equipo de desarrollo, no un teléfono, 2026-12-31",
+    "alternativo": "Con 300 apps, de 0,6 a 1,2 milisegundos el anterior y de 26 a 40 el nuevo. Con 2000, de 5 a 25 y de 172 a 295.",
+    "maximo": 300,
+    "marcas": 3,
+    "decimales": 0,
+    "filas": [
+      ["300 apps · anterior", 1, 1],
+      ["300 apps · nuevo", 26, 40],
+      ["2000 apps · anterior", 5, 25],
+      ["2000 apps · nuevo", 172, 295]
+    ]
+  }
+}

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Aprobado para la app en el ADR 0001 del repositorio. -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Para abrir el diálogo de Android que desinstala. No desinstala nada por sí solo. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
+    <!-- testOnly impide instalarla sin «adb install -t» y publicarla en Google Play. -->
+    <application
+        android:allowBackup="false"
+        android:label="Laboratorio Qhawak"
+        android:testOnly="true"
+        tools:ignore="DataExtractionRules,HardcodedText">
+
+        <!-- El lanzador enseña el nombre y el icono de la actividad, no los del filtro. No tiene contenido. -->
+        <activity
+            android:name="android.app.Activity"
+            android:exported="true"
+            android:icon="@android:drawable/ic_menu_camera"
+            android:label="Así se ve">
+            <intent-filter
+                android:icon="@android:drawable/ic_menu_call"
+                android:label="Nadie lo ve">
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+    <!-- Se lanza por ADB. Hasta Android 13 otra app también podría, pero el resultado queda en el almacenamiento
+         privado y no lo puede leer. -->
+    <instrumentation
+        android:name=".ExportarMedicion"
+        android:label="Exportar medición"
+        android:targetPackage="pe.qapaq.qhawak.laboratorio"
+        tools:ignore="HardcodedText" />
+</manifest>

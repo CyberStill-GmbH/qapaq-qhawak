@@ -1,0 +1,76 @@
+id: NFC-01
+version: 1
+estado: experimental
+titulo: App que puede hacer de tarjeta, de fuera de Google Play
+clasificacion: revisar
+gravedad: media
+confianza: baja
+guia: confirmar_si_la_reconoces
+tecnicas: [T1644]
+explicacion: >-
+  Esta app no consta como instalada desde Google Play y puede hacer de tarjeta por NFC, el sistema de los pagos sin
+  contacto. Lo necesitan las carteras, el transporte y el control de acceso. También lo usan apps que copian el pago de
+  una tarjeta. No demuestra que lo haga. ¿La reconoces y sabes para qué la usas?
+falsos_positivos:
+  - Una cartera, una app de transporte o una llave de acceso instalada desde otra tienda o por la empresa.
+  - Una herramienta de desarrollo o de lectura de tarjetas que la persona instaló.
+condicion:
+  todas:
+    - senal: app.emula_tarjeta_nfc
+    - senal: app.instalador_fuera_de_play
+salvo: [app.app_del_sistema, app.gestionada_por_mdm]
+pruebas:
+  - nombre: emula una tarjeta y vino de fuera de Play
+    caso: detecta
+    senales:
+      - { senal: app.emula_tarjeta_nfc, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+  - nombre: cartera instalada desde Play
+    caso: legitimo
+    senales:
+      - { senal: app.emula_tarjeta_nfc, estado: presente }
+  - nombre: app de fuera de Play sin NFC
+    caso: legitimo
+    senales:
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+  - nombre: llave de acceso que instaló la empresa
+    caso: legitimo
+    senales:
+      - { senal: app.emula_tarjeta_nfc, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+      - { senal: app.gestionada_por_mdm, estado: presente }
+  - nombre: no se pudo leer si emula una tarjeta
+    caso: incompleto
+    senales:
+      - { senal: app.emula_tarjeta_nfc, estado: no_comprobable }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+escenarios:
+  espia_y_troyano: no_aplica
+  tienda_fabricante: no_aplica
+  supervision_con_accesos: no_aplica
+evasiones:
+  - nombre: lee la tarjeta de la víctima en vez de hacer de tarjeta
+    resultado: no_detecta
+    senales:
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+    comprobada: documentacion
+    nota: >-
+      Límite conocido. Leer no exige declarar un servicio, así que Android no lo muestra igual. El análisis del archivo puede ver que usa el lector.
+  - nombre: se publica en Google Play
+    resultado: no_detecta
+    senales:
+      - { senal: app.emula_tarjeta_nfc, estado: presente }
+      - { senal: app.origen_play, estado: presente }
+    comprobada: razonada
+    nota: >-
+      Límite conocido. Avisar de toda cartera de Google Play no ayudaría a nadie.
+  - nombre: Android no registra quién la instaló
+    resultado: incompleto
+    senales:
+      - { senal: app.emula_tarjeta_nfc, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: no_comprobable }
+      - { senal: app.origen_play, estado: no_comprobable }
+      - { senal: app.origen_sin_confirmar, estado: presente }
+    comprobada: documentacion
+    nota: >-
+      Android no guarda quién la instaló, por ejemplo al instalarla por ADB. La regla queda sin comprobar y el informe lo dice.

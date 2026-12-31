@@ -16,20 +16,21 @@ import kotlin.coroutines.coroutineContext
 import pe.qapaq.qhawak.core.puente.AdminPuente
 import pe.qapaq.qhawak.core.puente.AppPuente
 import pe.qapaq.qhawak.core.puente.LecturaPuente
-import pe.qapaq.qhawak.core.puente.ObservacionPuente
+import pe.qapaq.qhawak.core.puente.ObservacionActual
 import pe.qapaq.qhawak.core.puente.ServicioPuente
 import java.security.MessageDigest
 
-class RecolectorObservacion(context: Context) {
+/** Recoge lo que revisa el motor anterior. */
+class RecolectorObservacion(context: Context) : Recoleccion {
     private val contexto = context.applicationContext
     private val pm = contexto.packageManager
 
-    suspend fun recolectar(ahoraEpochMs: Long): ObservacionPuente = withContext(Dispatchers.IO) {
+    override suspend fun recolectar(ahoraEpochMs: Long): ObservacionActual = withContext(Dispatchers.IO) {
         coroutineContext.ensureActive()
         recolectarEnHilo(ahoraEpochMs)
     }
 
-    private fun recolectarEnHilo(ahoraEpochMs: Long): ObservacionPuente {
+    private fun recolectarEnHilo(ahoraEpochMs: Long): ObservacionActual {
         val propia = contexto.packageName
         val inventario = consultar { pm.getInstalledApplications(0) }.orEmpty()
         val apps = inventario.map { info ->
@@ -62,7 +63,7 @@ class RecolectorObservacion(context: Context) {
                 etiqueta = nombre ?: componente.packageName,
             )
         }
-        return ObservacionPuente(
+        return ObservacionActual(
             instanteEpochMs = ahoraEpochMs,
             paquetePropio = propia,
             certificadoPropioSha256 = huella(propia) ?: "0".repeat(64),

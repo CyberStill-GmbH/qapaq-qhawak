@@ -10,9 +10,8 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import pe.qapaq.qhawak.adaptadores.almacenamiento.RepositorioRevisionLocal
-import pe.qapaq.qhawak.adaptadores.sistema.RecolectorObservacion
-import pe.qapaq.qhawak.core.puente.PuenteNucleo
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 
 object VigilanciaProgramada {
     const val NOMBRE = "vigilancia_qhawak"
@@ -54,16 +53,12 @@ class RevisionPeriodicaWorker(
     override suspend fun doWork(): Result {
         return try {
             val revision = RepositorioRevisionLocal(applicationContext)
-            val guardada = revision.leer()
-            val resumen = guardada.resumen
-            if (resumen != null) {
-                PuenteNucleo.restaurar(resumen.instanteEpochMs, guardada.hallazgos)
-            }
-            val observacion = RecolectorObservacion(applicationContext).recolectar(System.currentTimeMillis())
-            val nuevo = PuenteNucleo.ejecutarRevision(observacion)
-            val hallazgos = PuenteNucleo.listarHallazgos()
-            revision.guardar(nuevo, hallazgos)
+            SecuenciaRevision.restaurar(revision)
+            val recolector = recoleccionDeEstaCompilacion(applicationContext)
+            SecuenciaRevision.revisar(recolector.recolectar(System.currentTimeMillis()), revision)
             Result.success()
+        } catch (cancelada: CancellationException) {
+            throw cancelada
         } catch (_: Exception) {
             Result.retry()
         }

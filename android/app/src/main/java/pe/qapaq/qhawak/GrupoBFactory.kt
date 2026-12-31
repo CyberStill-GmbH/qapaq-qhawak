@@ -9,7 +9,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import pe.qapaq.qhawak.adaptadores.almacenamiento.PreferenciasLocales
 import pe.qapaq.qhawak.adaptadores.almacenamiento.RepositorioRevisionLocal
-import pe.qapaq.qhawak.core.puente.PuenteNucleo
 import pe.qapaq.qhawak.funcionalidades.accesos.AccesosViewModel
 import pe.qapaq.qhawak.funcionalidades.ajustes.AjustesViewModel
 
@@ -19,12 +18,7 @@ class AccesosFactory(
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return AccesosViewModel(
-            leerGuardado = {
-                val guardada = revision.leer()
-                val resumen = guardada.resumen ?: return@AccesosViewModel null
-                PuenteNucleo.restaurar(resumen.instanteEpochMs, guardada.hallazgos)
-                resumen to guardada.hallazgos
-            },
+            leerGuardado = { SecuenciaRevision.restaurar(revision) },
         ) as T
     }
 }

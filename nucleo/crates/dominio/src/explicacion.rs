@@ -15,6 +15,13 @@ pub struct GuiaHallazgo {
 }
 
 pub fn explicar(hallazgo: &Hallazgo) -> ExplicacionHallazgo {
+    if let Some(consejo) = &hallazgo.consejo {
+        return ExplicacionHallazgo {
+            que_hacer: consejo.que_hacer.clone(),
+            por_que_importa: consejo.por_que_importa.clone(),
+            evidencia: hallazgo.detalle.clone(),
+        };
+    }
     let (que_hacer, por_que) = textos(&hallazgo.id);
     ExplicacionHallazgo {
         que_hacer: que_hacer.into(),
@@ -24,6 +31,13 @@ pub fn explicar(hallazgo: &Hallazgo) -> ExplicacionHallazgo {
 }
 
 pub fn guia(hallazgo: &Hallazgo, fabricante: &str) -> GuiaHallazgo {
+    if let Some(consejo) = &hallazgo.consejo {
+        return GuiaHallazgo {
+            titulo: "Qué hacer ahora".into(),
+            pasos: consejo.pasos.clone(),
+            fabricante_sin_verificar: false,
+        };
+    }
     let marca = fabricante.to_ascii_lowercase();
     let samsung = marca.contains("samsung");
     let xiaomi = marca.contains("xiaomi") || marca.contains("redmi") || marca.contains("poco");

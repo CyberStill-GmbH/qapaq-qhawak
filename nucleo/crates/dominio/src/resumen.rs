@@ -20,6 +20,12 @@ pub struct ResumenRevision {
 /// Hoy el dominio solo observa accesibilidad y administración del dispositivo.
 pub const CATEGORIAS_ACCESOS_COMPROBADAS: [&str; 2] = ["accesibilidad", "administracion"];
 
+/// Cada categoría y el hallazgo que dice que no se pudo comprobar. Así el resumen sale igual después de guardarlo.
+pub const SIN_COMPROBAR_ACCESOS: [(&str, &str); 2] = [
+    ("accesibilidad", "accesibilidad-sin-comprobar"),
+    ("administracion", "admin-sin-comprobar"),
+];
+
 pub fn construir_resumen(
     instante_epoch_ms: i64,
     hallazgos: &[Hallazgo],
@@ -55,6 +61,11 @@ pub fn construir_resumen(
         apps_con_accesos_sensibles: contar_apps_con_accesos_sensibles(hallazgos),
         categorias_accesos_comprobadas: CATEGORIAS_ACCESOS_COMPROBADAS
             .iter()
+            .filter(|categoria| {
+                !SIN_COMPROBAR_ACCESOS
+                    .iter()
+                    .any(|(c, id)| c == *categoria && hallazgos.iter().any(|h| h.id == *id))
+            })
             .map(|categoria| (*categoria).to_string())
             .collect(),
     }

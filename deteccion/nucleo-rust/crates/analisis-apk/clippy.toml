@@ -1,0 +1,21 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+# Este crate lee archivos hostiles: no escribe, no copia y no ejecuta nada (S01-R01).
+disallowed-methods = [
+  "std::fs::write",
+  "std::fs::copy",
+  "std::fs::rename",
+  "std::fs::hard_link",
+  "std::fs::create_dir",
+  "std::fs::create_dir_all",
+  "std::fs::remove_file",
+  "std::fs::remove_dir_all",
+  "std::fs::set_permissions",
+  "std::fs::File::create",
+  "std::fs::File::create_new",
+  "std::fs::OpenOptions::new",
+  "std::fs::File::options",
+  "std::process::Command::new",
+]

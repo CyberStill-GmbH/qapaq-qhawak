@@ -1,0 +1,35 @@
+id: spynote
+nombre: SpyNote
+resumen: Programa de control remoto que se vende o se filtra, también con los nombres SpyMax y CypherRat. Sirve para espiar y para robar cuentas.
+consultado: 2026-12-29
+fuentes:
+  - { id: TF, titulo: Spyware with RAT capabilities targeting Financial Institutions, editor: ThreatFabric, fecha: 2023-01-05, leida: resumen, url: "https://www.threatfabric.com/blogs/spynote-rat-targeting-financial-institutions" }
+  - { id: CL, titulo: SpyNote continues to attack financial institutions, editor: Cleafy, fecha: 2023-07-31, leida: resumen, url: "https://cleafy.com/cleafy-labs/spynote-continues-to-attack-financial-institutions" }
+  - { id: FS, titulo: Take a note of SpyNote malware, editor: F-Secure, fecha: no_consta, leida: resumen, url: "https://www.f-secure.com/en/articles/take-a-note-of-spynote-malware" }
+  - { id: DT, titulo: SpyNote Malware Part 2, editor: DomainTools, fecha: 2025-08-22, leida: resumen, url: "https://dti.domaintools.com/spynote-malware-part-2/" }
+  - { id: AT, titulo: SpyNote RAT S0305, editor: MITRE, fecha: 2025-04-25, leida: resumen, url: "https://attack.mitre.org/software/S0305/" }
+etapas:
+  - { etapa: entrada, texto: "Llega por un mensaje con un enlace o por una página que copia la tienda oficial. Se instala desde fuera de ella.", fuentes: [CL, FS, DT] }
+  - { etapa: engano, texto: "Se presenta como un banco, una app conocida o una app bancaria certificada. A veces lo acompaña un programa legítimo de asistencia remota.", fuentes: [TF, CL] }
+  - { etapa: accesos, texto: "Pide primero la accesibilidad y con ella se concede los demás. Declara cámara, micrófono y SMS.", fuentes: [CL, FS] }
+  - { etapa: control, texto: "Ve la pantalla, usa la cámara, graba llamadas y sigue la ubicación.", fuentes: [TF, CL, FS, AT] }
+  - { etapa: ocultamiento, texto: "No muestra su icono y se quita de la lista de apps recientes.", fuentes: [CL, FS, DT] }
+  - { etapa: robo_de_codigos, texto: "Registra lo que se escribe, lee SMS y copia códigos de apps que los generan.", fuentes: [TF, CL, DT] }
+visible: [accesibilidad.activo, sms.concedido, camara.concedido, microfono.concedido, ubicacion.concedido, app.sin_icono_visible, app.instalador_fuera_de_play, app.exenta_de_bateria]
+no_visible:
+  - "Lo que ve o graba, y con quién se comunica."
+  - "Que cierre los Ajustes para impedir que la desinstalen: solo se nota al intentarlo."
+estable: ["Empezar por la accesibilidad.", "Registrar lo que se escribe.", "Dificultar la desinstalación.", "No mostrar icono."]
+caduca: ["El nombre y la marca que imita.", "El servidor y la forma de cargar su segunda parte.", "Los nombres con que se vende."]
+contradicciones:
+  - "Una fuente da SpyMax y CypherRat como otros nombres suyos. La ficha de MITRE no los recoge."
+  - "Ser administradora del teléfono solo aparece en una fuente, y como posibilidad."
+peru: { texto: "En el resumen leído de estas fuentes no aparece el Perú. Una habla de clientes europeos en 2023 y otra ve señuelos en portugués.", fuentes: [TF, CL, FS, DT, AT] }
+tecnicas: [T1429, T1430, T1636.004, T1624.001]
+comportamientos:
+  - nombre: oculta, con accesibilidad, SMS, cámara y micrófono, de fuera de Google Play
+    senales: [accesibilidad.declarado, accesibilidad.concedido, accesibilidad.activo, sms.declarado, sms.concedido, camara.declarado, camara.concedido, microfono.declarado, microfono.concedido, app.sin_icono_visible, app.instalador_fuera_de_play]
+    avisa: [ESP-02]
+  - nombre: con icono y administradora del teléfono
+    senales: [accesibilidad.declarado, accesibilidad.concedido, accesibilidad.activo, administrador.declarado, administrador.concedido, administrador.activo, app.instalador_fuera_de_play]
+    avisa: [ACC-03]

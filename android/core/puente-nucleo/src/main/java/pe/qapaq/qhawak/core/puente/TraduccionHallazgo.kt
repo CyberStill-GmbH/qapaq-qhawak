@@ -1,9 +1,6 @@
 package pe.qapaq.qhawak.core.puente
 
-/**
- * Único lugar que traduce un hallazgo del puente.
- * El motor nuevo reemplazará esta traducción.
- */
+/** Único lugar que traduce un hallazgo del puente. */
 fun uniffi.qhawak.HallazgoFfi.aHallazgoPuente() = HallazgoPuente(
     id = id,
     tipo = tipo,
@@ -14,6 +11,7 @@ fun uniffi.qhawak.HallazgoFfi.aHallazgoPuente() = HallazgoPuente(
     paquete = paquete,
     nombreApp = nombreApp,
     abreAlertaEspia = abreAlertaEspia,
+    consejo = consejo?.run { ConsejoPuente(porQueImporta, queHacer, pasos, reconocible, abreFicha) },
 )
 
 fun HallazgoPuente.aHallazgoFfi() = uniffi.qhawak.HallazgoFfi(
@@ -26,4 +24,5 @@ fun HallazgoPuente.aHallazgoFfi() = uniffi.qhawak.HallazgoFfi(
     paquete = paquete,
     nombreApp = nombreApp,
     abreAlertaEspia = abreAlertaEspia,
+    consejo = consejo?.run { uniffi.qhawak.ConsejoFfi(porQueImporta, queHacer, pasos, reconocible, abreFicha) },
 )

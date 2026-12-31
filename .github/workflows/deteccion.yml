@@ -1,0 +1,273 @@
+name: Motor de detección
+on:
+  push:
+    paths:
+      - 'deteccion/**'
+      - '.github/workflows/deteccion.yml'
+  workflow_dispatch:
+    inputs:
+      segundos:
+        description: 'Segundos de fuzzing por objetivo (máximo 5400)'
+        required: true
+        default: '1800'
+permissions:
+  contents: read
+concurrency:
+  # El fuzzing largo va aparte: así un push posterior no lo corta.
+  group: deteccion-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[fuzzing largo]') && 'largo' || 'corto' }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+    working-directory: deteccion/nucleo-rust
+jobs:
+  calidad:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Para revisar los commits del push.
+          fetch-depth: 0
+      - name: Instalar la cadena fijada en rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Formato
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - name: Pruebas
+        env:
+          PROPTEST_CASES: '10000'
+        run: cargo test --locked --workspace --all-features
+      - name: El motor del teléfono no incluye el lector de YAML
+        run: |
+          cargo tree --locked -p motor -e normal --prefix none > arbol.txt
+          cat arbol.txt
+          ! grep -iE 'yaml|saphyr' arbol.txt
+      - name: Compila para Android arm64
+        run: |
+          rustup target add aarch64-linux-android
+          cargo check --locked -p motor --target aarch64-linux-android
+      - name: Los indicadores importados no han cambiado
+        working-directory: deteccion/firmas/stalkerware-indicators
+        run: sha256sum --strict --check SHA256SUMS
+      - name: Compila los paquetes de publicación
+        run: |
+          cargo run --quiet --locked -p cli -- compilar ../reglas 1 publicacion target/reglas.json
+          cargo run --quiet --locked -p cli -- indicadores ../firmas 1 target/indicadores.json
+          cargo run --quiet --locked -p cli -- verificar target/reglas.json target/indicadores.json publicacion
+      - name: Paquete firmado, con claves de prueba creadas aquí y borradas al acabar
+        run: bash probar-firma.sh
+      - name: El catálogo de reglas está al día
+        run: cargo run --quiet --locked -p cli -- catalogo ../reglas | diff - ../docs/catalogo-de-reglas.md
+      - name: Las cadenas de ataque están al día
+        run: cargo run --quiet --locked -p cli -- cadenas ../reglas | diff - ../docs/cadenas-de-ataque.md
+      - name: Las guías que revisa el SOC están al día
+        run: cargo run --quiet --locked -p cli -- guias | diff - ../docs/guias-para-el-soc.md
+      - name: Las fichas de familias están al día, y sus comportamientos dan los avisos que dicen
+        run: cargo run --quiet --locked -p cli -- familias ../familias ../reglas | diff - ../docs/familias.md
+      - name: Cada requisito hecho tiene su prueba, y la lista está al día
+        run: cargo run --quiet --locked -p cli -- trazabilidad .. | diff - ../docs/trazabilidad.md
+      - name: El código cambia con su especificación
+        env:
+          ANTES: ${{ github.event.before }}
+        run: |
+          # Lo anterior ya se comprobó al publicarlo en claude/motor-deteccion, con las rutas que había entonces.
+          inicio=522d8603859fa2cbe729ca0cca4de5849fb4173a
+          git cat-file -e "$ANTES^{commit}" 2> /dev/null || ANTES=$inicio
+          git log --no-merges --format='%x01%h %s%n%b%x02' --name-only "$ANTES..HEAD" "^$inicio" \
+            | cargo run --quiet --locked -p cli -- revisar-commits ..
+      - name: Mediciones
+        run: cargo bench --locked -p reglas
+  documentacion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: deteccion/comprobar-docs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Los gráficos salen de sus datos
+        run: python3 ../docs/graficos/dibujar.py --comprobar
+      - name: No hay enlaces rotos y todos los diagramas se dibujan
+        run: |
+          npm ci --no-audit --no-fund
+          NAVEGADOR=$(command -v google-chrome) node comprobar.mjs
+  dependencias:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: cargo install cargo-deny --version 0.22.3 --locked
+      - run: cargo deny --locked check
+  recolector:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: deteccion/recolector-android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Usar el JDK 17 de la imagen
+        run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - name: Toda dependencia tiene su suma verificada
+        run: test -s gradle/verification-metadata.xml
+      - name: Compilar, analizar y probar
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :nucleo:test :android:testReleaseUnitTest :android:lintRelease :android:assembleRelease \
+            :android:assembleDebugAndroidTest :laboratorio:testDebugUnitTest :laboratorio:lintDebug :laboratorio:assembleDebug :app-sintetica:assembleDebug
+      - name: La biblioteca no pide permisos, no lleva la exportación y ninguna app usa la red
+        run: |
+          mkdir -p salida && cd salida
+          unzip -q -o ../android/build/outputs/aar/android-release.aar -d aar
+          prohibir() { if grep -iE "$1"; then echo "No debe aparecer: $1"; exit 1; fi; }
+          prohibir '<uses-permission|<activity|<service|<receiver|<provider' < aar/AndroidManifest.xml
+          unzip -l aar/classes.jar > clases.txt
+          prohibir 'laboratorio|medicion' < clases.txt
+          cp ../laboratorio/build/outputs/apk/debug/laboratorio-debug.apk \
+            ../app-sintetica/build/outputs/apk/debug/app-sintetica-debug.apk \
+            ../android/build/outputs/apk/androidTest/debug/android-debug-androidTest.apk .
+          herramientas=$(ls -d "$ANDROID_HOME"/build-tools/3[4-9]* | sort -V | tail -n 1)
+          "$herramientas/aapt2" dump permissions laboratorio-debug.apk
+          for apk in *.apk; do
+            "$herramientas/aapt2" dump permissions "$apk" > permisos.txt
+            prohibir 'android.permission.INTERNET' < permisos.txt
+          done
+          "$herramientas/apksigner" verify --print-certs app-sintetica-debug.apk \
+            | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 > certificado-sha256.txt
+          test "$(wc -c < certificado-sha256.txt)" = 65
+          python3 -I ../laboratorio/crear-hostiles.py .
+      - name: Compilar la herramienta y los paquetes de laboratorio
+        working-directory: deteccion/nucleo-rust
+        run: |
+          rustup toolchain install
+          salida=../recolector-android/salida
+          cargo build --quiet --locked --release -p cli
+          cp target/release/qhawak-lab "$salida"
+          "$salida/qhawak-lab" compilar ../reglas 1 laboratorio "$salida/reglas.json"
+          "$salida/qhawak-lab" indicadores ../firmas 1 "$salida/indicadores.json"
+          # S01-R13: lo que hacen las herramientas de Android no es una anomalía.
+          for apk in "$salida"/*.apk; do
+            "$salida/qhawak-lab" apk pe.qapaq.prueba "$apk" \
+              | jq --exit-status '.analisis.detalle | .completo and .anomalias == [] and .incrustados == []' > /dev/null \
+              || { echo "Anomalía falsa en $(basename "$apk")"; exit 1; }
+          done
+          rm -r "$salida/aar" "$salida/clases.txt" "$salida/permisos.txt"
+          cd "$salida" && sha256sum *.apk qhawak-lab *.json | tee SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: laboratorio
+          path: deteccion/recolector-android/salida
+          retention-days: 30
+          if-no-files-found: error
+      # Solo a mano, porque descarga sin comprobar. Las sumas propuestas se contrastan con los repositorios oficiales.
+      - name: Proponer las sumas que faltan
+        if: failure() && github.event_name == 'workflow_dispatch'
+        run: |
+          rm -f gradle/verification-metadata.xml
+          ./gradlew --no-daemon --write-verification-metadata sha256 :nucleo:test :android:testReleaseUnitTest :android:lintRelease \
+            :android:assembleRelease :android:assembleDebugAndroidTest :laboratorio:testDebugUnitTest \
+            :laboratorio:lintDebug :laboratorio:assembleDebug :app-sintetica:assembleDebug
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: informes-y-sumas-propuestas
+          path: |
+            deteccion/recolector-android/gradle/verification-metadata.xml
+            deteccion/recolector-android/*/build/reports
+          retention-days: 7
+  emulador:
+    needs: recolector
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # La mínima, los cambios de comportamiento que usa el recolector y las más recientes.
+        include:
+          - { api: 26, imagen: 'system-images;android-26;google_apis;x86_64' }
+          # Para la 27 no hay imagen de 64 bits con servicios de Google. El recolector no los necesita.
+          - { api: 27, imagen: 'system-images;android-27;default;x86_64' }
+          - { api: 28, imagen: 'system-images;android-28;google_apis;x86_64' }
+          - { api: 29, imagen: 'system-images;android-29;google_apis;x86_64' }
+          - { api: 30, imagen: 'system-images;android-30;google_apis;x86_64' }
+          - { api: 31, imagen: 'system-images;android-31;google_apis;x86_64' }
+          - { api: 32, imagen: 'system-images;android-32;google_apis;x86_64' }
+          - { api: 33, imagen: 'system-images;android-33;google_apis;x86_64' }
+          - { api: 34, imagen: 'system-images;android-34;google_apis;x86_64' }
+          - { api: 35, imagen: 'system-images;android-35;google_apis;x86_64' }
+          - { api: 36, imagen: 'system-images;android-36;google_apis;x86_64' }
+          - { api: 37, imagen: 'system-images;android-37.0;google_apis;x86_64' }
+    defaults:
+      run:
+        working-directory: deteccion/recolector-android
+    env:
+      IMAGEN: ${{ matrix.imagen }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: laboratorio
+          path: deteccion/recolector-android/salida
+      - name: Arrancar el emulador
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          JAVA_HOME=$JAVA_HOME_17_X64 bash laboratorio/crear-emulador.sh "$IMAGEN"
+      - name: Comprobar el recolector
+        run: |
+          (cd salida && sha256sum --strict --check SHA256SUMS && chmod +x qhawak-lab)
+          bash laboratorio/comprobar-en-emulador.sh salida resultados
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: emulador-api-${{ matrix.api }}
+          path: deteccion/recolector-android/resultados
+          retention-days: 30
+  fuzzing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        objetivo: [observaciones, linea_base, paquete_reglas, reglas_yaml, indicadores, indicadores_yaml, paquete_firmado, casos, cache, apk, apk_dentro]
+    env:
+      NIGHTLY: nightly-2026-12-20
+      # En cada push, fuzzing corto. El largo solo se pide a mano: con el botón o, mientras el workflow no esté en la rama
+      # principal y GitHub no lo ofrezca, con «[fuzzing largo]» en el mensaje del último commit.
+      SEGUNDOS: ${{ github.event_name == 'workflow_dispatch' && inputs.segundos || contains(github.event.head_commit.message, '[fuzzing largo]') && '1800' || '60' }}
+      OBJETIVO: ${{ matrix.objetivo }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar
+        run: |
+          if ! [[ "$SEGUNDOS" =~ ^[1-9][0-9]{0,3}$ ]] || (( SEGUNDOS > 5400 )); then
+            echo 'Los segundos deben estar entre 1 y 5400'
+            exit 1
+          fi
+          rustup toolchain install
+          rustup toolchain install "$NIGHTLY" --profile minimal
+          cargo install cargo-fuzz --version 0.13.2 --locked
+          bash fuzz/preparar-semillas.sh
+      - name: Fuzzing
+        run: |
+          cargo "+$NIGHTLY" fuzz run "$OBJETIVO" -- \
+            -max_total_time="$SEGUNDOS" -max_len=65536 -rss_limit_mb=1024 -timeout=10 -print_final_stats=1
+      - name: Mostrar el caso que falló
+        if: failure()
+        run: |
+          shopt -s nullglob
+          for caso in fuzz/artifacts/"$OBJETIVO"/*; do echo "$caso"; base64 -w0 "$caso"; echo; done

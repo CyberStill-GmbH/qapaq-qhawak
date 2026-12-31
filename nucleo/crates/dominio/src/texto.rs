@@ -34,7 +34,7 @@ pub fn validar_huella(huella: &str) -> Result<(), ErrorDominio> {
     Ok(())
 }
 
-/// Quita controles y marcas de dirección. Si queda vacío, usa el paquete.
+/// Quita controles y marcas de dirección. Si no queda ninguna letra ni cifra, usa el paquete.
 pub fn sanitizar_etiqueta(etiqueta: &str, paquete: &str) -> String {
     let primera = etiqueta.lines().next().unwrap_or("");
     let limpia: String = primera
@@ -43,7 +43,7 @@ pub fn sanitizar_etiqueta(etiqueta: &str, paquete: &str) -> String {
         .take(MAX_ETIQUETA)
         .collect();
     let recorte = limpia.trim();
-    if recorte.is_empty() {
+    if !recorte.chars().any(char::is_alphanumeric) {
         paquete.to_string()
     } else {
         recorte.to_string()
@@ -86,5 +86,8 @@ mod tests {
             sanitizar_etiqueta(controles, "pe.qapaq.prueba"),
             "pe.qapaq.prueba"
         );
+        for invisible in ["\u{2800}\u{2800}", "\u{200b}", " . "] {
+            assert_eq!(sanitizar_etiqueta(invisible, "pe.ejemplo"), "pe.ejemplo");
+        }
     }
 }

@@ -1,0 +1,10 @@
+# Datos sintéticos. No describen ninguna app real.
+- name: Doble
+  type: watchware
+  packages: [pe.ejemplo.doble]
+  certificates: [CFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCFCF]
+- name: Parental
+  type: watchware
+  packages: [pe.ejemplo.parental]
+  websites: [parental.ejemplo.test]
+  certificates: [C4C4C4C4C4C4C4C4C4C4C4C4C4C4C4C4C4C4C4C4]

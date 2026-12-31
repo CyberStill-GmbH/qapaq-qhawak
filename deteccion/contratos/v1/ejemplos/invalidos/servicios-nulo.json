@@ -1,0 +1,252 @@
+{
+  "contrato": 1,
+  "tipo": "observacion_app",
+  "paquete": "pe.ejemplo.sintetica",
+  "version_codigo": {
+    "estado": "presente",
+    "valor": 42
+  },
+  "etiqueta": {
+    "estado": "presente",
+    "valor": "App sintética de prueba"
+  },
+  "instalador": {
+    "estado": "presente",
+    "valor": "pe.ejemplo.tienda"
+  },
+  "iniciador": {
+    "estado": "presente",
+    "valor": "pe.ejemplo.tienda"
+  },
+  "iniciador_certificados_sha256": {
+    "estado": "presente",
+    "valor": [
+      "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+    ]
+  },
+  "certificados_sha256": {
+    "estado": "presente",
+    "valor": [
+      "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    ]
+  },
+  "certificados_sha1": {
+    "estado": "presente",
+    "valor": [
+      "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+    ]
+  },
+  "senales": [
+    {
+      "senal": "accesibilidad.declarado",
+      "estado": "presente"
+    },
+    {
+      "senal": "accesibilidad.concedido",
+      "estado": "presente"
+    },
+    {
+      "senal": "accesibilidad.activo",
+      "estado": "presente"
+    },
+    {
+      "senal": "superposicion.declarado",
+      "estado": "presente"
+    },
+    {
+      "senal": "superposicion.concedido",
+      "estado": "no_comprobable",
+      "motivo": "restringido_por_sistema"
+    },
+    {
+      "senal": "superposicion.activo",
+      "estado": "no_comprobable",
+      "motivo": "restringido_por_sistema"
+    },
+    {
+      "senal": "notificaciones.declarado",
+      "estado": "ausente"
+    },
+    {
+      "senal": "notificaciones.concedido",
+      "estado": "ausente"
+    },
+    {
+      "senal": "notificaciones.activo",
+      "estado": "ausente"
+    },
+    {
+      "senal": "sms.declarado",
+      "estado": "presente"
+    },
+    {
+      "senal": "sms.concedido",
+      "estado": "presente"
+    },
+    {
+      "senal": "sms.activo",
+      "estado": "no_comprobable",
+      "motivo": "restringido_por_sistema"
+    },
+    {
+      "senal": "administrador.declarado",
+      "estado": "ausente"
+    },
+    {
+      "senal": "administrador.concedido",
+      "estado": "ausente"
+    },
+    {
+      "senal": "administrador.activo",
+      "estado": "ausente"
+    },
+    {
+      "senal": "ubicacion.declarado",
+      "estado": "ausente"
+    },
+    {
+      "senal": "ubicacion.concedido",
+      "estado": "ausente"
+    },
+    {
+      "senal": "ubicacion.activo",
+      "estado": "no_comprobable",
+      "motivo": "restringido_por_sistema"
+    },
+    {
+      "senal": "microfono.declarado",
+      "estado": "ausente"
+    },
+    {
+      "senal": "microfono.concedido",
+      "estado": "ausente"
+    },
+    {
+      "senal": "microfono.activo",
+      "estado": "no_comprobable",
+      "motivo": "restringido_por_sistema"
+    },
+    {
+      "senal": "camara.declarado",
+      "estado": "ausente"
+    },
+    {
+      "senal": "camara.concedido",
+      "estado": "ausente"
+    },
+    {
+      "senal": "camara.activo",
+      "estado": "no_comprobable",
+      "motivo": "restringido_por_sistema"
+    },
+    {
+      "senal": "llamadas.declarado",
+      "estado": "ausente"
+    },
+    {
+      "senal": "llamadas.concedido",
+      "estado": "ausente"
+    },
+    {
+      "senal": "llamadas.activo",
+      "estado": "no_comprobable",
+      "motivo": "restringido_por_sistema"
+    },
+    {
+      "senal": "contactos.declarado",
+      "estado": "ausente"
+    },
+    {
+      "senal": "contactos.concedido",
+      "estado": "ausente"
+    },
+    {
+      "senal": "contactos.activo",
+      "estado": "no_comprobable",
+      "motivo": "restringido_por_sistema"
+    },
+    {
+      "senal": "instalar_apps.declarado",
+      "estado": "ausente"
+    },
+    {
+      "senal": "instalar_apps.concedido",
+      "estado": "ausente"
+    },
+    {
+      "senal": "instalar_apps.activo",
+      "estado": "no_comprobable",
+      "motivo": "restringido_por_sistema"
+    },
+    {
+      "senal": "uso_de_apps.declarado",
+      "estado": "ausente"
+    },
+    {
+      "senal": "uso_de_apps.concedido",
+      "estado": "ausente"
+    },
+    {
+      "senal": "uso_de_apps.activo",
+      "estado": "no_comprobable",
+      "motivo": "restringido_por_sistema"
+    },
+    {
+      "senal": "vpn.declarado",
+      "estado": "ausente"
+    },
+    {
+      "senal": "vpn.concedido",
+      "estado": "ausente"
+    },
+    {
+      "senal": "vpn.activo",
+      "estado": "no_comprobable",
+      "motivo": "restringido_por_sistema"
+    },
+    {
+      "senal": "app.sin_icono_visible",
+      "estado": "presente"
+    },
+    {
+      "senal": "app.app_del_sistema",
+      "estado": "ausente"
+    },
+    {
+      "senal": "app.gestionada_por_mdm",
+      "estado": "ausente"
+    },
+    {
+      "senal": "app.emula_tarjeta_nfc",
+      "estado": "ausente"
+    },
+    {
+      "senal": "app.arranque_automatico",
+      "estado": "presente"
+    },
+    {
+      "senal": "app.exenta_de_bateria",
+      "estado": "ausente"
+    },
+    {
+      "senal": "app.servicio_en_primer_plano",
+      "estado": "ausente"
+    },
+    {
+      "senal": "app.iniciador_del_sistema",
+      "estado": "presente"
+    }
+  ],
+  "accesibilidad_servicios": null,
+  "nfc_detalle": {
+    "permiso": {
+      "estado": "ausente"
+    },
+    "categorias": {
+      "estado": "ausente"
+    },
+    "elegida_para_pagar": {
+      "estado": "ausente"
+    }
+  }
+}

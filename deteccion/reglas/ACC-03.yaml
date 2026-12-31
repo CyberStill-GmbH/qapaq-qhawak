@@ -1,0 +1,84 @@
+id: ACC-03
+version: 1
+estado: experimental
+titulo: App con control amplio y difícil de retirar
+clasificacion: revisar
+gravedad: media
+confianza: baja
+guia: confirmar_si_la_reconoces
+explicacion: >-
+  Esta app no consta como instalada desde Google Play, usa un servicio de accesibilidad y es administradora del
+  dispositivo. Puede ver y manejar la pantalla, y Android no deja quitarla sin desactivar antes ese permiso. Muchas apps
+  de empresa y de asistencia lo necesitan. ¿La reconoces y sabes para qué la usas? Si no, no uses el banco en este
+  teléfono, revisa tus cuentas desde otro y pide ayuda a Seguridad desde otro teléfono antes de quitarla.
+falsos_positivos:
+  - Una app de gestión de la empresa instalada a mano o por su propio instalador.
+  - Una herramienta de asistencia remota que la persona autorizó.
+  - Un antivirus, un antirrobo o un control parental de otra tienda.
+  - Una app que viene con el teléfono y se actualiza desde la tienda del fabricante.
+condicion:
+  todas:
+    - senal: accesibilidad.activo
+    - senal: administrador.activo
+    - senal: app.instalador_fuera_de_play
+# Sin exclusiones: que la gestione la empresa, o que venga con el sistema, no dice que alguien la haya reconocido. El
+# dueño del dispositivo se excluirá cuando exista la lista de apps de la organización. Ver docs/decisiones/0008.
+pruebas:
+  - nombre: accesibilidad y administración, con origen de fuera de Play
+    caso: detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: administrador.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+  - nombre: gestión de la empresa instalada desde Play
+    caso: legitimo
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: administrador.activo, estado: presente }
+  - nombre: gestión de la empresa que no usa accesibilidad
+    caso: legitimo
+    senales:
+      - { senal: administrador.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+  - nombre: asistencia remota que no administra el dispositivo
+    caso: legitimo
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+  - nombre: no se pudo leer si es administradora
+    caso: incompleto
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: administrador.activo, estado: no_comprobable }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+  - nombre: Android no registra quién la instaló
+    caso: incompleto
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: administrador.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: no_comprobable }
+escenarios:
+  espia_y_troyano: no_aplica
+  tienda_fabricante: no_aplica
+  supervision_con_accesos: no_aplica
+evasiones:
+  - nombre: impide que la quiten con accesibilidad, sin ser administradora
+    resultado: no_detecta
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: presente }
+    comprobada: razonada
+    nota: >-
+      Límite conocido. Con accesibilidad se puede pulsar «Atrás» cuando alguien abre su ficha en Ajustes.
+  - nombre: Android no registra quién la instaló
+    resultado: incompleto
+    senales:
+      - { senal: accesibilidad.activo, estado: presente }
+      - { senal: administrador.activo, estado: presente }
+      - { senal: app.instalador_fuera_de_play, estado: no_comprobable }
+      - { senal: app.origen_play, estado: no_comprobable }
+      - { senal: app.origen_sin_confirmar, estado: presente }
+    la_ve: [ACC-02]
+    comprobada: documentacion
+    nota: >-
+      Android no guarda quién la instaló, por ejemplo al instalarla por ADB. La regla queda sin comprobar y el informe lo dice.

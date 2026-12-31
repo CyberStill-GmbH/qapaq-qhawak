@@ -1,0 +1,62 @@
+id: ESP-06
+version: 2
+estado: activa
+titulo: Su nombre de paquete coincide con el de una app de espionaje
+clasificacion: revisar
+gravedad: media
+confianza: baja
+guia: prudente
+explicacion: >-
+  Esta app usa el mismo nombre de paquete que una app de espionaje conocida, pero no se pudo confirmar que sea
+  ella. Cualquiera puede elegir ese nombre. Pide
+  ayuda a Seguridad desde otro teléfono antes de quitarla.
+falsos_positivos:
+  - Otra app que eligió el mismo nombre de paquete.
+  - Una versión legítima de una app de supervisión o de ubicación cuya firma no publica la fuente.
+condicion:
+  alguna:
+    - senal: identidad.solo_paquete
+    - senal: identidad.firma_distinta_no_espia
+# El nombre es de una app de supervisión o de doble uso, no de espionaje: solo se pregunta.
+variante:
+  senal: identidad.firma_distinta_no_espia
+  titulo: App sin identidad confirmada
+  gravedad: informativa
+  guia: confirmar_si_la_reconoces
+  explicacion: No pudimos confirmar la identidad de esta app. ¿La reconoces?
+pruebas:
+  - nombre: paquete conocido con otro certificado
+    caso: detecta
+    senales:
+      - { senal: identidad.solo_paquete, estado: presente }
+  - nombre: app de ubicación conocida con una firma desconocida
+    caso: detecta
+    senales:
+      - { senal: identidad.firma_distinta_no_espia, estado: presente }
+  - nombre: app sin relación con la lista
+    caso: legitimo
+    senales:
+      - { senal: identidad.solo_paquete, estado: ausente }
+  - nombre: sin indicadores con los que comparar
+    caso: incompleto
+    senales:
+      - { senal: identidad.solo_paquete, estado: no_comprobable }
+escenarios:
+  espia_y_troyano: no_aplica
+  tienda_fabricante: no_aplica
+  supervision_con_accesos: no_aplica
+evasiones:
+  - nombre: cambia el nombre y conserva la clave
+    resultado: no_detecta
+    senales:
+      - { senal: identidad.solo_certificado, estado: presente }
+    la_ve: [ESP-03]
+    comprobada: documentacion
+    nota: >-
+      El certificado sigue siendo el conocido.
+  - nombre: cambia el nombre y la clave
+    resultado: no_detecta
+    senales: []
+    comprobada: documentacion
+    nota: >-
+      Límite conocido. Sin identidad conocida quedan las reglas de comportamiento.

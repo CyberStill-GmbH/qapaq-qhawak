@@ -1,0 +1,37 @@
+{
+  "contrato": 1,
+  "tipo": "observacion_app",
+  "paquete": "pe.ejemplo.ilegible",
+  "version_codigo": {
+    "estado": "no_comprobable",
+    "motivo": "error_lectura"
+  },
+  "etiqueta": {
+    "estado": "ausente"
+  },
+  "instalador": {
+    "estado": "ausente"
+  },
+  "certificados_sha256": {
+    "estado": "presente",
+    "valor": [
+      "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    ]
+  },
+  "certificados_sha1": {
+    "estado": "no_comprobable",
+    "motivo": "tiempo_agotado"
+  },
+  "senales": [
+    {
+      "senal": "accesibilidad.activo",
+      "estado": "presente"
+    },
+    {
+      "senal": "sms.concedido",
+      "estado": "no_comprobable",
+      "motivo": "error_lectura"
+    }
+  ]
+}

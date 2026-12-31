@@ -1,0 +1,49 @@
+id: ESP-08
+version: 3
+estado: experimental
+titulo: Nombre conocido con una firma que no tenemos registrada
+clasificacion: revisar
+gravedad: media
+confianza: baja
+guia: confirmar_si_la_reconoces
+explicacion: >-
+  Esta app tiene el mismo nombre de paquete que una app conocida de supervisión o de ubicación, con una firma que no
+  tenemos registrada. Puede ser otra versión legítima. ¿La reconoces? Si no la instalaste tú, pide ayuda a Seguridad
+  desde otro teléfono antes de quitarla.
+falsos_positivos:
+  - Una versión legítima cuya firma no publica la fuente.
+  - Una app de código abierto que la persona compiló.
+sustituye: [ESP-06]
+condicion:
+  senal: identidad.firma_distinta_no_espia
+pruebas:
+  - nombre: control parental conocido con una firma desconocida
+    caso: detecta
+    senales:
+      - { senal: identidad.firma_distinta_no_espia, estado: presente }
+  - nombre: app sin relación con las listas
+    caso: legitimo
+    senales:
+      - { senal: identidad.firma_distinta_no_espia, estado: ausente }
+  - nombre: sin indicadores con los que comparar
+    caso: incompleto
+    senales:
+      - { senal: identidad.firma_distinta_no_espia, estado: no_comprobable }
+escenarios:
+  espia_y_troyano: no_aplica
+  tienda_fabricante: no_aplica
+  supervision_con_accesos: no_aplica
+evasiones:
+  - nombre: usa otro nombre de paquete
+    resultado: no_detecta
+    senales: []
+    comprobada: documentacion
+    nota: >-
+      Límite conocido. Deja de imitar a la app conocida, así que tampoco aprovecha su nombre.
+  - nombre: el certificado no se puede leer
+    resultado: incompleto
+    senales:
+      - { senal: identidad.firma_distinta_no_espia, estado: no_comprobable }
+    comprobada: razonada
+    nota: >-
+      La regla queda sin comprobar y el informe lo dice.

@@ -1,0 +1,33 @@
+id: CAD-02
+version: 1
+estado: experimental
+etapas:
+  - etapa: entrada
+    exige: [[historia.fecha_de_instalacion]]
+  - etapa: engano
+  - etapa: accesos
+    obligatoria: true
+    exige:
+      - [regla.DOB-01, regla.ESP-02, regla.TRO-02]
+      - [accesibilidad.activo]
+    citas:
+      - { pista: accesibilidad.activo, tecnica: T1453 }
+  - etapa: control
+    obligatoria: true
+    exige: [[puede.tocar_por_la_persona]]
+    citas:
+      - { pista: puede.tocar_por_la_persona, tecnica: T1516 }
+  - etapa: robo_de_codigos
+    exige: [[puede.interceptar_codigos, sms.concedido]]
+    citas:
+      - { pista: sms.concedido, tecnica: T1636.004 }
+      - { pista: notificaciones.activo, tecnica: T1517 }
+      - { pista: accesibilidad.activo, tecnica: T1453 }
+documentacion:
+  nombre: Asistencia remota abusiva
+  resumen: Alguien convence a la persona de instalar una app que ve y maneja su pantalla.
+  se_corta: apagar la conexión y quitar la accesibilidad de esa app.
+  no_ve:
+    - "La llamada o el mensaje con que la convencieron."
+    - "Una app de asistencia instalada desde Google Play: hoy no cumple ninguna regla."
+    - "Quién maneja el teléfono desde el otro lado."

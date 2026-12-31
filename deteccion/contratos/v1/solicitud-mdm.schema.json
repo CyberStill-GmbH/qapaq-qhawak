@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Solicitud al MDM. Definida, sin implementar",
+  "description": "Pide suspender una sola app, o levantar la suspensión. No lleva el inventario ni datos de la persona.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contrato", "tipo", "accion", "paquete", "certificados_sha256", "caso", "motivo", "decision_de_seguridad", "caduca"],
+  "properties": {
+    "contrato": { "const": 1 },
+    "tipo": { "const": "solicitud_mdm" },
+    "accion": { "enum": ["suspender", "levantar"] },
+    "paquete": { "type": "string", "minLength": 1, "maxLength": 223 },
+    "certificados_sha256": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+    },
+    "caso": {
+      "description": "Al azar, 128 bits. Nunca un dato de la persona ni del teléfono.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "motivo": { "enum": ["posible_troyano", "posible_espionaje", "ambiguo"] },
+    "decision_de_seguridad": {
+      "description": "Referencia de un registro de Seguridad. El receptor debe consultarlo: una afirmación de quien envía no basta.",
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string", "pattern": "^SEG-[0-9A-Z]{8,32}$" }
+      ]
+    },
+    "caduca": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+  },
+  "if": {
+    "properties": { "motivo": { "enum": ["posible_espionaje", "ambiguo"] } }
+  },
+  "then": {
+    "properties": { "decision_de_seguridad": { "type": "string" } }
+  }
+}
